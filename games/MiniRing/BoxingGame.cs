@@ -369,7 +369,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public string BlueLabel => _corners.CpuLabel ?? (HasTwoNamedCorners ? "BLUE" : "CPU");
 
     public string StatusLine => string.Create(CultureInfo.InvariantCulture,
-        $"Round {_round}  {RedLabel} {Cpu.Condition.TotalDamage:0} - {BlueLabel} {Player.Condition.TotalDamage:0} damage  ({PlayerWins}-{CpuWins})");
+        $"Round {_round}  {RedLabel} {ScoredAgainst(Cpu):0} - {BlueLabel} {ScoredAgainst(Player):0} damage  ({PlayerWins}-{CpuWins})");
 
     public bool IsOver => false;
 
@@ -403,7 +403,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         WeaponHits.Clear();
         SelfWeaponHits.Clear();
         SelfTouches.Clear();
+        SiteHits.Clear();
         _recentShatters.Clear();
+        _structureSounds.Clear();
         _recentLandings.Clear();
         _recentSwings.Clear();
         _recentGrazes.Clear();
@@ -439,11 +441,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var postStart = StepProfile.Begin();
         _messageTimer = MathF.Max(0f, _messageTimer - dt);
         var debrisStart = StepProfile.Begin();
+        StepGimmickEffects(dt);
         _debris.Step(dt, _recentLandings);
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
+        var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
+        StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
         _lookTime += dt;
@@ -667,9 +672,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CoolWeapons(dt);
         RememberCanvasVelocities();
         UpdateCarriedLoads();
-        AdvanceMachines(dt);
-        AdvanceTrains(dt);
-        AdvanceSite(dt);
+        AdvanceGimmicks(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
         _world.Step(dt);
@@ -679,8 +682,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return; // 影の試合（StepStage）は打撃を数えない（映像のための立ち姿だけ）
         }
 
-        ResolveMachines(dt);
-        ResolveTrains();
+        ResolveBelts(dt);
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterStep();
+        }
+
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
@@ -688,13 +695,20 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         DetectHits();
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
+        ResolveSiteBlows();
         ResolvePlasma(dt);
         SplitDisconnectedWeapons();
+        SettleThings(dt);
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
         StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
-        HoldSwingCables(); // 当たりの全部（武器・蹴り・肘）が球を動かした後
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterContacts(); // 当たりの全部（武器・蹴り・肘）が物を動かした後
+        }
+
+        ListenToSite(dt);
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -836,19 +850,23 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
 
             self.UpdateGrab(hand, command.For(hand).Grip, opponent);
-            if (self.IsHolding(hand))
+            if (self.IsHolding(hand) && SeatOf(self) >= 0) // 会場の NPC が掴んで倒しても、選手の投げの見出しにしない
             {
                 _heldAt[opponent] = _time;
             }
         }
 
         // 掴まれている間か離された直後に倒れた: 投げ（見出しだけ。倒れたかどうかは物理と審判の読みで決まる）。
-        var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
-        _wasStanding[opponent] = opponent.State == FighterState.Standing;
-        if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+        // 会場の NPC の番では見ない（倒れた瞬間を NPC が先に読むと、選手の投げの見出しが出ない）。
+        if (SeatOf(self) >= 0)
         {
-            ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
-            Thrown?.Invoke(self, opponent);
+            var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
+            _wasStanding[opponent] = opponent.State == FighterState.Standing;
+            if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+            {
+                ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
+                Thrown?.Invoke(self, opponent);
+            }
         }
 
         BareFreeHands(self);
@@ -1368,7 +1386,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         _recentHits.Add(hit);
         LastHit = hit;
-        NoteHit(hit.Attacker, victim, hit.Damage);
+        NoteHit(hit.Attacker, victim, hit.Zone, hit.Damage);
         if (!hit.Kick)
         {
             ControlOf(hit.Attacker)?.OnPunchLanded(hit.Hand, hit.Damage);
@@ -1796,8 +1814,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds)
         {
             // 判定: 与えたダメージ（得点）の多い方。差がわずかなら引き分け。
-            var player = Cpu.Condition.TotalDamage;
-            var cpu = Player.Condition.TotalDamage;
+            var player = ScoredAgainst(Cpu);
+            var cpu = ScoredAgainst(Player);
             var draw = MathF.Abs(player - cpu) <= MathF.Max(rules.DrawMinimum, rules.DrawShare * (player + cpu) * 0.5f);
             Decision = draw ? "DRAW" : player > cpu ? $"{RedLabel} WIN BY DECISION" : $"{BlueLabel} WINS BY DECISION";
             if (!draw)
@@ -2017,8 +2035,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 会場の部品（docs/plans/STAGES_PLAN.md）: リングの後に、並びの順で静的な箱を足す。部品の無い会場は何も足さない（今までの試合と同じ）。
         VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         Terrain = Venues.Terrain.For(_corners.Venue, Layout, surface);
-        BuildMachines(_corners.Venue, surface); // 動く物（ベルト・プレス。段 S1b）
-        BuildTrains(_corners.Venue, surface); // 線路を走る電車（段 S2）
+        BuildBelts(_corners.Venue, surface); // 動く床（段 S1b）
+        BuildGimmicksBeforeFighters(); // 会場の仕掛け（プレス・電車…）
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
@@ -2202,6 +2220,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _selfCooldown.Clear();
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
+        _rest.Clear();
+        _envelopes.Clear();
+        _disturbed.Clear();
         ClearFloating();
     }
 
@@ -2259,7 +2280,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
-        BuildSite(_corners.Venue, _ring.SurfaceCenter); // 解体現場の壁と鉄球（段 S1c）: 拾える物・NPC の持ち物の後
+        BuildGimmicksAfterFighters(); // 会場の仕掛け（壁・崩れる物・鉄球…）: 拾える物・NPC の持ち物の後
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
@@ -2470,7 +2491,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             RoundElapsed: _roundElapsed,
             RoundLength: Rules?.RoundSeconds ?? 0f,
             RoundsLeft: Rules is { } rules ? Math.Max(0, rules.Rounds - MatchRound) : 0,
-            DamageLead: opponent.Condition.TotalDamage - self.Condition.TotalDamage,
+            DamageLead: ScoredAgainst(opponent) - ScoredAgainst(self),
             DownLead: theirs - mine,
             Quiet: _quiet);
     }

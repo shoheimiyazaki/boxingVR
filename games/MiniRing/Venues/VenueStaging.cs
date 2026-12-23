@@ -79,6 +79,9 @@ public sealed record VenueStaging
 
     public IReadOnlyList<StageEmitter> Emitters { get; init; } = [];
 
+    /// <summary>会場の物の音の響き（<see cref="Audio.SceneAcoustics"/>）。書かなければ返る面の無い野外。</summary>
+    public Audio.StageAcoustics? Acoustics { get; init; }
+
     private static readonly JsonSerializerOptions ReadOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -126,6 +129,7 @@ public sealed record VenueStaging
         Need(Written([.. Surfaces.Values, .. Boxes, .. Models, .. Movers.Values, .. Lights, .. Cities, .. Scatters, .. Emitters]) && Movers.Values.All(m => Written(m.Boxes, m.Models)), "一覧の中身に null は書けません。");
         Need(Venues.Count > 0, "Venues（使う会場の id）が要ります。");
         Need(Triple(SkyColor) && Triple(SkyTint) && Triple(Ambient) && Triple(Sun.Color) && Triple(Fog.Tint) && Triple(Grade.Shadows) && Triple(Grade.Highlights), "色は有限の数 3 つです。");
+        Need(Acoustics is null || Acoustics.IsValid, "Acoustics は Center と Size（1〜200 m）が数 3 つ、Absorption が 0.02〜1 です。");
         Need(float.IsFinite(Voxel) && Voxel is >= 0f and <= 10f, "Voxel は 0〜10 m です。");
         Need(Solids.Values.All(v => float.IsFinite(v) && v is >= 0f and <= 1f), "Solids の明るさは 0〜1 です。");
         foreach (var (piece, surface) in Surfaces)

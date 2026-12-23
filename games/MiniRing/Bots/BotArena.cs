@@ -83,7 +83,7 @@ public static class BotArena
         for (var i = 0; i < steps; i++)
         {
             game.Step(default, StepDt);
-            foreach (var hit in game.RecentHits)
+            foreach (var hit in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 var tally = hit.Attacker == game.Player ? red : blue;
                 tally.Damage += hit.Damage;
@@ -92,7 +92,7 @@ public static class BotArena
             }
 
             // 武器の打撃も拳と同じ物差しのダメージで数える。
-            foreach (var hit in game.WeaponHits)
+            foreach (var hit in game.WeaponHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 var tally = hit.Attacker == game.Player ? red : blue;
                 tally.Damage += hit.Damage;

@@ -3,12 +3,12 @@ using System.Numerics;
 namespace MiniRing.Venues;
 
 /// <summary>
-/// 迫る物の危なさ（docs/plans/STAGES_PLAN.md §1.2「迫る物」、段 S1c）: 振れている鉄球の、これから <see cref="Horizon"/> 秒の通り道を先読みし、
+/// 迫る物の危なさ（docs/plans/STAGES_PLAN.md §1.2「迫る物」、段 S1c）: 振れている鉄球・下りてくる板・来る電車・落ちてくる物の、これから <see cref="Horizon"/> 秒の通り道を先読みし、
 /// 立ち位置ごとの危なさ（0..1）を連続の値で出す。足場の危なさ（<see cref="Terrain.Cost"/>）と同じ形の値で、ボットは 2 つを独立の危なさとして
 /// 1 − (1 − 足場)(1 − 迫る物) に合わせて、同じ足運びの曲げ（<c>Bots.TerrainRead</c>）に通す。「鉄球が来たら逃げる」と場合分けしない。
 /// <para>
-/// 先読みは、今の球の位置と速さから、吊り点のまわりの長さ L の振り子（重力だけ。クレーンの運転と空気は入れない）を刻み <see cref="ForecastStep"/> で進めたもの。
-/// 見えている物（球の位置・速さ・大きさ）と、見える吊り具の長さだけから出る（入力の側の読み。体の物理には響かない）。
+/// 先読みそのものは、迫る物の側（<see cref="Gimmicks.IHazardSource"/>）が見えている物だけから作り、これから通る箱として受け皿（<see cref="HazardSink"/>）へ出す。
+/// 危なさへの換算はここの 1 か所（入力の側の読み。体の物理には響かない）。
 /// </para>
 /// </summary>
 public sealed class HazardField
@@ -37,142 +37,30 @@ public sealed class HazardField
 
     private const float ColumnHigh = 1.8f;
 
-    /// <summary>先読みした通り道の 1 点: 球の中心・半径・その時の運動エネルギーの危なさ（0..1）× 時間の割り引き。</summary>
-    private readonly record struct Sample(Vector3 Center, float Radius, float Weight);
+    /// <summary>先読みの刻みの数。</summary>
+    internal const int ForecastSteps = (int)((Horizon / ForecastStep) + 0.5f);
 
-    /// <summary>先読みしたプレスの板の 1 点: 板の箱（中心・半分の大きさ）とその時の重み（時間の割り引き）。</summary>
-    private readonly record struct PlateSample(Vector3 Center, Vector3 Half, float Weight);
+    private readonly HazardSink.Sample[] _samples;
 
-    /// <summary>電車の先読みの長さ [s]: 接近の手がかり（ベル・ヘッドライト）が出る長さ（会場の <see cref="VenueTrain.Warn"/>）より少し長い。球・板より長いのは、電車は遠くから決まった道を来て、避けるのに歩数が要るから。</summary>
-    public const float TrainHorizon = 8f;
-
-    /// <summary>電車の先読みの刻み [s]（電車は箱の長さ 10〜20 m で、1 刻み 3.5 m 進んでも通り道は途切れない）。</summary>
-    public const float TrainStep = 0.25f;
-
-    /// <summary>電車の先の危なさを割り引く時間 [s]: この時間先に通る所は e⁻¹ 倍（鉄球より長い: 電車は遠くから来て、通り道を出るのに数秒かかる（歩いて 2〜3 m ≈ 1〜2 s、ステップの足場がなければもっと）ので、手がかりが出た時点から逃げ始められるよう、来るまでの 7 s を割り引きすぎない）。</summary>
-    public const float TrainDiscount = 6f;
-
-    /// <summary>先読みした電車の 1 点: 箱（中心・半分の大きさ・向き）とその時の重み（時間の割り引き × 運動エネルギーの危なさ）。</summary>
-    private readonly record struct TrainSample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Weight);
-
-    private readonly Sample[] _samples;
-    private readonly PlateSample[] _plates;
-    private readonly TrainSample[] _trains;
-
-    private HazardField(Sample[] samples, PlateSample[] plates, TrainSample[] trains)
-    {
-        _samples = samples;
-        _plates = plates;
-        _trains = trains;
-    }
+    /// <summary>受け皿に集めた、これから通る箱から作る。</summary>
+    public HazardField(HazardSink sink) => _samples = [.. (sink ?? throw new ArgumentNullException(nameof(sink))).Samples];
 
     /// <summary>先読みした点の数（試験用）。</summary>
-    public int Count => _samples.Length + _plates.Length + _trains.Length;
+    public int Count => _samples.Length;
+
+    /// <summary>運動エネルギー <paramref name="energy"/> [J] の物に当たったときに傷む見込み（0..1）。</summary>
+    internal static float Harm(float energy) => 1f - MathF.Exp(-energy / EnergyScale);
+
+    /// <summary>今から <paramref name="t"/> 秒後の危なさの割り引き。</summary>
+    internal static float Soon(float t) => MathF.Exp(-t / Discount);
 
     /// <summary>
-    /// 鉄球の今の様子 <paramref name="swings"/> から、通り道を先読みする（重力 <paramref name="gravity"/>）。
-    /// </summary>
-    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null, IReadOnlyList<TrainView>? trains = null)
-    {
-        ArgumentNullException.ThrowIfNull(swings);
-        var steps = (int)MathF.Round(Horizon / ForecastStep);
-        var samples = new List<Sample>(swings.Count * (steps + 1));
-        foreach (var s in swings)
-        {
-            var length = Vector3.Distance(s.Center, s.Pivot);
-            var position = s.Center;
-            var velocity = s.Velocity;
-            for (var k = 0; k <= steps; k++)
-            {
-                var t = k * ForecastStep;
-                var energy = 0.5f * s.Mass * velocity.LengthSquared();
-                var weight = (1f - MathF.Exp(-energy / EnergyScale)) * MathF.Exp(-t / Discount);
-                samples.Add(new Sample(position, s.Radius, weight));
-
-                // 振り子を 1 刻み進める: 重力で速さを変え、吊り具の長さの球面へ戻し、速さは動いた分から（半陰的）。
-                var next = position + ((velocity + (gravity * ForecastStep)) * ForecastStep);
-                var arm = next - s.Pivot;
-                next = s.Pivot + (arm * (length / MathF.Max(arm.Length(), 1e-6f)));
-                velocity = (next - position) / ForecastStep;
-                position = next;
-            }
-        }
-
-        var plates = new List<PlateSample>();
-        foreach (var press in presses ?? [])
-        {
-            var rest = press.Center.Y + press.Depth; // 上がりきった板の中心の高さ
-            var depth = press.Depth;
-            var mode = press.Mode;
-            var wait = mode switch
-            {
-                PressMode.Idle => TimeToFire(press),
-                PressMode.Dwelling => press.Press.Dwell, // 止まっていた長さは見えない: 全部これからとみなす（危ない側）
-                _ => 0f,
-            };
-            for (var k = 0; k <= steps; k++)
-            {
-                var t = k * ForecastStep;
-                var center = new Vector3(press.Center.X, rest - depth, press.Center.Z);
-                plates.Add(new PlateSample(center, press.Half, MathF.Exp(-t / Discount)));
-                (mode, depth, wait) = AdvancePlate(press.Press, mode, depth, wait, ForecastStep);
-            }
-        }
-
-        // 電車: 見える手がかり（走っている・ベルとヘッドライトが出ている）がある電車だけを先読みする。走っていれば今の箱の位置と速さから、まだ来ていなければ
-        // 「先頭が関所へ着くまでの時間」（ベルの時刻表の残り）から、箱の中心の道のりを出す。電車の運動エネルギーは数 MJ なので、当たったときの危なさは 1 に飽和する。
-        var forecastTrains = new List<TrainSample>();
-        foreach (var view in trains ?? [])
-        {
-            if (!view.Running && !view.Cue)
-            {
-                continue;
-            }
-
-            var direction = view.Train.Direction;
-            var danger = 1f - MathF.Exp(-view.Train.KineticEnergy / EnergyScale);
-            for (var t = 0f; t <= TrainHorizon + 1e-4f; t += TrainStep)
-            {
-                var center = view.Running
-                    ? view.Center + (direction * (view.Train.Speed * t))
-                    : view.Gate + (direction * ((view.Train.Speed * (t - view.TimeToFront)) - view.Half.X));
-                forecastTrains.Add(new TrainSample(center, view.Half, Quaternion.Conjugate(view.Orientation), danger * MathF.Exp(-t / TrainDiscount)));
-            }
-        }
-
-        return new HazardField([.. samples], [.. plates], [.. forecastTrains]);
-    }
-
-    /// <summary>上がりきって待つ板が、次に下り始めるまでの時間 [s]（予告のランプが点いていればその残り、そうでなければ次の周期の予告の後）。</summary>
-    private static float TimeToFire(PressView press) =>
-        press.Lamp ? press.Press.Warn - press.Clock : press.Press.Period - press.Clock + press.Press.Warn;
-
-    /// <summary>板の動きを 1 刻み進める（<see cref="PressState"/> と同じ周期: 待つ → 下りる → 底で止まる → 上がる。押し止められる動きは先読みしない）。</summary>
-    private static (PressMode Mode, float Depth, float Wait) AdvancePlate(VenuePress p, PressMode mode, float depth, float wait, float dt)
-    {
-        switch (mode)
-        {
-            case PressMode.Idle:
-                wait -= dt;
-                return wait <= 0f ? (PressMode.Descending, depth, 0f) : (mode, depth, wait);
-            case PressMode.Descending:
-                depth += p.DownSpeed * dt;
-                return depth >= p.Stroke ? (PressMode.Dwelling, p.Stroke, p.Dwell) : (mode, depth, wait);
-            case PressMode.Dwelling:
-                wait -= dt;
-                return wait <= 0f ? (PressMode.Rising, depth, 0f) : (mode, depth, wait);
-            default:
-                depth -= p.UpSpeed * dt;
-                return depth <= 0f ? (PressMode.Idle, 0f, p.Period) : (mode, depth, wait);
-        }
-    }
-
-    /// <summary>
-    /// 立ち位置 <paramref name="p"/>（水平の位置）、立っている面の高さ <paramref name="standY"/> の危なさ（0..1）: 先読みの各点で、球の表面から体の柱
-    /// （面の上 <see cref="ColumnLow"/>〜<see cref="ColumnHigh"/>）までの距離 d の近さ e^(−(d/<see cref="Clearance"/>)²) × その点の重み、のいちばん大きい値。
+    /// 立ち位置 <paramref name="p"/>（水平の位置）、立っている面の高さ <paramref name="standY"/> の危なさ（0..1）: 先読みの各点で、体の柱
+    /// （面の上 <see cref="ColumnLow"/>〜<see cref="ColumnHigh"/>）の近さ × その点の重み、のいちばん大きい値。近さの測り方は点ごと（<see cref="HazardSink.Near"/>・<see cref="HazardSink.Under"/>）。
     /// </summary>
     public float Cost(Vector3 p, float standY)
     {
+        var (low, high) = (standY + ColumnLow, standY + ColumnHigh);
         var worst = 0f;
         foreach (var s in _samples)
         {
@@ -181,45 +69,56 @@ public sealed class HazardField
                 continue; // 重みより大きくはならない（結果は変わらない: 安い振り分け）
             }
 
-            var dx = s.Center.X - p.X;
-            var dz = s.Center.Z - p.Z;
-            var dy = s.Center.Y - Math.Clamp(s.Center.Y, standY + ColumnLow, standY + ColumnHigh);
-            var d = MathF.Max(0f, MathF.Sqrt((dx * dx) + (dy * dy) + (dz * dz)) - s.Radius);
-            var near = MathF.Exp(-(d * d) / (Clearance * Clearance)) * s.Weight;
-            worst = MathF.Max(worst, near);
-        }
-
-        // プレスの板: 体の柱から板の箱までの距離 d（水平は板の広がりの外側から、上下は柱の高さの範囲との隙間）。球と同じ e^(−(d/Clearance)²) × 時間の割り引き。
-        foreach (var plate in _plates)
-        {
-            if (plate.Weight <= worst)
+            if (s.FromCenter)
             {
+                for (var k = 0; k <= ColumnSteps; k++)
+                {
+                    var point = new Vector3(p.X, low + ((ColumnHigh - ColumnLow) * k / ColumnSteps), p.Z);
+                    var u = Vector3.Transform(point - s.Center, s.Inverse) / (s.Half + new Vector3(Clearance));
+                    worst = MathF.Max(worst, MathF.Exp(-u.LengthSquared()) * s.Weight);
+                }
+
                 continue;
             }
 
-            var dx = MathF.Max(0f, MathF.Abs(plate.Center.X - p.X) - plate.Half.X);
-            var dz = MathF.Max(0f, MathF.Abs(plate.Center.Z - p.Z) - plate.Half.Z);
-            var dy = MathF.Max(0f, MathF.Max((plate.Center.Y - plate.Half.Y) - (standY + ColumnHigh), (standY + ColumnLow) - (plate.Center.Y + plate.Half.Y)));
+            // 体の柱から箱の表面までの距離 d（水平は箱の広がりの外側から、上下は柱の高さの範囲との隙間）、丸みの分だけ近い。
+            var local = Vector3.Transform(new Vector3(p.X - s.Center.X, 0f, p.Z - s.Center.Z), s.Inverse);
+            var dx = MathF.Max(0f, MathF.Abs(local.X) - s.Half.X);
+            var dz = MathF.Max(0f, MathF.Abs(local.Z) - s.Half.Z);
+            var dy = MathF.Max(0f, MathF.Max((s.Center.Y - s.Half.Y) - high, low - (s.Center.Y + s.Half.Y)));
             var d2 = (dx * dx) + (dy * dy) + (dz * dz);
-            worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * plate.Weight);
-        }
-
-        // 電車の箱: 体の柱から箱（向きを回した）までの距離 d。球・板と同じ e^(−(d/Clearance)²) × 重み。
-        foreach (var train in _trains)
-        {
-            if (train.Weight <= worst)
+            if (s.Radius > 0f)
             {
-                continue;
+                var d = MathF.Max(0f, MathF.Sqrt(d2) - s.Radius);
+                d2 = d * d;
             }
 
-            var local = Vector3.Transform(new Vector3(p.X, train.Center.Y, p.Z) - train.Center, train.Inverse);
-            var dx = MathF.Max(0f, MathF.Abs(local.X) - train.Half.X);
-            var dz = MathF.Max(0f, MathF.Abs(local.Z) - train.Half.Z);
-            var dy = MathF.Max(0f, MathF.Max((train.Center.Y - train.Half.Y) - (standY + ColumnHigh), (standY + ColumnLow) - (train.Center.Y + train.Half.Y)));
-            var d2 = (dx * dx) + (dy * dy) + (dz * dz);
-            worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * train.Weight);
+            worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * s.Weight);
         }
 
         return worst;
     }
+
+    /// <summary>体の柱を見る点の数 − 1（すねから頭まで 0.43 m おき: 板の厚さ ＋ <see cref="Clearance"/> の幅より細かい）。</summary>
+    private const int ColumnSteps = 4;
+}
+
+/// <summary>先読みの受け皿: 迫る物（<see cref="Gimmicks.IHazardSource"/>）が、これから通る箱と重み（当たったときに傷む見込み × 時間の割り引き）を出す。</summary>
+public sealed class HazardSink(Vector3 gravity)
+{
+    internal readonly record struct Sample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Radius, float Weight, bool FromCenter);
+
+    internal List<Sample> Samples { get; } = [];
+
+    /// <summary>重力 [m/s²]。</summary>
+    public Vector3 Gravity { get; } = gravity;
+
+    /// <summary>箱（中心・半分の大きさ・向きの逆、丸み <paramref name="radius"/>。球は大きさ 0 の箱に丸み）の表面からの距離 d で測る: e^(−(d/<see cref="HazardField.Clearance"/>)²)。</summary>
+    public void Near(Vector3 center, Vector3 half, Quaternion inverse, float radius, float weight) => Samples.Add(new Sample(center, half, inverse, radius, weight, false));
+
+    /// <summary>
+    /// 上から来る大きな箱の下: 箱の中心までの、辺ごとに（半分の大きさ ＋ <see cref="HazardField.Clearance"/>）で測った隔たり u で測る: e^(−u²)。箱の表面からの距離で測ると、大きな板の下の
+    /// どこでも同じ危なさになって逃げる向きが出ない（中ほどほど出るのに時間が要る = 危ない）。1 つの測り方へ寄せるのは設計 §4.4 の G4。
+    /// </summary>
+    public void Under(Vector3 center, Vector3 half, Quaternion inverse, float weight) => Samples.Add(new Sample(center, half, inverse, 0f, weight, true));
 }

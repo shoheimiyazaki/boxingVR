@@ -1,6 +1,6 @@
 ボット同士の対戦場。
   （どのコマンドにも --gpu-contact を付けられる: 武器の組の列を GPU（CUDA）で解く。GPU が無ければ CPU で解き、理由を出す。docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2）
-  rosterleague [--wear id=glove,...] [--chars a,b,...] [--bouts N] [--seconds S] [--seed X] [--referee on|off] [--parallel N] [--set A=v,B=v [--ab on [--layered id]]] [--gameplan on|off|ab] [--matrix file.csv] [--overlay file.json] [--who id] [--out file.md]   名簿のキャラの総当たり（体格・距離の帯・打撃の表）
+  rosterleague [--wear id=glove,...] [--chars a,b,...] [--bouts N] [--seconds S] [--seed X] [--referee on|off] [--parallel N] [--set A=v,B=v [--ab on [--layered id]]] [--gameplan on|off|ab] [--matrix file.csv] [--overlay file.json] [--who id] [--techs file.tsv] [--out file.md]   名簿のキャラの総当たり（体格・距離の帯・打撃の表）
   weighin [--org ivf]   名簿の計量の表（体重・階級・王座とランキングの席。docs/ORGS.md）
   rankings --org ivf [--division id] [--seeds 1,2] [--rounds 5] [--break S] [--crown on|off] [--out standings.json] [--report f.md]   階級ごとの総当たりでランキングを決め直す（組み込みの記録なので、使うにはビルドし直す）
   title --org ivf --winner id --loser id [--out standings.json]   試合の結果で王座とランキングを動かす
@@ -101,7 +101,7 @@
   finishlab [--attackers] [--victims] [--levels] [--bouts] [--seconds] [--set] [--log] [--aim] [--victim-set]
   groundtime --seeds --out [--chars] [--shard k/n] | --compare a,b [--labels] [--confirm yes] [--log] | --drill ids [--victims] [--seconds] [--video] | --practice id [--gens] [--lambda] [--parallel] [--out] [--log]
   simplify [--variants base:,s1:sample=1/passes=2/selfevery=4,...] [--scenes katana,vfc2,royale] [--seeds 1,2,3,4] [--seconds 40] [--parallel n] [--out docs/arena/simplify.md]
-  perf --scene fist|fistpair|standpair|katana|vfc2|royale [--seconds 60] [--seeds 1,2] [--set 名前=値,...] [--render 1] [--check 0] [--alloc 1] [--reference 1] [--frames-csv x.csv] [--self 0] [--venue restaurant|会場.json [--crowd 8]] [--out docs/PERFORMANCE_raw.md]
+  perf --scene fist|fistpair|standpair|katana|vfc2|royale [--seconds 60] [--seeds 1,2] [--set 名前=値,...] [--render 1] [--check 0] [--alloc 1] [--reference 1] [--frames-csv x.csv] [--self 0] [--venue restaurant|会場.json [--crowd 8]] [--budget docs/perf/budget.json]（超えたら終了コード 3） [--out docs/PERFORMANCE_raw.md]
   royale [--fighters ids] [--count n] [--teams 0,0,1,1,1,1] [--team-names a,b] [--seed] [--seconds] [--rounds] [--break] [--trace s] [--replay out.mrrep] [--out video.mp4] | --verify r.mrrep
   groundlab [--style] [--moves hammer,thrust,stomp,punch-down] [--bouts] [--seconds] [--seed] [--log] [--video] [--practice yes] [--candidates] [--sigma] [--validate]
                                                                                   倒れた相手への攻め（立ったまま真下へ突く・踏みつけ）: 技ごとの打ち始め・当たり・J・攻め手の転倒

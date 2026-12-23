@@ -1,9 +1,10 @@
 {
   // 解体現場（docs/plans/STAGES_PLAN.md §10.2 の 2、段 S1c）: 解体中のビルの 2 階の床（打ったコンクリートの版）の上で戦う。リングの無い会場。位置は基準点から [m]、Y は上。
   // 横に長く（X 12 m）・奥行き 4.4 m。カメラは手前（−Z）から横に映す（View）。床の縁から 3.5 m 下が 1 階の床（コンクリート、瓦礫の山）、手前の縁の 2 m 下に足場の板（木）。
-  // クレーンの鉄球（Swings）: 吊り点は床の上 6.2 m・長さ 5 m・半径 0.35 m の鉄の球（約 1400 kg）。奥行きの向き（Z）に振れ、床を横切って奥のれんが壁に当たる。
-  // 壁（Walls）: 奥のれんが壁（目地入り、3 × 2.4 m）と、西のコンクリートの仕切り（2 × 1.8 m）。鉄球・体・物の打撃で削れ、崩れた塊は落ちて床に残る。
-  // 床の東の端（x 4〜6 m）は 8 枚のれんがの板（Walls の floor-*。壁と同じボクセルの板を寝かせた物）で、鉄球 floor-breaker（床の東の外に吊り、x 方向に振れて、床の版の東の端の面の高さを打つ）が端から削り、
+  // 置いた物（Gimmicks）は games/MiniRing/Gimmicks/ のパッケージで、At は鉄球なら吊り点、ほかは箱の中心。並びの順（壁 → 崩れる物 → 鉄球）は剛体を足す順。
+  // クレーンの鉄球: 吊り点は床の上 6.2 m・長さ 5 m・半径 0.35 m の鉄の球（約 1400 kg）。奥行きの向き（Z）に振れ、床を横切って奥のれんが壁に当たる。
+  // 壁: 奥のれんが壁（目地入り、3 × 2.4 m）と、西のコンクリートの仕切り（2 × 1.8 m）。鉄球・体・物の打撃で削れ、崩れた塊は落ちて床に残る。
+  // 床の東の端（x 4〜6 m）は 8 枚のれんがの板（floor-*。壁と同じボクセルの板を寝かせた物）で、鉄球 floor-breaker（床の東の外に吊り、x 方向に振れて、床の版の東の端の面の高さを打つ）が端から削り、
   // 削り切れた・離れた板の所は床が抜けて、体も物も 1 階（3.5 m 下）へ落ちる。
   // 始めは鉄球の通り道の西で 2.4 m 離れて向き合う。腰が床から 1 m より下で落ちきったら場の外（OutBelow）。
   "Id": "demolition",
@@ -28,11 +29,17 @@
     {"Name": "rebar-stub-2", "Center": [-5.3, 0.3, 2.0], "Half": [0.01, 0.3, 0.01], "Color": [0.45, 0.28, 0.18], "Solid": false, "Look": "none"},
     {"Name": "rebar-stub-3", "Center": [5.4, 0.2, 2.0], "Half": [0.01, 0.2, 0.01], "Color": [0.45, 0.28, 0.18], "Solid": false, "Look": "none"},
     {"Name": "crane-mast", "Center": [2.2, 1.6, 7.6], "Half": [0.45, 5.25, 0.45], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-jib", "Center": [2.2, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-cab", "Center": [2.2, 5.9, 8.4], "Half": [0.7, 0.6, 0.5], "Color": [0.9, 0.9, 0.85], "Solid": false},
     {"Name": "crane-jib-east", "Center": [9.45, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-body", "Center": [2.2, -3.0, 7.6], "Half": [1.6, 0.5, 1.4], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-hook-block", "Center": [2.2, 6.4, 0.6], "Half": [0.12, 0.18, 0.12], "Color": [0.2, 0.2, 0.2], "Solid": false, "Look": "none"},
+    {"Name": "ceiling-column-1", "Center": [-5.9, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-column-2", "Center": [-2.85, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-column-3", "Center": [0.2, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-1", "Center": [-5.9, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-2", "Center": [-2.85, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-3", "Center": [0.2, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-1", "Center": [-2.85, 3.78, 1.95], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-2", "Center": [-2.85, 3.78, 0.65], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-3", "Center": [-2.85, 3.78, -0.6], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
     {"Name": "lot-1", "Center": [-120, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
     {"Name": "lot-2", "Center": [0, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
     {"Name": "lot-3", "Center": [120, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
@@ -76,20 +83,34 @@
     {"Model": "work-light", "Position": [-6.5, -3.5, -5.0], "Height": 2.2, "YawDegrees": 20},
     {"Model": "work-light", "Position": [8.5, -3.5, -5.0], "Height": 2.2, "YawDegrees": -20}
   ],
-  "Walls": [
-    {"Name": "brick-back", "Center": [2.2, 1.2, 2.1], "Half": [1.5, 1.2, 0.05], "Material": "brick"},
-    {"Name": "concrete-west", "Center": [-4.2, 0.9, 0.6], "Half": [1.0, 0.9, 0.075], "YawDegrees": 90, "Material": "concrete"},
-    {"Name": "floor-x0-z0", "Center": [4.5, -0.075, -1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x0-z1", "Center": [4.5, -0.075, -0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x0-z2", "Center": [4.5, -0.075, 0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x0-z3", "Center": [4.5, -0.075, 1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x1-z0", "Center": [5.5, -0.075, -1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x1-z1", "Center": [5.5, -0.075, -0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x1-z2", "Center": [5.5, -0.075, 0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
-    {"Name": "floor-x1-z3", "Center": [5.5, -0.075, 1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+  "Gimmicks": [
+    {"Name": "brick-back", "Use": "brick-wall", "At": [2.2, 1.2, 2.1]},
+    {"Name": "concrete-west", "Use": "concrete-partition", "At": [-4.2, 0.9, 0.6], "Yaw": 90},
+    {"Name": "floor-x0-z0", "Use": "brick-floor-tile", "At": [4.5, -0.075, -1.65]},
+    {"Name": "floor-x0-z1", "Use": "brick-floor-tile", "At": [4.5, -0.075, -0.55]},
+    {"Name": "floor-x0-z2", "Use": "brick-floor-tile", "At": [4.5, -0.075, 0.55]},
+    {"Name": "floor-x0-z3", "Use": "brick-floor-tile", "At": [4.5, -0.075, 1.65]},
+    {"Name": "floor-x1-z0", "Use": "brick-floor-tile", "At": [5.5, -0.075, -1.65]},
+    {"Name": "floor-x1-z1", "Use": "brick-floor-tile", "At": [5.5, -0.075, -0.55]},
+    {"Name": "floor-x1-z2", "Use": "brick-floor-tile", "At": [5.5, -0.075, 0.55]},
+    {"Name": "floor-x1-z3", "Use": "brick-floor-tile", "At": [5.5, -0.075, 1.65]},
+    {"Name": "ceiling-1", "Use": "ceiling-slab", "At": [-5.05, 3.48, -1.2], "Cue": "collapse"},
+    {"Name": "ceiling-2", "Use": "ceiling-slab", "At": [-3.7, 3.48, 0.05], "Cue": "collapse", "With": {"Release": {"Lean": [0, 8]}}},
+    {"Name": "ceiling-3", "Use": "ceiling-slab", "At": [-2.1, 3.48, -1.2], "Cue": "collapse", "With": {"Release": {"Lean": [-7, 4]}}},
+    {"Name": "ceiling-4", "Use": "ceiling-slab", "At": [-0.65, 3.48, 0.05], "Cue": "collapse", "With": {"Release": {"Lean": [6, -6]}}},
+    {"Name": "ceiling-5", "Use": "ceiling-slab", "At": [-2.1, 3.48, 0.05], "Cue": "collapse", "With": {"Release": {"Lean": [0, -8]}}},
+    {"Name": "ceiling-6", "Use": "ceiling-slab", "At": [-3.7, 3.48, 1.3], "Cue": "collapse", "With": {"Release": {"Lean": [8, 0]}}},
+    {"Name": "ceiling-7", "Use": "ceiling-slab", "At": [-0.65, 3.48, -1.2], "Cue": "collapse", "With": {"Release": {"Lean": [-5, 7]}}},
+    {"Name": "ceiling-8", "Use": "ceiling-slab", "At": [-0.65, 3.48, 1.3], "Cue": "collapse", "With": {"Release": {"Lean": [5, 5]}}},
+    {"Name": "girder-1", "Use": "steel-girder", "At": [-4.375, 3.46, -1.2], "Yaw": 90, "Cue": "collapse"},
+    {"Name": "girder-2", "Use": "steel-girder", "At": [-1.4, 3.46, 0.7], "Yaw": 90, "Cue": "collapse", "With": {"Release": {"Lean": [0, -14]}}},
+    {"Name": "back-wall", "Use": "leaning-wall", "At": [-2.0, 1.2, 2.1], "Cue": "collapse"},
+    {"Name": "wrecking-ball", "Use": "wrecking-ball", "At": [2.2, 6.2, 0.6], "With": {"Swing": {"Slew": {"Axis": [0, 7.0], "Range": [-19, 13], "Speed": 5, "Dwell": [2, 6]}}}},
+    {"Name": "floor-breaker", "Use": "wrecking-ball", "At": [9.45, 6.2, 0.0], "With": {"Swing": {"Length": 7.0, "Amplitude": 55, "Direction": [1, 0], "Start": 55}}}
   ],
-  "Swings": [
-    {"Name": "wrecking-ball", "Pivot": [2.2, 6.2, 0.6], "Length": 5.0, "Radius": 0.35, "Amplitude": 40, "Direction": [0.0, 1.0], "Start": -10, "Cell": 0.035},
-    {"Name": "floor-breaker", "Pivot": [9.45, 6.2, 0.0], "Length": 7.0, "Radius": 0.35, "Amplitude": 55, "Direction": [1.0, 0.0], "Start": 55, "Cell": 0.035}
-  ]
+  // 筋書き（Cues）: 西の上の階の床版の欠片・鋼の梁・奥の背の高い壁が、種から引いた順と時刻に 1 つずつ離れる。前触れ（Warn 秒、種から引く）の間は支えが垂れて傾き、
+  // 粉と小石がこぼれる。版と梁の底は床から 3.4 m: 頭まで約 0.55 s、5 m/s ほどで当たる。
+  "Cues": {
+    "collapse": {"FirstAt": 7, "Interval": 7.5, "Jitter": 2.5, "Warn": [1.0, 2.3]}
+  }
 }

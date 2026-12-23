@@ -1,0 +1,15 @@
+{
+  // 通勤電車のモデル（Kenney Train Kit、CC0）、前照灯、窓からホームへこぼれる明かり、ホームの縁の警報灯（接近の手がかりが出ている間だけ光る。縁は車体の側面から 1 m）。
+  "Mover": "car",
+  "Cars": [ { "On": "car", "End": "train-city-a", "Middle": "train-city-c" } ],
+  "Boxes": [
+    { "On": "platform", "At": [0, 0, 1], "Offset": [-5, 0.9, 1.2], "Half": [0.04, 0.9, 0.04], "Color": [0.55, 0.56, 0.6], "Always": true },
+    { "On": "platform", "At": [0, 0, 1], "Offset": [5, 0.9, 1.2], "Half": [0.04, 0.9, 0.04], "Color": [0.55, 0.56, 0.6], "Always": true },
+    { "On": "platform", "At": [0, 0, 1], "Offset": [-5, 1.9, 1.2], "Half": [0.12, 0.12, 0.12], "Color": [0.25, 0.04, 0.03], "Signal": "cue", "Lit": [1, 0.15, 0.05], "Always": true },
+    { "On": "platform", "At": [0, 0, 1], "Offset": [5, 1.9, 1.2], "Half": [0.12, 0.12, 0.12], "Color": [0.25, 0.04, 0.03], "Signal": "cue", "Lit": [1, 0.55, 0.05], "Always": true }
+  ],
+  "Lights": [
+    { "On": "car", "At": [1, 0, 0], "Offset": [0.1, -0.3, 0], "Direction": [1, -0.06, 0], "Color": [1, 0.93, 0.78], "Intensity": 30, "Range": 45, "Inner": 0.97, "Outer": 0.88, "Radius": 0.2, "Scatter": 0.35 },
+    { "On": "side", "At": [0, 0, 1], "Offset": [0, 0.6, 0.25], "Every": 5, "Color": [1, 0.72, 0.4], "Intensity": 1.6, "Range": 5, "Radius": 0.4, "Scatter": 0.2 }
+  ]
+}

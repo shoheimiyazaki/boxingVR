@@ -2,9 +2,11 @@
 # Run one Arena command on a remote PC (default tower32) against the committed tree and copy one folder it wrote back.
 #
 #   bash tools/remote-league.sh <folder> [--host tower32] -- <arena command and its arguments>
-#   bash tools/remote-league.sh league/ranking -- circuit ranking --org wvc --workers 24
+#   bash tools/remote-league.sh league/ranking -- rankleague run --org all --workers 27
 #
 # <folder> is relative to the repository root and travels in git: commit it first. Files that came back overwrite the local ones; none are deleted.
+# A failed run also brings back what it had finished, so a command that skips the bouts already in its record (rankleague run) goes on from there:
+# commit the folder and run the same line again.
 # Each folder has its own remote clone (repos\rt-league-<tree>-<folder>), so runs for different folders can go at the same time.
 set -euo pipefail
 FOLDER=${1:?usage: remote-league.sh <folder> [--host H] -- <arena args>}
@@ -48,9 +50,11 @@ set -e
 scp -q "$HOST:$REMOTE_FWD/run.log" "$WORK/run.log" && cat "$WORK/run.log" || true
 scp -q "$HOST:$REMOTE_FWD/err.log" "$WORK/err.log" && tail -40 "$WORK/err.log" >&2 || true
 if [ "$RC" -ne 0 ]; then
-  echo "remote-league: the remote run failed (exit $RC; 6 = build, see $REMOTE\\build.log); $FOLDER is left untouched" >&2
-  exit "$RC"
+  echo "remote-league: the remote run failed (exit $RC; 6 = build, see $REMOTE\\build.log); finished work, if any, is copied to $FOLDER" >&2
 fi
-scp -q -r "$HOST:$REMOTE_FWD/src/$FOLDER" "$WORK/back"
-mkdir -p "$FOLDER"
-cp -r "$WORK/back/." "$FOLDER/"
+if [ "$RC" -lt 3 ] || [ "$RC" -gt 6 ]; then # 3-6: stopped before the command started, so there is nothing new to bring back
+  scp -q -r "$HOST:$REMOTE_FWD/src/$FOLDER" "$WORK/back"
+  mkdir -p "$FOLDER"
+  cp -r "$WORK/back/." "$FOLDER/"
+fi
+exit "$RC"

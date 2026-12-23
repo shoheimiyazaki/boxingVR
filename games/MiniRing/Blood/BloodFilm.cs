@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Aigis.Render;
 
 namespace MiniRing;
@@ -60,6 +62,7 @@ internal sealed class BloodFilm
 
     private const float MaxFlowShare = 0.13f; // 1 歩で隣へ移せる差の割合の上限（これと対称な流れで、必ず安定して体積を保つ）
     private const int MaxFootprintCells = 90000;
+    private const float FlowNoise = 1e-6f; // 1 歩にこれ [m] より小さい増減は動いたと見ない（1 µm: 膜の不透明度で 1 % 未満）
 
     private static readonly (int X, int Y, float Weight)[] Neighbours =
     [
@@ -68,11 +71,14 @@ internal sealed class BloodFilm
     ];
 
     private readonly int _n;
+    private readonly bool _scalar;
+    private readonly int[] _offsets; // 隣のセルへの、配列の中の差（Neighbours と同じ順）
     private readonly int _tiles;
     private readonly float[] _h;
     private readonly float[] _next;
     private readonly float[] _fed;
     private readonly float[] _pin;
+    private readonly float[] _perPin; // 1 / _pin（流れの計算で割り算をしない）
     private readonly float[] _grain;
     private readonly bool[] _active;
     private readonly bool[] _sim;
@@ -90,7 +96,9 @@ internal sealed class BloodFilm
     private float _accumulator;
     private float _now;
 
-    public BloodFilm(int cells)
+    /// <param name="cells">格子の一辺のセル数。</param>
+    /// <param name="scalar">流れを 1 セルずつ計算する参照の道（テスト用。答えはまとめて計算する道と同じ）。</param>
+    public BloodFilm(int cells, bool scalar = false)
     {
         if (cells <= 0 || cells % TileSize != 0)
         {
@@ -98,11 +106,14 @@ internal sealed class BloodFilm
         }
 
         _n = cells;
+        _scalar = scalar;
+        _offsets = [.. Neighbours.Select(k => (k.Y * cells) + k.X)];
         _tiles = cells / TileSize;
         _h = new float[cells * cells];
         _next = new float[cells * cells];
         _fed = new float[cells * cells];
         _pin = new float[cells * cells];
+        _perPin = new float[cells * cells];
         _grain = new float[cells * cells];
         var tileCount = _tiles * _tiles;
         _active = new bool[tileCount];
@@ -340,8 +351,8 @@ internal sealed class BloodFilm
         }
     }
 
-    /// <summary>変わったタイル（と乾いていく途中のタイル）を、厚さから色・不透明度・光沢に直して <paramref name="target"/> へ書く。</summary>
-    public void Render(float now, BloodLook look, DynamicTexture target)
+    /// <summary>変わったタイル（と乾いていく途中のタイル）を、厚さから色・不透明度・光沢に直して <paramref name="target"/> へ書く。1 回に描き直すタイルは <paramref name="budget"/> まで（残りは次の回へ。急に大きく動いても 1 フレームが重くならない）。</summary>
+    public void Render(float now, BloodLook look, DynamicTexture target, int budget = RenderBudget)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Width != _n || target.Height != _n)
@@ -350,7 +361,6 @@ internal sealed class BloodFilm
         }
 
         var fade = look.DryingSeconds + DryDelay + 1f;
-        var budget = RenderBudget; // 1 フレームに描き直すタイルの数の上限（残りは次のフレームへ。急に大きく動いても 1 フレームが重くならない）
         for (var t = 0; t < _dirty.Length && budget > 0; t++)
         {
             if (!_content[t])
@@ -410,7 +420,7 @@ internal sealed class BloodFilm
         }
 
         var rate = look.PoolSpreadRate * StepSeconds / (_cell * _cell);
-        var drying = MathF.Max(1f, look.DryingSeconds);
+        var perDrying = 1f / MathF.Max(1f, look.DryingSeconds);
         for (var t = 0; t < _sim.Length; t++)
         {
             if (!_sim[t])
@@ -418,71 +428,7 @@ internal sealed class BloodFilm
                 continue;
             }
 
-            var changed = false;
-            var x0 = (t % _tiles) * TileSize;
-            var y0 = (t / _tiles) * TileSize;
-            for (var y = y0; y < y0 + TileSize; y++)
-            {
-                for (var x = x0; x < x0 + TileSize; x++)
-                {
-                    var i = (y * _n) + x;
-                    var hi = _h[i];
-                    if (hi <= 0f && y > 0 && x > 0 && y < _n - 1 && x < _n - 1
-                        && _h[i - 1] <= 0f && _h[i + 1] <= 0f && _h[i - _n] <= 0f && _h[i + _n] <= 0f
-                        && _h[i - _n - 1] <= 0f && _h[i - _n + 1] <= 0f && _h[i + _n - 1] <= 0f && _h[i + _n + 1] <= 0f)
-                    {
-                        _next[i] = 0f; // 空の床で、隣も空: 何も動かない
-                        continue;
-                    }
-
-                    var acc = 0f;
-                    foreach (var (nx, ny, weight) in Neighbours)
-                    {
-                        var xx = x + nx;
-                        var yy = y + ny;
-                        if (xx < 0 || yy < 0 || xx >= _n || yy >= _n)
-                        {
-                            continue;
-                        }
-
-                        var j = (yy * _n) + xx;
-                        var hj = _h[j];
-                        var diff = hi - hj;
-                        if (diff == 0f)
-                        {
-                            continue;
-                        }
-
-                        var from = diff > 0f ? i : j;
-                        var to = diff > 0f ? j : i;
-                        var source = _h[from];
-                        if (source < _pin[to] * 0.5f)
-                        {
-                            continue; // 縁より薄い膜は、隣へ広がれない
-                        }
-
-                        var gate = Smooth((source - (0.5f * _pin[to])) / _pin[to]); // 引っかかる厚さを越えるほど通れる
-                        var dry = Math.Clamp((now - _fed[from] - DryDelay) / drying, 0f, 1f);
-                        var average = 0.5f * (hi + hj);
-                        var ratio = MathF.Min(average / ReferenceDepth, 3f);
-                        var grain = 0.5f * (_grain[from] + _grain[to]);
-                        var share = MathF.Min(MaxFlowShare * weight, rate * ratio * ratio * ratio * weight * gate * grain * (1f - dry) * (1f - dry));
-                        acc -= share * diff;
-                    }
-
-                    var value = hi + acc;
-                    _next[i] = value;
-                    if (MathF.Abs(acc) > 1e-6f)
-                    {
-                        changed = true;
-                        if (acc > 0f)
-                        {
-                            _fed[i] = now; // 流れ込んだ所は濡れ直す
-                        }
-                    }
-                }
-            }
-
+            var changed = FlowTile((t % _tiles) * TileSize, (t / _tiles) * TileSize, now, rate, perDrying);
             if (changed)
             {
                 _dirty[t] = true;
@@ -506,8 +452,154 @@ internal sealed class BloodFilm
             var y0 = (t / _tiles) * TileSize;
             for (var y = y0; y < y0 + TileSize; y++)
             {
-                Array.Copy(_next, (y * _n) + x0, _h, (y * _n) + x0, TileSize);
+                Commit((y * _n) + x0, now);
             }
+        }
+    }
+
+    /// <summary>
+    /// タイル 1 つの流れを、歩の始めの厚さ・濡れた時刻だけから <see cref="_next"/> へ計算する（<see cref="_h"/>・<see cref="_fed"/> はこの歩の間は書き換えない）。
+    /// 2 つのセルの間の流れを両側から同じ値で数えるので、体積が保たれ、タイルやセルを回る順に依らない。
+    /// </summary>
+    /// <returns><see cref="FlowNoise"/> より大きく変わったセルがあるか。</returns>
+    private bool FlowTile(int x0, int y0, float now, float rate, float perDrying)
+    {
+        var changed = false;
+        var inside = x0 > 0 && y0 > 0 && x0 + TileSize < _n && y0 + TileSize < _n; // 8 つの隣が必ず格子の中にある
+        for (var y = y0; y < y0 + TileSize; y++)
+        {
+            var row = (y * _n) + x0;
+            if (inside && !_scalar)
+            {
+                for (var i = row; i < row + TileSize; i += Vector256<float>.Count)
+                {
+                    changed |= FlowCells(i, now, rate, perDrying);
+                }
+            }
+            else
+            {
+                for (var x = x0; x < x0 + TileSize; x++)
+                {
+                    changed |= FlowCell(x, y, now, rate, perDrying);
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>セル 1 つの流れ（格子の端のタイルと、<see cref="FlowCells"/> と比べる参照の道）。</summary>
+    private bool FlowCell(int x, int y, float now, float rate, float perDrying)
+    {
+        var i = (y * _n) + x;
+        var hi = _h[i];
+        var acc = 0f;
+        foreach (var (nx, ny, weight) in Neighbours)
+        {
+            var xx = x + nx;
+            var yy = y + ny;
+            if (xx < 0 || yy < 0 || xx >= _n || yy >= _n)
+            {
+                continue;
+            }
+
+            var j = (yy * _n) + xx;
+            var hj = _h[j];
+            var diff = hi - hj;
+            if (diff == 0f)
+            {
+                continue;
+            }
+
+            var from = diff > 0f ? i : j;
+            var to = diff > 0f ? j : i;
+            var source = _h[from];
+            var over = (source * _perPin[to]) - 0.5f; // 引っかかる厚さを、半分から測ってどれだけ越えたか
+            if (over < 0f)
+            {
+                continue; // 縁より薄い膜は、隣へ広がれない
+            }
+
+            var gate = Smooth(over); // 越えるほど通れる
+            var wet = 1f - Math.Clamp((now - _fed[from] - DryDelay) * perDrying, 0f, 1f);
+            var ratio = MathF.Min((hi + hj) * (0.5f / ReferenceDepth), 3f);
+            var grain = 0.5f * (_grain[from] + _grain[to]);
+            var share = MathF.Min(MaxFlowShare * weight, rate * ratio * ratio * ratio * weight * gate * grain * wet * wet);
+            acc -= share * diff;
+        }
+
+        _next[i] = hi + acc;
+        return MathF.Abs(acc) > FlowNoise;
+    }
+
+    /// <summary><see cref="FlowCell"/> を横に並んだ 8 セルまとめて（同じ式・同じ順の演算。分岐は印で選ぶ）。</summary>
+    private bool FlowCells(int i, float now, float rate, float perDrying)
+    {
+        ref var h0 = ref MemoryMarshal.GetArrayDataReference(_h);
+        ref var perPin0 = ref MemoryMarshal.GetArrayDataReference(_perPin);
+        ref var fed0 = ref MemoryMarshal.GetArrayDataReference(_fed);
+        ref var grain0 = ref MemoryMarshal.GetArrayDataReference(_grain);
+        var hi = Vector256.LoadUnsafe(ref h0, (nuint)i);
+        var any = hi;
+        foreach (var offset in _offsets)
+        {
+            any |= Vector256.LoadUnsafe(ref h0, (nuint)(i + offset));
+        }
+
+        if (any == Vector256<float>.Zero)
+        {
+            hi.CopyTo(_next, i); // 空の床で、隣も空: 何も動かない
+            return false;
+        }
+
+        var (zero, one, half) = (Vector256<float>.Zero, Vector256<float>.One, Vector256.Create(0.5f));
+        var perPinI = Vector256.LoadUnsafe(ref perPin0, (nuint)i);
+        var fedI = Vector256.LoadUnsafe(ref fed0, (nuint)i);
+        var grainI = Vector256.LoadUnsafe(ref grain0, (nuint)i);
+        var acc = zero;
+        for (var k = 0; k < _offsets.Length; k++)
+        {
+            var j = (nuint)(i + _offsets[k]);
+            var hj = Vector256.LoadUnsafe(ref h0, j);
+            var diff = hi - hj;
+            var outward = Vector256.GreaterThan(diff, zero);
+            var source = Vector256.ConditionalSelect(outward, hi, hj);
+            var perPinTo = Vector256.ConditionalSelect(outward, Vector256.LoadUnsafe(ref perPin0, j), perPinI);
+            var beyond = (source * perPinTo) - half;
+            var open = Vector256.GreaterThanOrEqual(beyond, zero); // 縁より薄い膜は、隣へ広がれない
+            if (open == Vector256<float>.Zero)
+            {
+                continue;
+            }
+
+            var over = Vector256.Min(Vector256.Max(beyond, zero), one);
+            var gate = over * over * (Vector256.Create(3f) - (Vector256.Create(2f) * over));
+            var fedFrom = Vector256.ConditionalSelect(outward, fedI, Vector256.LoadUnsafe(ref fed0, j));
+            var dry = Vector256.Min(Vector256.Max((Vector256.Create(now) - fedFrom - Vector256.Create(DryDelay)) * Vector256.Create(perDrying), zero), one);
+            var wet = one - dry;
+            var ratio = Vector256.Min((hi + hj) * Vector256.Create(0.5f / ReferenceDepth), Vector256.Create(3f));
+            var grain = half * (grainI + Vector256.LoadUnsafe(ref grain0, j));
+            var weight = Vector256.Create(Neighbours[k].Weight);
+            var share = Vector256.Min(Vector256.Create(MaxFlowShare) * weight, Vector256.Create(rate) * ratio * ratio * ratio * weight * gate * grain * wet * wet);
+            acc -= (share * diff) & open;
+        }
+
+        (hi + acc).CopyTo(_next, i);
+        return Vector256.GreaterThanAny(Vector256.Abs(acc), Vector256.Create(FlowNoise));
+    }
+
+    /// <summary>1 タイルの横 1 列に、計算した厚さを入れる。増えたセルは濡れ直す（流れ込んだ所は乾くまでの時計が戻る）。</summary>
+    private void Commit(int start, float now)
+    {
+        ref var h0 = ref MemoryMarshal.GetArrayDataReference(_h);
+        ref var next0 = ref MemoryMarshal.GetArrayDataReference(_next);
+        ref var fed0 = ref MemoryMarshal.GetArrayDataReference(_fed);
+        for (var i = (nuint)start; i < (nuint)(start + TileSize); i += (nuint)Vector256<float>.Count)
+        {
+            var next = Vector256.LoadUnsafe(ref next0, i);
+            var gained = Vector256.GreaterThan(next - Vector256.LoadUnsafe(ref h0, i), Vector256.Create(FlowNoise));
+            Vector256.ConditionalSelect(gained, Vector256.Create(now), Vector256.LoadUnsafe(ref fed0, i)).StoreUnsafe(ref fed0, i);
+            next.StoreUnsafe(ref h0, i);
         }
     }
 
@@ -720,6 +812,7 @@ internal sealed class BloodFilm
             {
                 var noise = (0.65f * ValueNoise(x, y, coarse, 11u)) + (0.35f * ValueNoise(x, y, fine, 29u));
                 _pin[(y * _n) + x] = PinDepth * (0.45f + (1.1f * noise));
+                _perPin[(y * _n) + x] = 1f / _pin[(y * _n) + x];
                 var rough = (0.6f * ValueNoise(x, y, 10, 53u)) + (0.4f * ValueNoise(x, y, 4, 71u));
                 _grain[(y * _n) + x] = 0.5f + (1.0f * rough); // 床の濡れやすさ: 濡れやすい所へは速く、そうでない所へは遅く広がる（縁が指のように伸びる）
             }

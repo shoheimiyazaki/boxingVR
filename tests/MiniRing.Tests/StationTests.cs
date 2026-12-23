@@ -40,6 +40,8 @@ public sealed class StationTests
                 energy += impact.Energy;
                 impacts++;
             }
+
+            Assert.AreEqual(game.TrainImpacts.Count, game.SiteHits.Count(h => h.Name == train.Name), "電車の衝撃は、ほかの仕掛けと同じ当たりの記録にも入る");
         }
 
         return (energy, game.AllFighters.Any(f => f.IsDead), impacts);
@@ -129,7 +131,7 @@ public sealed class StationTests
     [TestMethod]
     public void TrainLook_UsesTheEmbeddedCarModels_AndTheGravelSurface()
     {
-        Assert.AreEqual(MiniRing.Venues.VenueTrain.CityLook, Station.Trains![0].Look);
+        Assert.IsNotEmpty(Station.LookOf(Station.Trains![0].Name).Cars, "通勤電車のモデルで描く");
         foreach (var name in new[] { "train-city-a", "train-city-c" })
         {
             var (min, max) = RoomAssets.Instance.Scenery(name).Bounds;
@@ -172,11 +174,11 @@ public sealed class StationTests
         const float StandTrack = 1.0f;
         const float StandPlatform = 2.1f;
 
-        var far = HazardField.Forecast([], new Vector3(0f, -9.81f, 0f), null, [View(cue: false, 12f)]);
+        var far = HazardForecast.Of([], new Vector3(0f, -9.81f, 0f), null, [View(cue: false, 12f)]);
         Assert.AreEqual(0, far.Count, "手がかりの無い電車は先読みしない（見えていない物は読まない）");
 
-        var soon = HazardField.Forecast([], new Vector3(0f, -9.81f, 0f), null, [View(cue: true, 1.5f)]);
-        var later = HazardField.Forecast([], new Vector3(0f, -9.81f, 0f), null, [View(cue: true, 6f)]);
+        var soon = HazardForecast.Of([], new Vector3(0f, -9.81f, 0f), null, [View(cue: true, 1.5f)]);
+        var later = HazardForecast.Of([], new Vector3(0f, -9.81f, 0f), null, [View(cue: true, 6f)]);
         Assert.IsGreaterThan(0.3f, soon.Cost(onTrack, StandTrack), "あと 1.5 s で通る線路の上は危ない");
         Assert.IsGreaterThan(later.Cost(onTrack, StandTrack), soon.Cost(onTrack, StandTrack), "電車が近いほど危ない");
         Assert.IsLessThan(0.02f, soon.Cost(deepPlatform, StandPlatform), "ホームの奥は危なくない");

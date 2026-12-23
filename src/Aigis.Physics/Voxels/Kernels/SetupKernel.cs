@@ -304,7 +304,13 @@ public static class SetupKernel
                 continue;
             }
 
-            // Its cells tested one by one.
+            // Its cells tested one by one (or eight at a time, the same bits, where the group can).
+            if (end > start && g.CellPaths(c.Path, half, bow, ref v.Center.At(start), end - start, ref v.Rank.At(start), ref v.Met.At(0), ref lo, ref hi))
+            {
+                v.BrickState[b] = Tested;
+                continue;
+            }
+
             for (var i = start; i < end; i++)
             {
                 var cell = v.Center[i];

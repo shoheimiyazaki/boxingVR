@@ -11,7 +11,7 @@ public sealed class VrSimulationTests
         var consumed = new System.Collections.Concurrent.ConcurrentQueue<float>();
         using (var audio = new VrAudioPlayback(frame => consumed.Enqueue(frame.Dt)))
         {
-            for (var i = 1; i <= 20; i++) { audio.Submit(new(i, [], [], [], [], RoundBell.None, [])); }
+            for (var i = 1; i <= 20; i++) { audio.Submit(new(i, [], [], [], [], RoundBell.None, [], [])); }
         }
         CollectionAssert.AreEqual(Enumerable.Range(1, 20).Select(i => (float)i).ToArray(), consumed.ToArray());
     }
@@ -20,10 +20,10 @@ public sealed class VrSimulationTests
     public void AudioConsumerFailureIsReportedAndClosedQueueRejectsEvents()
     {
         var audio = new VrAudioPlayback(_ => throw new InvalidOperationException("audio device failure"));
-        audio.Submit(new(0f, [], [], [], [], RoundBell.None, []));
+        audio.Submit(new(0f, [], [], [], [], RoundBell.None, [], []));
         Assert.ThrowsExactly<InvalidOperationException>(() => audio.Dispose());
         Assert.ThrowsExactly<InvalidOperationException>(() => audio.ThrowIfFaulted());
-        Assert.ThrowsExactly<ObjectDisposedException>(() => audio.Submit(new(0f, [], [], [], [], RoundBell.None, [])));
+        Assert.ThrowsExactly<ObjectDisposedException>(() => audio.Submit(new(0f, [], [], [], [], RoundBell.None, [], [])));
     }
 
     [TestMethod]

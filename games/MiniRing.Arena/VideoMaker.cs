@@ -5,6 +5,7 @@ using Aigis.Render;
 using MiniRing.Arena.Shows.Wvc;
 using MiniRing.Audio;
 using MiniRing.Bots;
+using MiniRing.Gimmicks;
 
 namespace MiniRing.Arena;
 
@@ -315,6 +316,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         var impactAudio = new ImpactAudio();
         var plasmaAudio = new PlasmaAudio();
+        var siteAudio = new SiteAudio();
+        var siteStem = new SiteStem(audio, live is not null);
+        var earRight = System.Numerics.Vector3.Zero; // 直前に映したカメラの右の向き
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -344,6 +348,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                     var stdin = ffmpeg?.StandardInput.BaseStream;
                     void Emit(Matrix4x4 viewProjection, Vector3 eye, IReadOnlyList<ScreenTextDraw> text, IReadOnlyList<UiShapeDraw> shapes, bool withFace = false, BoxingGame? scene = null, FaceCam? faceOverride = null)
                     {
+                        earRight = SceneAcoustics.RightOf(viewProjection);
                         if (_off)
                         {
                             frame++;
@@ -558,7 +563,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (redHitsByRound.Count > 0)
                         {
                             // 当てた打撃の数（採点の札）。数えるのは今のラウンド（記録の hit・weapon_hit と同じ打撃: 閾値を設けず全部）。
-                            foreach (var attacker in game.RecentHits.Select(h => h.Attacker).Concat(game.WeaponHits.Select(h => h.Attacker)))
+                            foreach (var attacker in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)).Select(h => h.Attacker)
+                                .Concat(game.WeaponHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)).Select(h => h.Attacker)))
                             {
                                 (attacker == game.Player ? redHitsByRound : blueHitsByRound)[^1]++;
                             }
@@ -600,13 +606,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         {
                             // 休みに入った: そのラウンドの見どころを選び、カット割りを決める（先に映すのは多く打たれた側のコーナー）。
                             var highlights = director.Highlights(game.MatchRound, 2, replayDone); // 休みのリプレイは 1〜2 本（重い順。PlanBreak が休みの長さで絞る）
-                            var redTook = game.Player.Condition.TotalDamage - (blueRoundStart.Count > 0 ? blueRoundStart[^1] : 0f);
-                            var blueTook = game.Cpu.Condition.TotalDamage - (redRoundStart.Count > 0 ? redRoundStart[^1] : 0f);
+                            var redTook = game.ScoredAgainst(game.Player) - (blueRoundStart.Count > 0 ? blueRoundStart[^1] : 0f);
+                            var blueTook = game.ScoredAgainst(game.Cpu) - (redRoundStart.Count > 0 ? redRoundStart[^1] : 0f);
                             breakStartAt = at;
                             breakPlan = director.PlanBreak(_rules!.BreakSeconds / speed, highlights, redTook >= blueTook, director.Wounds());
                             NoteCuts(breakPlan, at);
 
-                            breakTallies = Tallies(redRoundStart, blueRoundStart, redHitsByRound, blueHitsByRound, game.Cpu.Condition.TotalDamage, game.Player.Condition.TotalDamage);
+                            breakTallies = Tallies(redRoundStart, blueRoundStart, redHitsByRound, blueHitsByRound, game.ScoredAgainst(game.Cpu), game.ScoredAgainst(game.Player));
                             if (show.IntervalBoardSeconds > 0f)
                             {
                                 broadcast?.Note(at, "board", "", show.IntervalNote(game, redRing, blueRing, bodies, breakTallies));
@@ -627,8 +633,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
                         while (redRoundStart.Count < game.MatchRound)
                         {
-                            redRoundStart.Add(game.Cpu.Condition.TotalDamage);
-                            blueRoundStart.Add(game.Player.Condition.TotalDamage);
+                            redRoundStart.Add(game.ScoredAgainst(game.Cpu));
+                            blueRoundStart.Add(game.ScoredAgainst(game.Player));
                             redHitsByRound.Add(0);
                             blueHitsByRound.Add(0);
                         }
@@ -662,9 +668,28 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, gong, at, 1f);
                         }
 
+                        var listener = SoundListener.Of(game, earRight);
                         foreach (var voice in audioOn ? impactAudio.Push(time, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, game.RecentShatters, hitSounds, [.. game.WeaponHits, .. game.SelfWeaponHits]), breakStyle) : [])
                         {
-                            Mix(audio, voice.Pcm, TitleSeconds + ((float)voice.OccurredAt / speed), 1f);
+                            if (voice.Cue.IsPrimary)
+                            {
+                                siteStem.Strike(voice.Cue.Weight);
+                            }
+
+                            // 部屋の響きのある会場: 打撃はそのまま鳴らして返りだけを背景へ、小さい当たり・破片は丸ごと背景へ。
+                            var voiceAt = TitleSeconds + ((float)voice.OccurredAt / speed);
+                            if (listener.Room is null || voice.Cue.IsPrimary)
+                            {
+                                Mix(audio, voice.Pcm, voiceAt, 1f);
+                            }
+
+                            if (listener.Room is not null)
+                            {
+                                var place = listener.Place(voice.Cue.Position);
+                                siteStem.Add(voice.Cue.IsPrimary ? SceneAcoustics.Answer(voice.Pcm, place)! : SceneAcoustics.Render(voice.Pcm, place, 1f), voiceAt);
+                            }
+
+
                             audioTimeline.Add(voice, TitleSeconds + voice.OccurredAt / speed, frame / (double)fps);
                         }
 
@@ -676,6 +701,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         foreach (var pcm in audioOn ? plasmaAudio.Step(game, stepDt, step) : [])
                         {
                             Mix(audio, pcm, at, 1f);
+                        }
+
+                        foreach (var cue in audioOn ? siteAudio.Gather(game, stepDt, earRight) : [])
+                        {
+                            siteStem.Add(cue.Render(), at);
+                            log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00} heard {cue.Heard:0.00} at {cue.Place?.Distance ?? 0f:0.0} m pan {cue.Place?.Pan ?? 0f:0.00}"));
                         }
 
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
@@ -717,8 +749,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
                         if (audioOn && VoxelBreakSound.Landings(game.RecentLandings, step, breakStyle) is { } landingPcm && impactAudio.LimitBackground(time, landingPcm) is { } landed)
                         {
-                            Mix(audio, landed, at, 1f);
+                            if (listener.Room is null)
+                            {
+                                Mix(audio, landed, at, 1f);
+                            }
+                            else
+                            {
+                                siteStem.Add(SceneAcoustics.Render(landed, listener.Place(game.RecentLandings[0].Position), 1f), at);
+                            }
                         }
+
+                        siteStem.Advance(at, stepDt / speed);
 
                         foreach (var swing in audioOn ? game.RecentSwings : [])
                         {
@@ -742,7 +783,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         }
 
                         afterStep?.Invoke(time);
-                        foreach (var hit in game.RecentHits)
+                        foreach (var hit in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
                         {
                             var redHit = hit.Attacker == game.Player;
                             if (redHit)
@@ -1020,7 +1061,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (card is not null)
                         {
                             var result = new TvResult(winner, finish, finishRound, finishRoundTime,
-                                RoundScores(redRoundStart, game.Cpu.Condition.TotalDamage), RoundScores(blueRoundStart, game.Player.Condition.TotalDamage));
+                                RoundScores(redRoundStart, game.ScoredAgainst(game.Cpu)), RoundScores(blueRoundStart, game.ScoredAgainst(game.Player)));
                             var (resultText, resultShapes) = show.Result(card, result, t, game, bodies);
                             Emit(vp, eye, resultText, resultShapes);
                         }
@@ -1103,7 +1144,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                     telemetry?.Write(Path.ChangeExtension(outPath, ".telemetry.json"));
                 }
 
-                WriteWav(wavPath, audio, (float)frame / fps);
+                siteStem.Finish();
+                WriteWav(wavPath, audio, (float)frame / fps, siteStem.Side);
+                if (siteStem.Side is not null && Environment.GetEnvironmentVariable("SITE_STEM") == "1")
+                {
+                    WriteWav(Path.ChangeExtension(outPath, ".site.wav"), siteStem.Middle, (float)frame / fps, siteStem.Side); // 背景だけの音（釣り合いを測る）
+                }
+
                 audioTimeline.Write(outPath);
                 Run("ffmpeg", $"-y -loglevel error -i \"{videoPath}\" -i \"{wavPath}\" -c:v copy -c:a aac -b:a 160k -shortest \"{outPath}\"");
             }
@@ -1265,8 +1312,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private static TestOutcome TestResult(BoxingGame game, TestHudLedger ledger, string red, string blue, int? koWinner)
     {
-        var redDealt = ledger.Dealt.Red(game.Cpu.Condition.TotalDamage);
-        var blueDealt = ledger.Dealt.Blue(game.Player.Condition.TotalDamage);
+        var redDealt = ledger.Dealt.Red(game.ScoredAgainst(game.Cpu));
+        var blueDealt = ledger.Dealt.Blue(game.ScoredAgainst(game.Player));
         var rules = game.Rules ?? new MatchRules();
         // K.O. の後は世界ごと作り直す（選手も新しい体で TotalDamage は 0 から）: 長さを決めた動画が K.O. を越えて続いたら、取った K.O. の数で決める。
         koWinner ??= game.PlayerWins != game.CpuWins ? Math.Sign(game.PlayerWins - game.CpuWins) : null;
@@ -1438,8 +1485,14 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
     }
 
-    /// <summary>横のカメラが、2 人の真ん中からプレスの板へ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
-    private const float PressInFrame = 4f;
+    /// <summary>横のカメラが、2 人の真ん中から会場の仕掛けへ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
+    private const float GimmickInFrame = 4f;
+
+    /// <summary>横のカメラの見る点を、2 人の真ん中から下げる長さ [m]（足場の縁とその下を映す）。描画だけ。</summary>
+    private const float AimDrop = 0.9f;
+
+    /// <summary>横のカメラで、頭の点の上に残す余り [m]（頭の半分と少し）。描画だけ。</summary>
+    private const float HeadMargin = 0.25f;
 
     /// <summary>横のカメラの狙い: 見る点・引き・向き（なめらかにする前の値）。</summary>
     internal static (Vector3 Middle, float Reach, float Yaw) SideStageAim(BoxingGame game, Vector3 stageView, float scale)
@@ -1449,27 +1502,45 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
         var min = points.Aggregate(Vector3.Min);
         var max = points.Aggregate(Vector3.Max);
-        // プレスのある会場は、2 人にいちばん近い板の縁も枠に入れる（ベルトがどこへ運ぶのかを見せる、§1.7）。遠いときは板の向きへ PressInFrame まで。
+        // 会場の仕掛けも枠に入れる（look.json の Frame）: いつも見せる物（運ばれていく先のプレス）はいちばん近い縁まで（遠いときは GimmickInFrame まで）、
+        // それ以外は前触れの間と危ない動きの間だけ。何が起きるかを、当たる前に見せる（§1.7）。遠い物は追わない。
         var pair = (min + max) * 0.5f;
-        foreach (var press in game.Presses)
+        var top = max.Y + HeadMargin;
+        foreach (var (view, look) in game.GimmickViews)
         {
-            var edge = Vector3.Clamp(pair, press.Center - press.Half, press.Center + press.Half) with { Y = pair.Y };
-            var toEdge = edge - pair;
-            var length = toEdge.Length();
-            var seen = pair + (length > PressInFrame ? toEdge * (PressInFrame / length) : toEdge);
-            (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
+            if (look.Frame is not { } frame || view.Part(frame.On) is not { } part)
+            {
+                continue;
+            }
+
+            if (frame.Always)
+            {
+                var toEdge = (Vector3.Clamp(pair, part.Center - part.Half, part.Center + part.Half) with { Y = pair.Y }) - pair;
+                var length = toEdge.Length();
+                var seen = pair + (length > GimmickInFrame ? toEdge * (GimmickInFrame / length) : toEdge);
+                (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
+            }
+            else if (view.Phase is GimmickPhase.Warned or GimmickPhase.Active && new Vector2(part.Center.X - pair.X, part.Center.Z - pair.Z).Length() < GimmickInFrame)
+            {
+                (min, max) = (Vector3.Min(min, part.Center), Vector3.Max(max, part.Center));
+                top = MathF.Max(top, part.Center.Y + frame.Headroom);
+            }
         }
 
         var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
         var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
         // 足場の広がり（端・下の足場）まで入る引き
-        return ((min + max) * 0.5f, MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * scale, MathF.Atan2(direction.X, direction.Z));
+        var middle = (min + max) * 0.5f;
+        // 上端が枠に入る引き: 見る点（真ん中の AimDrop 下）から上端までの高さを、縦の画角の半分（22.5°）で割り、いちばん手前の点が目に近い分を足す。
+        var near = points.Max(p => Vector3.Dot(p - middle, direction with { Y = 0f }));
+        var tall = ((top - middle.Y + AimDrop) / MathF.Tan(22.5f * MathF.PI / 180f)) + MathF.Max(0f, near);
+        return (middle, MathF.Max(MathF.Max(4.5f, tall), (spread + 2.4f) / 1.1f) * scale, MathF.Atan2(direction.X, direction.Z));
     }
 
     /// <summary>横のカメラの目と見る点。見る点は 2 人の真ん中より 0.9 m 下、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。</summary>
     internal static (Vector3 Eye, Vector3 Target) SideStageEye(BoxingGame game, Vector3 middle, float reach, float yaw)
     {
-        var target = middle - new Vector3(0f, 0.9f, 0f);
+        var target = middle - new Vector3(0f, AimDrop, 0f);
         return (target + (new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)) * reach) + new Vector3(0f, (0.14f * reach) + (game.Venue?.ViewLift ?? 0f), 0f), target);
     }
 
@@ -1542,9 +1613,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             boxes.Add((surface + piece.CenterVector, piece.HalfVector, Quaternion.Conjugate(piece.Orientation)));
         }
 
-        foreach (var press in game.Venue?.Presses ?? [])
+        foreach (var (view, look) in game.GimmickViews)
         {
-            boxes.Add((surface + press.CenterVector, press.HalfVector, Quaternion.Identity));
+            if (view.Part(look.Occludes) is { } part)
+            {
+                boxes.Add((part.Center, part.Half, Quaternion.Conjugate(part.Orientation)));
+            }
         }
 
         return boxes;
@@ -1810,25 +1884,31 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
     }
 
-    internal static void WriteWav(string path, float[] audio, float seconds)
+    /// <summary>16-bit の WAV。<paramref name="side"/>（左 − 右の半分）があれば左右 2 つ、無ければモノラル。</summary>
+    internal static void WriteWav(string path, float[] audio, float seconds, float[]? side = null)
     {
+        var channels = side is null ? 1 : 2;
         var count = Math.Min(audio.Length, (int)(seconds * HitSound.SampleRate));
         using var writer = new BinaryWriter(File.Create(path));
         writer.Write("RIFF"u8);
-        writer.Write(36 + (count * 2));
+        writer.Write(36 + (count * 2 * channels));
         writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
-        writer.Write((short)1);
+        writer.Write((short)channels);
         writer.Write(HitSound.SampleRate);
-        writer.Write(HitSound.SampleRate * 2);
-        writer.Write((short)2);
+        writer.Write(HitSound.SampleRate * 2 * channels);
+        writer.Write((short)(2 * channels));
         writer.Write((short)16);
         writer.Write("data"u8);
-        writer.Write(count * 2);
+        writer.Write(count * 2 * channels);
         for (var i = 0; i < count; i++)
         {
-            writer.Write((short)(MathF.Tanh(audio[i]) * 32000f)); // 重なった打撃音は柔らかくクリップ
+            writer.Write((short)(MathF.Tanh(audio[i] + (side?[i] ?? 0f)) * 32000f)); // 重なった打撃音は柔らかくクリップ
+            if (side is not null)
+            {
+                writer.Write((short)(MathF.Tanh(audio[i] - side[i]) * 32000f));
+            }
         }
     }
 

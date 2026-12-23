@@ -1,0 +1,6 @@
+{
+  // 鋼の梁（1.8 m × 12 cm 角、約 200 kg）。片側が先に外れて傾く。
+  "Format": 1, "Id": "steel-girder", "Name": "鋼の梁", "Kind": "release",
+  "Body": { "Shape": "box", "Half": [0.9, 0.06, 0.06], "Material": "steel", "Cell": 0.04 },
+  "Release": { "Sag": 0.1, "Lean": [0, 14] }
+}

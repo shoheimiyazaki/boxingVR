@@ -235,7 +235,9 @@ internal sealed class StandController
             var wrench = CenterOfMass(state, armed, effective, gravity, splitState.Support);
             var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
             CommandedMoment = wrench.Torque + extra;
+            var splitStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             var split = _split.Distribute(splitState, wrench.Force, wrench.Torque + extra, f);
+            Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.StanceSplit, splitStart);
             command = split.Feet;
             var copSum = Vector2.Zero;
             var loadTotal = 0f;

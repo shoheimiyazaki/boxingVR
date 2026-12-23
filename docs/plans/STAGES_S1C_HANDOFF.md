@@ -10,7 +10,7 @@
 | 会場の欄 | `Venues/VenueSite.cs`（`VenueWall`・`VenueSwing`）、`Venue.cs` | 既存の欄（Props・Scenery・Presses・Crowd）の後ろ。検査（長さ・半径・振れ幅・向き・材質・セルの数・会場の合計） |
 | 材料 | `Materials/MaterialTable.cs`・`Voxels/BoxerAnatomy.cs` | コンクリート・れんが・目地のモルタル（強さは引張の値。目地 < れんが < コンクリート）。表の後ろに足しただけで材料の版は変えていない |
 | 形 | `Weapons/SiteShapes.cs` | 鉄の球、壁の板（れんがは長手積みの目地入り） |
-| 物理 | `BoxingGame.Site.cs` | 壁は `Weapon` の備え付け（`WeaponKind.Wall`）で、足元を動かない点へ溶接。鉄球（`WeaponKind.WreckingBall`）は動かない吊り点へ球継手。クレーンは振りのエネルギーを振れ幅のエネルギーへ寄せる力と横揺れ止め（フックのずれ・仕事率の上限）。当たりの後に球を吊り具の球面へ戻す（`HoldSwingCables`） |
+| 物理 | `BoxingGame.Site.cs`（2026-12-23 から `Gimmicks/Kinds/SlabGimmick.cs`・`SwingGimmick.cs`） | 壁は `Weapon` の備え付け（`WeaponKind.Wall`）で、足元を動かない点へ溶接。鉄球（`WeaponKind.WreckingBall`）は動かない吊り点へ球継手。クレーンは振りのエネルギーを振れ幅のエネルギーへ寄せる力と横揺れ止め（フックのずれ・仕事率の上限）。当たりの後に球を吊り具の球面へ戻す（`HoldSwingCables`） |
 | 壊れ方 | 既存の武器の道 | 壁は他の物と同じボクセルの接触（応力と材質の強さ）で削れ、つながりの切れた塊は武器の破片と同じく離れて床に転がる（足元につながった側が残る: `FootingOf`） |
 | ボットの読み | `Venues/HazardField.cs`・`Bots/TerrainRead.cs` | 鉄球の 1.2 s 先までの通り道を振り子で先読みし、足場の危なさと 1 − (1 − 足場)(1 − 迫る物) に合わせて同じ足運びの曲げへ。判断の版 127 |
 | 記録 | `Replay/ReplayFile.cs` | 形式 22（会場の JSON に壁・鉄球が入りうる） |

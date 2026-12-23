@@ -13,6 +13,7 @@ const WEAPON = {
   katana: '日本刀（鉄の刃）',
   longsword: '長剣（鉄の両刃の剣）',
   club: '木の棍棒（刃のない打撃武器）',
+  lightsaber: 'ライトセーバー（光の刃。触れた物を熱で焼き切る。重さはほとんど無い）',
 };
 const WEAR = {
   none: '素手（武器・はめ物なし）',

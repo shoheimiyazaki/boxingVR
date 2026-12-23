@@ -8,7 +8,7 @@ public sealed class MassCompareProbe
     [TestMethod]
     [DataRow("base", 1f, 1f, 1f, 1f)]
     [DataRow("light(akira)", 0.95f, 1f, 1f, 1.05f)]
-    [DataRow("standard(jin)", 1f, 1f, 1f, 0.95f)]
+    [DataRow("standard(hikaru)", 1f, 1f, 1f, 0.95f)]
     [DataRow("heavy(dmitri)", 1.15f, 1f, 1f, 1.2f)]
     public void Table(string name, float h, float a, float l, float m)
     {

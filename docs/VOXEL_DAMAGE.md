@@ -397,7 +397,7 @@ jin 対 albert（種 12023、VFC）では、albert は 19 秒に脳しんとう 
 
 ### 砕ける音（`Audio/VoxelBreakSound.cs`・`Audio/BreakGrainSynth.cs`）
 
-ボクセル 1 個に 1 粒の音を鳴らします（素材ファイルなし・合成）。音の作り方は 5 方式あり、起動オプション `--break-sound <方式>` で選びます（デスクトップ・VR・`MiniRing.Arena video`。既定は `glass`）。
+ボクセル 1 個に 1 粒の音を鳴らします（素材ファイルなし・合成）。会場の壁・床の版（コンクリート・れんが・目地）はここでは鳴らさず、`SiteSound` が鳴らします（docs/STAGE_LOOK.md §2）。音の作り方は 5 方式あり、起動オプション `--break-sound <方式>` で選びます（デスクトップ・VR・`MiniRing.Arena video`。既定は `glass`）。
 パンチが当たる音（`HitSound`）は既定onです（`--hit-sound off`で除外可能）。`ImpactAudio`が近い時刻・位置の打撃、接触、破壊をまとめ、一撃に一つの音を鳴らします。破壊だけの場合は粒の遅延を10 ms以内へ圧縮し、セル数に応じた音量にします。かすりのクリックは通常経路では鳴らしません。拳の小さな風切り音（`Audio/SwingSound.cs`）は残します: グローブの速さが1.2 m/sを超えて相手へ向かうと、最も速いフレームで1回。最大音量は0.12（2.4 m/s）。詳細は [SOUND.md](SOUND.md)。
 
 | 方式 | 狙い | 皮膚・肉 | 骨・目 | 臓器・脳 |

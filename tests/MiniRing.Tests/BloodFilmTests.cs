@@ -5,6 +5,7 @@ namespace MiniRing.Tests;
 
 /// <summary>床の血の液膜（<see cref="BloodFilm"/>）: 体積が保たれ、近い滴が 1 つの血だまりになり、足し続ければ広がって厚くなり、縁が不規則で、厚さから見た目が出る。</summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BloodFilmTests
 {
     private const int Cells = 256;
@@ -23,6 +24,42 @@ public sealed class BloodFilmTests
         Run(film, 0f, 4f);
         Assert.AreEqual(volume0, film.Volume(), volume0 * 0.01f, "広がっても体積は保たれる（流れは対称）");
         Assert.IsTrue(film.WetArea() > area0, "粘い液体は時間とともに広がる");
+    }
+
+    /// <summary>まとめて計算する道（SIMD）は、1 セルずつの参照の道と同じ答えを出す（滴・足で取った跡・乾きかけの混ざる床。格子の端も含む）。</summary>
+    [TestMethod]
+    public void TheVectorFlow_MatchesTheCellByCellReference()
+    {
+        BloodFilm[] films = [new BloodFilm(Cells), new BloodFilm(Cells, scalar: true)];
+        foreach (var film in films)
+        {
+            film.Place(Center, Span);
+        }
+
+        var rng = new Random(3);
+        var now = 0f;
+        for (var i = 0; i < 40; i++)
+        {
+            var at = Center + new Vector2(((float)rng.NextDouble() - 0.5f) * Span, ((float)rng.NextDouble() - 0.5f) * Span);
+            var volume = 1e-6f + ((float)rng.NextDouble() * 2e-5f);
+            foreach (var film in films)
+            {
+                film.Deposit(at, volume, now, Vector2.Zero, 2f, Look);
+                film.Take(at, 0.05f, 0.3f, now);
+                Run(film, now, 0.4f);
+            }
+
+            now += 0.4f;
+        }
+
+        var different = 0;
+        for (var i = 0; i < Cells * Cells; i++)
+        {
+            var at = Center - new Vector2(Span * 0.5f) + ((new Vector2(i % Cells, i / Cells) + new Vector2(0.5f)) * films[0].CellSize);
+            different += films[0].ThicknessAt(at) == films[1].ThicknessAt(at) ? 0 : 1;
+        }
+
+        Assert.AreEqual(0, different, "厚さの違うセルの数");
     }
 
     [TestMethod]

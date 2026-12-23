@@ -702,6 +702,12 @@ public sealed class Weapon
     /// </summary>
     public static bool IsFixture(WeaponKind kind) => kind is WeaponKind.WreckingBall or WeaponKind.Wall;
 
+    /// <summary>吊り具で吊った重い備え付けか: 当たりを毎歩調べる（区間の分だけ食い込むと、押し戻しが吊り具の継手から外れるほど物を動かす）。</summary>
+    public static bool IsSuspended(WeaponKind kind) => kind is WeaponKind.WreckingBall;
+
+    /// <summary>備え付けから割れて分かれた塊が、体へ当たったときの材質（鉄の梁の欠けもコンクリートとして数える近道、docs/DEBT.md「解体現場」）。</summary>
+    internal static Venues.SurfaceMaterial RubbleSurface(WeaponKind kind) => kind is WeaponKind.WreckingBall ? Venues.SurfaceMaterials.Steel : Venues.SurfaceMaterials.Concrete;
+
     /// <summary>会場の備え付け（<see cref="IsFixture"/>）を、会場のファイルの値から作った格子 <paramref name="grid"/> で置く。質量は材質の密度 × 体積（他の物と同じ）。</summary>
     public static Weapon CreateFixture(PhysicsWorld world, WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation)
     {

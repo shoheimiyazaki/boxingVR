@@ -131,7 +131,15 @@ public static class PatchKernel
 
         g.Barrier();
         var error = 0;
-        for (var z = s.Z0; z < s.Z1; z++)
+        var lanes = s.Z1 > s.Z0 && s.Y1 > s.Y0 && s.X1 > s.X0
+            ? g.FillFront(s, field, brokenMark, ref v.FieldMaterial.At(0), ref v.BrokenWas.At(0), ref v.BrokenStamp.At(0), ref v.Front.At(0), ref v.Material.At(0))
+            : 0;
+        if (lanes >= 0)
+        {
+            error = lanes;
+        }
+
+        for (var z = lanes >= 0 ? s.Z1 : s.Z0; z < s.Z1; z++)
         {
             for (var y = s.Y0; y < s.Y1; y++)
             {
@@ -511,9 +519,23 @@ public static class PatchKernel
         var to = Math.Min(words, from + chunk);
         for (var w = from; w < to; w++)
         {
+            var first = w << 6;
+            if (size == 1 && v.Live[w] != 0UL)
+            {
+                // Eight slots at a time where the group can (the same bits as below, offered in the same order).
+                var reached = g.OfferSlots(
+                    v.Live[w], sample.Q, sample.T, f, c.Reach, sample.LeadMark, order, ref v.CellCenter.At(first), ref v.CellIndex.At(first), ref v.ProbeMaterial.At(0),
+                    ref v.FrontMaterial.At(0), ref v.LeadStamp.At(0), ref v.Lead.At(0), ref v.LeadMaterial.At(0), ref v.Order.At(0));
+                if (reached >= 0)
+                {
+                    order = reached;
+                    continue;
+                }
+            }
+
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
             {
-                var i = (w << 6) + TrailingZeros(bits);
+                var i = first + TrailingZeros(bits);
                 var material = v.ProbeMaterial[v.CellIndex[i]];
                 var at = -1;
                 var lead = 0f;

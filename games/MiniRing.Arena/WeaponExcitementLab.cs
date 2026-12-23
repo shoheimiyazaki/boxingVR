@@ -189,6 +189,23 @@ internal static class WeaponExcitementLab
             overlay.Remove("flows");
         }
 
+        // 体格の入れ替え（測りだけ: 差が体と戦い方のどちらから来るかを切り分ける。教育の案には使わない）。
+        if (overlay["build"] is JsonObject build)
+        {
+            if (build.Count == 0 || build.Select(kv => kv.Key).Any(k => k is not ("height" or "arms" or "legs" or "muscle")))
+            {
+                throw new ArgumentException($"--overlay の {c.Id}.build に書けるのは height / arms / legs / muscle です: {build.ToJsonString()}");
+            }
+
+            float Of(string key, float now) => build[key]?.GetValue<float>() ?? now;
+            c = c with { Build = c.Build with { Height = Of("height", c.Build.Height), Arms = Of("arms", c.Build.Arms), Legs = Of("legs", c.Build.Legs), Muscle = Of("muscle", c.Build.Muscle) } };
+            overlay.Remove("build");
+            if (overlay.Count == 0)
+            {
+                return c;
+            }
+        }
+
         // 節の名前（fighter.json の education と同じ style / weaponBot）で書いた形。ボクサーの値（DefenseRate…）は style へ重ねる。
         if (overlay.ContainsKey("style") || overlay.ContainsKey("weaponBot"))
         {

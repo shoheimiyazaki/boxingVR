@@ -22,6 +22,9 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     private readonly ReplayScanner _scanner;
     private readonly VoxelSnapshotConsumer _voxels = new();
     private readonly PhysicsWorld _debugWorld = new(Vector3.Zero);
+    /// <summary>見ているカメラの右の向き（会場の物の音の左右）。null なら左右に振らない。</summary>
+    public Func<Vector3>? EarRight { get; set; }
+
     private readonly HitSoundPlayer? _sounds;
     private readonly ReliableEventWorker<Action>? _soundWorker;
     private readonly FaceCam? _faceCam;
@@ -154,13 +157,17 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
             if (sound.IsSilent) { continue; }
             var sounds = _sounds;
             var cues = sounds.PlayHits ? sound.Cues : [.. sound.Cues.Where(c => c.Hit is null).Select(c => c with { Wound = default })];
+            var right = EarRight?.Invoke() ?? Vector3.Zero;
+            var site = sound.Site.Select(c => c with { Place = c.Place?.Seen(right) }).ToArray();
             _soundWorker.Enqueue(() =>
             {
+                sounds.Listener = sound.Listener is { } heard ? heard with { Right = right } : null;
                 sounds.PlayImpactCues(sound.Dt, cues, sound.Shatters);
                 sounds.PlayLandings(sound.Landings);
                 sounds.PlaySwings(sound.Swings);
                 sounds.PlayBell(sound.Bell);
                 sounds.PlaySevers(sound.Severs);
+                sounds.PlaySite(site);
             });
         }
     }
