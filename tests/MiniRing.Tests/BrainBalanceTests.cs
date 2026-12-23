@@ -3,14 +3,16 @@ using MiniRing.Bots;
 
 namespace MiniRing.Tests;
 
-/// <summary>脳の働きの不足が、見えと釣り合いの感じ方を落とす（<c>Fighter.BrainBalance.cs</c>、実験。既定は切）。</summary>
+/// <summary>脳の働きの不足が、見えと釣り合いの感じ方を落とす（<c>Fighter.BrainBalance.cs</c>、既定は入り（2026-12-23））。</summary>
 [TestClass]
 [TestCategory("slow")]
 public sealed class BrainBalanceTests
 {
     private const float Dt = 1f / 240f;
 
-    private static readonly FighterTuning Linked = FighterTuning.Default with { BrainSway = 0.6f, BrainBalanceLag = 0.3f, BrainStanceShare = 3f, FaintSag = 0f, BrainSightLoss = 1f };
+    private static readonly FighterTuning Linked = FighterTuning.Default;
+
+    private static readonly FighterTuning Apart = FighterTuning.Default with { BrainSway = 0f, BrainBalanceLag = 0f, BrainStanceShare = 1f, BrainRecoveryLoss = 0f, BrainSightLoss = 0f, BrainRighting = 0f, BrainBrace = 0f, BrainSteadySag = 1f, FaintSag = 0.25f };
 
     private static BoxingGame Still(FighterTuning tuning, int seed = 1)
     {
@@ -34,7 +36,7 @@ public sealed class BrainBalanceTests
     [TestMethod]
     public void WithoutTheLinkAConcussionChangesNeitherSightNorTheSenseOfUpright()
     {
-        using var game = Still(FighterTuning.Default);
+        using var game = Still(Apart);
         Run(game, 1f, 0.5f);
         Assert.AreEqual(game.Cpu.Vision, game.Cpu.Sight);
         Assert.AreEqual(Vector2.Zero, game.Cpu.VerticalError);
@@ -91,11 +93,52 @@ public sealed class BrainBalanceTests
             return (game.Cpu.RecoveryShare, drift);
         }
 
-        var apart = Stand(FighterTuning.Default);
-        var linked = Stand(Linked with { BrainRecoveryLoss = 1.1f });
+        var apart = Stand(Apart);
+        var linked = Stand(Linked);
         Assert.AreEqual(1f, apart.Recovery);
         Assert.IsTrue(linked.Recovery < 0.8f, $"取り戻せる距離の割合 {linked.Recovery}");
         Assert.IsTrue(linked.Drift > 3f * apart.Drift, $"重心の道のり {linked.Drift} > {apart.Drift} m");
+    }
+
+    [TestMethod]
+    public void NoticingTheFall_ThrowsTheBodyBackFasterThanItDrifted_AndTheEffortRaisesTheTone()
+    {
+        // 流れるだけの体（気づかない）と、崩れかけに気づいて踏ん張る体。同じ揺れの種で、上体の傾きが戻る最大の速さと、張りの最大を比べる。
+        (float Back, float Tone) Stand(FighterTuning tuning)
+        {
+            using var game = new BoxingGame(tuning, 5, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            Run(game, 2f);
+            var (back, tone) = (0f, 0f);
+            float Tilt() => MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitY, game.Cpu.TorsoOrientation).Y, -1f, 1f));
+            Run(game, 0.5f, 0.5f); // 与えた直後の沈みは数えない
+            var last = Tilt();
+            for (var i = 0; i < 50; i++)
+            {
+                Run(game, 0.1f, 0.5f);
+                var now = Tilt();
+                back = MathF.Max(back, last - now);
+                tone = MathF.Max(tone, game.Cpu.Tone);
+                last = now;
+            }
+
+            return (back, tone);
+        }
+
+        var drifting = Stand(Linked with { BrainRighting = 0f, BrainBrace = 0f, BrainSteadySag = 1f });
+        var striving = Stand(Linked);
+        Assert.IsTrue(striving.Back > 1.5f * drifting.Back, $"0.1 秒に戻した傾き {striving.Back} > 1.5 × {drifting.Back} rad");
+        Assert.IsTrue(striving.Tone > drifting.Tone + 0.1f, $"張り {striving.Tone} > {drifting.Tone}");
+    }
+
+    [TestMethod]
+    public void AnUnconsciousBodyCannotBraceItself()
+    {
+        using var game = new BoxingGame(Linked, 5, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        Run(game, 2f);
+        Run(game, 1f, 0.5f);
+        var awake = game.Cpu.Tone;
+        game.Cpu.Concussion = 1f;
+        Assert.AreEqual(0f, game.Cpu.Tone, $"意識があるときの張り {awake}");
     }
 
     [TestMethod]

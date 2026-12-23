@@ -3,13 +3,15 @@ using System.Numerics;
 namespace MiniRing;
 
 /// <summary>
-/// 脳の働きと、釣り合いを保つ仕組み・見えのつながり（実験、2026-12-23。<see cref="FighterTuning.BrainSway"/> などが 0 なら切で、今までと同じ計算）。
+/// 脳の働きと、釣り合いを保つ仕組み・見えのつながり（2026-12-23、体の版 163。<see cref="FighterTuning.BrainSway"/> などが 0 なら切）。
 /// <list type="bullet">
 /// <item>脳の働きの不足（<see cref="BrainDeficit"/> = 1 − 意識）が、体を支える力ではなく<b>自分の体の感じ方</b>を狂わせる: 感じる鉛直が
 /// ゆっくりさまよい（<see cref="BodySense"/> の重心のずれ = 重心の高さ × tan 誤差）、重心の速さを遅れて感じる。</item>
 /// <item>釣り合いの制御（傾きの目標・支えの上へ体を運ぶ・足の踏み出し）は、この<b>感じた</b>重心で働く。支えが出せる力（<c>BalanceOf</c>・<c>LimitToSupport</c>）は本当の重心のまま。
 /// だから、正しいつもりで間違った向きへ体を運び、本当の捕捉点が足の外へ出て、踏み直す・間に合わなければ倒れる。よろける動きは書いていない。</item>
 /// <item>重心のずれは高さに比例するので、腰を落とすほど小さい。ずれが足の裏に収まる高さ（<see cref="SteadyReach"/>）までしか腰を上げていられない。</item>
+/// <item>ずれたまま流れるのではない: 足の裏は本当の荷重の位置を感じるので、本当の捕捉点が足の縁へ寄るほど（<see cref="FootAlarm"/>）、反応の遅れの後に
+/// 感じ方のずれを直し（遅れているので戻しすぎる）、その間は体に力を入れ直す（<see cref="Striving"/> → <see cref="Tone"/>: 脚・胴・ガードが同じ張りから出る）。</item>
 /// </list>
 /// 決定的: 揺れは、働きが落ち始めた歩の頭の位置から決まる数列（種なしの乱数は使わない）。
 /// </summary>
@@ -20,6 +22,13 @@ public sealed partial class Fighter
     private Vector2 _swayDrive;
     private Vector2 _sway; // 分散およそ 1 の、ゆっくりさまよう 2 軸の揺れ（ワールドの水平）
     private Vector2 _sensedComVelocity;
+    private Vector2 _righted; // 足の裏の感覚で直した、感じる鉛直の誤差
+    private readonly (Vector2 Error, float Alarm)[] _felt = new (Vector2, float)[NoticeSteps]; // 気づくまでの遅れの分の、感じた誤差と崩れかけの度合い（輪）
+    private int _feltIndex;
+    private const int NoticeSteps = 240;
+
+    /// <summary>崩れかけに気づいて踏ん張っている度合い（0..1）。</summary>
+    internal float Striving { get; private set; }
 
     /// <summary>脳の働きの不足（0 = はっきりしている、1 = 意識が無い）。</summary>
     public float BrainDeficit => 1f - Consciousness;
@@ -50,7 +59,7 @@ public sealed partial class Fighter
 
     /// <summary>
     /// 感じる鉛直の誤差のもとで立っていられる腰の高さ（立つ高さに対する割合）: 重心のずれ 2σ = 2 × 高さ × tan(揺れの大きさ) が、足の裏の長さの半分に収まる高さ。
-    /// 収まる間は 1（まっすぐ立つ）。
+    /// 収まる間は 1（まっすぐ立つ）。崩れかけていない間は <see cref="FighterTuning.BrainSteadySag"/> の分だけ腰を落とし、崩れかけるとこの高さまで沈む。
     /// </summary>
     internal float SteadyReach
     {
@@ -63,7 +72,8 @@ public sealed partial class Fighter
             }
 
             var half = HalfExtents.Foot.Z + FootGeometry.ToeHalf(HalfExtents.Foot).Z;
-            return Math.Clamp(half * _tuning.BrainStanceShare / (2f * _standHeight * MathF.Tan(MathF.Min(sigma, 1f))), 0f, 1f);
+            var low = Math.Clamp(half * _tuning.BrainStanceShare / (2f * _standHeight * MathF.Tan(MathF.Min(sigma, 1f))), 0f, 1f);
+            return 1f - ((1f - low) * Lerp(_tuning.BrainSteadySag, 1f, Striving));
         }
     }
 
@@ -87,7 +97,9 @@ public sealed partial class Fighter
         if (deficit <= 0f || IsDead)
         {
             _swaySalt = 0;
-            _swayDrive = _sway = VerticalError = Vector2.Zero;
+            _swayDrive = _sway = _righted = VerticalError = Vector2.Zero;
+            Striving = 0f;
+            Array.Clear(_felt);
             _sensedComVelocity = actual;
             return;
         }
@@ -105,10 +117,59 @@ public sealed partial class Fighter
         _swayIndex++;
         _swayDrive += (-_swayDrive * (dt / tau)) + (noise * kick);
         _sway += (_swayDrive - _sway) * (dt / tau);
-        VerticalError = _sway * (MathF.Sqrt(2f) * _tuning.BrainSway * deficit);
+        var bias = _sway * (MathF.Sqrt(2f) * _tuning.BrainSway * deficit);
+        NoticeAndRight(bias, deficit, dt);
+        VerticalError = bias - _righted;
 
         var lag = _tuning.BrainBalanceLag * deficit;
         _sensedComVelocity = Vector2.Lerp(_sensedComVelocity, actual, dt / (lag + dt));
+    }
+
+    /// <summary>
+    /// 崩れかけに気づいて直す: 反応の遅れだけ前に感じた誤差を、そのときの崩れかけの度合いに比例した速さで直す（遅れのある負帰還なので、強いほど戻しすぎる）。
+    /// 落ち着けば直した分は感じる鉛直の揺れと同じ時定数で忘れ、また流れ始める。
+    /// </summary>
+    private void NoticeAndRight(Vector2 bias, float deficit, float dt)
+    {
+        if (_tuning.BrainRighting <= 0f && _tuning.BrainBrace <= 0f && _tuning.BrainSteadySag >= 1f)
+        {
+            return;
+        }
+
+        var steps = Math.Clamp((int)MathF.Round((_tuning.BrainReactionSeconds + (_tuning.BrainBalanceLag * deficit)) / dt), 1, NoticeSteps - 1);
+        var noticed = _felt[(_feltIndex + NoticeSteps - steps) % NoticeSteps];
+        _righted += ((noticed.Error * (_tuning.BrainRighting * noticed.Alarm)) - (_righted / MathF.Max(0.01f, _tuning.BrainSwaySeconds))) * dt;
+        _felt[_feltIndex] = (bias - _righted, FootAlarm());
+        _feltIndex = (_feltIndex + 1) % NoticeSteps;
+        var tau = noticed.Alarm > Striving ? 0.05f : _tuning.BrainBraceSeconds;
+        Striving += (noticed.Alarm - Striving) * MathF.Min(1f, dt / tau);
+    }
+
+    /// <summary>足の裏が感じる崩れかけ: 本当の捕捉点が、支えの縁から足の幅の半分より内なら 0、縁で 1 へ連続に上がる。立っていなければ 0。</summary>
+    private float FootAlarm()
+    {
+        if (State != FighterState.Standing || !_regionFresh || _region.IsEmpty)
+        {
+            return 0f;
+        }
+
+        var com = CenterOfMass;
+        var velocity = CenterOfMassVelocity;
+        var omega = MathF.Sqrt(-_world.Gravity.Y / MathF.Max(0.141f, com.Y - (PelvisPosition.Y - _hoverHeight)));
+        var capture = new Vector2(com.X + (velocity.X / omega), com.Z + (velocity.Z / omega));
+        return Math.Clamp(1f + (_region.SignedDistance(capture) / MathF.Max(1e-3f, HalfExtents.Foot.X)), 0f, 1f);
+    }
+
+    /// <summary>踏ん張りで取り戻した張り: 意識がある（<see cref="FighterTuning.KnockoutConsciousness"/> より上の）分だけ、抜けた張りの一部を戻す。途切れた体は踏ん張れない。</summary>
+    private float Rallied(float tone)
+    {
+        if (Striving <= 0f || _tuning.BrainBrace <= 0f || State != FighterState.Standing)
+        {
+            return tone;
+        }
+
+        var awake = Math.Clamp((Consciousness - _tuning.KnockoutConsciousness) / MathF.Max(1e-3f, _tuning.FullToneConsciousness - _tuning.KnockoutConsciousness) * 3f, 0f, 1f);
+        return tone + ((1f - tone) * _tuning.BrainBrace * Striving * awake);
     }
 
     /// <summary>感じている重心の位置のずれ [m]（水平）: 床からの高さ <paramref name="height"/> × tan 鉛直の誤差。</summary>

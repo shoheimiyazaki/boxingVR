@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 162; // 162: 会場の備え付け（鉄球・壁・崩れた物）が体へした仕事を、床・電車と同じ道（Land）でも効かせる（備え付けの無い試合は変わらない）。161: 静止した物（会場の物・落ちた武器・崩れた塊）を動いた距離で眠らせ、眠った物どうしの接触を解かない。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 163; // 163: 脳の働きの不足が、釣り合いの感じ方・とっさの立て直しを落とし、崩れかけに気づいて踏ん張る（Fighter.BrainBalance.cs）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2149,7 +2149,7 @@ public sealed partial class Fighter
     /// <see cref="FighterTuning.KnockoutConsciousness"/> を下回ると張りは更に抜け、<see cref="FighterTuning.LimpConsciousness"/> で 0（全身の力が抜けて床に伸びる）。
     /// どこにも段差は無い（意識が少し変われば張りも少し変わる）。
     /// </summary>
-    public float Tone => ConsciousTone * CoreTone;
+    public float Tone => Rallied(ConsciousTone) * CoreTone;
 
     /// <summary>
     /// 腹の臓器（肝臓・腸）の働き（打撲で一時的・削れて恒久的に落ちる）から決まる、体の張りの上限（<see cref="FighterTuning.CoreToneFloor"/>〜1）。

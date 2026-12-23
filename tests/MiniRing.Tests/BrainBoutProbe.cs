@@ -18,17 +18,17 @@ public sealed class BrainBoutProbe
     [TestMethod]
     public void Bouts()
     {
-        var link = FighterTuning.Default with { BrainSway = 0.6f, BrainBalanceLag = 0.3f, BrainStanceShare = 3f, BrainRecoveryLoss = 1.1f, BrainSightLoss = 1f, FaintSag = 0f };
+        var flow = FighterTuning.Default with { BrainRighting = 0f, BrainBrace = 0f, BrainSteadySag = 1f, BrainSway = 0.6f, BrainStanceShare = 3f };
+        var strive = flow with { BrainRighting = 9f, BrainBrace = 0.9f, BrainSteadySag = 0.3f, BrainSway = 0.87f };
         var setups = new (string Name, FighterTuning Tuning)[]
         {
-            ("今", FighterTuning.Default),
-            ("見えだけ", FighterTuning.Default with { BrainSightLoss = 1f }),
-            ("釣り合いだけ", link with { BrainSightLoss = 0f }),
-            ("全部 25°", link with { BrainSway = 0.436f }),
-            ("全部 35°", link),
+            ("つなぎなし", flow with { BrainSway = 0f, BrainBalanceLag = 0f, BrainStanceShare = 1f, BrainRecoveryLoss = 0f, BrainSightLoss = 0f, FaintSag = 0.25f }),
+            ("流れるだけ 35°", flow),
+            ("踏ん張る 腰3", strive),
+            ("踏ん張る 腰4.5", strive with { BrainStanceShare = 4.5f }),
         };
         var pairs = ExcitementPairs;
-        var work = setups.SelectMany(s => pairs.SelectMany(p => Enumerable.Range(201, 24).Select(seed => (s, p, seed)))).ToList();
+        var work = setups.SelectMany(s => pairs.SelectMany(p => Enumerable.Range(301, 16).Select(seed => (s, p, seed)))).ToList();
         var rows = new ConcurrentBag<Row>();
         Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount * 5 / 8) }, w => rows.Add(Run(w.s.Name, w.s.Tuning, w.p.Red, w.p.Blue, w.seed)));
         Console.WriteLine("| 設定 | 意識が切れて倒れた | 意識はあるのに倒れた（0.3〜0.9） | 打たれず倒れた（0.9〜） | 効いて立っていた 秒 | その間の傾き ° | 総合 | 派手さ | ドラマ | 緩急 | 赤の勝ち:引分:負け |");
