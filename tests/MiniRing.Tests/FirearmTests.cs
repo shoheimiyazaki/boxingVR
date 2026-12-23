@@ -342,6 +342,23 @@ public sealed class FirearmTests
         Assert.IsTrue(loaded, "the grab key changes the magazine");
     }
 
+    [TestMethod]
+    public void Desktop_HeavyPullsTheTrigger_OnlyWhileTheGunIsHeld()
+    {
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), PlayerWeapon: WeaponKind.Pistol, PlayerTwoHanded: true, Ring: RingLayout.Weapons, Referee: false));
+        var control = new MiniRing.Desktop.DesktopFighterControl(WeaponKind.Pistol);
+        var shots = 0;
+        for (var i = 0; i < 3 * 240; i++)
+        {
+            game.Step(new BoxingInput(control.Read(new FighterIntent(Vector2.Zero, Heavy: true), game.PlayerSense, Dt)), Dt);
+            shots += game.Shots.Count;
+        }
+
+        Assert.IsGreaterThan(1, shots);
+        var empty = control.Read(new FighterIntent(Vector2.Zero, Heavy: true), game.PlayerSense with { SelfFirearm = null }, Dt);
+        Assert.IsNull(empty.Firearm, "without a gun the same key punches");
+    }
+
     private sealed class Pilot(FirearmIntent intent, Func<FighterIntent> input) : IFighterControl
     {
         public FighterCommand Read(in FighterSense sense, float dt)
