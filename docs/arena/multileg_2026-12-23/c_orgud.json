@@ -1,0 +1,10 @@
+{
+"g_ov_chase_track": {
+"set": {
+"ClawGround": 1,
+"ClawOverlap": 0.45,
+"ClawChase": 1,
+"ClawTrack": 1
+}
+}
+}
