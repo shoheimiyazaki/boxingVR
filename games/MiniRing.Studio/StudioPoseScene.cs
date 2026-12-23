@@ -17,8 +17,11 @@ internal readonly record struct PoseKeys(bool Grab, bool Rotate, bool X, bool Y,
 /// 刀の軸まわりの回り（ロール）は弱い目標: 目標へ寄せる重みは <see cref="RollWeight"/> だけで、残りは今の刀の回りのまま
 /// （手首・肘・肩が無理のない角度に落ち着く）。
 /// </summary>
-internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, Weapons.WeaponKind attackWeapon = Weapons.WeaponKind.Longsword) : IFighterControl
+internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, Weapons.WeaponKind attackWeapon = Weapons.WeaponKind.Longsword, PoseGrip? grip = null) : IFighterControl
 {
+    /// <summary>持ち方（両手の間隔と足の置き方）。打ち手と、渡さないときは刀の値。</summary>
+    private readonly PoseGrip _grip = grip ?? PoseGrip.Katana;
+
     /// <summary>編集している体（受け手の構えなら Player、打ち手の姿勢なら Cpu）。</summary>
     private Fighter Body(BoxingGame game) => attacker ? game.Cpu : game.Player;
 
@@ -110,7 +113,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
         }
         else
         {
-            frame = pose.Frame(SwordForms.KatanaSpacing);
+            frame = pose.Frame(_grip.Spacing);
             frame = frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
             if (pose.Left is { } left) { frame = frame with { Left = left }; }
             if (attacker && toOpponent.LengthSquared() > 1e-6f)
@@ -121,7 +124,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
 
         var command = attacker
             ? MotionImitation.ToCommand(frame, sense, face, 0f, 1f, 0.5f, move) with { Stance = SwordForms.KatanaFeet }
-            : MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = SwordForms.KatanaFeet };
+            : MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = _grip.Feet };
         _lastRight = command.Right.TargetLocal;
         _lastLeft = command.Left.TargetLocal;
         return command;
@@ -254,7 +257,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
             var local = frame.InverseRotate(hit - _startHit);
             var delta = local / Body(game).ArmReach;
             Volatile.Write(ref _pose, Selection == Target.Left
-                ? _start with { Left = _start.LeftOrDefault(SwordForms.KatanaSpacing) + delta }
+                ? _start with { Left = _start.LeftOrDefault(_grip.Spacing) + delta }
                 : _start with { Hand = _start.Hand + delta });
             return;
         }
@@ -290,6 +293,24 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     }
 }
 
+/// <summary>構えの編集での武器の持ち方: 両手の間隔 [腕の長さ] と足の置き方（null = 体の調整の構え）。武器の型と教科書から読む。</summary>
+internal sealed record PoseGrip(float Spacing, FootStance? Feet)
+{
+    public static PoseGrip Katana { get; } = new(SwordForms.KatanaSpacing, SwordForms.KatanaFeet);
+
+    /// <summary>そのファイターが試合で使う持ち方。両手の間隔を持たない（片手・型の無い）武器は、前と同じ刀の値。</summary>
+    public static PoseGrip Of(Characters.FighterCharacter fighter)
+        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) is > 0f and var spacing
+            ? new PoseGrip(spacing, fighter.WeaponStyle?.Feet)
+            : Katana;
+
+    /// <summary>そのファイターが試合で取る今の構え（編集の始まり）。型の無い武器は <see cref="SwordPose.Default"/>。</summary>
+    public static SwordPose GuardOf(Characters.FighterCharacter fighter)
+        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) > 0f
+            ? SwordPose.From(Bots.FormSwordsman.Guard(w))
+            : SwordPose.Default;
+}
+
 /// <summary>構え 1 つ（握りの目標の 6 自由度）: 手の位置（体フレーム、腕の長さ = 1、+X が左）と向き（刀の先 = +Z、刃の向き = −Y を基準とする回転）。</summary>
 internal sealed record SwordPose(Vector3 Hand, Quaternion Orientation, Vector3? Left = null)
 {
@@ -302,6 +323,10 @@ internal sealed record SwordPose(Vector3 Hand, Quaternion Orientation, Vector3? 
 
     /// <summary>打ち手の姿勢から。</summary>
     public static SwordPose From(StrikePose pose) => FromAngles(pose.Hand, pose.Azimuth, pose.Elevation, pose.Roll) with { Left = pose.Left };
+
+    /// <summary>型の 1 フレームから（左手は右手と棒・刀の向きに付いてくる）。</summary>
+    public static SwordPose From(in MotionFrame frame)
+        => FromAngles(frame.Right, MathF.Atan2(frame.Blade.X, frame.Blade.Z), MathF.Asin(Math.Clamp(frame.Blade.Y, -1f, 1f)), RollOf(frame.Blade, frame.Edge));
 
     /// <summary>左手の目標。動かしていなければ右手から刃の逆向きへ <paramref name="spacing"/>（腕の長さ単位）。</summary>
     public Vector3 LeftOrDefault(float spacing) => Left ?? (Hand - (Blade * spacing));

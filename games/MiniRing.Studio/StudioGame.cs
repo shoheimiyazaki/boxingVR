@@ -345,11 +345,11 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
-        if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
+        if (scene == "pose" && !ghost && _poseFighter != fighter.Id) { _poseFighter = fighter.Id; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? PoseGrip.GuardOf(fighter); } // 前に保存した構え、無ければ試合の今の構えから始める
         if (scene == "pose" && !_attackPosesLoaded) { _attackPosesLoaded = true; LoadAttackPoses(); }
         var editAttacker = scene == "pose" && _editAttacker;
-        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(editAttacker ? _attackPoses[_slot] : _lastPose, editAttacker, _attackWeapon) { StandDistance = _standDistance } : null;
-        var defender = editAttacker ? new StudioPoseScene(_lastPose) : null; // 打ち手の姿勢を作る間、受け手は決めた構えで止まる
+        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(editAttacker ? _attackPoses[_slot] : _lastPose, editAttacker, _attackWeapon, editAttacker ? null : PoseGrip.Of(fighter)) { StandDistance = _standDistance } : null;
+        var defender = editAttacker ? new StudioPoseScene(_lastPose, grip: PoseGrip.Of(fighter)) : null; // 打ち手の姿勢を作る間、受け手は決めた構えで止まる
         // 打ち込み: 構えを取る側（Player）の頭へ、打ち手（Cpu。決まった経路で頭の上から振り下ろす）が打つ。B で 1 回、V で連続。
         var attacker = poseScene is not null && !editAttacker ? NewAttacker() : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
@@ -719,7 +719,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (fire || (_attackAuto && attacker.Idle)) { attacker.Fire(); }
     }
 
-    private bool _poseLoaded;
+    private string? _poseFighter; // _lastPose を読み込んだファイター
 
     /// <summary>pose 場面の操作（Blender と同じ）。毎フレーム呼ぶ。左クリックは選択か決定、G / R で動かし始め、X / Y / Z で軸、右クリック・Esc で取消。</summary>
     public void PoseInput(Vector2 pixel, Vector2 screen, bool leftPressed, bool rightPressed, PoseKeys keys)
