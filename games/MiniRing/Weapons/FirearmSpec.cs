@@ -53,6 +53,9 @@ public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float M
     /// <summary>肩のくぼみの中心（握る手の側の肩の関節から、体の中心へ・下へ・前へ [m]）。</summary>
     internal static Vector3 ShoulderPocketLocal(Hand hand) => new(-hand.LocalSide() * 0.045f, -0.045f, 0.075f);
 
+    /// <summary>薬室の前から銃口までの銃身の長さ [m]（<see cref="FirearmShapes"/> の銃身の円柱）。</summary>
+    public required float BarrelLength { get; init; }
+
     /// <summary>銃口の向き（ローカル）。</summary>
     public static Vector3 Forward => -Vector3.UnitY;
 
@@ -68,17 +71,17 @@ public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float M
     private static readonly FirearmSpec PistolSpec = Of(FirearmShapes.Pistol, new(Bullet, 1, 360f, 0.5f, 0.003f, 15, FeedKind.Magazine, SelfLoading: true, Automatic: false,
         CycleSeconds: 0.06f, Travel: 0.035f, Muzzle: new(0.034f, 0.142f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
         Support: new(-0.05f, 0.022f, -0.012f), SupportTurn: AroundHandle(-50f), Handle: new(0.038f, -0.045f, 0f), LoadPort: new(-0.105f, -0.03f, 0f), Butt: null,
-        RearSight: new(0.055f, -0.044f, 0f), FrontSight: new(0.055f, 0.126f, 0f), EjectPort: new(0.040f, 0.03f, 0.014f)));
+        RearSight: new(0.055f, -0.044f, 0f), FrontSight: new(0.055f, 0.126f, 0f), EjectPort: new(0.040f, 0.03f, 0.014f)) { BarrelLength = 0.138f });
 
     private static readonly FirearmSpec ShotgunSpec = Of(FirearmShapes.Shotgun, new(Pellet, 9, 400f, 2.4f, 0.014f, 6, FeedKind.Tube, SelfLoading: false, Automatic: false,
         CycleSeconds: 0f, Travel: 0.085f, Muzzle: new(0.043f, 0.622f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
         Support: new(-0.002f, 0.335f, 0f), SupportTurn: UnderBarrel(40f), Handle: new(-0.002f, 0.335f, 0f), LoadPort: new(0f, 0.115f, 0f), Butt: new(-0.012f, -0.374f, 0f),
-        RearSight: new(0.063f, 0.005f, 0f), FrontSight: new(0.059f, 0.605f, 0f), EjectPort: new(0.040f, 0.1f, 0.017f)));
+        RearSight: new(0.063f, 0.005f, 0f), FrontSight: new(0.059f, 0.605f, 0f), EjectPort: new(0.040f, 0.1f, 0.017f)) { BarrelLength = 0.472f });
 
     private static readonly FirearmSpec SubmachineGunSpec = Of(FirearmShapes.SubmachineGun, new(Bullet, 1, 390f, 0.55f, 0.004f, 30, FeedKind.Magazine, SelfLoading: true, Automatic: true,
         CycleSeconds: 0.075f, Travel: 0.05f, Muzzle: new(0.034f, 0.347f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
         Support: new(0.002f, 0.255f, 0f), SupportTurn: UnderBarrel(40f), Handle: new(0.035f, 0.002f, -0.03f), LoadPort: new(-0.045f, 0.126f, 0f), Butt: new(-0.012f, -0.312f, 0f),
-        RearSight: new(0.065f, -0.055f, 0f), FrontSight: new(0.065f, 0.19f, 0f), EjectPort: new(0.036f, 0.02f, 0.019f)));
+        RearSight: new(0.065f, -0.055f, 0f), FrontSight: new(0.065f, 0.19f, 0f), EjectPort: new(0.036f, 0.02f, 0.019f)) { BarrelLength = 0.317f });
 
     /// <summary>種類 <paramref name="kind"/> の値（銃だけ）。</summary>
     public static FirearmSpec For(WeaponKind kind) => kind switch

@@ -115,6 +115,36 @@ public static class Ballistics
         return depth < 0.5f * spec.Diameter;
     }
 
+    /// <summary>光線が箱（中心が原点、半分の大きさ <paramref name="half"/>）の外から入る所までの距離と、入る面の外向き。当たらない・中から出るなら null。</summary>
+    public static (float Distance, Vector3 Normal)? EnterBox(Vector3 origin, Vector3 direction, Vector3 half)
+    {
+        var (enter, leave, face) = (float.NegativeInfinity, float.PositiveInfinity, Vector3.Zero);
+        for (var axis = 0; axis < 3; axis++)
+        {
+            if (MathF.Abs(direction[axis]) < 1e-9f)
+            {
+                if (MathF.Abs(origin[axis]) > half[axis])
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            var sign = MathF.Sign(direction[axis]);
+            var near = ((-sign * half[axis]) - origin[axis]) / direction[axis];
+            leave = MathF.Min(leave, ((sign * half[axis]) - origin[axis]) / direction[axis]);
+            if (near > enter)
+            {
+                enter = near;
+                face = Vector3.Zero;
+                face[axis] = -sign;
+            }
+        }
+
+        return enter >= 0f && enter <= leave ? (enter, face) : null;
+    }
+
     /// <summary>跳ねた後の速度（<paramref name="normal"/> は面から外への単位の向き）。</summary>
     public static Vector3 Bounce(Vector3 velocity, Vector3 normal)
     {

@@ -102,6 +102,8 @@ public sealed partial class BoxingGame
         if (holder is null)
         {
             firearm.TriggerHeld = false;
+            firearm.Carried = CarriedAmmo.None; // 手の中の弾倉は、銃でなく手に付いていた
+            firearm.HandleHeld = false;
             ReleasePart(weapon, firearm, dt);
             return;
         }
@@ -110,7 +112,7 @@ public sealed partial class BoxingGame
         BraceStock(weapon, spec, holder, main, dt);
         WorkByHand(weapon, firearm, holder, main == Hand.Left ? Hand.Right : Hand.Left, command, dt);
 
-        var pulled = command.Trigger >= 0.5f;
+        var pulled = command.Trigger >= 0.5f && AtGrip(holder, main, spec); // 先台だけを持った手の指は、引き金に届かない
         if (pulled && (spec.Automatic || !firearm.TriggerHeld))
         {
             if (firearm.Ready && firearm.BarrelIntact(weapon.Body.Grid))
@@ -124,6 +126,24 @@ public sealed partial class BoxingGame
         }
 
         firearm.TriggerHeld = pulled;
+    }
+
+    /// <summary>手 <paramref name="hand"/> が、引き金のある握り（添える点でなく）を持っているか。</summary>
+    private static bool AtGrip(Fighter holder, Hand hand, FirearmSpec spec) =>
+        holder.WieldedGrip(hand) is { } held && Vector3.Distance(held, spec.Grip) < Vector3.Distance(held, spec.Support);
+
+    /// <summary>
+    /// 先台だけを持った手 <paramref name="fore"/> に、もう一方の手 <paramref name="hand"/> が握りを持ちに行く: 引き金の手を替え、前の手は添える手に戻る。
+    /// </summary>
+    private void TakeGrip(Fighter self, Hand hand, Hand fore, Weapon weapon, FirearmSpec spec, Vector3 supportAt)
+    {
+        RetireWorn(self, hand);
+        self.Unwield(fore);
+        self.Grasp(hand, weapon.Body.BodyId, spec.Grip, Weapon.CanTwoHand(weapon.Kind), Weapon.SlideSpanOf(weapon.Kind), Weapon.HeldFromAbove(weapon.Kind), Weapon.HandleObliqueOf(weapon.Kind));
+        self.Support(fore, hand, supportAt, spec.SupportTurn);
+        _wielders[weapon] = self;
+        _wieldHand[weapon] = hand;
+        SyncGripHands(self);
     }
 
     /// <summary>
@@ -362,7 +382,7 @@ public sealed partial class BoxingGame
     {
         var way = to - from;
         var length = way.Length();
-        return length < 0.05f || _world.Raycast(from, way, length, includeStatics: true, includeKinematics: false, includeDynamics: false) is null;
+        return length < 0.05f || SolidAlong(from, way, length) is null;
     }
 
     // ── 見た目（試合に響かない: 効果の乱数 Jitter、描くだけの破片と光）

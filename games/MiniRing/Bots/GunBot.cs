@@ -111,7 +111,7 @@ public sealed class GunBot(GunStyle style, int seed) : IFighterControl
         var low = gun.Rounds <= Style.ReloadBelow * gun.Spec.Capacity && distance > Style.Range;
         var reload = GunHandling.Empty(gun) || low || (!standing && gun.Rounds < gun.Spec.Capacity && !target)
             || (_handling.Reloading != GunHandling.Stage.None && gun.Rounds < gun.Spec.Capacity && !(gun.Chambered && distance < Style.StrikeRange * 1.5f));
-        var ready = gun.Chambered && !gun.Spent && _handling.Reloading is (GunHandling.Stage.None or GunHandling.Stage.Regrip);
+        var ready = GunHandling.Loaded(gun) && _handling.Reloading is (GunHandling.Stage.None or GunHandling.Stage.Regrip);
         var move = Move(sense, face, distance, gun.LineClear, ready);
         var near = standing && distance < Style.StrikeRange;
         _blocked = near && ready && _handling.AimError > Style.Tolerance ? _blocked + dt : 0f;

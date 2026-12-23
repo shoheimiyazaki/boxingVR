@@ -30,7 +30,7 @@ public sealed class Firearm
         Spec = FirearmSpec.For(kind);
         Kind = kind;
         _parts = FirearmShapes.Of(kind).Parts(grid);
-        _barrel = BarrelSlices(grid, Spec.Muzzle, _parts);
+        _barrel = BarrelSlices(grid, Spec, _parts);
         Rounds = Spec.Capacity - (Spec.Feed == FeedKind.Magazine ? 1 : 0);
         Chambered = true;
         MagazineIn = true;
@@ -167,10 +167,10 @@ public sealed class Firearm
     }
 
     /// <summary>薬室から銃口までの銃身のセルを、前後の輪切りごとに集める（銃口の芯のまわり、動かない部品の鋼）。</summary>
-    private static int[][] BarrelSlices(VoxelGrid grid, Vector3 muzzle, FirearmPart[] parts)
+    private static int[][] BarrelSlices(VoxelGrid grid, FirearmSpec spec, FirearmPart[] parts)
     {
         const float around = 0.0125f;
-        const float length = 0.13f;
+        var muzzle = spec.Muzzle;
         var (nx, ny, nz) = grid.Dimensions;
         var slices = new List<int[]>();
         for (var y = 0; y < ny; y++)
@@ -182,7 +182,7 @@ public sealed class Firearm
                 {
                     var c = grid.CellCenter(x, y, z);
                     var index = grid.Index(x, y, z);
-                    if (c.Y >= muzzle.Y && c.Y <= muzzle.Y + length && Vector2.Distance(new(c.X, c.Z), new(muzzle.X, muzzle.Z)) <= around
+                    if (c.Y >= muzzle.Y && c.Y <= muzzle.Y + spec.BarrelLength && Vector2.Distance(new(c.X, c.Z), new(muzzle.X, muzzle.Z)) <= around
                         && parts[index] == FirearmPart.Frame && grid.MaterialAt(index) == BoxerAnatomy.GunSteel)
                     {
                         cells.Add(index);

@@ -2552,9 +2552,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
         MiniRing.Weapons.WeaponKind.Pistol or MiniRing.Weapons.WeaponKind.Shotgun or MiniRing.Weapons.WeaponKind.SubmachineGun =>
-            Bots.DisarmedFallback.WithFists(new Bots.GunBot((style ?? Bots.WeaponCatalog.Textbook(weapon.Value)).Gun ?? new Bots.GunStyle(), seed), seed),
+            Gunner(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         _ => null,
     };
+
+    /// <summary>銃のボット。残った長さで捨てるかは教科書の値（銃は長さでなく銃身が無事かで決めるので 0）。</summary>
+    private static Bots.DisarmedFallback Gunner(Bots.WeaponStyle style, int seed) =>
+        new(new Bots.GunBot(style.Gun ?? new Bots.GunStyle(), seed), Bots.BotCatalog.Create(Bots.DisarmedFallback.FistStyle, seed), style.KeepReach);
 
     public FighterSense CpuSense => ArmedSense(Cpu, Player);
 

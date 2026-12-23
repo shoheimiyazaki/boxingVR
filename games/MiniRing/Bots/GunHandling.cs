@@ -72,6 +72,14 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     /// <summary>込める必要があるか: 撃てる弾が銃の中に 1 発も無い。</summary>
     public static bool Empty(in FirearmSense gun) => !gun.Chambered && gun.Rounds == 0;
 
+    /// <summary>弾倉に弾があるのに薬室が空のまま止まっている（弾倉を差した後、動く部品をまだ引いていない）。</summary>
+    public static bool Uncharged(in FirearmSense gun) =>
+        gun.Spec.SelfLoading && gun.MagazineIn && gun.Rounds > 0 && !gun.Chambered && !gun.Spent && (gun.LockedOpen || gun.Action <= 0f);
+
+    /// <summary>込め直さずに次が撃てるか: 薬室に弾があるか、仕掛けが動き終われば（先台なら引けば）次の弾が入る。</summary>
+    public static bool Loaded(in FirearmSense gun) =>
+        (gun.Chambered && !gun.Spent) || (gun.MagazineIn && gun.Rounds > 0 && !Uncharged(gun));
+
     /// <summary>手順をやめて初めへ（銃を放した・替えた）。</summary>
     public void Reset()
     {
@@ -305,6 +313,10 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 if (intent.Reload && !full)
                 {
                     next = tube ? Stage.Fetch : Stage.Drop;
+                }
+                else if (Uncharged(gun))
+                {
+                    next = Stage.Charge; // 引く前に手順をやめていた（殴った）
                 }
                 else if (!gun.Supported)
                 {

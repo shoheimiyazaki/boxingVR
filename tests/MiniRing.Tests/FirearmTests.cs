@@ -359,6 +359,158 @@ public sealed class FirearmTests
         Assert.IsNull(empty.Firearm, "without a gun the same key punches");
     }
 
+    [TestMethod]
+    public void EnterBox_FindsTheNearFace_AndIgnoresMissesAndTheInside()
+    {
+        var half = new Vector3(1f, 2f, 3f);
+        var hit = Ballistics.EnterBox(new Vector3(-5f, 0.5f, 0f), Vector3.UnitX, half);
+        Assert.AreEqual(4f, hit!.Value.Distance, 1e-4f);
+        Assert.AreEqual(-Vector3.UnitX, hit.Value.Normal);
+        Assert.IsNull(Ballistics.EnterBox(new Vector3(-5f, 2.5f, 0f), Vector3.UnitX, half), "passes above");
+        Assert.IsNull(Ballistics.EnterBox(new Vector3(-5f, 0f, 0f), -Vector3.UnitX, half), "behind");
+        Assert.IsNull(Ballistics.EnterBox(Vector3.Zero, Vector3.UnitX, half), "from inside");
+    }
+
+    /// <summary>プレスの板は動力の剛体で、動かない物の光線には当たらない: それでも弾と視線は止まる。</summary>
+    [TestMethod]
+    public void AMachinesPlate_StopsTheLineOfFire()
+    {
+        var venue = MiniRing.Venues.VenueCatalog.Get(MiniRing.Venues.VenueCatalog.Ids.First(id => MiniRing.Venues.VenueCatalog.Get(id).Presses is { } p && p.Any()));
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard(), Referee: false, Venue: venue));
+        var plate = game.Presses[0];
+        var from = plate.Center + new Vector3(0f, 0f, plate.Half.Z + 0.05f);
+        var hit = game.SolidAlong(from, -Vector3.UnitZ, 1f);
+        Assert.IsNotNull(hit);
+        Assert.IsNotNull(hit.Value.Machine, "the plate, not a wall");
+        Assert.AreEqual(0.05f, hit.Value.Hit.Distance, 1e-3f);
+    }
+
+    /// <summary>銃身は途中で断たれても撃てない（銃口の近くだけを見ない）。</summary>
+    [TestMethod]
+    [DataRow(WeaponKind.Shotgun, 0.4f)]
+    [DataRow(WeaponKind.SubmachineGun, 0.25f)]
+    public void ABarrelCutInTheMiddle_CannotFire(WeaponKind kind, float back)
+    {
+        using var game = Match(kind, new Shooter(fireFrom: 99f));
+        var gun = game.Weapons.First(w => w.Firearm is not null);
+        var grid = gun.Body.Grid;
+        Assert.IsTrue(gun.Firearm!.BarrelIntact(grid));
+        var muzzle = gun.Firearm.Spec.Muzzle;
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var (x, y, z) = grid.Coordinates(i);
+            var c = grid.CellCenter(x, y, z);
+            if (MathF.Abs(c.Y - muzzle.Y - back) < 0.01f && MathF.Abs(c.X - muzzle.X) < 0.013f)
+            {
+                grid.SetCellState(i, (0, 0f, false, 0f));
+            }
+        }
+
+        Assert.IsFalse(gun.Firearm.BarrelIntact(grid));
+    }
+
+    /// <summary>1 発撃つたびに殴りに変わらない: 近くても、先台を引けば次が撃てる間は引く。空なら殴る。</summary>
+    [TestMethod]
+    public void UpClose_TheShotgunIsPumped_NotSwung_WhileShellsRemain()
+    {
+        using var game = Match(WeaponKind.Shotgun, new Shooter(fireFrom: 99f));
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        var sense = game.PlayerSense;
+        var gun = sense.SelfFirearm!.Value;
+        Assert.IsTrue(gun.Supported);
+        var near = sense with { OpponentChest = sense.Self.Origin + ((sense.OpponentChest - sense.Self.Origin) * (0.8f / Vector3.Distance(sense.OpponentChest, sense.Self.Origin))) };
+        float Pumped(int rounds)
+        {
+            var bot = new GunBot(WeaponCatalog.Textbook(WeaponKind.Shotgun).Gun!, 1);
+            var most = 0f;
+            for (var i = 0; i < 10; i++)
+            {
+                most = MathF.Max(most, bot.Read(near with { SelfFirearm = gun with { Chambered = false, Spent = true, Rounds = rounds } }, Dt).Firearm?.Pump ?? 0f);
+            }
+
+            return most;
+        }
+
+        Assert.AreEqual(1f, Pumped(3));
+        Assert.AreEqual(0f, Pumped(0));
+    }
+
+    /// <summary>弾倉を差した後、引く前に殴りで手順が切れても、また引きに行く（撃てないまま固まらない）。</summary>
+    [TestMethod]
+    public void AFreshMagazineWithAnEmptyChamber_IsCharged_EvenAfterAStrike()
+    {
+        using var game = Match(WeaponKind.Pistol, new Shooter(fireFrom: 99f));
+        for (var i = 0; i < 120; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        var sense = game.PlayerSense;
+        var gun = sense.SelfFirearm!.Value with { Chambered = false, Spent = false, Rounds = 15, LockedOpen = true, Action = 1f };
+        var handling = new GunHandling();
+        handling.Strike(sense, gun, sense.OpponentChest, sense.OpponentLeft.Position, Vector3.Zero, Vector3.UnitZ, Dt);
+        handling.Drive(sense, gun, new GunIntent(sense.OpponentChest, true, false), Vector3.Zero, Vector3.UnitZ, Dt);
+        Assert.AreEqual(GunHandling.Stage.Charge, handling.Reloading);
+    }
+
+    /// <summary>引き金の手だけを放すと、先台の手では撃てない。空いた手で握り直せば、また撃てる。</summary>
+    [TestMethod]
+    public void TheForeHandAlone_CannotFire_UntilTheGripIsTakenAgain()
+    {
+        var hands = new Regripper();
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => hands, PlayerWeapon: WeaponKind.Shotgun, PlayerTwoHanded: true, Referee: false));
+        void Run(float seconds)
+        {
+            for (var i = 0; i < seconds * 240f; i++)
+            {
+                game.Step(default, Dt);
+            }
+        }
+
+        var gun = game.Weapons.First(w => w.Firearm is not null).Firearm!;
+        Run(1f);
+        var main = game.PlayerSense.SelfFirearm!.Value.Main;
+        (hands.LetGo, hands.Trigger) = (main, true);
+        Run(0.3f);
+        Assert.AreEqual(0, gun.Shots, "no finger on the trigger");
+        Assert.AreNotEqual(main, game.PlayerSense.SelfFirearm!.Value.Main, "the fore hand still holds the gun");
+        (hands.LetGo, hands.Trigger) = (null, false);
+        Run(1f);
+        Assert.AreEqual(main, game.PlayerSense.SelfFirearm!.Value.Main, "the grip is taken again");
+        hands.Trigger = true;
+        Run(0.1f);
+        Assert.AreEqual(1, gun.Shots);
+    }
+
+    /// <summary>構えたまま、片手だけ放す・引き金を引く。</summary>
+    private sealed class Regripper : IFighterControl
+    {
+        private readonly GunHandling _handling = new();
+
+        public Hand? LetGo { get; set; }
+
+        public bool Trigger { get; set; }
+
+        private readonly Hand _main = Hand.Right;
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            if (sense.SelfFirearm is not { } gun)
+            {
+                return new StandGuard().Read(sense, dt);
+            }
+
+            // 握る手の目標は、いつも初めに握っていた側で作る（手が替わっても、放した手は握りへ戻る）。
+            var command = _handling.Drive(sense, gun with { Main = _main, Supported = true }, new GunIntent(sense.OpponentChest, false, false), Vector3.Zero, Vector3.Normalize((sense.OpponentChest - sense.Self.Origin) with { Y = 0f }), dt);
+            HandCommand Hold(HandCommand h, Hand hand) => LetGo == hand ? h with { Grip = false, LetGo = true } : h with { Grip = true, LetGo = false };
+            return command with { Left = Hold(command.Left, Hand.Left), Right = Hold(command.Right, Hand.Right), Firearm = new FirearmCommand(Trigger ? 1f : 0f) };
+        }
+    }
+
     private sealed class Pilot(FirearmIntent intent, Func<FighterIntent> input) : IFighterControl
     {
         public FighterCommand Read(in FighterSense sense, float dt)

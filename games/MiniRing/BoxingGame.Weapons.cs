@@ -962,7 +962,7 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            var main = hand == HandOf(weapon);
+            var main = hand == HandOf(weapon) && AtGrip(fighter, hand, gun.Spec);
             var center = main ? gun.Spec.Grip : gun.Spec.Support + (gun.Spec.SelfLoading ? Vector3.Zero : new Vector3(0f, gun.Action * gun.Spec.Travel, 0f));
             if (gripHand.Occupied)
             {
@@ -991,7 +991,18 @@ public sealed partial class BoxingGame
         {
             // 銃: 添える点は 1 つ（拳銃の握った手の前・先台・被筒）で、柄の軸の上には無い。
             var at = gun.Spec.Support + (gun.Spec.SelfLoading ? Vector3.Zero : new Vector3(0f, gun.Action * gun.Spec.Travel, 0f));
-            if (Vector3.Distance(fist, Vector3.Transform(at, weapon.Body.GridToWorld())) <= reach)
+            var toWorld = weapon.Body.GridToWorld();
+            if (!AtGrip(self, main, gun.Spec))
+            {
+                if (Vector3.Distance(fist, Vector3.Transform(gun.Spec.Grip, toWorld)) <= reach)
+                {
+                    TakeGrip(self, hand, main, weapon, gun.Spec, at);
+                }
+
+                return;
+            }
+
+            if (Vector3.Distance(fist, Vector3.Transform(at, toWorld)) <= reach)
             {
                 RetireWorn(self, hand);
                 self.Support(hand, main, at, gun.Spec.SupportTurn);

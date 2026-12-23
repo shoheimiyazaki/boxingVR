@@ -195,11 +195,11 @@ public sealed partial class BoxingGame
             }
 
             var ahead = travel * nearest;
-            var wall = ahead > 1e-6f ? _world.Raycast(from, to - from, ahead, includeStatics: true, includeKinematics: false, includeDynamics: false) : null;
+            var wall = ahead > 1e-6f ? SolidAlong(from, to - from, ahead) : null;
             if (wall is { } hit)
             {
-                elapsed += (1f - elapsed) * (hit.Distance / travel);
-                StrikeStatic(bullet, hit);
+                elapsed += (1f - elapsed) * (hit.Hit.Distance / travel);
+                StrikeSolid(bullet, hit);
                 continue;
             }
 
@@ -215,18 +215,59 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>動かない物（床・壁・支柱）: 浅ければ跳ね、でなければそこで止まる。</summary>
-    private void StrikeStatic(Bullet bullet, PhysicsWorld.RaycastHit hit)
+    /// <summary>
+    /// 光線の先の、弾を止める硬い物: 床・壁・支柱と、機械が動かす鉄の箱（電車・プレスの板）。<c>Machine</c> は、その箱の剛体の番号
+    /// （動かない物なら null）。手から外して床下へしまった物も動力の剛体なので、光線の絞り込みでなく箱を直接調べる。
+    /// </summary>
+    internal (PhysicsWorld.RaycastHit Hit, int? Machine)? SolidAlong(Vector3 from, Vector3 way, float length)
     {
+        (PhysicsWorld.RaycastHit Hit, int? Machine)? nearest = null;
+        if (_world.Raycast(from, way, length, includeStatics: true, includeKinematics: false, includeDynamics: false) is { } still)
+        {
+            nearest = (still, null);
+            length = still.Distance;
+        }
+
+        var direction = Vector3.Normalize(way);
+        void Try(int body, Vector3 half)
+        {
+            var s = _world.GetState(body);
+            var inverse = Quaternion.Conjugate(s.Orientation);
+            if (Ballistics.EnterBox(Vector3.Transform(from - s.Position, inverse), Vector3.Transform(direction, inverse), half) is { } entry && entry.Distance < length)
+            {
+                length = entry.Distance;
+                nearest = (new PhysicsWorld.RaycastHit(body, from + (direction * length), Vector3.Transform(entry.Normal, s.Orientation), length, IsStatic: false), body);
+            }
+        }
+
+        foreach (var press in _presses)
+        {
+            Try(press.Body, press.Half);
+        }
+
+        foreach (var train in _trains)
+        {
+            Try(train.Body, train.State.Train.HalfVector);
+        }
+
+        return nearest;
+    }
+
+    /// <summary>硬い物（床・壁・支柱、電車・プレスの板）: 浅ければ跳ね、でなければそこで止まる。動く物へは、その面から見た速さで当たる。</summary>
+    private void StrikeSolid(Bullet bullet, (PhysicsWorld.RaycastHit Hit, int? Machine) solid)
+    {
+        var hit = solid.Hit;
+        var carried = solid.Machine is { } machine ? _world.GetState(machine).LinearVelocity : Vector3.Zero;
+        bullet.Velocity -= carried;
         var normal = Vector3.Dot(hit.Normal, bullet.Velocity) > 0f ? -hit.Normal : hit.Normal;
-        var material = StaticMaterialAt(hit.Point, normal);
+        var material = solid.Machine is null ? StaticMaterialAt(hit.Point, normal) : BoxerAnatomy.Iron;
         var mechanics = BoxerAnatomy.Palette[material].MechanicsOrDefault;
         var speed = bullet.Velocity.Length();
         var into = -Vector3.Dot(bullet.Velocity, normal);
         var direction = bullet.Velocity / MathF.Max(1e-3f, speed);
         if (Ballistics.Ricochets(bullet.Spec, bullet.Area, into, mechanics) && speed > Ballistics.RestSpeed)
         {
-            bullet.Velocity = Ballistics.Bounce(bullet.Velocity, normal);
+            bullet.Velocity = Ballistics.Bounce(bullet.Velocity, normal) + carried;
             bullet.Position = hit.Point + (normal * ContactSkin);
             NoteBullet(new BulletHit(hit.Point, normal, direction, speed, material, BulletOutcome.Ricochet, null, null, bullet.Shooter));
             return;
@@ -632,12 +673,12 @@ public sealed partial class BoxingGame
             var twist = part.Kind == BodyPartKind.Head && part.FragmentOf is null
                 ? new HeadBlow(wound.Moment, wound.Impulse, wound.Point, wound.Speed)
                 : default;
-            if (!twist.IsZero)
+            if (!twist.IsZero && MayStrike(victim))
             {
                 victim.TwistHead(twist);
             }
 
-            if (part.FragmentOf is null && !RoundOver && !Holding && Fighters.Contains(victim))
+            if (part.FragmentOf is null && !RoundOver && !Holding && MayStrike(victim) && Fighters.Contains(victim))
             {
                 var momentum = wound.Impulse.Length();
                 var (kind, normalized, arm) = victim.Locate(part.Body.BodyId, wound.Point);
