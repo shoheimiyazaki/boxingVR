@@ -53,7 +53,7 @@ internal static class StanceLab
         IFighterControl defender = reactDelay is { } delay && reactTo is { } to
             ? new DelayedSwitch(stance.Frame, to.Frame, attacker, delay)
             : new HoldControl(stance.Frame);
-        var twoHanded = FormSwordsman.Spacing(weapon) > 0f;
+        var twoHanded = FormSwordsman.Spacing(weapon) != 0f;
         var corners = new BoxingCorners("受け手", _ => defender, _ => attacker,
             CpuWeapon: WeaponKind.Katana, PlayerWeapon: weapon, CpuTwoHanded: true, PlayerTwoHanded: twoHanded, CpuWear: HandWear.Glove);
         using var game = new BoxingGame(VersusLab.Tuning, seed, corners);
@@ -240,7 +240,7 @@ internal static class StanceLab
         }
 
         var corners = new BoxingCorners("受け手", _ => new HoldControl(stance.Frame), _ => attacker, CpuWeapon: WeaponKind.Katana, PlayerWeapon: weapon, CpuTwoHanded: true,
-            PlayerTwoHanded: FormSwordsman.Spacing(weapon) > 0f, CpuWear: HandWear.Glove);
+            PlayerTwoHanded: FormSwordsman.Spacing(weapon) != 0f, CpuWear: HandWear.Glove);
         using var game = new BoxingGame(VersusLab.Tuning, seed, corners);
         attacker.Bind(game, game.Player, game.Cpu);
         var shotsDone = 0;

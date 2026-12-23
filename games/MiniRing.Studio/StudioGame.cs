@@ -360,9 +360,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        if (poseScene is not null && editAttacker) { corners = corners with { Cpu = _ => poseScene, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => defender!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (poseScene is not null && editAttacker) { corners = corners with { Cpu = _ => poseScene, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) != 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => defender!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         else if (alone) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => poseScene!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        else if (poseScene is not null) { corners = corners with { Cpu = _ => attacker!, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        else if (poseScene is not null) { corners = corners with { Cpu = _ => attacker!, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) != 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch

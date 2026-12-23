@@ -20,8 +20,8 @@ internal static class HoldPose
         var video = o.Get("out");
         using var recorder = video is null ? null : new FrameRecorder(video, o.Int("width", 1280, min: 320), o.Int("height", 720, min: 240), 30);
         var hands = MiniRing.Bots.FormSwordsman.HasForms(weapon) ? MiniRing.Bots.FormSwordsman.Spacing(weapon) : 0f;
-        var spacing = hands > 0f ? hands : MiniRing.Motion.SwordForms.KatanaSpacing;
-        var control = new HoldControl(spec, spacing) { Feet = hands > 0f ? MiniRing.Bots.WeaponCatalog.Textbook(weapon).Feet : MiniRing.Motion.SwordForms.KatanaFeet,
+        var spacing = hands != 0f ? hands : MiniRing.Motion.SwordForms.KatanaSpacing;
+        var control = new HoldControl(spec, spacing) { Feet = hands != 0f ? MiniRing.Bots.WeaponCatalog.Textbook(weapon).Feet : MiniRing.Motion.SwordForms.KatanaFeet,
             From = o.Get("from-guard") is not null ? MiniRing.Bots.FormSwordsman.Guard(weapon) : null };
         using var game = new BoxingGame(null, seed: seed, corners: new BoxingCorners("stand", _ => new MiniRing.StandGuard(), _ => control, PlayerWeapon: weapon, PlayerTwoHanded: true));
         var sword = game.WeaponOf(game.Player)!;

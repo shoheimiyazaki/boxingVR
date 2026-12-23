@@ -30,7 +30,7 @@ public sealed record GuardPose(float X, float Y, float Z, float Azimuth, float E
         var kept = SwordMotion.Perpendicular(guard.Edge, blade);
         var mixed = (kept * (1f - RollWeight)) + (SwordMotion.Perpendicular(wanted, blade) * RollWeight);
         var edge = SwordMotion.Perpendicular(Vector3.Lerp(kept, mixed, weight), blade);
-        var left = guard.LeftFacing == default && spacing > 0f ? right - (blade * spacing) : guard.Left + (right - guard.Right);
+        var left = guard.LeftFacing == default && spacing != 0f ? right - (blade * spacing) : guard.Left + (right - guard.Right);
         return guard with { Right = right, Left = left, Blade = blade, Edge = edge };
     }
 

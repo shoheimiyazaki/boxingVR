@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 163; // 163（枝 claude/bojutsu-grip）: 両手で握った棒・長柄の軸まわりの回りを、握りの摩擦（握力 × 摩擦 × 柄の半径）で止める（ほかの武器・素手は変わらない）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 164; // 164（枝 claude/bojutsu-grip）: 六尺棒の握る所を左手前に（右手が −X の端、左手がその 52 cm 前）
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

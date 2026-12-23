@@ -97,4 +97,68 @@ public static class StaffForms
             Hold(2.9f, Chudan),
         ], Spacing), 0.95f, 1.62f),
     ];
+
+    // ── 六尺棒（左手前）。2026-12-24、ユーザーが Studio で作った構え: 右手は右の腰の後ろ寄りで棒の端を握り、左手は前。棒の向き（Blade）は右手 → 左手で、前の端が +X。
+
+    /// <summary>
+    /// 六尺棒の両手の間隔（腕の長さ = 1）。負 = 左手が右手より前（左手 = 右手 − 棒の向き × 間隔）。大きさは基本の構えの両手の距離
+    /// （右手 (−0.32, −0.60, −0.16) と左手 (−0.21, −0.32, 0.69)）。
+    /// </summary>
+    public const float BoSpacing = -0.897f;
+
+    /// <summary>六尺棒の基本の構え: 右手の位置と、右手から左手への向き。</summary>
+    public static readonly (Vector3 R, float Az, float El) BoChudan = (new Vector3(-0.32f, -0.60f, -0.16f), 0.129f, 0.316f);
+
+    /// <summary>六尺棒の構えの 1 フレーム。</summary>
+    public static MotionFrame BoGuard() => BoForms()[0].Frames[0];
+
+    /// <summary>
+    /// 六尺棒の技（名前は <see cref="Forms"/> と同じ。どれも基本の構えから始まり、構えへ戻る。右手が後ろの端を握るので、打つのは前の端だけ）。左手は左の肩から腕の長さまでしか前へ出ないので、
+    /// 突きは引いてから右手を押し出す分と踏み込みで伸ばし、横打ちは前の端を右上へ上げてから左へ払う。
+    /// </summary>
+    public static IReadOnlyList<SwordMotion> BoForms() => BoFormList.Value;
+
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> BoFormList = new(MakeBo);
+
+    private static IReadOnlyList<SwordMotion> MakeBo() =>
+    [
+        Struck(SwordForms.FromKeys("tsuki", [
+            Hold(0f, BoChudan), Hold(0.2f, BoChudan),
+            new(0.5f, new Vector3(-0.42f, -0.52f, -0.42f), 0.14f, 0.32f, Twist: -0.2f),
+            new(0.72f, new Vector3(-0.32f, -0.42f, -0.06f), 0.16f, 0.32f, Step: 1.8f, Lean: 0.15f, Twist: 0.2f),
+            new(0.92f, new Vector3(-0.32f, -0.42f, -0.06f), 0.16f, 0.32f, Lean: 0.12f, Twist: 0.2f),
+            Hold(1.5f, BoChudan),
+        ], BoSpacing), 0.72f),
+        Struck(SwordForms.FromKeys("uchi-oroshi", [
+            Hold(0f, BoChudan), Hold(0.2f, BoChudan),
+            new(0.8f, new Vector3(-0.40f, -0.40f, 0.07f), 0.10f, 1.25f, Twist: -0.2f),
+            new(1.3f, new Vector3(-0.32f, -0.45f, -0.06f), 0.16f, 0.28f, Step: 1.6f, Lean: 0.12f, Twist: 0.2f),
+            new(1.55f, new Vector3(-0.34f, -0.45f, -0.16f), 0.16f, 0.12f, Lean: 0.1f, Twist: 0.15f),
+            Hold(2.3f, BoChudan),
+        ], BoSpacing), 1.3f),
+        Struck(SwordForms.FromKeys("yoko-uchi", [
+            Hold(0f, BoChudan), Hold(0.2f, BoChudan),
+            new(0.6f, new Vector3(-0.40f, -0.45f, -0.10f), -0.05f, 0.85f, Twist: -0.3f),
+            new(0.88f, new Vector3(-0.40f, -0.42f, -0.04f), 0.32f, 0.30f, Step: 1.4f, Lean: 0.08f, Twist: 0.3f),
+            new(1.1f, new Vector3(-0.45f, -0.42f, 0.05f), 0.75f, 0.28f, Twist: 0.3f),
+            Hold(1.8f, BoChudan),
+        ], BoSpacing), 0.88f),
+        Struck(SwordForms.FromKeys("ashi-barai", [
+            Hold(0f, BoChudan), Hold(0.2f, BoChudan),
+            new(0.6f, new Vector3(-0.42f, 0.00f, -0.20f), 0.22f, -0.60f, Twist: -0.3f, Lean: 0.1f),
+            new(0.9f, new Vector3(-0.46f, -0.05f, 0.00f), 0.48f, -0.70f, Step: 1.2f, Lean: 0.2f, Twist: 0.3f),
+            new(1.1f, new Vector3(-0.48f, -0.10f, 0.08f), 0.72f, -0.62f, Lean: 0.15f, Twist: 0.3f),
+            Hold(1.8f, BoChudan),
+        ], BoSpacing), 0.9f),
+        Struck(SwordForms.FromKeys("gaeshi", [
+            Hold(0f, BoChudan), Hold(0.2f, BoChudan),
+            // 打ち下ろした前の端を左上へ返し、右へ払い戻して二の打ちにする（右手は端を握ったままなので、後ろの端では打てない）。
+            new(0.7f, new Vector3(-0.40f, -0.40f, 0.07f), 0.10f, 1.25f, Twist: -0.2f),
+            new(0.95f, new Vector3(-0.34f, -0.42f, -0.06f), 0.15f, 0.26f, Step: 1.4f, Lean: 0.1f, Twist: 0.2f),
+            new(1.25f, new Vector3(-0.44f, -0.42f, 0.00f), 0.70f, 0.48f, Twist: 0.25f),
+            new(1.60f, new Vector3(-0.36f, -0.42f, -0.14f), 0.12f, 0.30f, Step: 1.0f, Lean: 0.1f, Twist: -0.1f),
+            new(1.82f, new Vector3(-0.36f, -0.44f, -0.22f), 0.08f, 0.16f, Lean: 0.08f, Twist: -0.1f),
+            Hold(2.5f, BoChudan),
+        ], BoSpacing), 0.95f, 1.60f),
+    ];
 }

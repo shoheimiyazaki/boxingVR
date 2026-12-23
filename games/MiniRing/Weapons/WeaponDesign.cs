@@ -395,7 +395,8 @@ public sealed class WeaponDesign
             return 0f;
         }
 
-        var (top, bottom) = Weapon.TwoHandGripsOf(handling);
+        // 長柄は右手が前の握り（杖と同じ）。六尺棒だけが左手前（Weapon.TwoHandGripsOf）。
+        var (top, bottom) = Weapon.TwoHandGripsOf(handling == WeaponKind.Staff ? WeaponKind.Jo : handling);
         return top.X - bottom.X;
     }
 

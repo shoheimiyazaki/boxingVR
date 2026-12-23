@@ -56,6 +56,7 @@ public static class FormSwordsman
     {
         WeaponKind.Katana => KatanaForms.Value,
         WeaponKind.Longsword => LongswordFlowForms.Value,
+        WeaponKind.Staff when weapon == WeaponKind.Staff => StaffForms.BoForms(), // 六尺棒は左手前。ファイルの長柄と杖は右手前の型
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Forms(), // 杖も今は六尺棒の型（杖道の型は未作成。VR の記録から作る: docs/VR_MOTION.md）
         WeaponKind.IronSword => SwordShieldFlowForms.Value,
         WeaponKind.WoodenClub => ClubFlowForms.Value,
@@ -99,6 +100,7 @@ public static class FormSwordsman
     {
         WeaponKind.Katana => SwordForms.KatanaFlowGuard,
         WeaponKind.Longsword => SwordForms.LongswordFlowGuard,
+        WeaponKind.Staff when weapon == WeaponKind.Staff => StaffForms.BoGuard(),
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Guard(),
         WeaponKind.IronSword => SwordForms.SwordShieldFlowGuard,
         WeaponKind.WoodenClub => SwordForms.ClubFlowGuard,
@@ -110,6 +112,7 @@ public static class FormSwordsman
     public static float Spacing(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? 0f : Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Longsword => SwordForms.LongswordSpacing,
+        WeaponKind.Staff when weapon == WeaponKind.Staff => StaffForms.BoSpacing, // 負: 左手が右手より前
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Spacing,
         WeaponKind.Bat => BatForms.Spacing,
         WeaponKind.IronSword or WeaponKind.WoodenClub => 0f, // 片手: 左手は武器の握りでなく前の手の位置（型のキーの Left: 盾・グローブの拳）

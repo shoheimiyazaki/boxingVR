@@ -300,13 +300,13 @@ internal sealed record PoseGrip(float Spacing, FootStance? Feet)
 
     /// <summary>そのファイターが試合で使う持ち方。両手の間隔を持たない（片手・型の無い）武器は、前と同じ刀の値。</summary>
     public static PoseGrip Of(Characters.FighterCharacter fighter)
-        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) is > 0f and var spacing
+        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) is not 0f and var spacing
             ? new PoseGrip(spacing, fighter.WeaponStyle?.Feet)
             : Katana;
 
     /// <summary>そのファイターが試合で取る今の構え（編集の始まり）。型の無い武器は <see cref="SwordPose.Default"/>。</summary>
     public static SwordPose GuardOf(Characters.FighterCharacter fighter)
-        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) > 0f
+        => fighter.Weapon is { } w && Bots.FormSwordsman.HasForms(w) && Bots.FormSwordsman.Spacing(w) != 0f
             ? SwordPose.From(Bots.FormSwordsman.Guard(w))
             : SwordPose.Default;
 }
