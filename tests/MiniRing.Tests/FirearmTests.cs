@@ -289,8 +289,8 @@ public sealed class FirearmTests
     [DynamicData(nameof(EveryGun))]
     public void Bot_KeepsItsDistanceAndShoots(WeaponKind kind)
     {
-        // 前へ出てくるボクサーに、銃のボット（教科書のまま）が撃って当てる。
-        using var game = new BoxingGame(seed: 2, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = kind, PlayerTwoHanded = true, UseWeaponBots = true, Referee = false });
+        // 武器の試合の広さのリングで、前へ出てくるボクサーに、銃のボット（教科書のまま）が撃って当てる。拳の間合いから始めると、長い銃は銃口が相手の体の向こうへ出る。
+        using var game = new BoxingGame(seed: 2, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = kind, PlayerTwoHanded = true, UseWeaponBots = true, Ring = RingLayout.Weapons, Referee = false });
         var (shots, hits) = (0, 0);
         for (var i = 0; i < 6 * 240 && !game.Cpu.IsDead && shots < 8; i++)
         {
