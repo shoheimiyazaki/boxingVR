@@ -1,0 +1,8 @@
+{"format": 1, "name": "スコップ", "handling": "katana", "grip": 0.36, "handle": {"from": 0.03, "to": 0.62}, "tip": [0.98, 0],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.74, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "box", "material": "wood", "center": [0.012, 0, 0.0], "size": [0.024, 0.11, 0.024]},
+    {"shape": "rod", "material": "iron", "from": [0.62, 0.0, 0.0], "to": [0.8, 0.0, 0.0], "radius": 0.017},
+    {"shape": "plate", "material": "iron", "points": [[0.74, 0.1], [0.9, 0.1], [0.96, 0.06], [0.985, 0], [0.96, -0.06], [0.9, -0.1], [0.74, -0.1]], "thickness": 0.006, "bevel": 0.012}
+  ]
+}

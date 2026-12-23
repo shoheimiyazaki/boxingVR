@@ -1,0 +1,6 @@
+{"format": 1, "name": "ホッケースティック", "handling": "bat", "grip": 0.3, "handle": {"from": 0, "to": 0.6}, "tip": [1.12, -0.17],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.1, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "plate", "material": "wood", "points": [[1.06, 0.014], [1.1, 0.014], [1.16, -0.2], [1.1, -0.21]], "thickness": 0.0178}
+  ]
+}

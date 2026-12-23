@@ -1,0 +1,9 @@
+{"format": 1, "name": "ウォーハンマー", "handling": "club", "grip": 0.05, "handle": {"from": 0, "to": 0.34}, "tip": [0.57, -0.06],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.62, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "box", "material": "iron", "center": [0.57, -0.035, 0.0], "size": [0.038, 0.06, 0.038]},
+    {"shape": "plate", "material": "iron", "points": [[0.588, 0.01], [0.552, 0.01], [0.56, 0.1], [0.566, 0.11]], "thickness": 0.0125},
+    {"shape": "box", "material": "iron", "center": [0.57, 0, 0.0], "size": [0.045, 0.036, 0.036]},
+    {"shape": "rod", "material": "iron", "from": [0.6, 0.0, 0.0], "to": [0.68, 0.0, 0.0], "radius": 0.0075, "endRadius": 0.003}
+  ]
+}

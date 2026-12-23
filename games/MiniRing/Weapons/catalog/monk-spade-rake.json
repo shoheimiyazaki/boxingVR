@@ -1,0 +1,14 @@
+{"format": 1, "name": "鉄の熊手", "handling": "staff", "grip": 0.9424, "handle": {"from": 0.0, "to": 1.38}, "tip": [1.6, -0.1],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.52, 0.0, 0.0], "radius": 0.0155},
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.03, 0.0, 0.0], "radius": 0.0175},
+    {"shape": "rod", "material": "iron", "from": [1.43, 0.0, 0.0], "to": [1.54, 0.0, 0.0], "radius": 0.0185, "endRadius": 0.012},
+    {"shape": "box", "material": "iron", "center": [1.545, 0, 0.0], "size": [0.0215, 0.26, 0.0179]},
+    {"shape": "rod", "material": "iron", "from": [1.545, -0.12, 0.0], "to": [1.6, -0.12, 0.0], "radius": 0.0068, "endRadius": 0.004},
+    {"shape": "rod", "material": "iron", "from": [1.545, -0.072, 0.0], "to": [1.6, -0.072, 0.0], "radius": 0.0068, "endRadius": 0.004},
+    {"shape": "rod", "material": "iron", "from": [1.545, -0.024, 0.0], "to": [1.6, -0.024, 0.0], "radius": 0.0068, "endRadius": 0.004},
+    {"shape": "rod", "material": "iron", "from": [1.545, 0.024, 0.0], "to": [1.6, 0.024, 0.0], "radius": 0.0068, "endRadius": 0.004},
+    {"shape": "rod", "material": "iron", "from": [1.545, 0.072, 0.0], "to": [1.6, 0.072, 0.0], "radius": 0.0068, "endRadius": 0.004},
+    {"shape": "rod", "material": "iron", "from": [1.545, 0.12, 0.0], "to": [1.6, 0.12, 0.0], "radius": 0.0068, "endRadius": 0.004}
+  ]
+}

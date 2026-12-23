@@ -238,7 +238,7 @@ internal sealed class CircuitLeague
     }
 
     /// <summary>子のプロセス（このプログラム自身）の起こし方。<c>dotnet x.dll</c> で動いているなら dll を先に渡す。</summary>
-    private static ProcessStartInfo ChildProcess(IEnumerable<string> args)
+    internal static ProcessStartInfo ChildProcess(IEnumerable<string> args)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("このプログラムのパスが分かりません。");
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Directory.GetCurrentDirectory() };

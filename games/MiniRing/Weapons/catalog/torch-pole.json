@@ -1,0 +1,8 @@
+{"format": 1, "name": "提灯竿", "handling": "staff", "grip": 0.992, "handle": {"from": 0.0, "to": 1.3}, "tip": [1.58, 0],
+  "parts": [
+    {"shape": "rod", "material": "bamboo", "from": [0, 0.0, 0.0], "to": [1.6, 0.0, 0.0], "radius": 0.0155},
+    {"shape": "rod", "material": "wood", "from": [1.38, 0.0, 0.0], "to": [1.58, 0.0, 0.0], "radius": 0.032, "hollow": 0.0085},
+    {"shape": "rod", "material": "iron", "from": [1.37, 0.0, 0.0], "to": [1.385, 0.0, 0.0], "radius": 0.032},
+    {"shape": "rod", "material": "iron", "from": [1.57, 0.0, 0.0], "to": [1.585, 0.0, 0.0], "radius": 0.032}
+  ]
+}

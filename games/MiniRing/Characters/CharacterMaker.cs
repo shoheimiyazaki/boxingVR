@@ -382,6 +382,7 @@ public static class CharacterMaker
         }
 
         WeaponKind? weapon = string.IsNullOrWhiteSpace(d.Weapon) ? null
+            : WeaponLibrary.TryParse(d.Weapon, out var listed) ? listed.Kind
             : CharacterFile.Weapons.Cast<WeaponKind?>().FirstOrDefault(w => CharacterFile.WeaponName(w!.Value).Equals(d.Weapon.Trim(), StringComparison.OrdinalIgnoreCase))
               ?? throw new InvalidDataException($"武器 '{d.Weapon}' は知りません（{string.Join(", ", CharacterFile.Weapons.Select(CharacterFile.WeaponName))}）。");
         var face = (d.Face ?? throw new InvalidDataException("face を書いてください。")).ToSpec();

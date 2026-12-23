@@ -78,7 +78,7 @@
         "tissues": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "number" } }, "description": "組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md）。Per-tissue factors." },
         "conditions": { "type": "array", "items": { "enum": ["heart-failure", "osteoporosis", "trained-heart"] }, "description": "体の状態の束。Body condition bundles." },
         "wear": { "enum": ["glove", "none", "knuckles", "katar", "gauntlet", "tonfa", "shield", "sickle-claw"], "description": "両手にはめる物。Hand wear." },
-        "weapon": { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat", "lightsaber", "custom"], "description": "握る武器（無ければ null）。custom = このパッケージの weapon/weapon.json の武器。Held weapon or null; custom = the weapon in this package's weapon/weapon.json." },
+        "weapon": { "anyOf": [ { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat", "lightsaber", "custom"] }, { "type": "string", "pattern": "^catalog:[a-z0-9-]+$" } ], "description": "握る武器（無ければ null）。catalog:<id> = 武器カタログの武器（docs/WEAPON_CATALOG.md）、custom = このパッケージの weapon/weapon.json の武器。Held weapon or null; catalog:<id> = a weapon of the built-in catalog, custom = the weapon in this package's weapon/weapon.json." },
         "oneHanded": { "type": "boolean", "description": "刀かロングソードを片手で持つ（format 2 の欄。左手は空けて腰の後ろ）。Hold a katana or longsword one-handed (format 2 only)." }
       }
     },
