@@ -61,8 +61,14 @@ internal static class BeastLab
 
         var results = new ConcurrentDictionary<(string, string, int), double[]>();
         Parallel.ForEach(Partitioner.Create(cases, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = parallel },
-            x => results[(x.c.Name, x.v, x.i)] = Run(With(beast, x.c), CharacterRoster.Get(x.v), seed + x.i, (x.i & 1) == 0, seconds, x.c.Set,
-                records is null ? null : Path.Combine(records, $"{x.c.Name}-{x.v}-{seed + x.i}.csv")));
+            x =>
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew(); // 進み具合の表示だけ（試合の計算には入らない）
+                Console.Error.WriteLine(Inv, $"> {x.c.Name} {x.v} {seed + x.i}");
+                results[(x.c.Name, x.v, x.i)] = Run(With(beast, x.c), CharacterRoster.Get(x.v), seed + x.i, (x.i & 1) == 0, seconds, x.c.Set,
+                records is null ? null : Path.Combine(records, $"{x.c.Name}-{x.v}-{seed + x.i}.csv"));
+                Console.Error.WriteLine(Inv, $"< {x.c.Name} {x.v} {seed + x.i} {clock.Elapsed.TotalSeconds:0} s");
+            });
 
         var text = new StringBuilder();
         text.AppendLine(Inv, $"## {beast.Id} 対 {string.Join(',', victims)}（VFC、種 {seed}〜{seed + n - 1}、{seconds:0} 秒、案ごと {victims.Length * n} 試合、体 {Fighter.BodyVersion}・判断 {BoxerBot.LogicVersion}）").AppendLine();
