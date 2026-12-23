@@ -1715,6 +1715,9 @@ public sealed partial class Fighter
     /// <summary>その手が武器を握っている所（武器のローカル X）。滑っている・握っていなければ null（棒のように握りを滑らせられる武器の調べもの用）。</summary>
     internal float? GripX(Hand hand) => _arms[(int)hand].GripX;
 
+    /// <summary>この手が、握りの摩擦で柄の軸まわりのトルクを持っているか（<see cref="DriveGripRolls"/>。調べ物・テスト用）。</summary>
+    internal bool HoldsGripRoll(Hand hand) => _arms[(int)hand].GripRoll is { } id && _world.HasConstraint(id);
+
     /// <summary>その手が握った武器を今つかんでいる（滑らせていない・添えに向かっている最中でない。調べもの用）。</summary>
     internal bool GripsWeapon(Hand hand) => _arms[(int)hand].Gripping && !_arms[(int)hand].Glove;
 
