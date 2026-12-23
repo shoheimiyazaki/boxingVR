@@ -5,6 +5,7 @@ using Aigis.Render;
 using MiniRing.Arena.Shows.Wvc;
 using MiniRing.Audio;
 using MiniRing.Bots;
+using MiniRing.Gimmicks;
 
 namespace MiniRing.Arena;
 
@@ -1483,17 +1484,14 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
     }
 
-    /// <summary>横のカメラが、2 人の真ん中からプレスの板へ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
-    private const float PressInFrame = 4f;
+    /// <summary>横のカメラが、2 人の真ん中から会場の仕掛けへ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
+    private const float GimmickInFrame = 4f;
 
     /// <summary>横のカメラの見る点を、2 人の真ん中から下げる長さ [m]（足場の縁とその下を映す）。描画だけ。</summary>
     private const float AimDrop = 0.9f;
 
     /// <summary>横のカメラで、頭の点の上に残す余り [m]（頭の半分と少し）。描画だけ。</summary>
     private const float HeadMargin = 0.25f;
-
-    /// <summary>横のカメラで、崩れかけた物の中心の上に残す余り [m]（画面の上端の表示に隠れない分）。描画だけ。</summary>
-    private const float LoadMargin = 0.7f;
 
     /// <summary>横のカメラの狙い: 見る点・引き・向き（なめらかにする前の値）。</summary>
     internal static (Vector3 Middle, float Reach, float Yaw) SideStageAim(BoxingGame game, Vector3 stageView, float scale)
@@ -1503,27 +1501,28 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
         var min = points.Aggregate(Vector3.Min);
         var max = points.Aggregate(Vector3.Max);
-        // プレスのある会場は、2 人にいちばん近い板の縁も枠に入れる（ベルトがどこへ運ぶのかを見せる、§1.7）。遠いときは板の向きへ PressInFrame まで。
+        // 会場の仕掛けも枠に入れる（look.json の Frame）: いつも見せる物（運ばれていく先のプレス）はいちばん近い縁まで（遠いときは GimmickInFrame まで）、
+        // それ以外は前触れの間と危ない動きの間だけ。何が起きるかを、当たる前に見せる（§1.7）。遠い物は追わない。
         var pair = (min + max) * 0.5f;
-        foreach (var press in game.Presses)
-        {
-            var edge = Vector3.Clamp(pair, press.Center - press.Half, press.Center + press.Half) with { Y = pair.Y };
-            var toEdge = edge - pair;
-            var length = toEdge.Length();
-            var seen = pair + (length > PressInFrame ? toEdge * (PressInFrame / length) : toEdge);
-            (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
-        }
-
-        // 崩れかけた物（前触れの間と、落ちている間）も枠に入れる: 何が起きるかを、当たる前に見せる（§1.7）。遠い物は追わない。
         var top = max.Y + HeadMargin;
-        foreach (var load in game.Loads)
+        foreach (var (view, look) in game.GimmickViews)
         {
-            var falling = load.Phase == LoadPhase.Released && load.Velocity.Length() > 1f;
-            var toLoad = load.Center - pair;
-            if ((load.Phase == LoadPhase.Warned || falling) && new Vector2(toLoad.X, toLoad.Z).Length() < PressInFrame)
+            if (look.Frame is not { } frame || view.Part(frame.On) is not { } part)
             {
-                (min, max) = (Vector3.Min(min, load.Center), Vector3.Max(max, load.Center));
-                top = MathF.Max(top, load.Center.Y + LoadMargin);
+                continue;
+            }
+
+            if (frame.Always)
+            {
+                var toEdge = (Vector3.Clamp(pair, part.Center - part.Half, part.Center + part.Half) with { Y = pair.Y }) - pair;
+                var length = toEdge.Length();
+                var seen = pair + (length > GimmickInFrame ? toEdge * (GimmickInFrame / length) : toEdge);
+                (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
+            }
+            else if (view.Phase is GimmickPhase.Warned or GimmickPhase.Active && new Vector2(part.Center.X - pair.X, part.Center.Z - pair.Z).Length() < GimmickInFrame)
+            {
+                (min, max) = (Vector3.Min(min, part.Center), Vector3.Max(max, part.Center));
+                top = MathF.Max(top, part.Center.Y + frame.Headroom);
             }
         }
 
@@ -1613,9 +1612,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             boxes.Add((surface + piece.CenterVector, piece.HalfVector, Quaternion.Conjugate(piece.Orientation)));
         }
 
-        foreach (var press in game.Venue?.Presses ?? [])
+        foreach (var (view, look) in game.GimmickViews)
         {
-            boxes.Add((surface + press.CenterVector, press.HalfVector, Quaternion.Identity));
+            if (view.Part(look.Occludes) is { } part)
+            {
+                boxes.Add((part.Center, part.Half, Quaternion.Conjugate(part.Orientation)));
+            }
         }
 
         return boxes;

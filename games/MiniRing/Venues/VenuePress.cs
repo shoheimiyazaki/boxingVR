@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Gimmicks;
 
 namespace MiniRing.Venues;
 
@@ -23,9 +24,8 @@ namespace MiniRing.Venues;
 /// <param name="Dwell">下死点（または止められた所）で止まる時間 [s]。</param>
 /// <param name="Pressure">油圧 [Pa]（実物の油圧プレスは 10〜30 MPa）。</param>
 /// <param name="PistonArea">ピストンの断面積 [m²]。板の力の上限 = Pressure × PistonArea [N]。</param>
-/// <param name="Color">板の色（R, G, B、0〜1）。無ければ黄色。描画だけ。</param>
 public sealed record VenuePress(string Name, float[] Center, float[] Half, float Stroke, float Period, float Phase, float Warn, float DownSpeed, float UpSpeed,
-    float Dwell, float Pressure, float PistonArea, float[]? Color = null)
+    float Dwell, float Pressure, float PistonArea) : IGimmickSpec
 {
     /// <summary>1 つの会場に置けるプレスの上限（壊れたファイル・記録で何十もの機械を作らない）。</summary>
     public const int MaxPresses = 16;
@@ -42,15 +42,11 @@ public sealed record VenuePress(string Name, float[] Center, float[] Half, float
     [System.Text.Json.Serialization.JsonIgnore]
     public Vector3 HalfVector => new(Half[0], Half[1], Half[2]);
 
-    /// <summary>描画の色（不透明）。</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public Vector4 ColorVector => Color is { } c ? new Vector4(c[0], c[1], c[2], 1f) : new Vector4(0.9f, 0.75f, 0.1f, 1f);
-
     /// <summary>押し止められずに 1 周期でかかる最長の時間 [s]（予告 + 下り + 止められて待つ + 底で止まる + 上がり）。<see cref="Period"/> はこれ以上。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public float LongestCycle => Warn + (Stroke / DownSpeed) + (2f * Dwell) + (Stroke / UpSpeed);
 
-    internal void Validate(string venue)
+    public void Validate(string venue)
     {
         string Where() => $"会場 {venue} のプレス {Name}";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
@@ -80,10 +76,6 @@ public sealed record VenuePress(string Name, float[] Center, float[] Half, float
             throw new ArgumentException($"{Where()}: Period は正で、予告 + 下り + 待ち 2 回 + 上がり（{LongestCycle:0.##} s）以上、Phase は 0 以上 Period 未満です。");
         }
 
-        if (Color is not null && (Color.Length != 3 || !Color.All(c => float.IsFinite(c) && c is >= 0f and <= 1f)))
-        {
-            throw new ArgumentException($"{Where()}: Color は 0〜1 の数 3 つです。");
-        }
     }
 
     /// <summary>配列の中身まで値で比べる。</summary>
@@ -91,8 +83,7 @@ public sealed record VenuePress(string Name, float[] Center, float[] Half, float
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half)
         && Stroke.Equals(other.Stroke) && Period.Equals(other.Period) && Phase.Equals(other.Phase) && Warn.Equals(other.Warn)
         && DownSpeed.Equals(other.DownSpeed) && UpSpeed.Equals(other.UpSpeed) && Dwell.Equals(other.Dwell)
-        && Pressure.Equals(other.Pressure) && PistonArea.Equals(other.PistonArea)
-        && (Color is null ? other.Color is null : other.Color is not null && Color.SequenceEqual(other.Color));
+        && Pressure.Equals(other.Pressure) && PistonArea.Equals(other.PistonArea);
 
     public override int GetHashCode() => HashCode.Combine(Name, Stroke, Period, Phase);
 }

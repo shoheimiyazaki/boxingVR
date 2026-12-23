@@ -1,0 +1,6 @@
+{
+  // れんが壁（目地入り、3 × 2.4 × 0.1 m）。足元は床につながっていて、削れてつながりの切れた塊だけが落ちる。
+  "Format": 1, "Id": "brick-wall", "Name": "れんが壁", "Kind": "slab",
+  "Body": { "Shape": "box", "Half": [1.5, 1.2, 0.05], "Material": "brick", "Cell": 0.05 },
+  "Footing": { "Bond": "rigid" }
+}

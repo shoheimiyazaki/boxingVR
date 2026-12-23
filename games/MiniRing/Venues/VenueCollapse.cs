@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json.Serialization;
+using MiniRing.Gimmicks;
 using MiniRing.Voxels;
 
 namespace MiniRing.Venues;
@@ -23,44 +24,11 @@ public sealed record VenueCollapse(IReadOnlyList<VenueLoad> Loads, float FirstAt
     /// <summary>1 つの会場に置ける物の上限（崩れた物どうしの接触が毎歩の時間に効く）。</summary>
     public const int MaxLoads = 24;
 
-    /// <summary>種 <paramref name="seed"/> のラウンドの筋書き: 離れる順に、物の番号・前触れの始まる時刻 [s]・前触れの長さ [s]。種だけで決まる。</summary>
-    public IReadOnlyList<CollapseCue> Plan(int seed)
-    {
-        // 並べ替え（Fisher–Yates）: 乱数は種と番号だけから引く。
-        var order = Enumerable.Range(0, Loads.Count).ToArray();
-        for (var i = order.Length - 1; i > 0; i--)
-        {
-            var j = (int)(SeededUnit.At(seed, 1000 + i) * (i + 1));
-            (order[i], order[j]) = (order[j], order[i]);
-        }
+    /// <summary>時刻と前触れの決まり（<see cref="CueSheet"/>）。</summary>
+    public CueSheet Sheet => new(FirstAt, Interval, Jitter, Warn);
 
-        return [.. order.Select((load, k) => new CollapseCue(load,
-            FirstAt + (k * Interval) + (Jitter * ((2f * SeededUnit.At(seed, 2000 + k)) - 1f)),
-            Warn[0] + ((Warn[1] - Warn[0]) * SeededUnit.At(seed, 3000 + k))))];
-    }
-
-    internal void Validate(string venue)
-    {
-        if (Loads is null || Loads.Count is 0 or > MaxLoads)
-        {
-            throw new ArgumentException($"会場 {venue} の崩れる物は 1〜{MaxLoads} 個です。");
-        }
-
-        if (!float.IsFinite(FirstAt) || !float.IsFinite(Interval) || !float.IsFinite(Jitter) || Jitter < 0f || FirstAt < Jitter || Interval < 2f * Jitter)
-        {
-            throw new ArgumentException($"会場 {venue} の崩れ: Jitter は 0 以上、FirstAt は Jitter 以上、Interval は Jitter の 2 倍以上です（時刻が負にならず、順が入れ替わらない）。");
-        }
-
-        if (Warn is not { Length: 2 } || !Warn.All(float.IsFinite) || Warn[0] < 0.1f || Warn[1] < Warn[0] || Warn[1] > 30f)
-        {
-            throw new ArgumentException($"会場 {venue} の崩れ: Warn は [最小, 最大] で、0.1〜30 s です。");
-        }
-
-        foreach (var load in Loads)
-        {
-            (load ?? throw new ArgumentException($"会場 {venue} に空の崩れる物があります。")).Validate(venue);
-        }
-    }
+    /// <summary>種 <paramref name="seed"/> のラウンドの筋書き（<see cref="CueSheet.Plan"/>）。</summary>
+    public IReadOnlyList<CueEntry> Plan(int seed) => Sheet.Plan(Loads.Count, seed);
 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenueCollapse? other) =>
@@ -68,9 +36,6 @@ public sealed record VenueCollapse(IReadOnlyList<VenueLoad> Loads, float FirstAt
 
     public override int GetHashCode() => HashCode.Combine(Loads.Count, FirstAt, Interval, Jitter);
 }
-
-/// <summary>崩れの筋書きの 1 つ: どの物（<see cref="VenueCollapse.Loads"/> の番号）の前触れが、いつ始まり、何秒続くか。</summary>
-public readonly record struct CollapseCue(int Load, float At, float Warn);
 
 /// <summary>支えに付いた、崩れて落ちる・倒れる物 1 つ（<see cref="VenueCollapse"/>）: 1 つの材質の板か棒。</summary>
 /// <param name="Name">名前（試合には響かない）。</param>
@@ -82,7 +47,7 @@ public readonly record struct CollapseCue(int Load, float At, float Warn);
 /// <param name="Sag">前触れの間に支えが下がる深さ [m]（曲がった鉄筋が伸びて垂れる分）。</param>
 /// <param name="Lean">前触れの間に傾く角（物の座標の X 軸・Z 軸まわり [度]）。</param>
 /// <param name="Hinge">支えの点（物の座標 [m]）。傾きはこの点のまわり。立てた壁なら倒れる側の足元の角。無ければ中心。</param>
-public sealed record VenueLoad(string Name, float[] Center, float[] Half, string Material = "concrete", float YawDegrees = 0f, float Cell = 0.075f, float Sag = 0f, float[]? Lean = null, float[]? Hinge = null)
+public sealed record VenueLoad(string Name, float[] Center, float[] Half, string Material = "concrete", float YawDegrees = 0f, float Cell = 0.075f, float Sag = 0f, float[]? Lean = null, float[]? Hinge = null) : IGimmickSpec
 {
     [JsonIgnore]
     public Vector3 CenterVector => new(Center[0], Center[1], Center[2]);
@@ -118,7 +83,7 @@ public sealed record VenueLoad(string Name, float[] Center, float[] Half, string
         return (hinge, angle < 1e-6f ? Orientation : Quaternion.Normalize(Orientation * Quaternion.CreateFromAxisAngle(lean / angle, angle)));
     }
 
-    internal void Validate(string venue)
+    public void Validate(string venue)
     {
         string Where() => $"会場 {venue} の崩れる物 {Name}";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))

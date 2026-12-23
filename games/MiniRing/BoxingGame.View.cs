@@ -48,7 +48,7 @@ public sealed partial class BoxingGame
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
         WriteBladeHalos(_renderParticles);
-        WriteCollapseDust(_renderParticles);
+        WriteDust(_renderParticles);
         if (Staging is { } staging)
         {
             Venues.VenueStage.WriteParticles(staging, _ring.SurfaceCenter, _lookTime, _renderParticles);
@@ -82,7 +82,7 @@ public sealed partial class BoxingGame
     /// <summary>会場の見せ方の内部の解像度（出力の 1〜2 倍。動画は時間があるので上げられる）。</summary>
     public float StageSupersample { get; set; } = 1f;
 
-    /// <summary>動く物の灯り（物理の空間）: 刃の光・当たりの閃光・電車の前照灯と車内の明かり・プレスと警報の灯。</summary>
+    /// <summary>動く物の灯り（物理の空間）: 刃の光・当たりの閃光・会場の仕掛けの灯り（電車の前照灯・プレスの予告のランプ…）。</summary>
     private IEnumerable<EnvironmentLight> MovingLights()
     {
         var flicker = BladeFlicker();
@@ -100,22 +100,11 @@ public sealed partial class BoxingGame
             yield return new EnvironmentLight(position, color, StageSaberLight * strength * fade * fade * 3f, 6f, Scatter: 0f);
         }
 
-        foreach (var press in Presses.Where(p => p.Lamp))
+        foreach (var (view, look) in GimmickViews)
         {
-            yield return new EnvironmentLight(BoxingRenderer.PressLamp(this, press), new Vector3(1f, 0.08f, 0.02f), 3f, 7f, Scatter: 0.6f);
-        }
-
-        foreach (var train in Trains.Where(t => t.Running))
-        {
-            var ahead = train.Train.Direction;
-            var nose = train.Center + (ahead * (train.Half.X + 0.1f)) - new Vector3(0f, 0.3f, 0f);
-            yield return new EnvironmentLight(nose, new Vector3(1f, 0.93f, 0.78f), 30f, 45f, Vector3.Normalize(ahead - new Vector3(0f, 0.06f, 0f)), 0.97f, 0.88f, Radius: 0.2f, Scatter: 0.35f);
-            var windows = Math.Max(2, (int)(train.Half.X / 2.5f));
-            for (var k = 0; k < windows; k++)
+            foreach (var light in MiniRing.Gimmicks.GimmickStage.Lights(view, look))
             {
-                // 車内の明かりが窓からホームへこぼれる。
-                yield return new EnvironmentLight(train.Center + (ahead * train.Half.X * (((k + 0.5f) * 2f / windows) - 1f)) + new Vector3(0f, 0.6f, 0f)
-                    + (BoxingRenderer.PlatformSide(this, train) * (train.Half.Z + 0.25f)), new Vector3(1f, 0.72f, 0.4f), 1.6f, 5f, Radius: 0.4f, Scatter: 0.2f);
+                yield return light;
             }
         }
     }

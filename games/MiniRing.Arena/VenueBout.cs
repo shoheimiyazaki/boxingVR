@@ -49,7 +49,7 @@ internal static class VenueBout
         var summary = string.Create(CultureInfo.InvariantCulture,
             $"{venue.Id} {red} vs {blue} {bouts} 試合 × {seconds:0} s{(blind switch { Hidden.Terrain => "（地形を読まない）", Hidden.Hazards => "（迫る物だけ読まない）", _ => "" })}: 立っていて自分から落ちた {total.SelfFalls}・体が流れて落ちた {total.GlideFalls}・倒れていて転げ落ちた {total.DownFalls}・押し出されて落ちた {total.PushedFalls}・落ちて死んだ {total.FallDeaths}・打たれて死んだ {total.OtherDeaths}・ラウンド {total.Rounds}");
         Console.WriteLine(summary);
-        Console.WriteLine($"  仕掛け（鉄球・崩れた物・壁）: {total.Injuries.Line()}");
+        Console.WriteLine($"  仕掛け: {total.Injuries.Line()}");
         if (o.Get("out") is { } path)
         {
             var sb = new StringBuilder();
@@ -57,7 +57,7 @@ internal static class VenueBout
             sb.AppendLine();
             sb.AppendLine(summary);
             sb.AppendLine();
-            sb.AppendLine(CultureInfo.InvariantCulture, $"仕掛け（鉄球・崩れた物・壁）: {total.Injuries.Line()}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"仕掛け: {total.Injuries.Line()}");
             sb.AppendLine();
             sb.AppendLine("| 種 | ラウンド | 立っていて自分から落ちた | 体が流れて落ちた | 倒れていて転げ落ちた | 押し出されて落ちた | 落ちて死んだ | 打たれて死んだ | 決着 |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
@@ -83,11 +83,11 @@ internal static class VenueBout
 
         public string Line() => string.Create(CultureInfo.InvariantCulture,
             $"種 {Seed}: ラウンド {Rounds}・立っていて自分から落ちた {SelfFalls}・体が流れて落ちた {GlideFalls}・倒れていて転げ落ちた {DownFalls}・押し出されて落ちた {PushedFalls}・落ちて死んだ {FallDeaths}・打たれて死んだ {OtherDeaths}  {string.Join("; ", Calls)}")
-            + (Injuries.Blows > 0 ? $"\n    仕掛け: {Injuries.Line()}" : "");
+            + (Injuries.Blows + Injuries.Warned > 0 ? $"\n    仕掛け: {Injuries.Line()}" : "");
     }
 
     /// <summary>
-    /// 会場の仕掛けの怪我: 仕掛けの当たり（<see cref="BoxingGame.SiteHits"/> のうち仕事が <see cref="BlowEnergy"/> 以上。同じ人・同じ物は <see cref="BlowGap"/> 秒に 1 つ）と、
+    /// 会場の仕掛けの怪我: 仕掛けの当たりと潰し（<see cref="BoxingGame.SiteHits"/> のうち仕事が <see cref="BlowEnergy"/> 以上。同じ人・同じ物は <see cref="BlowGap"/> 秒に 1 つ）と、
     /// その当たりから <see cref="InjuryWindow"/> 秒の間に起きた骨折・切断・死。比べるための、当たりと関わらない骨折・切断も数える。
     /// </summary>
     internal sealed record Injury(int Warned = 0, int Blows = 0, int Bones = 0, int Severs = 0, int Deaths = 0, int OtherBones = 0, int OtherSevers = 0, string Names = "")
@@ -95,7 +95,7 @@ internal static class VenueBout
         public Injury Add(Injury t) => new(Warned + t.Warned, Blows + t.Blows, Bones + t.Bones, Severs + t.Severs, Deaths + t.Deaths, OtherBones + t.OtherBones, OtherSevers + t.OtherSevers,
             string.Join(' ', new[] { Names, t.Names }.Where(n => n.Length > 0)));
 
-        public string Line() => $"崩れの前触れ {Warned}・当たり {Blows}・骨折 {Bones}・切断 {Severs}・死 {Deaths}（ほかの骨折 {OtherBones}・切断 {OtherSevers}） {Names}";
+        public string Line() => $"前触れ {Warned}・当たり {Blows}・骨折 {Bones}・切断 {Severs}・死 {Deaths}（ほかの骨折 {OtherBones}・切断 {OtherSevers}） {Names}";
     }
 
     /// <summary>1 つの当たりと数える仕事の下限 [J]（重い拳の打撃の 1 発ほど。瓦礫をまたいで足に触れた程度は数えない）。</summary>
@@ -146,12 +146,12 @@ internal static class VenueBout
         var clock = 0f;
         game.Thrown += (_, victim) => lastPush[victim] = clock;
         var injuries = new Injury();
-        game.LoadWarned += view =>
+        game.GimmickWarned += cue =>
         {
             injuries = injuries with { Warned = injuries.Warned + 1 };
             if (Verbose)
             {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    種 {seed} {clock,5:0.0}s 前触れ {view.Load.Name}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    種 {seed} {clock,5:0.0}s 前触れ {cue.Name}（{cue.Seconds:0.0} 秒）"));
             }
         };
         var lastBlow = new Dictionary<(Fighter, string), float>();

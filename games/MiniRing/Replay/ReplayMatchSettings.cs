@@ -11,7 +11,7 @@ namespace MiniRing.Replay;
 /// <c>Others</c> はバトルロイヤルの追加の席、<c>Teams</c> は席ごとのチーム（無い記録は null: 全員が敵）、<c>BreakActions</c> は休みの動作をするか（無い記録は true: 今までの既定。2026-11-25 まで書いていなかったので、休みの動作を切った試合は休みで再生がずれた）。
 /// <c>PlayerFaceSpec</c>・<c>CpuFaceSpec</c> は顔の層の形（名簿のキャラの顔。顔の層は当たりの形なので、再生も同じ顔で作る）。無い記録は null: 見た目と名前から決める顔。
 /// <c>Venue</c> は会場の定義の全体（版 18 から。部品の当たりは試合の形なので、会場のファイルが後で変わっても同じ試合を再生するため丸ごと持つ）。無い記録は null: 部品の無い今までの部屋とリング。
-/// <c>CustomWeapons</c> はファイルから作った武器の中身（版 25 から。武器の形は試合の形なので、パッケージが手元に無くても同じ試合を再生するため丸ごと持つ）。無い記録は null。
+/// <c>CustomWeapons</c> はファイルから作った武器の中身（版 26 から。武器の形は試合の形なので、パッケージが手元に無くても同じ試合を再生するため丸ごと持つ）。無い記録は null。
 /// </summary>
 public sealed record ReplayMatchSettings(
     WeaponKind? CpuWeapon, WeaponKind? PlayerWeapon, bool CpuTwoHanded, bool PlayerTwoHanded,

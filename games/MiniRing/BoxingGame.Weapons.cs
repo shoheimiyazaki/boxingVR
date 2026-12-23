@@ -1738,7 +1738,7 @@ public sealed partial class BoxingGame
             var weapon = weapons[i];
             // 鉄球は毎歩: 重い鉄球が区間の分だけ壁に食い込むと、押し戻し（VoxelContact の Separate）が吊り具の継手から外れるほど球を動かし、
             // 継手が次の歩で 20 m/s を超える速さで引き戻した（段 S1c）。壁と崩れた塊は手に持つ物と同じ刻み。
-            var weaponHeld = !Weapon.IsWorn(weapon.Kind) && weapon.Kind != WeaponKind.WreckingBall;
+            var weaponHeld = !Weapon.IsWorn(weapon.Kind) && !Weapon.IsSuspended(weapon.Kind);
             var weaponPoses = weaponHeld ? heldPoses : stepPoses;
             if (_floating.ContainsKey(weapon))
             {
@@ -1764,7 +1764,7 @@ public sealed partial class BoxingGame
                 }
 
                 // 手に持つ物どうしは区間の最後の歩だけ（区間の始めの姿勢から）、はめた物が絡む組は毎歩（歩の前の姿勢から）。
-                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind) && other.Kind != WeaponKind.WreckingBall;
+                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind) && !Weapon.IsSuspended(other.Kind);
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {

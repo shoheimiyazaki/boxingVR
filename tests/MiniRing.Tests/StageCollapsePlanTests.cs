@@ -17,13 +17,13 @@ public sealed class StageCollapsePlanTests
         CollectionAssert.AreEqual(plans[0].ToArray(), Collapse.Plan(1).ToArray(), "同じ種なら同じ筋書き");
         foreach (var plan in plans)
         {
-            CollectionAssert.AreEquivalent(Enumerable.Range(0, Collapse.Loads.Count).ToArray(), plan.Select(c => c.Load).ToArray(), "どの物も 1 度ずつ");
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, Collapse.Loads.Count).ToArray(), plan.Select(c => c.Target).ToArray(), "どの物も 1 度ずつ");
             Assert.IsTrue(plan.All(c => c.Warn >= Collapse.Warn[0] && c.Warn <= Collapse.Warn[1] && c.At >= 0f), "前触れは必ずあり、範囲の中");
             Assert.IsTrue(plan.Zip(plan.Skip(1)).All(p => p.First.At < p.Second.At), "時刻は順に並ぶ");
         }
 
-        Assert.HasCount(plans.Length, plans.Select(p => string.Join(',', p.Select(c => c.Load))).Distinct().ToArray(), "種ごとに順が違う");
-        Assert.HasCount(Collapse.Loads.Count, plans.Select(p => p[0].Load).Distinct().ToArray(), "どの物も、最初に落ちることがある");
+        Assert.HasCount(plans.Length, plans.Select(p => string.Join(',', p.Select(c => c.Target))).Distinct().ToArray(), "種ごとに順が違う");
+        Assert.HasCount(Collapse.Loads.Count, plans.Select(p => p[0].Target).Distinct().ToArray(), "どの物も、最初に落ちることがある");
     }
 
     [TestMethod]
@@ -45,7 +45,7 @@ public sealed class StageCollapsePlanTests
         var half = new Vector3(0.55f, 0.075f, 0.55f);
         LoadView Slab(LoadPhase phase, float height, bool supported) => new(null!, phase, new Vector3(0f, height, 0f), Quaternion.Identity, new Vector3(0f, height, 0f), Quaternion.Identity,
             Vector3.Zero, Vector3.Zero, half, 436f, supported);
-        float Cost(LoadView load, float x) => HazardField.Forecast([], new Vector3(0f, -9.81f, 0f), loads: [load]).Cost(new Vector3(x, 0f, 0f), 0f);
+        float Cost(LoadView load, float x) => HazardForecast.Of([], new Vector3(0f, -9.81f, 0f), loads: [load]).Cost(new Vector3(x, 0f, 0f), 0f);
 
         var warned = Slab(LoadPhase.Warned, 3.4f, supported: false);
         Assert.IsGreaterThan(0.3f, Cost(warned, 0f), "前触れの物の真下は危ない");
@@ -64,7 +64,7 @@ public sealed class StageCollapsePlanTests
         var center = Vector3.Transform(new Vector3(0f, 1.2f, 0f), lean);
         Assert.IsLessThan(0f, center.Z, "壁は −Z へ傾いている");
         var wall = new LoadView(null!, LoadPhase.Warned, center, lean, center, lean, Vector3.Zero, Vector3.Zero, half, 1555f, Supported: true);
-        var field = HazardField.Forecast([], new Vector3(0f, -9.81f, 0f), loads: [wall]);
+        var field = HazardForecast.Of([], new Vector3(0f, -9.81f, 0f), loads: [wall]);
         var falls = field.Cost(new Vector3(0f, 0f, -1.4f), 0f);
         Assert.IsGreaterThan(0.1f, falls, "倒れる側は危ない");
         Assert.IsGreaterThan(2f * field.Cost(new Vector3(0f, 0f, 1.4f), 0f), falls, "反対側より危ない");

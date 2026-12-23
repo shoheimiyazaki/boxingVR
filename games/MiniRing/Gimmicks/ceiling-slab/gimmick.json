@@ -1,0 +1,6 @@
+{
+  // 上の階の床版の欠片（鉄筋コンクリート 1.1 × 1.1 × 0.15 m、約 440 kg）。前触れの間は曲がった鉄筋が伸びて垂れ、傾く。
+  "Format": 1, "Id": "ceiling-slab", "Name": "天井の床版", "Kind": "release",
+  "Body": { "Shape": "box", "Half": [0.55, 0.075, 0.55], "Material": "concrete", "Cell": 0.075 },
+  "Release": { "Sag": 0.12, "Lean": [7, 0] }
+}
