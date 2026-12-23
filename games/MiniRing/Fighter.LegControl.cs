@@ -169,7 +169,7 @@ public sealed partial class Fighter
     {
         var pelvis = _world.GetState(Parts.Pelvis);
         var omega = MathF.Sqrt(-_world.Gravity.Y / MathF.Max(0.141f, height));
-        var intent = command.ClampedMove * (_tuning.WalkSpeed * LegsVigor);
+        var intent = (command.ClampedMove * (_tuning.WalkSpeed * LegsVigor)) + PushedVelocity;
         var twistLimit = PunchTwistLimit;
         var twist = _twist / MathF.Max(1e-3f, twistLimit);
         // 体重: 頭を前へ出せば前足、反らせば後ろ足へ。右の拳（後ろの手）を打つときは前足へ乗せる。
@@ -183,7 +183,7 @@ public sealed partial class Fighter
         // 歩く・ステップの指令が出ている間とその後 HoldSettleSeconds の間は、両足の置き方を実際の足へすぐ合わせる（足を運んで体が動く間は、置いた所を覚えて
         // 留める場面ではない）。蹴っている脚も、蹴っている間と下ろした後 HoldSettleSeconds の間は同じ。蹴っている間の軸足は床に留めている足なので、置いた所を
         // 足首の力で留める（2026-11-25、docs/plans/FORM_DECAY_STUDY.md: 軸足まで実際の足へ合わせていたので留める力が 0 になり、前の足で蹴ると軸足が 50〜86 cm 滑った）。
-        var moving = command.ClampedMove.LengthSquared() > 0f || command.ClampedStep.LengthSquared() > 0f;
+        var moving = command.ClampedMove.LengthSquared() > 0f || command.ClampedStep.LengthSquared() > 0f || _pushed.LengthSquared() > PushedStill * PushedStill;
         _restSeconds = moving ? 0f : _restSeconds + dt;
         for (var foot = 0; foot < 2; foot++)
         {
@@ -327,6 +327,12 @@ public sealed partial class Fighter
 
         // 足の荷重を感じて運ぶ: 踏み出したい足の荷重を抜く間は、歩く成分で重心を押さない（支える足の上へ重心を移すのが先。押すと荷重が抜けずに止まった）。
         var walkVelocity = _laggedMove * (_tuning.WalkSpeed * LegsVigor * (_tuning.LoadGait && _footwork.WaitingFoot >= 0 ? Math.Clamp(_tuning.LoadGaitWaitingWalkShare, 0f, 1f) : 1f));
+        if (_pushed != Vector3.Zero)
+        {
+            GiveWay(pelvis.LinearVelocity - walkVelocity, dt);
+            walkVelocity += PushedVelocity;
+        }
+
         var desired = walkVelocity + new Vector3(centering.X, 0f, centering.Y);
         // 体は足より先へは行けない: 支えの点から離れるほど、離れる向きの速さを抑える（足が追いつくのを待つ）。
         var away = -toSupport;

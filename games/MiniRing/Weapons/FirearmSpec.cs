@@ -53,6 +53,12 @@ public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float M
     /// <summary>空いた手が、つかむ所・込める口に届いたとみる距離 [m]。</summary>
     internal const float HandReachOfPart = 0.085f;
 
+    /// <summary>口に届く距離からこれだけ離れれば、手は口から離れたとみる [m]。</summary>
+    internal const float HandClearOfPart = 0.012f;
+
+    /// <summary>ばらの弾を 1 度に握る数（掌に収まり、指先へ 1 発ずつ送れる数）。</summary>
+    internal const int Handful = 3;
+
     /// <summary>空いた手が、腰の弾入れに届いたとみる距離 [m]（弾入れは掌より大きい）。</summary>
     internal const float HandReachOfPouch = 0.14f;
 
@@ -146,8 +152,8 @@ public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float M
     /// <summary>7.62 mm の、鉄の芯の小銃弾（潰れにくい。DenseDrag は途中で横を向く分の平均: ゼラチンで 60〜75 cm）。</summary>
     private static readonly ProjectileSpec Bullet762 = new(0.0079f, 0.00792f, 400e6f, DenseDrag: 0.95f, AirDrag: 0.27f);
 
-    /// <summary>12.7 mm の、鋼の芯の弾。</summary>
-    private static readonly ProjectileSpec Bullet127 = new(0.046f, 0.0127f, 900e6f, DenseDrag: 0.6f, AirDrag: 0.25f);
+    /// <summary>12.7 mm の、先の柔らかい弾: 体の中で潰れて広がり、持っているエネルギーの多くを渡す（鋼の芯の弾は、ほとんど残したまま通り抜けた）。</summary>
+    private static readonly ProjectileSpec Bullet127 = new(0.046f, 0.0127f, 300e6f, DenseDrag: 0.9f, AirDrag: 0.25f);
 
     private static readonly FirearmSpec Pistol45Spec = Of(FirearmShapes.Pistol45, new(Bullet45, 1, 253f, 0.6f, 0.003f, 7, FeedKind.Magazine, SelfLoading: true, Automatic: false,
         CycleSeconds: 0.065f, Travel: 0.04f, Muzzle: new(0.034f, 0.15f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.018f,
@@ -186,7 +192,7 @@ public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float M
     private static readonly FirearmSpec AntiMaterielRifleSpec = Of(FirearmShapes.AntiMaterielRifle, new(Bullet127, 1, 850f, 18f, 0.001f, 10, FeedKind.Magazine, SelfLoading: true, Automatic: false,
         CycleSeconds: 0.18f, Travel: 0.11f, Muzzle: new(0.036f, 0.98f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
         Support: new(-0.008f, 0.275f, 0f), SupportTurn: UnderBarrel(40f), Handle: new(0.036f, 0.05f, 0.036f), LoadPort: new(-0.045f, 0.165f, 0f), Butt: new(-0.012f, -0.352f, 0f),
-        RearSight: new(0.1f, -0.02f, 0f), FrontSight: new(0.1f, 0.2f, 0f), EjectPort: new(0.044f, 0.12f, 0.024f)) { BarrelLength = 0.72f, CaseLength = 0.099f, Brake = 1.2f });
+        RearSight: new(0.1f, -0.02f, 0f), FrontSight: new(0.1f, 0.2f, 0f), EjectPort: new(0.044f, 0.12f, 0.024f)) { BarrelLength = 0.72f, CaseLength = 0.099f, Brake = 0.7f });
 
     /// <summary>種類 <paramref name="kind"/> の値（銃だけ）。</summary>
     public static FirearmSpec For(WeaponKind kind) => kind switch

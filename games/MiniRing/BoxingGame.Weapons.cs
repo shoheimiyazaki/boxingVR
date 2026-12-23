@@ -3247,7 +3247,7 @@ public sealed partial class BoxingGame
     /// <summary>刃で斬られた欠片が、刃の速さのどれだけをもらって飛ぶか（欠片の飛ぶ速さは、描くときにさらに 1.5〜2 倍される）。</summary>
     private const float SprayShare = 0.35f;
 
-    private void AddChips(VoxelBody body, IReadOnlyList<RemovedVoxel> removed, Vector3 outward, Vector3 along, float chipSpeed)
+    private void AddChips(VoxelBody body, IReadOnlyList<RemovedVoxel> removed, Vector3 outward, Vector3 along, float chipSpeed, float shatter = 0f)
     {
         if (removed.Count == 0)
         {
@@ -3258,6 +3258,7 @@ public sealed partial class BoxingGame
         var toWorld = body.GridToWorld(s);
         var grid = body.Grid;
         var groups = VoxelClumps.Of(grid, removed);
+        groups = shatter > 0f ? Shattered(grid, removed, groups, shatter) : groups;
         var clumpAt = VoxelClumps.CellsOf(grid, removed, groups);
 
         for (var g = 0; g < groups.Count; g++)

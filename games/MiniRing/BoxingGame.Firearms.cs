@@ -117,7 +117,7 @@ public sealed partial class BoxingGame
         if (holder is null)
         {
             firearm.TriggerHeld = false;
-            firearm.Carried = CarriedAmmo.None; // 手の中の弾倉は、銃でなく手に付いていた
+            firearm.Drop(); // 手の中の弾倉は、銃でなく手に付いていた
             firearm.HandleHeld = false;
             ReleasePart(weapon, firearm, dt);
             return;
@@ -187,6 +187,7 @@ public sealed partial class BoxingGame
 
         _world.ApplyLinearImpulse(weapon.Body.BodyId, -momentum);
         _world.ApplyAngularImpulse(weapon.Body.BodyId, Vector3.Cross(muzzle - s.Position, -momentum));
+        shooter?.PushedBy(-momentum);
         firearm.Shots++;
         firearm.Chambered = false;
         firearm.Spent = true;
@@ -265,7 +266,7 @@ public sealed partial class BoxingGame
 
         if (holder.ArmSevered(off))
         {
-            firearm.Carried = CarriedAmmo.None;
+            firearm.Drop();
             ReleasePart(weapon, firearm, dt);
             return;
         }
@@ -297,13 +298,16 @@ public sealed partial class BoxingGame
 
         if (!closed)
         {
-            firearm.Carried = CarriedAmmo.None; // 指を開けば落ちる
+            firearm.Drop(); // 指を開けば落ちる
         }
         else if (closing && firearm.Carried == CarriedAmmo.None && !holder.Wields(off))
         {
             if (Vector3.Distance(fist, PouchOf(holder, off)) <= FirearmSpec.HandReachOfPouch)
             {
-                firearm.Carried = spec.Feed == FeedKind.Magazine ? CarriedAmmo.Magazine : CarriedAmmo.Round;
+                // 弾倉は 1 つ、ばらの弾は、入る分だけ何発かまとめて握る。
+                var room = spec.Capacity - firearm.Rounds;
+                (firearm.Carried, firearm.InHand) = spec.Feed == FeedKind.Magazine ? (CarriedAmmo.Magazine, 1) : (CarriedAmmo.Round, Math.Clamp(room, 1, FirearmSpec.Handful));
+                firearm.AtPort = false;
                 Note(weapon, FirearmEventKind.Grab, spec.LoadPort);
             }
             else if (spec.HasBolt && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= FirearmSpec.HandReachOfPart)
@@ -313,7 +317,10 @@ public sealed partial class BoxingGame
             }
         }
 
-        if (firearm.Carried != CarriedAmmo.None && Vector3.Distance(fistLocal, spec.LoadPort) <= FirearmSpec.HandReachOfPart)
+        // 1 発入れたら、次の弾を指先へ送るために、手はいったん口から離れる。
+        var toPort = Vector3.Distance(fistLocal, spec.LoadPort);
+        firearm.AtPort &= toPort <= FirearmSpec.HandReachOfPart + FirearmSpec.HandClearOfPart;
+        if (firearm.Carried != CarriedAmmo.None && !firearm.AtPort && toPort <= FirearmSpec.HandReachOfPart)
         {
             Load(weapon, firearm);
         }
@@ -327,7 +334,7 @@ public sealed partial class BoxingGame
             ReleasePart(weapon, firearm, dt);
         }
 
-        if (firearm.Carried == CarriedAmmo.Magazine || (firearm.Carried == CarriedAmmo.Round && spec.Feed == FeedKind.Chambers))
+        if (firearm.Carried != CarriedAmmo.None)
         {
             // 手の中の弾倉: 銃と同じ向きで、入れる口のすぐ外にある手の所に描く（描くだけ）。
             weapon.HeldMagazineAt = Matrix4x4.CreateTranslation(fistLocal - firearm.RoundCenter) * weapon.Body.GridToWorld(gun);
@@ -343,7 +350,7 @@ public sealed partial class BoxingGame
         return gun.Firearm is not null && Weapon.IsWorn(hand.Kind) && HolderOf(gun) is { } holder && OwnerOf(hand) == holder;
     }
 
-    /// <summary>込める: 弾倉は口が空いていれば差さって満ち、筒と開いた薬室には 1 発ずつ入る（手の中の 1 発は無くなる）。</summary>
+    /// <summary>込める: 弾倉は口が空いていれば差さって満ち、筒と開いた薬室には 1 発ずつ入る（手の中の弾が 1 発減る）。</summary>
     private void Load(Weapon weapon, Firearm firearm)
     {
         var spec = firearm.Spec;
@@ -351,13 +358,15 @@ public sealed partial class BoxingGame
         {
             firearm.MagazineIn = true;
             firearm.Rounds = spec.Capacity;
-            firearm.Carried = CarriedAmmo.None;
+            firearm.Drop();
             Note(weapon, FirearmEventKind.MagazineIn, spec.LoadPort);
         }
         else if (firearm.Carried == CarriedAmmo.Round && firearm.Rounds < spec.Capacity && (spec.Feed == FeedKind.Tube || (!firearm.MagazineIn && firearm.Action >= 0.95f)))
         {
             firearm.Rounds++;
-            firearm.Carried = CarriedAmmo.None;
+            firearm.AtPort = true;
+            firearm.InHand--;
+            firearm.Carried = firearm.InHand > 0 ? CarriedAmmo.Round : CarriedAmmo.None;
             Note(weapon, FirearmEventKind.RoundIn, spec.LoadPort);
         }
     }
