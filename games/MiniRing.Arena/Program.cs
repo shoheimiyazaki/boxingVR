@@ -189,6 +189,7 @@ try
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
         "hitlog" => MiniRing.Arena.MotionTools.HitLogCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.HitLogCommand.OptionNames)),
+        "griproll" => MiniRing.Arena.MotionTools.GripRollCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.GripRollCommand.OptionNames)),
         "footlag" => MiniRing.Arena.MotionTools.FootLagCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.FootLagCommand.OptionNames)),
         "balance" => MiniRing.Arena.MotionTools.BalanceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BalanceCommand.OptionNames)),
         "motionhuman" => MiniRing.Arena.MotionTools.MotionHuman.Run(Options.Parse(argv[1..], "dir", "out", "export", "trace")),

@@ -22,7 +22,7 @@ internal static class WeaponCatalogCommand
 
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out", "moves", "move", "video", "slow", "tune", "org");
+        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out", "moves", "move", "video", "slow", "lag", "lead", "tempo", "reach", "tune", "org");
         var ids = o.Get("only") is { } only ? only.Split(',') : [.. WeaponLibrary.Ids];
         if (o.Get("tune") is not null)
         {

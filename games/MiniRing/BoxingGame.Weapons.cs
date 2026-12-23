@@ -768,12 +768,12 @@ public sealed partial class BoxingGame
         if (twoHanded)
         {
             var (top, bottom) = Weapon.TwoHandGripsOf(kind);
-            fighter.Wield(WeaponHand, weapon.Body.BodyId, top, slideSpan: Weapon.SlideSpanOf(kind), fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind));
+            fighter.Wield(WeaponHand, weapon.Body.BodyId, top, slideSpan: Weapon.SlideSpanOf(kind), fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.HandleRadiusAt(kind, top.X));
             fighter.Support(SupportHand, WeaponHand, bottom);
         }
         else
         {
-            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind)); // 片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
+            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.HandleRadiusAt(kind, Weapon.GripOf(kind).X)); // 片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
         }
 
         _wielders[weapon] = fighter;
@@ -927,7 +927,7 @@ public sealed partial class BoxingGame
         RetireWorn(self, hand);
         Unfloat(best);
         var kind = best.Kind;
-        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), Weapon.SlideSpanOf(kind), Weapon.HeldFromAbove(kind), Weapon.HandleObliqueOf(kind));
+        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), Weapon.SlideSpanOf(kind), Weapon.HeldFromAbove(kind), Weapon.HandleObliqueOf(kind), Weapon.HandleRadiusAt(kind, bestGrip.X));
         _wielders[best] = self;
         _wieldHand[best] = hand;
         SyncGripHands(self);

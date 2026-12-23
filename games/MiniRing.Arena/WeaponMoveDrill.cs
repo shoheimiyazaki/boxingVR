@@ -9,7 +9,7 @@ using MiniRing.Weapons;
 namespace MiniRing.Arena;
 
 /// <summary>1 つの技の測り: 出した回数（その技が選ばれなければ 0 = 間合いが短くて教科書から除かれた）・当たった回数・最初の当たりの部位・始めた距離・技の最中にいちばん寄った距離・武器の先が胸にいちばん近づいた隙間・技の長さ（実際 / 型）・途中で捨てた回数・当たりの速さと運んだ運動量・壊したセル・自分を削ったセル・武器を失った回数。</summary>
-internal sealed record MoveTrial(string Weapon, string Move, float Range, int Started, int Hits, string Zones, float Speed, float Momentum, float Cells, float Self, int Lost, float From = 0f, float Nearest = 0f, float Gap = 0f, float Seconds = 0f, float Plan = 0f, int Abandoned = 0);
+internal sealed record MoveTrial(string Weapon, string Move, float Range, int Started, int Hits, string Zones, float Speed, float Momentum, float Cells, float Self, int Lost, float From = 0f, float Nearest = 0f, float Gap = 0f, float Seconds = 0f, float Plan = 0f, int Abandoned = 0, float TipSpeed = 0f, float AskedSpeed = 0f, float RollError = 0f, string Where = "");
 
 /// <summary>
 /// <c>weapons --moves</c>: 武器の種類ごとの技（<see cref="WeaponMovesets"/>）を 1 つずつ、試合と同じ剣士（その技だけを選ぶ重み）に、腕を下ろして立つ基準の相手へ出させ、
@@ -20,14 +20,41 @@ internal static class WeaponMoveDrill
     private const float Dt = 1f / 240f, Limit = 10f, After = 0.3f;
     private const string BodyId = "jin", TargetId = "yoandry";
 
+    /// <summary>
+    /// 教科書を変えずに試す値（調べ物用）: <c>--lag</c>・<c>--lead</c>（<see cref="Motion.SwingPacing"/> の、経路の上の遅れを待たない時間と区間）と
+    /// <c>--tempo</c>（型の時計の倍率、<see cref="Motion.FormTune.Tempo"/>）・<c>--reach</c>（間合いのずれ [m]、<see cref="Motion.FormTune.Reach"/>）。null は教科書のまま。
+    /// </summary>
+    private sealed record Trying(float? Lag, float? Lead, float? Tempo, float? Reach)
+    {
+        private static readonly string[] Names = ["lag", "lead", "tempo", "reach"];
+
+        public static Trying From(Options o) => new(Value(o, "lag"), Value(o, "lead"), Value(o, "tempo"), Value(o, "reach"));
+
+        private static float? Value(Options o, string name) => o.Get(name) is null ? null : o.Float(name, 0f);
+
+        /// <summary>子のプロセスへ渡す引数。</summary>
+        public static IEnumerable<string> Args(Options o) => Names.Where(n => o.Get(n) is not null).SelectMany(n => new[] { "--" + n, o.Get(n)! });
+
+        public WeaponStyle On(WeaponStyle style, string move) => style with
+        {
+            Pacing = style.Pacing is { } p ? p with { Lag = Lag ?? p.Lag, Lead = Lead ?? p.Lead } : null,
+            Forms = Tempo is not null || Reach is not null ? new Dictionary<string, Motion.FormTune> { [move] = Tuned(style.Forms?.GetValueOrDefault(move) ?? Motion.FormTune.Identity) } : style.Forms,
+        };
+
+        private Motion.FormTune Tuned(Motion.FormTune t) => t with { Tempo = Tempo ?? t.Tempo, Reach = Reach ?? t.Reach };
+    }
+
+    private static Trying _trying = new(null, null, null, null);
+
     /// <summary><paramref name="ids"/> の武器 × その種類の技を、子のプロセス <c>--workers</c> 本に分けて測る（<c>--shard</c> は子の側）。</summary>
     public static int Run(IReadOnlyList<string> ids, Options o)
     {
-        var jobs = ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).ToList();
+        var jobs = Jobs(ids, null);
         if (o.Get("move") is { } only)
         {
             jobs = [.. ids.SelectMany(id => only.Split(',').Select(move => (Weapon: id, Move: move)))]; // 種類の技のほか、組み込みの型も名前で測れる
         }
+        _trying = Trying.From(o);
 
         var seeds = o.Int("bouts", 2, min: 1);
         if (o.Get("video") is { } video)
@@ -52,12 +79,12 @@ internal static class WeaponMoveDrill
         var trials = Workers(ids, o, Math.Min(o.Int("workers", 1, min: 1), jobs.Count)).OrderBy(t => t.Weapon, StringComparer.Ordinal).ThenBy(t => t.Move, StringComparer.Ordinal).ToList();
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"武器の種類ごとの技（{PhysicsVersions.Label}、種 1〜{seeds}、立つ相手へ 1 回ずつ）").AppendLine();
-        sb.AppendLine("| 武器 | 技 | 名前 | 間合い [m] | 出した | 当たった | 部位 | 速さ [m/s] | 運動量 [N·s] | 壊したセル | 自分を削った | 武器を失った | 始めた距離 [m] | いちばん寄った [m] | 先と胸の隙間 [m] | 技の長さ [s] | 型の長さ [s] | 捨てた |");
-        sb.AppendLine("|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        sb.AppendLine("| 武器 | 技 | 名前 | 間合い [m] | 出した | 当たった | 部位 | 速さ [m/s] | 運動量 [N·s] | 壊したセル | 自分を削った | 武器を失った | 始めた距離 [m] | いちばん寄った [m] | 先と胸の隙間 [m] | 技の長さ [s] | 型の長さ [s] | 最初の当たりまでの先の最速 実際 / 目標 [m/s] | 当たる時の軸まわりのずれ [°] | 当たった所（握り 0・先 1）× 速さ × 刃筋の角 [°] | 捨てた |");
+        sb.AppendLine("|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|");
         foreach (var t in trials)
         {
             sb.AppendLine(CultureInfo.InvariantCulture,
-                $"| {t.Weapon} | {t.Move} | {(WeaponMovesets.Names.TryGetValue(t.Move, out var n) ? n.Ja : "（組み込みの型）")} | {t.Range:0.00} | {t.Started} | {t.Hits} | {t.Zones} | {t.Speed:0.0} | {t.Momentum:0} | {t.Cells:0} | {t.Self:0} | {t.Lost} | {t.From:0.00} | {t.Nearest:0.00} | {t.Gap:0.00} | {t.Seconds:0.00} | {t.Plan:0.00} | {t.Abandoned} |");
+                $"| {t.Weapon} | {t.Move} | {(WeaponMovesets.Names.TryGetValue(t.Move, out var n) ? n.Ja : "（組み込みの型）")} | {t.Range:0.00} | {t.Started} | {t.Hits} | {t.Zones} | {t.Speed:0.0} | {t.Momentum:0} | {t.Cells:0} | {t.Self:0} | {t.Lost} | {t.From:0.00} | {t.Nearest:0.00} | {t.Gap:0.00} | {t.Seconds:0.00} | {t.Plan:0.00} | {t.TipSpeed:0.0} / {t.AskedSpeed:0.0} | {t.RollError:0} | {t.Where} | {t.Abandoned} |");
         }
 
         Console.Write(sb);
@@ -69,6 +96,10 @@ internal static class WeaponMoveDrill
 
         return 0;
     }
+
+    /// <summary>武器 × その種類の技（<paramref name="only"/> は技の名前をカンマで並べたもの。null なら全部）。</summary>
+    internal static List<(string Weapon, string Move)> Jobs(IReadOnlyList<string> ids, string? only) =>
+        [.. ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).Where(j => only is null || only.Split(',').Contains(j.Move))];
 
     private static IReadOnlyList<string> MovesOf(string id) => WeaponMovesets.FamilyOf(WeaponLibrary.Get(id).Kind) is { } f ? [.. f.Moves.Keys, .. f.Base.Keys] : [];
 
@@ -87,6 +118,7 @@ internal static class WeaponMoveDrill
                     args.AddRange(["--move", move]);
                 }
 
+                args.AddRange(Trying.Args(o));
                 return (Process: Process.Start(Circuit.CircuitLeague.ChildProcess([.. args])) ?? throw new InvalidOperationException("子のプロセスを起こせません。"), Output: output);
             }).ToList();
             foreach (var (p, _) in procs)
@@ -108,16 +140,16 @@ internal static class WeaponMoveDrill
         var all = Enumerable.Range(1, seeds).Select(seed => One(weapon, move, seed)).ToList();
         var hit = all.Where(t => t.Hits > 0).ToList();
         return new MoveTrial(weapon, move, all[0].Range, all.Sum(t => t.Started), hit.Count, string.Join(' ', all.Select(t => t.Zones)), hit.Count > 0 ? hit.Average(t => t.Speed) : 0f,
-            hit.Count > 0 ? hit.Average(t => t.Momentum) : 0f, all.Average(t => t.Cells), all.Average(t => t.Self), all.Sum(t => t.Lost), all.Average(t => t.From), all.Average(t => t.Nearest), all.Average(t => t.Gap), all.Average(t => t.Seconds), all[0].Plan, all.Sum(t => t.Abandoned));
+            hit.Count > 0 ? hit.Average(t => t.Momentum) : 0f, all.Average(t => t.Cells), all.Average(t => t.Self), all.Sum(t => t.Lost), all.Average(t => t.From), all.Average(t => t.Nearest), all.Average(t => t.Gap), all.Average(t => t.Seconds), all[0].Plan, all.Sum(t => t.Abandoned), all.Average(t => t.TipSpeed), all.Average(t => t.AskedSpeed), all.Average(t => t.RollError), all[0].Where);
     }
 
-    private static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null)
+    internal static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null, FighterTuning? tuning = null)
     {
         var kind = WeaponLibrary.Get(weapon).Kind;
         var body = CharacterRoster.Get(BodyId).Build;
         var target = CharacterRoster.Get(TargetId).Build;
         var textbook = WeaponCatalog.Textbook(kind);
-        var style = textbook with
+        var style = _trying.On(textbook, move) with
         {
             Defense = SwordDefense.None,
             // 動かない相手には、振りかぶりながら詰める歩き（SwordLunge.Approach）が止まる幅の手前で止まり、踏み込みを放たずに技を捨てる。詰めてから踏み込ませる。
@@ -126,12 +158,15 @@ internal static class WeaponMoveDrill
         };
         var twoHanded = Weapon.CanTwoHand(kind) && Weapon.HandlingOf(kind) != WeaponKind.WoodenClub;
         SwordsmanBot? sword = null;
-        using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
+        using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
             s => FormSwordsman.Bot(kind, s, BodyReach, FighterTuning.Default, style) is var bot && (sword = (SwordsmanBot)bot.Armed) is not null ? bot : throw new InvalidOperationException(),
             PlayerWeapon: kind, PlayerTwoHanded: twoHanded, PlayerWear: twoHanded ? HandWear.Glove : HandWear.Shield) { PlayerBody = body, CpuBody = target }.StartingAtCorners());
         var (finished, self, cells) = (float.MaxValue, 0, 0);
         var (nearest, gap) = (float.MaxValue, float.MaxValue);
         var (ran, plan) = (0f, 0f);
+        var (tipSpeed, askedSpeed, rollError) = (0f, 0f, float.NaN);
+        var (lastTips, lastAsked) = (new Dictionary<float, System.Numerics.Vector3>(), new Dictionary<float, System.Numerics.Vector3>());
+        var where = new List<string>();
         var hits = new List<WeaponHitEvent>();
         for (var t = 0f; t < Limit && t < finished + After; t += Dt)
         {
@@ -148,6 +183,37 @@ internal static class WeaponMoveDrill
                     nearest = MathF.Min(nearest, new System.Numerics.Vector2(flat.X, flat.Z).Length());
                     var pose = game.World.GetState(held.Body.BodyId);
                     var tip = pose.Position + System.Numerics.Vector3.Transform(Weapon.TipOf(held.Kind), pose.Orientation);
+                    // 打つ端の速さ（両端で打つ棒は速い方の端）: 実際の武器の点と、手の位置・武器の向きの指令がそのまま叶ったときの点。どちらも体の歩きを含む。
+                    var me = game.Player;
+                    var command = me.LastCommand.Right;
+                    foreach (var x in Weapon.StrikeEndsX(held.Kind))
+                    {
+                        var end = pose.Position + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(x, 0f, 0f), pose.Orientation);
+                        tipSpeed = hits.Count == 0 && lastTips.TryGetValue(x, out var was) ? MathF.Max(tipSpeed, (end - was).Length() / Dt) : tipSpeed;
+                        lastTips[x] = end;
+                        if (command.Orientation is { } q)
+                        {
+                            var asked = me.Frame.LocalToWorld(command.TargetLocal + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(x, 0f, 0f) - Weapon.GripOf(held.Kind), q));
+                            askedSpeed = hits.Count == 0 && lastAsked.TryGetValue(x, out var before) ? MathF.Max(askedSpeed, (asked - before).Length() / Dt) : askedSpeed;
+                            lastAsked[x] = asked;
+                            if (hits.Count > 0 && float.IsNaN(rollError))
+                            {
+                                var desired = System.Numerics.Quaternion.Concatenate(q, System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, me.Frame.YawRadians));
+                                rollError = MathF.Abs(MotionTools.GripRollCommand.Error(pose.Orientation, desired).Roll) * 180f / MathF.PI;
+                            }
+                        }
+                    }
+
+                    // 当たった所と刃筋: 武器の軸の上の位置（握り 0・先 1）と、刃（ローカル −Y）と当たった点の速度の、軸に直交する面の中の角（0 で刃筋が立つ）。
+                    foreach (var h in game.WeaponHits.Where(h => h.Attacker == me))
+                    {
+                        var inverse = System.Numerics.Quaternion.Conjugate(pose.Orientation);
+                        var at = System.Numerics.Vector3.Transform(h.Point - pose.Position, inverse).X;
+                        var v = System.Numerics.Vector3.Transform(h.Swing, inverse);
+                        var edge = MathF.Atan2(MathF.Abs(v.Z), -v.Y) * 180f / MathF.PI;
+                        where.Add(string.Create(CultureInfo.InvariantCulture, $"{(at - Weapon.GripOf(held.Kind).X) / (Weapon.TipOf(held.Kind).X - Weapon.GripOf(held.Kind).X):0.00}×{h.Speed:0.0}×{edge:0}"));
+                    }
+
                     var to = tip - game.Cpu.ChestPosition;
                     gap = MathF.Min(gap, new System.Numerics.Vector2(to.X, to.Z).Length());
                 }
@@ -168,7 +234,7 @@ internal static class WeaponMoveDrill
 
         cells = hits.Sum(h => h.Cells);
         return new MoveTrial(weapon, move, sword!.UsedRange.FirstOrDefault(), sword.Used.FirstOrDefault() == move ? 1 : 0, hits.Count, hits.Count > 0 ? string.Join('+', hits.Select(h => h.Part)) : "—",
-            hits.Count > 0 ? hits.Max(h => h.Speed) : 0f, hits.Sum(h => h.Momentum), cells, self, game.WeaponOf(game.Player) is null ? 1 : 0, sword.UsedAt.FirstOrDefault(), nearest, gap, ran, plan, sword.Abandoned);
+            hits.Count > 0 ? hits.Max(h => h.Speed) : 0f, hits.Sum(h => h.Momentum), cells, self, game.WeaponOf(game.Player) is null ? 1 : 0, sword.UsedAt.FirstOrDefault(), nearest, gap, ran, plan, sword.Abandoned, tipSpeed, askedSpeed, float.IsNaN(rollError) ? 0f : rollError, string.Join(' ', where));
     }
 
     /// <summary>技の間合いの表を作る腕の長さ [m]（基準の体）。</summary>

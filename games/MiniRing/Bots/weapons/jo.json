@@ -39,7 +39,16 @@
   "Pacing": {
     "GripSlack": 0.25,
     "AngleSlack": 0.6,
-    "Floor": 0.15
+    "Floor": 0.15,
+    "Lag": 0.5,
+    "Lead": 0.25
+  },
+  "Forms": {
+    "tsuki": { "Tempo": 1.3 },
+    "uchi-oroshi": { "Tempo": 1.3 },
+    "yoko-uchi": { "Tempo": 1.3 },
+    "ashi-barai": { "Tempo": 1.3 },
+    "gaeshi": { "Tempo": 1.3 }
   },
   "Rest": 1.007,
   "TechniqueWeights": null,
