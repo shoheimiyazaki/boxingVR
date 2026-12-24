@@ -68,6 +68,19 @@ public interface IGimmickSurface
     public bool TryGetSurface(out (Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material) box);
 }
 
+/// <summary>自分で形を描くギミック（節のある生き物のように、部品の箱では表せない物。描画だけ）。</summary>
+public interface IGimmickFigure
+{
+    public void WriteInstances(List<Aigis.Render.PrimitiveInstance> into);
+}
+
+/// <summary>体に取り付くギミック: 取り付かれた人が払う所を読む。</summary>
+public interface IGimmickPest
+{
+    /// <summary>その体に取り付いている物の所（物理の空間）。無ければ null。</summary>
+    public Vector3? OnBody(Fighter fighter);
+}
+
 /// <summary>前触れが始まった合図（全部の種類が同じ口へ出す: 音・数え・試験が 1 か所で受ける）。</summary>
 /// <param name="Name">置いた物の名前。</param>
 /// <param name="Kind">力学の部品の名前。</param>
@@ -116,6 +129,15 @@ public interface IGimmickHost
 
     /// <summary>応力で潰れたセルの後始末（拳・武器と同じ道: 欠片・骨の断ち・臓器の死）。死んだら真。</summary>
     public bool Crush(in CrushedCells crushed);
+
+    /// <summary>あごで肉を削り取る（拳・武器と同じ道: 出血・骨の断ち・臓器の死）。<paramref name="volume"/> [m³] まで。実際に減った体積 [m³] を返す。</summary>
+    public float Bite(Fighter victim, VoxelPart part, Vector3 at, Vector3 way, float volume);
+
+    /// <summary>血・体液を飛ばす（見た目だけ）。<paramref name="copper"/> は青い血の割合。</summary>
+    public void Spill(Vector3 at, Vector3 velocity, float volume, float copper);
+
+    /// <summary>振り回される物（武器・グローブ・拳のボクセル）と、刃か。</summary>
+    public IEnumerable<(Aigis.Physics.Voxels.VoxelBody Body, bool Edge)> Strikers { get; }
 
     /// <summary>前触れの合図を出す。</summary>
     public void Cue(in GimmickCue cue);

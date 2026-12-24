@@ -112,6 +112,9 @@ public sealed partial class Fighter
     /// <summary>失った血 [m³]。</summary>
     public float BloodLost { get; private set; }
 
+    /// <summary>血を外から吸い出された [m³]（取り付いた生き物）。傷からの出血と同じ量に足す。</summary>
+    internal void Drain(float volume) => BloodLost = MathF.Min(BloodVolume, BloodLost + MathF.Max(0f, volume));
+
     /// <summary>失った血の割合（0..1）。</summary>
     public float BloodLoss => BloodVolume > 0f ? Math.Clamp(BloodLost / BloodVolume, 0f, 1f) : 0f;
 

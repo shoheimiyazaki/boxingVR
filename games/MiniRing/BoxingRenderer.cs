@@ -70,6 +70,11 @@ public static class BoxingRenderer
             Gimmicks.GimmickStage.Write(view, look, staging, instances); // 会場の仕掛け（ボクセルの物の部分は武器と一緒に描く）
         }
 
+        foreach (var figure in game.GimmickFigures)
+        {
+            figure.WriteInstances(instances); // 這う生き物
+        }
+
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
         {

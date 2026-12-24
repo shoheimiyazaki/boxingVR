@@ -39,6 +39,9 @@ public sealed partial class BoxingGame
     /// <summary>ギミックの今の様子と見た目（描画・灯り・カメラ用。置いた順）。</summary>
     public IEnumerable<(GimmickView View, GimmickLook Look)> GimmickViews => _gimmicks.Select(g => (g.View, Venue!.LookOf(g.Name)));
 
+    /// <summary>自分で形を描くギミック（描画用）。</summary>
+    public IEnumerable<IGimmickFigure> GimmickFigures => _gimmicks.OfType<IGimmickFigure>();
+
     /// <summary>様子 <typeparamref name="T"/> を出すギミックの、今の様子（置いた順）。</summary>
     internal IReadOnlyList<T> GimmickStates<T>() => [.. _gimmicks.OfType<IGimmickState<T>>().Select(g => g.State)];
 
@@ -51,6 +54,7 @@ public sealed partial class BoxingGame
         _siteBlows.Clear();
         _siteStruck.Clear();
         _dust.Clear();
+        _itch.Clear();
         _hazards = null;
         ResetStructureSounds();
         BuildGimmicks(beforeFighters: true);
@@ -186,6 +190,22 @@ public sealed partial class BoxingGame
             game.NoteGimmickHit(new SiteHitEvent(crushed.Victim, crushed.Part.Kind, crushed.Name, point, 0f, 0f, 0f, crushed.Work));
             return game.CrushCells(crushed);
         }
+
+        public float Bite(Fighter victim, VoxelPart part, Vector3 at, Vector3 way, float volume)
+        {
+            var before = part.Body.Grid.FilledCount;
+            var cell = victim.Tuning.VoxelSize;
+            game.Strike(victim, part.Body.BodyId, at, way, damage: 2f, carve: volume / (cell * cell * cell) / game.CarveCellRatio(victim), swallowed: true);
+            part.Body.UpdateMass();
+            var took = MathF.Max(0, before - part.Body.Grid.FilledCount) * part.Body.Grid.CellVolume;
+            victim.Drain(took); // 肉と同じだけの血を飲む
+            game._blood.Splash(at - (way * 0.01f), (way * -1.3f) + (Vector3.UnitY * 0.5f), (0.2f * took) + 4e-7f, part.BloodCopper);
+            return took;
+        }
+
+        public void Spill(Vector3 at, Vector3 velocity, float volume, float copper) => game._blood.Splash(at, velocity, volume, copper);
+
+        public IEnumerable<(Aigis.Physics.Voxels.VoxelBody Body, bool Edge)> Strikers => game._weapons.Where(w => !Weapon.IsFixture(w.Kind)).Select(w => (w.Body, !Weapon.IsBlunt(w.Kind)));
 
         public void Cue(in GimmickCue cue) => game.GimmickWarned?.Invoke(cue);
 

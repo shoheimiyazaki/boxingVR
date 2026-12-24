@@ -12,6 +12,7 @@ public static class GimmickKinds
         new SlabKind(),
         new ReleaseKind(),
         new SwingKind(),
+        new CrawlKind(),
     }.ToDictionary(k => k.Name, StringComparer.Ordinal);
 
     /// <summary>種類の名前（登録の順）。</summary>
