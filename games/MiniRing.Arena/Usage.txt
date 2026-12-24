@@ -149,7 +149,7 @@
   splitlab [--at hip|waist|chest|neck] [--dir side|back] [--offset] [--speed] [--seconds] [--seed] [--lead] [--video] [--slow] | --saw <Joint> [--depth] [--after] [--video] | --scan red,blue [--seeds] [--seconds]
   necklab [--mode geom|slash] [--heights] [--offsets] [--speeds] [--speed] [--dir] [--bridges off] [--tilt] [--arms] [--video] [--height] [--side] [--offset] [--slow] [--out]
   tunnel [--pairs] [--bouts] [--seconds] [--out] [--passes] [--hz] [--sample]
-  bladecut [--mode study|edge|thrust|one|film|ingame] [--tilt] [--weapon] [--target] [--speed] [--speeds] [--targets] [--weapons] [--drive] [--mass] [--fromtip] [--imposed] [--parallel] [--out] [--csv] [--slow] [--pairs] [--seeds] [--seconds]   刃の切れ味の計測台（1 関節の円弧の振り。docs/BLADE_CUT_STUDY.md）
+  bladecut [--mode study|edge|thrust|one|film|ingame] [--tilt] [--weapon] [--target] [--speed] [--speeds] [--targets] [--weapons] [--drive] [--mass] [--fromtip] [--imposed] [--parallel] [--out] [--csv] [--slow] [--view] [--pairs] [--seeds] [--seconds]   刃の切れ味の計測台（1 関節の円弧の振り。docs/BLADE_CUT_STUDY.md）
   ladder [--mode run|probe] [--weapon longsword] [--speed 14] [--rungs cut,clash,self-through,all] [--repeats 5] [--series on] [--align peak] [--selffactor 2] [--otherfactor 1] [--out x.md]   武器の当たりの種類ごとの費用（相手の体・自傷・刃どうしを 1 種類ずつ起こす系と、その組み合わせ。docs/PERFORMANCE.md §12.10）
   bladeprobe [--pairs] [--bouts] [--seconds] [--out]
   versus [--bouts] [--seconds] [--seed] [--out] [--defense] [--video] [--red] [--blue] [--hitaway] [--clearance] [--passes] [--hz] [--sample] [--margin] [--tilt] [--pacing] [--slack] [--angle]
@@ -161,6 +161,7 @@
   intentvideo [--script] [--blue] [--seed] [--seconds] [--width] [--height] [--out]
   motioncard [--scene jab|bout|sword|kick|claw|replay] [--style] [--weapon] [--form] [--kick] [--body] [--victim] [--rear] [--opponent] [--aim] [--gap] [--hand] [--red] [--blue] [--red-char] [--blue-char] [--who] [--seed] [--seconds] [--replay] [--char] [--tune textbook|trained] [--from] [--to] [--hit] [--out] [--card] [--audit-cards] [--every]   動きの 1 枚（3 面の残像と軌跡・時系列・動きの言葉。docs/plans/MOTION_TOOLS_PLAN.md） [--stage balance]（jab・bout の場面を釣り合いの舞台の床で）
   pestvideo --out <file.mp4> [--venue hatchery] [--red-char marcus] [--blue-char ramon] [--stand yes] [--seed 1] [--seconds 15] [--from 0] [--speed 1] [--fps 60] [--dist 0.62] [--focus <n>]   ジュルグ（這う小さな生き物）を 1 匹ずつ寄って追う。様子・食べた量・人の血を出す（docs/XENOBIOLOGY.md §7）
+  feature --card x.json [--seeds 1-100 --out x.jsonl] | [--clinic name] | [--film dir [--only a,b] [--width W --height H --fps F] [--supersample 1]]   番組の素材: 同じ組を種ごとに描かずに回して決着と出来事を 1 行の JSON に／1 試合の体の記録（当たりと心拍・意識）／札の takes（区間・速さ・カメラ）を字の無い絵と音で 1 本ずつ撮る（同じ歩なので同じ試合）
   bleedvideo --wound heart|carotid|carotid-one|behead|arm [--seconds 30] [--speed 1] [--width 960 --height 540] [--out media_tmp/bleedvideo/<傷>.mp4]   出血で弱っていく体を寄って撮る（構えて立つ体に傷、失った血・圧・脳の働き・意識を画面に）
   hipcompare [<ラベル>] [<出力フォルダ>] [<間合い: 腕の長さ倍 | chin>]   腰の比べ: 同じ右ストレートを強い腰・弱い腰で、横と上から撮る（胸と骨盤の向きの線つき、BASE_BODY_PLAN）
   wristcard [--char] [--form a,b] [--tune textbook|trained] [--seed] [--victim] [--out] [--label]   刀の振りの刃先の速さを肩と胴・肘・手首の分に分け、刃と前腕の角・手首の角の時系列（docs/VOXEL_WEAPONS.md §4.1.1）

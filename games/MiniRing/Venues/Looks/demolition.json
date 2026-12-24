@@ -2,6 +2,7 @@
   // 夕焼けの解体現場（docs/concept/demolition.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 戦う床の外は落ちる所なので、当たりの無い飾りは落ちる通り道（z 4.4 まで）を避けて奥の棟に置く。
   "Venues": ["demolition"],
+  "Attire": "site",
   "Sky": "the_sky_is_on_fire", "SkyTurn": 20, "SkySaturation": 1.35, "SkyContrast": 1.2, "SkyTint": [1.0, 0.92, 1.02], "SkyIntensity": 0.36, "SkyCell": 0.35, "SkyAmbient": 0.9, "SkyReflection": 0.6, "Ambient": [0.05, 0.045, 0.06],
   "Scenery": false,
   // 音の返る空間: 上の階の版と戦う床の間。三方の壁が無い（開いた面の吸音は 1）ので、よく逃げて響きは短い

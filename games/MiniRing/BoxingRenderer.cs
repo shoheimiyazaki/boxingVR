@@ -123,6 +123,7 @@ public static class BoxingRenderer
             AddHeavyBag(instances, bag); // 練習の場面だけ
         }
 
+        game.AddPanels(instances); // 揺れる布
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
         game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
@@ -294,22 +295,42 @@ public static class BoxingRenderer
                 ? null
                 : new MiniRing.Voxels.EyePose(fighter.Eyes.Closure, MiniRing.Voxels.EyeGaze.TargetOf(fighter, other));
             var partsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
+            var anatomy = game.Anatomy is { } view1 && (view1.Seat < 0 || view1.Seat == game.SeatOf(fighter)) ? view1 : null;
             foreach (var part in body.Layers)
             {
-                if (game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && part.Kind == BodyPartKind.Head)
+                if (anatomy is not null)
+                {
+                    voxels.Add(anatomy.Draw(part.Body));
+                    if (anatomy.Ghost > 0f && anatomy.Cut is null)
+                    {
+                        voxels.Add(part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity) with { Opacity = anatomy.Ghost });
+                    }
+
+                    continue;
+                }
+
+                if (((game.HidePlayerHead && ReferenceEquals(fighter, game.Player)) || ReferenceEquals(fighter, game.EyesOf)) && part.Kind == BodyPartKind.Head)
                 {
                     continue; // 一人称: 自分の頭は目の描画に入れない（カメラが頭の中にある）
                 }
 
-                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
+                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)) with { Under = game.UnderCloth, Wearer = part.Worn }; // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
                 voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw); // 一人称: 自分の体は半透明
+                game.AddCover(part, ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f, voxels); // 着ている布
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderParts, partsStart);
             var fragmentsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             foreach (var fragment in body.Fragments)
             {
-                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
+                if (anatomy is not null)
+                {
+                    voxels.Add(anatomy.Draw(fragment.Body));
+                    continue;
+                }
+
+                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()) with { Under = game.UnderCloth, Wearer = fragment.Worn });
+                game.AddCover(fragment, 1f, voxels);
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderFragments, fragmentsStart);
@@ -321,11 +342,26 @@ public static class BoxingRenderer
             {
                 var (parent, child) = (bridge.Parent.Body.BodyId, bridge.Child.Body.BodyId);
                 if (fighter.JointIntact(parent, child) && body.JointHeld(parent, child)
-                    && !(game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && bridge.Child.Kind == BodyPartKind.Head))
+                    && !(((game.HidePlayerHead && ReferenceEquals(fighter, game.Player)) || ReferenceEquals(fighter, game.EyesOf)) && bridge.Child.Kind == BodyPartKind.Head))
                 {
                     var view = bridge.View();
-                    var draw = Flatten(game, fighter, view, view.Draw());
+                    if (game.UnderCloth > 0f && view.Shelter is null && bridge.Parent.Shelter is not null && bridge.Child.Shelter is { } sheltered && sheltered.Cells.Contains(true))
+                    {
+                        view.Shelter = (Enumerable.Repeat(true, view.Body.Grid.CellCount).ToArray(), 1); // 袖と裾の中の関節のつなぎ
+                    }
+
+                    if (anatomy is not null)
+                    {
+                        voxels.Add(anatomy.Draw(view.Body));
+                        continue;
+                    }
+
+                    var draw = Flatten(game, fighter, view, view.Draw()) with { Under = game.UnderCloth, Wearer = bridge.Child.Worn };
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
+                    if (!game.FlatBodies && bridge.Cloth is { } cloth)
+                    {
+                        voxels.Add(cloth with { Opacity = ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f }); // 関節を包む布
+                    }
                 }
             }
 

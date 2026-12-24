@@ -71,7 +71,7 @@ public sealed partial class BoxingGame
 
     /// <summary>会場の照明（<see cref="ArenaLook"/>）に、出ているライトセーバーの刃の光（刃に沿った点光源）を足した物。</summary>
     public SceneLighting BuildLighting() => Staging is { } staging
-        ? RoomLighting() with { Environment = Venues.VenueStage.Environment(staging, _ring.SurfaceCenter, _lookTime, MovingLights(), StageSupersample) }
+        ? RoomLighting() with { Environment = ForViewer(Venues.VenueStage.Environment(staging, _ring.SurfaceCenter, _lookTime, MovingLights(), StageSupersample)) }
         : RoomLighting();
 
     /// <summary>会場の見せ方（描画だけ。docs/STAGE_LOOK.md）。無い会場・単色の体・<see cref="CinematicStage"/> を切ったときは null = 今までの絵。</summary>

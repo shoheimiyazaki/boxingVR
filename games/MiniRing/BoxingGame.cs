@@ -454,6 +454,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var woundsStart = StepProfile.Begin();
         var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
+        StepAttire(dt);
         StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
@@ -2059,6 +2060,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         BuildRoundBodies(playerTuning, cpuTuning, otherTunings);
         ResetRoundScratch();
         ArmRoundFighters();
+        Dress();
         BuildRoundControls();
         ResetRoundRules(surface.Y);
     }

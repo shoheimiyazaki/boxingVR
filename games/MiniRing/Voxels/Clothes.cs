@@ -48,7 +48,7 @@ public sealed record Clothes(string Shirt = "#f2f2ee", string Trousers = "#1b1b2
     /// <summary>この服を着せる身なり（布の材質: 白いシャツ・黒いズボンの材質を染めて使う）。</summary>
     internal Outfit Outfit => LongSleeves || Jacket is not null ? Outfit.WaiterLongSleeved : Outfit.Waiter;
 
-    private static Vector3 Rgb(string hex)
+    internal static Vector3 Rgb(string hex)
     {
         if (hex.Length != 7 || hex[0] != '#' || !int.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var v))
         {
@@ -58,7 +58,7 @@ public sealed record Clothes(string Shirt = "#f2f2ee", string Trousers = "#1b1b2
         return new Vector3((v >> 16) & 255, (v >> 8) & 255, v & 255) / 255f;
     }
 
-    private Vector3 TopColor => Rgb(Jacket ?? Vest ?? Shirt);
+    internal Vector3 TopColor => Rgb(Jacket ?? Vest ?? Shirt);
 
     /// <summary>色の表の布と革を染める（強さ・密度は元のまま）。</summary>
     internal VoxelPalette Dye(VoxelPalette palette)
@@ -116,7 +116,7 @@ public sealed record Clothes(string Shirt = "#f2f2ee", string Trousers = "#1b1b2
     }
 
     /// <summary>服の模様の場所の決め（部位の箱で測った −1〜1 の座標。Z が前・Y が上）。上に重なる物から順に見る。</summary>
-    private Vector3? Pattern(BodyPartKind kind, Vector3 n, int column, bool distalHigh)
+    internal Vector3? Pattern(BodyPartKind kind, Vector3 n, int column, bool distalHigh)
     {
         var front = n.Z > 0.1f;
         var side = MathF.Abs(n.X);

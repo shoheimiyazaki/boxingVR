@@ -248,7 +248,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
         ? FighterTuning.AdaptivePunch
         : args.Contains("--dynamic-punch") ? FighterTuning.DynamicPunch
         : args.Contains("--compact-punch") ? FighterTuning.CompactPunch : FighterTuning.Default;
-    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords }; // 試合はコーナーから
+    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords, Occasion = Option("--attire"), Dressed = true }; // 試合はコーナーから
     ReplayRecorder? recorder = null;
     try
     {

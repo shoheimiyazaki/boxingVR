@@ -793,7 +793,7 @@ public sealed partial class BoxingGame
         }
         else
         {
-            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.HandleRadiusAt(kind, Weapon.GripOf(kind).X)); // 片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
+            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.IsWorn(kind) ? 0f : Weapon.HandleRadiusAt(kind, Weapon.GripOf(kind).X)); // はめる物は柄を握らないので 0。片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
         }
 
         _wielders[weapon] = fighter;
@@ -2006,6 +2006,10 @@ public sealed partial class BoxingGame
             var pairs = _pairScratch;
             var pairAt = _pairAtScratch;
             var spawnCleared = _spawnClearedScratch;
+
+            // 外の層を斬り抜けた当たりの後始末は、下の層を解いた後にする（2026-12-24、体 171）: 後始末は武器の後ろの腕と体の運動量を相手へ渡す（Cut → CarryBody）。
+            // 層を抜けただけの刃はまだ止まっていないのに、頭皮に触れた所で渡すと、頭が刃から逃げて（19 → 9 m/s）、同じ歩に頭蓋骨へ届く刃が遅くなっていた。
+            (VoxelBody Grid, VoxelPart Part, VoxelContactResult Hit)? through = null;
             while (true)
             {
                 pairs.Clear();
@@ -2085,6 +2089,12 @@ public sealed partial class BoxingGame
                     }
                 }
 
+                if (through is { } passed)
+                {
+                    Cut(weapon, passed.Grid, fighter, passed.Part, passed.Hit);
+                    through = null;
+                }
+
                 if (hit is null)
                 {
                     break;
@@ -2094,7 +2104,15 @@ public sealed partial class BoxingGame
                 var struck = parts[touchedPart];
                 touched.Add(struck);
                 pushedBody = hit.Stopped ? struck.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
-                Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
+                if (!hit.Stopped && touchedPart + 1 < parts.Count && parts[touchedPart + 1].Body.BodyId == struck.Body.BodyId)
+                {
+                    through = (pairs[touchedAt].A, struck, hit);
+                }
+                else
+                {
+                    Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
+                }
+
                 NoteBodyTouch(weapon);
                 (fromPart, fromGrid, resumeBefore, resuming) = (touchedPart, touchedGrid + 1, pairs[touchedAt].BBefore, true);
             }

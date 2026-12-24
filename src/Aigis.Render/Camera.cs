@@ -1145,6 +1145,12 @@ public readonly record struct PrimitiveInstance(
     public Cinematic.CinematicSurface? Cinematic { get; init; }
 
     /// <summary>
+    /// A triangle of cloth worn over a voxel body, its outside along the third row of <see cref="Model"/>: where the body pokes through it, the
+    /// cloth is seen (<see cref="Voxels.VoxelVolumeDraw.Under"/>). The number says which bodies (<see cref="Voxels.VoxelVolumeDraw.Wearer"/>, up to 2^24); 0 = not such cloth.
+    /// </summary>
+    public int Covers { get; init; }
+
+    /// <summary>
     /// This instance's world-space bounding box — the size it will actually be DRAWN at.
     /// <para>
     /// <b>Exists because the size lives in two different places depending on the kind, and reading

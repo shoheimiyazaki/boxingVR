@@ -82,6 +82,9 @@ public sealed record VenueStaging
     /// <summary>会場の物の音の響き（<see cref="Audio.SceneAcoustics"/>）。書かなければ返る面の無い野外。</summary>
     public Audio.StageAcoustics? Acoustics { get; init; }
 
+    /// <summary>選手の服の場（<see cref="Attire.Wardrobe"/> の occasions の名前。描画だけ）。書かなければトランクス。</summary>
+    public string? Attire { get; init; }
+
     private static readonly JsonSerializerOptions ReadOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -130,6 +133,7 @@ public sealed record VenueStaging
         Need(Venues.Count > 0, "Venues（使う会場の id）が要ります。");
         Need(Triple(SkyColor) && Triple(SkyTint) && Triple(Ambient) && Triple(Sun.Color) && Triple(Fog.Tint) && Triple(Grade.Shadows) && Triple(Grade.Highlights), "色は有限の数 3 つです。");
         Need(Acoustics is null || Acoustics.IsValid, "Acoustics は Center と Size（1〜200 m）が数 3 つ、Absorption が 0.02〜1 です。");
+        Need(Attire is null || MiniRing.Attire.Wardrobe.Shipped.Occasions.Contains(Attire), $"Attire の場 {Attire} が wardrobe.json にありません。");
         Need(float.IsFinite(Voxel) && Voxel is >= 0f and <= 10f, "Voxel は 0〜10 m です。");
         Need(Solids.Values.All(v => float.IsFinite(v) && v is >= 0f and <= 1f), "Solids の明るさは 0〜1 です。");
         foreach (var (piece, surface) in Surfaces)

@@ -23,7 +23,28 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
     /// <summary>この部位から分かれた破片: 体色と血の色を受け継ぐ（描画だけ）。</summary>
     internal VoxelPart Piece(VoxelBody piece, int? severAxis, int fragmentOf) =>
-        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper };
+        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper, Cover = Cover?.Carry(Body, piece), Worn = Worn };
+
+    /// <summary>上に布（<see cref="Attire.ClothGarment"/>）が掛かっているセルと、その版（描画だけ）。布が食い込んでも布が前に見えるよう、奥行きを沈めて描く。</summary>
+    internal (bool[] Cells, int Revision)? Shelter
+    {
+        get => _cache.Shelter;
+        set => _cache.Shelter = value;
+    }
+
+    /// <summary>この部位を覆う布の番号（着ている人と、胴と脚・左腕・右腕の別。0 = 布の服を着ていない。描画だけ）: 腕の後ろにある上着が、腕の肌に勝たないように分ける。</summary>
+    internal int Worn
+    {
+        get => _cache.Worn;
+        set => _cache.Worn = value;
+    }
+
+    /// <summary>この部位が着ている布（<see cref="Attire.ClothCover"/>。描画だけ）。値の比較に入らない箱に置く（<see cref="_cache"/>）。</summary>
+    internal Attire.ClothCover? Cover
+    {
+        get => _cache.Cover;
+        set => _cache.Cover = value;
+    }
 
     /// <summary>白目を明るい面として描く印（<see cref="VoxelVolume"/> の alpha 0.5: 照明の陰でも白目が灰色に沈まない。見た目だけ）。</summary>
     private const float BrightWhite = 0.5f;
@@ -72,6 +93,12 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         public VoxelRecolor? Recolor { get; set; }
 
         public int Step { get; set; }
+
+        public Attire.ClothCover? Cover { get; set; }
+
+        public (bool[] Cells, int Revision)? Shelter { get; set; }
+
+        public int Worn { get; set; }
 
         /// <summary>皮膚のあざの量（セルごと 0..1）。見た目だけ（試合の計算には使わない）。</summary>
         public float[]? Bruise { get; set; }
@@ -267,6 +294,19 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             step = HashCode.Combine(step, 1); // 色の付いたセル（服の柄）は、顔色・あざの無い段 0 でも塗る
         }
 
+        var cover = Cover;
+        cover?.Update(Body.Grid);
+        if (cover is not null)
+        {
+            step = HashCode.Combine(step, cover.Revision);
+        }
+
+        var shelter = Shelter is { } s && s.Cells.Length == Body.Grid.CellCount ? s.Cells : null;
+        if (shelter is not null)
+        {
+            step = HashCode.Combine(step, 2, Shelter!.Value.Revision);
+        }
+
         if (eyeOn)
         {
             step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
@@ -287,8 +327,13 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             var half = grid.Dimensions.X / 2;
             var cellColors = CellColors;
             VoxelRecolor? recolor = null;
-            recolor = cyan == 0 && pale == 0 && livid == 0 && bruise is null && !eyeOn && cellColors is null ? null : (m, color, x, y, z) =>
+            recolor = cyan == 0 && pale == 0 && livid == 0 && bruise is null && !eyeOn && cellColors is null && cover is null ? null : (m, color, x, y, z) =>
             {
+                if (cover?.Painted(grid.Index(x, y, z)) is { } cloth)
+                {
+                    return cloth;
+                }
+
                 if (cellColors?.At(grid.Index(x, y, z), m) is { } own)
                 {
                     color = cellColors.OwnBrightness ? own : own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
@@ -337,6 +382,17 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                 color = cyan == 0 ? color : Vector4.Lerp(color, CyanoticSkin, amount * MathF.Pow(y / height, CyanosisRise)) with { W = color.W };
                 return livid == 0 ? color : Vector4.Lerp(color, DeadSkin, lividAmount) with { W = color.W };
             };
+            if (shelter is not null)
+            {
+                var plain = recolor;
+                var wrapped = SeverAxis is null && FragmentOf is null && Volume.CellCount > 0 && Body.Massless; // 関節のつなぎ（描くためだけの格子）は、どのセルも表になりうる
+                recolor = (m, color, x, y, z) =>
+                {
+                    var painted = plain?.Invoke(m, color, x, y, z) ?? color;
+                    return painted.W >= 0.999f && shelter[grid.Index(x, y, z)] && (wrapped || grid.IsOriginalSurface(x, y, z)) ? painted with { W = VoxelVolume.Sheltered } : painted;
+                };
+            }
+
             _cache.Recolor = recolor;
             _cache.Step = step;
         }

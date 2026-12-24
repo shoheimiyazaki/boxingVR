@@ -16,7 +16,7 @@ namespace MiniRing.LowPoly;
 public static class RightTriangles
 {
     /// <summary>これより短い脚の直角三角形は面積が無いので描かない [m]。</summary>
-    private const float MinimumLeg = 1e-5f;
+    private const float MinimumLeg = 1e-4f;
 
     /// <summary>単位直角三角形（法線 +Z）。全員で 1 つを使い回す（GPU へは 1 回だけ上がる）。</summary>
     public static MeshData UnitMesh { get; } = new(
@@ -58,6 +58,16 @@ public static class RightTriangles
         if (u.LengthSquared() < MinimumLeg * MinimumLeg || v.LengthSquared() < MinimumLeg * MinimumLeg)
         {
             return;
+        }
+
+        // 原点から遠い細い三角形は、座標の丸めで脚が直角からずれ、「拡大 → 回転」に分けられなくなる（描画が断る）。短い脚の、長い脚に沿う分を引いて直角に戻す。
+        if (u.LengthSquared() < v.LengthSquared())
+        {
+            u -= v * (Vector3.Dot(u, v) / v.LengthSquared());
+        }
+        else
+        {
+            v -= u * (Vector3.Dot(u, v) / u.LengthSquared());
         }
 
         var normal = Vector3.Normalize(Vector3.Cross(u, v));

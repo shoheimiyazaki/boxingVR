@@ -1147,11 +1147,11 @@ public sealed class Weapon
     internal static EdgeSection? EdgeOf(WeaponKind kind) => kind switch
     {
         // 日本刀: 重ね（元 7 mm）になる鎬筋は、刃の縁から身幅の 2/3（峰から 1/3）の所。厚みの向きは Z。
-        WeaponKind.Katana => new EdgeSection(2, 0.5f * KatanaKasaneBase / (KatanaMotohaba * KatanaShinogiFromEdge), BladeEdgeRadius, KatanaCell),
+        WeaponKind.Katana => new EdgeSection(2, 0.5f * KatanaKasaneBase / (KatanaMotohaba * KatanaShinogiFromEdge), BladeEdgeRadius, KatanaCell, CutAxis: 1, CutSign: -1), // 刃は −Y だけ（+Y は峰）
         // 片手剣: 菱形の断面、中央の鎬（厚さ BladeSpine）から縁（半幅 BladeHalfWidth）へ薄くなる。
-        WeaponKind.IronSword => new EdgeSection(2, 0.5f * BladeSpine / BladeHalfWidth, BladeEdgeRadius, SwordCell),
+        WeaponKind.IronSword => new EdgeSection(2, 0.5f * BladeSpine / BladeHalfWidth, BladeEdgeRadius, SwordCell, CutAxis: 1), // 両刃
         // ロングソード: 厚さ LongSpine が縁（根元の半幅 = LongBladeBase）へ線形に 0 へ。
-        WeaponKind.Longsword => new EdgeSection(2, 0.5f * LongSpine / LongBladeBase, BladeEdgeRadius, LongCell),
+        WeaponKind.Longsword => new EdgeSection(2, 0.5f * LongSpine / LongBladeBase, BladeEdgeRadius, LongCell, CutAxis: 1), // 両刃
         _ => WeaponDesign.Find(kind)?.Edge,
     };
 

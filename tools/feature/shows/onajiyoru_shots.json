@@ -1,0 +1,47 @@
+{
+ "common": {},
+ "fights": {
+  "base": {"card": "base", "seed": 1, "takes": [
+   {"name": "room", "from": 0.0, "to": 5.0, "eye": [0, 2.3, -4.2], "look": [0, 0.8, 1.2], "eyeTo": [0, 2.0, -2.6], "fov": 50},
+   {"name": "A", "from": 0.0, "to": 23.4, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 0.0, "to": 12.0, "on": "crowd5", "az": 0, "el": 13, "dist": 3.5},
+   {"name": "top", "from": 0.0, "to": 9.0, "on": "pair", "az": 180, "el": 38, "dist": 4.4},
+   {"name": "shot1", "from": 4.3, "to": 5.3, "speed": 0.15, "on": "crowd5", "az": 38, "el": 6, "dist": 2.6},
+   {"name": "wound", "from": 4.4, "to": 7.6, "speed": 0.35, "on": "red", "az": 150, "el": 10, "dist": 2.6},
+   {"name": "kick", "from": 13.0, "to": 16.2, "speed": 0.6, "on": "red", "az": 60, "el": 14, "dist": 2.8},
+   {"name": "girl", "from": 0.0, "to": 3.6, "speed": 0.5, "on": "crowd1", "az": 30, "el": 12, "dist": 2.8},
+   {"name": "girl_real", "from": 0.0, "to": 6.0, "on": "crowd1", "az": 60, "el": 14, "dist": 3.4},
+   {"name": "p0", "from": 0.4, "to": 4.0, "on": "crowd0Head", "az": 20, "el": 5, "dist": 1.5},
+   {"name": "p1", "from": 2.2, "to": 6.0, "on": "crowd1Head", "az": 20, "el": 5, "dist": 1.5},
+   {"name": "p2", "from": 0.4, "to": 4.0, "on": "crowd2Head", "az": 20, "el": 5, "dist": 1.5},
+   {"name": "p3", "from": 0.4, "to": 4.0, "on": "crowd3Head", "az": 20, "el": 5, "dist": 1.5},
+   {"name": "p4", "from": 0.2, "to": 3.8, "on": "crowd4Head", "az": 20, "el": 5, "dist": 1.5},
+   {"name": "p5", "from": 0.2, "to": 3.8, "on": "crowd5Head", "az": 20, "el": 5, "dist": 1.5}]},
+  "no5": {"card": "no5", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 34.0, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 0.0, "to": 6.0, "on": "crowd4", "az": 0, "el": 13, "dist": 3.5}]},
+  "girl": {"card": "base", "seed": 1, "takes": [
+   {"name": "fall", "from": 0.0, "to": 2.8, "speed": 0.4, "on": "crowd1", "az": 40, "el": 16, "dist": 2.2},
+   {"name": "beyond", "from": 0.0, "to": 4.8, "on": "crowd1", "az": 220, "el": 16, "dist": 2.3}]},
+  "no4": {"card": "no4", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 30.0, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "late", "from": 48.0, "to": 60.0, "on": "pair", "el": 11, "dist": 4.0}]},
+  "no0": {"card": "no0", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 19.6, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 0.0, "to": 7.0, "on": "crowd4", "az": 0, "el": 13, "dist": 3.5}]},
+  "no2": {"card": "no2", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 34.4, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 16.8, "to": 21.0, "on": "crowd4", "az": 0, "el": 13, "dist": 3.5}]},
+  "no3": {"card": "no3", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 17.2, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 0.0, "to": 8.0, "on": "crowd4", "az": 0, "el": 13, "dist": 3.5}]},
+  "no1": {"card": "no1", "seed": 1, "takes": [
+   {"name": "A", "from": 0.0, "to": 12.4, "on": "pair", "el": 11, "dist": 4.0},
+   {"name": "B", "from": 0.0, "to": 12.0, "on": "crowd4", "az": 0, "el": 13, "dist": 3.5},
+   {"name": "top", "from": 0.0, "to": 9.0, "on": "pair", "az": 180, "el": 38, "dist": 4.4},
+   {"name": "hit", "from": 3.6, "to": 5.0, "speed": 0.2, "on": "pair", "az": 24, "el": 6, "dist": 3.0}]},
+  "empty": {"card": "empty", "seed": 1, "takes": [
+   {"name": "room", "from": 0.0, "to": 4.0, "eye": [0, 2.3, -4.2], "look": [0, 0.8, 1.2], "fov": 50},
+   {"name": "A", "from": 24.0, "to": 37.0, "on": "pair", "el": 11, "dist": 4.0}]}
+ }
+}

@@ -66,6 +66,7 @@ public sealed class ReplayGame : IGame<BoxingInput>
     public ReplayGame(ReplayData data)
     {
         _player = new ReplayPlayer(data);
+        _player.Game.Dressed = true; // 服（描画だけ。照合に入らない）
     }
 
     public BoxingGame Game => _player.Game;
