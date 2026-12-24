@@ -225,7 +225,8 @@ public sealed partial class BoxingGame
 
         foreach (var (wearer, panel) in _panels)
         {
-            if (!(HidePlayerHead && ReferenceEquals(wearer, Player) && PlayerBodyOpacity <= 0f))
+            var opened = Anatomy is { } view && (view.Depth > 0 || view.Cut is not null) && (view.Seat < 0 || view.Seat == SeatOf(wearer)); // 皮膚を外して見せる体は、服の板も外す
+            if (!opened && !(HidePlayerHead && ReferenceEquals(wearer, Player) && PlayerBodyOpacity <= 0f))
             {
                 panel.Draw(instances);
             }

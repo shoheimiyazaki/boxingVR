@@ -1,0 +1,758 @@
+{
+ "common": {
+  "A": {
+   "on": "pair",
+   "az": 8,
+   "el": 9,
+   "dist": 3.5,
+   "fov": 42
+  },
+  "B": {
+   "on": "pair",
+   "az": -34,
+   "el": 3,
+   "dist": 2.7,
+   "fov": 46,
+   "shake": 0.6
+  },
+  "C": {
+   "on": "pair",
+   "az": 30,
+   "el": 42,
+   "dist": 4.2,
+   "fov": 42
+  }
+ },
+ "fights": {
+  "a1": {
+   "card": "a_fist_katana",
+   "seed": 1,
+   "end": 32,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "arm",
+     "from": 13.6,
+     "to": 18.8,
+     "speed": 0.4,
+     "on": "pair",
+     "az": 24,
+     "el": 5,
+     "dist": 2.5,
+     "azTo": 8
+    },
+    {
+     "name": "ko",
+     "from": 23.9,
+     "to": 26.2,
+     "speed": 0.3,
+     "on": "pair",
+     "az": -20,
+     "el": 4,
+     "dist": 2.5,
+     "azTo": 0
+    },
+    {
+     "name": "hero",
+     "from": 25.2,
+     "to": 32,
+     "speed": 0.6,
+     "on": "red",
+     "az": 20,
+     "azTo": -15,
+     "el": -4,
+     "elTo": 4,
+     "dist": 2.3,
+     "distTo": 1.7
+    }
+   ]
+  },
+  "a36": {
+   "card": "a_fist_katana",
+   "seed": 36,
+   "end": 15,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  },
+  "g20": {
+   "card": "g_saber_katana",
+   "seed": 20,
+   "end": 9.6,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "cut",
+     "from": 7.4,
+     "to": 8.9,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 20,
+     "el": 5,
+     "dist": 2.7
+    },
+    {
+     "name": "eyes",
+     "from": 0,
+     "to": 3,
+     "speed": 0.6,
+     "on": "red",
+     "az": 25,
+     "el": 2,
+     "dist": 1.7,
+     "azTo": 5
+    }
+   ]
+  },
+  "g5": {
+   "card": "g_saber_katana",
+   "seed": 5,
+   "end": 17,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "cut",
+     "from": 13.2,
+     "to": 15.4,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -15,
+     "el": 5,
+     "dist": 2.7
+    },
+    {
+     "name": "after",
+     "from": 14.6,
+     "to": 20,
+     "speed": 1,
+     "on": "blue",
+     "az": -20,
+     "el": -2,
+     "dist": 2.4,
+     "distTo": 1.9
+    }
+   ]
+  },
+  "h13": {
+   "card": "h_giant_long",
+   "seed": 13,
+   "end": 6,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "hit",
+     "from": 1.0,
+     "to": 4.2,
+     "speed": 0.35,
+     "on": "pair",
+     "az": -25,
+     "el": 2,
+     "dist": 2.7
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 3.5,
+     "speed": 0.5,
+     "on": "red",
+     "az": 12,
+     "el": -2,
+     "dist": 3.4,
+     "distTo": 2.2
+    }
+   ]
+  },
+  "m5": {
+   "card": "m_swap",
+   "seed": 5,
+   "end": 16,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  },
+  "n31": {
+   "card": "n_jin_twin",
+   "seed": 31,
+   "end": 14,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  },
+  "k18": {
+   "card": "k_kick_elbow",
+   "seed": 18,
+   "end": 34,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "drop",
+     "from": 21.6,
+     "to": 24.6,
+     "speed": 0.5,
+     "on": "pair",
+     "az": -30,
+     "el": 12,
+     "dist": 4
+    },
+    {
+     "name": "jump",
+     "from": 26.2,
+     "to": 29.2,
+     "speed": 0.4,
+     "on": "pair",
+     "az": 30,
+     "el": 8,
+     "dist": 3.6
+    }
+   ]
+  },
+  "d23": {
+   "card": "d_tonfa_katar",
+   "seed": 23,
+   "end": 43,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "C",
+     "from": 26,
+     "to": 43,
+     "on": "pair",
+     "az": 25,
+     "el": 30,
+     "dist": 4.6
+    },
+    {
+     "name": "press",
+     "from": 40.3,
+     "to": 42.6,
+     "speed": 0.22,
+     "on": "pair",
+     "az": 6,
+     "el": 12,
+     "dist": 4.8,
+     "fixed": true
+    }
+   ]
+  },
+  "i1": {
+   "card": "i_pistol_katana",
+   "seed": 1,
+   "end": 8,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "shot",
+     "from": 0.8,
+     "to": 2.8,
+     "speed": 0.35,
+     "on": "pair",
+     "az": 24,
+     "el": 5,
+     "dist": 4.7
+    }
+   ]
+  },
+  "j12": {
+   "card": "j_shotgun_giant",
+   "seed": 12,
+   "end": 25,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "shot",
+     "from": 0.4,
+     "to": 3.2,
+     "speed": 0.35,
+     "on": "pair",
+     "az": -20,
+     "el": 2,
+     "dist": 3.6
+    }
+   ]
+  },
+  "e2": {
+   "card": "e_club_gauntlet",
+   "seed": 2,
+   "end": 26,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  },
+  "b26": {
+   "card": "b_katana_long",
+   "seed": 26,
+   "end": 17,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "parry",
+     "from": 9.4,
+     "to": 11.2,
+     "speed": 0.3,
+     "on": "pair",
+     "az": -25,
+     "el": 6,
+     "dist": 2.7
+    },
+    {
+     "name": "end",
+     "from": 13.0,
+     "to": 15.0,
+     "speed": 0.3,
+     "on": "pair",
+     "az": 15,
+     "el": 5,
+     "dist": 2.7
+    }
+   ]
+  },
+  "jj1": {
+   "card": "jj_WoodenClub-Katana",
+   "seed": 7,
+   "end": 14,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  },
+  "jj2": {
+   "card": "jj_Lightsaber-Staff",
+   "seed": 2,
+   "end": 5,
+   "std": [
+    "A"
+   ],
+   "takes": []
+  },
+  "jj3": {
+   "card": "jj_IronSword-Longsword",
+   "seed": 3,
+   "end": 6,
+   "std": [
+    "A"
+   ],
+   "takes": []
+  },
+  "jj4": {
+   "card": "jj_Tonfa-Katar",
+   "seed": 1,
+   "end": 6,
+   "std": [
+    "A"
+   ],
+   "takes": []
+  },
+  "n58": {
+   "card": "n_jin_twin",
+   "seed": 58,
+   "end": 19.5,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "end",
+     "from": 16.2,
+     "to": 18.6,
+     "speed": 0.35,
+     "on": "pair",
+     "az": 20,
+     "el": 5,
+     "dist": 2.7
+    }
+   ]
+  },
+  "a1h": {
+   "card": "a_fist_katana",
+   "seed": 1,
+   "end": 32,
+   "std": [],
+   "takes": [
+    {
+     "name": "h1",
+     "from": 25,
+     "to": 32,
+     "on": "red",
+     "az": 30,
+     "el": 17,
+     "dist": 2.6,
+     "distTo": 2.0,
+     "shake": 0
+    },
+    {
+     "name": "h2",
+     "from": 25,
+     "to": 32,
+     "on": "red",
+     "az": -45,
+     "el": 17,
+     "dist": 2.6,
+     "distTo": 2.0,
+     "shake": 0
+    },
+    {
+     "name": "h3",
+     "from": 25,
+     "to": 32,
+     "on": "red",
+     "az": 75,
+     "el": 8,
+     "dist": 2.4,
+     "distTo": 1.9,
+     "shake": 0
+    },
+    {
+     "name": "h4",
+     "from": 25,
+     "to": 32,
+     "on": "red",
+     "az": -100,
+     "el": 8,
+     "dist": 2.4,
+     "distTo": 1.9,
+     "shake": 0
+    }
+   ]
+  },
+  "f47": {
+   "card": "f_grab_knuckle",
+   "seed": 47,
+   "end": 30,
+   "std": [],
+   "takes": [
+    {
+     "name": "W",
+     "from": 0,
+     "to": 30,
+     "on": "pair",
+     "az": 0,
+     "el": 10,
+     "dist": 5.2,
+     "fov": 42
+    },
+    {
+     "name": "M",
+     "from": 0,
+     "to": 30,
+     "on": "pair",
+     "az": 14,
+     "el": 5,
+     "dist": 3.4,
+     "fov": 42
+    },
+    {
+     "name": "G",
+     "from": 14.5,
+     "to": 22,
+     "on": "pair",
+     "az": -14,
+     "el": 4,
+     "dist": 3.6,
+     "fov": 36,
+     "rise": 0.25
+    },
+    {
+     "name": "S",
+     "from": 19.2,
+     "to": 20.6,
+     "on": "pair",
+     "speed": 0.4,
+     "az": 6,
+     "el": 5,
+     "dist": 3.6,
+     "rise": 0.2
+    }
+   ]
+  },
+  "o61": {
+   "card": "o_staff_katana",
+   "seed": 61,
+   "end": 17.5,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": [
+    {
+     "name": "parry",
+     "from": 7.2,
+     "to": 9.2,
+     "speed": 0.3,
+     "on": "pair",
+     "az": -22,
+     "el": 5,
+     "dist": 2.7
+    },
+    {
+     "name": "end",
+     "from": 13.9,
+     "to": 15.9,
+     "speed": 0.3,
+     "on": "pair",
+     "az": 18,
+     "el": 5,
+     "dist": 2.8
+    },
+    {
+     "name": "hero",
+     "from": 0.0,
+     "to": 2.2,
+     "on": "red",
+     "az": 30,
+     "el": 4,
+     "dist": 2.4,
+     "shake": 0
+    }
+   ]
+  },
+  "r19": {
+   "card": "l_royale",
+   "seed": 19,
+   "light": {
+    "ambient": 0.5,
+    "key": 0.5,
+    "lamp": 0.3,
+    "window": 0.1,
+    "cageSpotIntensity": 0.95,
+    "vignette": 0.6,
+    "exposure": 1.12
+   },
+   "end": 38,
+   "std": [],
+   "takes": [
+    {
+     "name": "W",
+     "from": 0,
+     "to": 9,
+     "on": "all",
+     "az": 20,
+     "el": 30,
+     "dist": 7.0,
+     "fov": 42
+    },
+    {
+     "name": "n0",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat0",
+     "az": 28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "n1",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat1",
+     "az": -28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "n2",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat2",
+     "az": 28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "n3",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat3",
+     "az": -28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "n4",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat4",
+     "az": 28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "n5",
+     "from": 0,
+     "to": 1.7,
+     "on": "seat5",
+     "az": -28,
+     "el": 4,
+     "dist": 2.3,
+     "shake": 0
+    },
+    {
+     "name": "E",
+     "from": 2.2,
+     "to": 8.6,
+     "on": "seat3",
+     "az": 60,
+     "el": 12,
+     "dist": 3.6
+    },
+    {
+     "name": "B",
+     "from": 6.5,
+     "to": 11.5,
+     "on": "seat4",
+     "az": 60,
+     "el": 12,
+     "dist": 3.4
+    },
+    {
+     "name": "N",
+     "from": 13.2,
+     "to": 17.6,
+     "on": "seat0",
+     "az": 60,
+     "el": 12,
+     "dist": 3.4
+    },
+    {
+     "name": "S",
+     "from": 11.5,
+     "to": 16.0,
+     "on": "seat1",
+     "az": 60,
+     "el": 12,
+     "dist": 3.6
+    },
+    {
+     "name": "S2",
+     "from": 19.5,
+     "to": 25.5,
+     "on": "seat1",
+     "az": 40,
+     "el": 12,
+     "dist": 3.6
+    },
+    {
+     "name": "D",
+     "from": 24.6,
+     "to": 28.0,
+     "on": "seat3",
+     "az": 40,
+     "el": 12,
+     "dist": 3.6
+    },
+    {
+     "name": "H",
+     "from": 27.0,
+     "to": 36.5,
+     "on": "seat4",
+     "az": 50,
+     "el": 10,
+     "dist": 3.3
+    },
+    {
+     "name": "F",
+     "from": 33.0,
+     "to": 34.7,
+     "on": "seat4",
+     "az": 30,
+     "el": 8,
+     "dist": 2.7,
+     "speed": 0.25
+    },
+    {
+     "name": "J",
+     "from": 32.0,
+     "to": 38.0,
+     "on": "seat1",
+     "az": 40,
+     "el": 14,
+     "dist": 3.2,
+     "shake": 0
+    }
+   ]
+  },
+  "c79": {
+   "card": "c_staff_shield",
+   "seed": 79,
+   "end": 15.6,
+   "std": [
+    "A",
+    "B",
+    "C"
+   ],
+   "takes": [
+    {
+     "name": "fall",
+     "from": 12.6,
+     "to": 15.0,
+     "speed": 0.4,
+     "on": "blue",
+     "az": 60,
+     "el": 24,
+     "dist": 4.5
+    },
+    {
+     "name": "blow",
+     "from": 11.0,
+     "to": 12.6,
+     "speed": 0.35,
+     "on": "pair",
+     "az": 20,
+     "el": 5,
+     "dist": 2.9
+    }
+   ]
+  },
+  "jj5": {
+   "card": "jj_Staff-Katana",
+   "seed": 3,
+   "end": 6,
+   "std": [
+    "A",
+    "B"
+   ],
+   "takes": []
+  }
+ }
+}

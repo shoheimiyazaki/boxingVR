@@ -295,9 +295,21 @@ public static class BoxingRenderer
                 ? null
                 : new MiniRing.Voxels.EyePose(fighter.Eyes.Closure, MiniRing.Voxels.EyeGaze.TargetOf(fighter, other));
             var partsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
+            var anatomy = game.Anatomy is { } view1 && (view1.Seat < 0 || view1.Seat == game.SeatOf(fighter)) ? view1 : null;
             foreach (var part in body.Layers)
             {
-                if (game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && part.Kind == BodyPartKind.Head)
+                if (anatomy is not null)
+                {
+                    voxels.Add(anatomy.Draw(part.Body));
+                    if (anatomy.Ghost > 0f && anatomy.Cut is null)
+                    {
+                        voxels.Add(part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity) with { Opacity = anatomy.Ghost });
+                    }
+
+                    continue;
+                }
+
+                if (((game.HidePlayerHead && ReferenceEquals(fighter, game.Player)) || ReferenceEquals(fighter, game.EyesOf)) && part.Kind == BodyPartKind.Head)
                 {
                     continue; // 一人称: 自分の頭は目の描画に入れない（カメラが頭の中にある）
                 }
@@ -311,6 +323,12 @@ public static class BoxingRenderer
             var fragmentsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             foreach (var fragment in body.Fragments)
             {
+                if (anatomy is not null)
+                {
+                    voxels.Add(anatomy.Draw(fragment.Body));
+                    continue;
+                }
+
                 voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
                 game.AddCover(fragment, 1f, voxels);
             }
@@ -324,9 +342,15 @@ public static class BoxingRenderer
             {
                 var (parent, child) = (bridge.Parent.Body.BodyId, bridge.Child.Body.BodyId);
                 if (fighter.JointIntact(parent, child) && body.JointHeld(parent, child)
-                    && !(game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && bridge.Child.Kind == BodyPartKind.Head))
+                    && !(((game.HidePlayerHead && ReferenceEquals(fighter, game.Player)) || ReferenceEquals(fighter, game.EyesOf)) && bridge.Child.Kind == BodyPartKind.Head))
                 {
                     var view = bridge.View();
+                    if (anatomy is not null)
+                    {
+                        voxels.Add(anatomy.Draw(view.Body));
+                        continue;
+                    }
+
                     var draw = Flatten(game, fighter, view, view.Draw());
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
                     if (!game.FlatBodies && bridge.Cloth is { } cloth)

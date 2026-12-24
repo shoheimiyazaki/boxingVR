@@ -1,0 +1,922 @@
+{
+ "common": {},
+ "fights": {
+  "champ": {
+   "card": "champ",
+   "seed": 1029,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 12.48,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "p0",
+     "from": 2.42,
+     "to": 3.62,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 9.33,
+     "to": 10.53,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    }
+   ]
+  },
+  "out": {
+   "card": "out",
+   "seed": 1047,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 11.18,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    }
+   ]
+  },
+  "short": {
+   "card": "short",
+   "seed": 1022,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 10.1,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    }
+   ]
+  },
+  "rod1": {
+   "card": "rod1",
+   "seed": 1018,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 35.519999999999996,
+     "to": 40.32,
+     "on": "pair",
+     "el": 6,
+     "dist": 3.0
+    }
+   ]
+  },
+  "rod2": {
+   "card": "rod2",
+   "seed": 2009,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 98.64999999999999,
+     "to": 103.44999999999999,
+     "on": "pair",
+     "el": 6,
+     "dist": 3.0
+    }
+   ]
+  },
+  "rod3": {
+   "card": "rod3",
+   "seed": 3004,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 7.3,
+     "to": 12.1,
+     "on": "pair",
+     "el": 6,
+     "dist": 3.0
+    }
+   ]
+  },
+  "rod4": {
+   "card": "rod4",
+   "seed": 4002,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 9.84,
+     "to": 14.639999999999999,
+     "on": "pair",
+     "el": 6,
+     "dist": 3.0
+    }
+   ]
+  },
+  "rod5": {
+   "card": "rod5",
+   "seed": 5001,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 31.970000000000002,
+     "to": 36.77,
+     "on": "pair",
+     "el": 6,
+     "dist": 3.0
+    }
+   ]
+  },
+  "h1": {
+   "card": "h1",
+   "seed": 1038,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 13.420000000000002,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 12.72,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 4.99,
+     "to": 6.19,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 10.47,
+     "to": 11.67,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "h2": {
+   "card": "h2",
+   "seed": 2019,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 44.040000000000006,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 43.34,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 15.2,
+     "to": 16.4,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 29.71,
+     "to": 30.91,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p2",
+     "from": 41.09,
+     "to": 42.290000000000006,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 20,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "h3": {
+   "card": "h3",
+   "seed": 3009,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 38.42,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 37.72,
+     "on": "pair",
+     "az": -30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 25.35,
+     "to": 26.55,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 35.47,
+     "to": 36.67,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "blueHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "h4": {
+   "card": "h4",
+   "seed": 4004,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 32.97,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 32.269999999999996,
+     "on": "pair",
+     "az": -30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 1.33,
+     "to": 2.5300000000000002,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 22.99,
+     "to": 24.189999999999998,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p2",
+     "from": 30.02,
+     "to": 31.22,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 20,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "blueHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "h5": {
+   "card": "h5",
+   "seed": 5002,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 16.87,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 16.17,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 6.38,
+     "to": 7.58,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 13.92,
+     "to": 15.12,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "semi": {
+   "card": "semi",
+   "seed": 6000,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 27.759999999999998,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 27.06,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 10.26,
+     "to": 11.459999999999999,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 15.879999999999999,
+     "to": 17.08,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p2",
+     "from": 24.81,
+     "to": 26.009999999999998,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 20,
+     "el": 4,
+     "dist": 2.5
+    }
+   ]
+  },
+  "h6": {
+   "card": "h6",
+   "seed": 6001,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 45.67,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 44.97,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 17.96,
+     "to": 19.16,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 42.72,
+     "to": 43.92,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "h7": {
+   "card": "h7",
+   "seed": 7000,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 26.2,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 25.5,
+     "on": "pair",
+     "az": -30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 15.15,
+     "to": 16.35,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 23.25,
+     "to": 24.45,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "blueHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "rm1": {
+   "card": "rm_tshepo-khumalo",
+   "seed": 1,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 26.5,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 25.8,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 1.15,
+     "to": 2.35,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 14.3,
+     "to": 15.5,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p2",
+     "from": 23.55,
+     "to": 24.75,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 20,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "rm2": {
+   "card": "rm_tshepo-khumalo",
+   "seed": 2,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 13.830000000000002,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 13.13,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 3.21,
+     "to": 4.41,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 10.88,
+     "to": 12.08,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    }
+   ]
+  },
+  "rm3": {
+   "card": "rm_tshepo-khumalo",
+   "seed": 3,
+   "light": {
+    "ambient": 0.42,
+    "key": 1.0,
+    "lamp": 0.35,
+    "window": 0.12,
+    "cageSpotIntensity": 0,
+    "vignette": 0.6,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 16.07,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.5
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 15.37,
+     "on": "pair",
+     "az": 30,
+     "el": 5,
+     "dist": 2.9
+    },
+    {
+     "name": "p0",
+     "from": 3.17,
+     "to": 4.37,
+     "speed": 0.25,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "p1",
+     "from": 13.12,
+     "to": 14.319999999999999,
+     "speed": 0.25,
+     "on": "pair",
+     "az": -24,
+     "el": 4,
+     "dist": 2.5
+    },
+    {
+     "name": "face",
+     "from": 0,
+     "to": 9,
+     "on": "redHead",
+     "az": 38,
+     "el": 4,
+     "dist": 1.8
+    },
+    {
+     "name": "last",
+     "from": 12.4,
+     "to": 17.5,
+     "speed": 0.5,
+     "on": "red",
+     "az": 40,
+     "azTo": 10,
+     "el": 6,
+     "dist": 2.6
+    }
+   ]
+  }
+ }
+}

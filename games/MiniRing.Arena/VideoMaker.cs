@@ -1635,7 +1635,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     private float _occlusionLift;
 
     /// <summary>会場の部品・壁のうち、目と 2 人の間に入って隠しうる物の箱（ワールド）。</summary>
-    private static List<(Vector3 Center, Vector3 Half, Quaternion Inverse)> OccludersOf(BoxingGame game)
+    internal static List<(Vector3 Center, Vector3 Half, Quaternion Inverse)> OccludersOf(BoxingGame game)
     {
         var boxes = new List<(Vector3, Vector3, Quaternion)>();
         var surface = game.Ring.SurfaceCenter;
