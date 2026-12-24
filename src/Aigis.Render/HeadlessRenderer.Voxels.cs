@@ -19,6 +19,9 @@ public sealed unsafe partial class HeadlessRenderer
     /// <summary><see cref="VoxelVolumePipeline.DrawsSeenFacesOnly"/> (the picture is the same either way; a test compares them).</summary>
     internal bool DrawsSeenVoxelFacesOnly { get; set; } = true;
 
+    /// <summary><see cref="VoxelVolumePipeline.FailsNextIndexUpload"/> (after a first frame).</summary>
+    internal void FailNextVoxelFaceUpload() => _voxels!.FailsNextIndexUpload = true;
+
     private void PrepareVoxels(IReadOnlyList<VoxelVolumeDraw> voxels)
     {
         if (voxels.Count == 0)

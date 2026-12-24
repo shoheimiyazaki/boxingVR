@@ -49,4 +49,39 @@ public sealed class VoxelSeenFacesVisualTests
         }
 
     }
+
+    /// <summary>
+    /// 番号の表を送る途中で失敗しても（メモリ不足など。ホストは次のコマを描き続ける）、次のコマで送り直して同じ絵に戻る。
+    /// </summary>
+    [TestMethod]
+    public void AFailedUploadIsSentAgainNextFrame()
+    {
+        using var seen = new HeadlessRenderer(320, 180);
+        using var every = new HeadlessRenderer(320, 180) { DrawsSeenVoxelFacesOnly = false };
+        var camera = new Vector3(8f, 9f, 14f);
+        var vp = Camera.ViewProjection(camera, new Vector3(3f, 3f, 3f), Vector3.UnitY, 0.9f, 16f / 9f, 0.05f, 100f);
+        var (first, second) = (Block(6), Block(7));
+        byte[] Draw(HeadlessRenderer renderer, params Aigis.Render.Voxels.VoxelVolume[] volumes) => renderer.RenderPrimitiveScene(new Vector4(0f, 0f, 0f, 1f), vp, [], [], cameraPosition: camera,
+            voxels: [.. volumes.Select((v, i) => new Aigis.Render.Voxels.VoxelVolumeDraw(v, Matrix4x4.CreateTranslation(-7f * i, 0f, 0f)))]);
+        Draw(seen, first);
+        var texels = (byte[])first.Rgba.Clone();
+        for (var cell = 0; cell < first.CellCount; cell += 2)
+        {
+            texels[(4 * cell) + 3] = 0; // 半分を削る: 面が増えて、置き場も作り直しになる
+        }
+
+        first.SetTexels(texels);
+        seen.FailNextVoxelFaceUpload();
+        Assert.ThrowsExactly<InvalidOperationException>(() => Draw(seen, first, second));
+        var after = Draw(seen, first, second);
+        CollectionAssert.AreEqual(Draw(every, first, second), after);
+        Assert.IsTrue(after.Chunk(4).Count(p => p[0] > 40) > 500, "何か描けている");
+    }
+
+    private static Aigis.Render.Voxels.VoxelVolume Block(int size)
+    {
+        var volume = new Aigis.Render.Voxels.VoxelVolume(size, size, size);
+        volume.SetTexels([.. Enumerable.Range(0, volume.CellCount).SelectMany(i => new byte[] { 200, (byte)(i % 200), 90, 255 })]);
+        return volume;
+    }
 }
