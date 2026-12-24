@@ -100,7 +100,7 @@
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-kote-men": 2
+        "flow-kote-men": 4
       }
     }
   },

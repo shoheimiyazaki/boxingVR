@@ -98,7 +98,7 @@
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-men": 8
       }
     }
   },

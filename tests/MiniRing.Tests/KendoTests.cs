@@ -1,5 +1,6 @@
 using MiniRing.Arena;
 using MiniRing.Arena.Ranking;
+using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Replay;
 using MiniRing.Weapons;
@@ -121,6 +122,23 @@ public sealed class KendoTests
             Assert.IsTrue(float.IsFinite(hold), name);
             Assert.AreEqual(b.Voxels!.JointHoldNow(parent, child), hold, hold * 1e-4f, name);
         }
+    }
+
+    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技・拍子）はその上に残る。</summary>
+    [TestMethod]
+    public void TheIssuedWeaponCarriesTheOrganizationsTuning()
+    {
+        var vkf = Organizations.Get("vkf");
+        var kind = vkf.Entry.Issue!.Value;
+        var (jin, yoandry, _) = OrgBouts.Enter(vkf, CharacterRoster.Get("jin"), CharacterRoster.Get("yoandry"));
+        var tuned = WeaponEducation.Resolve(kind, vkf.Entry.WeaponBot)!;
+        foreach (var fighter in new[] { jin, yoandry })
+        {
+            var style = WeaponEducation.Resolve(kind, fighter.Education.WeaponBot)!;
+            Assert.AreEqual(tuned.Forms!["flow-men"], style.Forms!["flow-men"], fighter.Id);
+        }
+
+        Assert.AreNotEqual(WeaponCatalog.Textbook(kind).Forms?.GetValueOrDefault("flow-men"), tuned.Forms!["flow-men"], "団体の差分が教科書と同じ");
     }
 
     /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>

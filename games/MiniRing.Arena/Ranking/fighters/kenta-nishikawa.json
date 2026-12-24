@@ -96,7 +96,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-kote": 25
+        "flow-kote": 50
       }
     }
   },

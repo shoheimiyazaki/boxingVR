@@ -101,7 +101,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-tsuki": 4
+        "flow-tsuki": 1.2
       }
     }
   },

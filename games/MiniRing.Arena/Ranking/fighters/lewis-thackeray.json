@@ -97,7 +97,7 @@
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

@@ -97,7 +97,7 @@
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-tsuki": 4
+        "flow-tsuki": 1.2
       }
     }
   },

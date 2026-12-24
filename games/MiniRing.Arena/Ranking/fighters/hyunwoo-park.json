@@ -94,7 +94,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-tsuki": 25
+        "flow-tsuki": 7.5
       }
     }
   },

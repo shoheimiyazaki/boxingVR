@@ -531,6 +531,7 @@ internal static class Organizations
         public string[]? Wears { get; init; }
         public string? Issue { get; init; }
         public string[]? Forms { get; init; }
+        public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
 
         private static MiniRing.Weapons.HandWear Wear(string name, string field)
         {
@@ -552,6 +553,11 @@ internal static class Organizations
                 throw new InvalidDataException("entry.wears は 1 つ以上の並びにし、entry.gear（着けさせる物）と両方は書かないでください。");
             }
 
+            if (WeaponBot is not null && Issue is null)
+            {
+                throw new InvalidDataException("entry.weaponBot は entry.issue（渡す武器）の教科書への差分なので、issue と一緒に書いてください。");
+            }
+
             if (Forms is not null && Issue is null)
             {
                 throw new InvalidDataException("entry.forms は entry.issue（渡す武器）の型の名前なので、issue と一緒に書いてください。");
@@ -564,10 +570,11 @@ internal static class Organizations
                 {
                     issue = MiniRing.Characters.CharacterRoster.ParseWeaponName(Issue);
                     MiniRing.Bots.FormSwordsman.CheckTechniqueNames(issue, Forms?.ToDictionary(f => f, _ => 0f), null);
+                    _ = MiniRing.Bots.WeaponEducation.Resolve(issue, WeaponBot); // 差分の鍵・型の名前・値の範囲
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
                 {
-                    throw new InvalidDataException($"entry.issue・entry.forms: {ex.Message}", ex);
+                    throw new InvalidDataException($"entry.issue・entry.forms・entry.weaponBot: {ex.Message}", ex);
                 }
             }
 
@@ -576,7 +583,7 @@ internal static class Organizations
                 throw new InvalidDataException($"entry.textbooks は BotCatalog のスタイルの名前の並びにしてください（{string.Join(", ", MiniRing.Bots.BotCatalog.Styles.Select(s => s.Name))}）。何でもよければ書かない。");
             }
 
-            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms);
+            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = WeaponBot };
         }
     }
 

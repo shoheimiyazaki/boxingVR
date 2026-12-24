@@ -77,6 +77,29 @@
     "weapons": true,
     "weighIn": false,
     "issue": "catalog:bokken",
+    // 木刀（1.01 m）の型の重みと補正。刀の型のままでは振り下ろしで剣先が横へ流れ、面が頭の横を通る。中段に構えて動かない 3 体格への総当たり
+    // （weapons --tune yes --org vkf、docs/arena/kendo/tune-bokken.md）で選んだ目標の経路の値で、威力・体には触れない。採否は docs/KENDO.md「型を木刀に合わせる」。
+    "weaponBot": {
+      "TechniqueWeights": {
+        "flow-men": 2, "flow-kote": 2, "flow-do": 1.2, "flow-gyaku-do": 0.8, "flow-hiki-do": 0.8, "flow-kote-men": 1, "flow-men-do": 0.8,
+        "flow-kirikaeshi": 0.4, "flow-do-gyaku-do": 0.4, "flow-men-tsuki": 0.3, "flow-men-do-tsuki": 0.3, "flow-tsuki": 0.3, "flow-katate-tsuki": 0.2
+      },
+      "Forms": {
+        "flow-men": { "Reach": 0.25, "Lift": 0, "Tilt": 0, "Yaw": 0.25, "Follow": 1 },
+        "flow-kote": { "Reach": -0.1, "Lift": 0, "Tilt": 0, "Yaw": 0.25, "Follow": 1 },
+        "flow-do": { "Reach": 0.25, "Lift": 0.4, "Tilt": 0.5, "Yaw": 0.25, "Follow": 1 },
+        "flow-gyaku-do": { "Reach": -0.1, "Lift": 0, "Tilt": 0.25, "Yaw": -0.25, "Follow": 1 },
+        "flow-hiki-do": { "Reach": 0.1, "Lift": 0.4, "Tilt": 0.25, "Yaw": 0, "Follow": 1 },
+        "flow-kote-men": { "Reach": 0.25, "Lift": 0, "Tilt": 0.5, "Yaw": 0, "Follow": 1 },
+        "flow-men-do": { "Reach": -0.1, "Lift": 0, "Tilt": 0.25, "Yaw": 0.25, "Follow": 1 },
+        "flow-kirikaeshi": { "Reach": -0.1, "Lift": 0, "Tilt": 0, "Yaw": 0.25, "Follow": 1 },
+        "flow-do-gyaku-do": { "Reach": 0.1, "Lift": 0.4, "Tilt": 0.5, "Yaw": 0, "Follow": 1 },
+        "flow-men-tsuki": { "Reach": 0.25, "Lift": 0, "Tilt": 0, "Yaw": 0.25, "Follow": 1 },
+        "flow-men-do-tsuki": { "Reach": 0.25, "Lift": 0, "Tilt": 0, "Yaw": 0.25, "Follow": 1 },
+        "flow-tsuki": { "Reach": -0.1, "Lift": 0.4, "Tilt": 0.5, "Yaw": 0, "Follow": 1 },
+        "flow-katate-tsuki": { "Reach": -0.1, "Lift": 0.4, "Tilt": 0, "Yaw": -0.25, "Follow": 1 }
+      }
+    },
     "forms": ["flow-men", "flow-kote", "flow-do", "flow-gyaku-do", "flow-tsuki", "flow-katate-tsuki", "flow-kirikaeshi", "flow-kote-men", "flow-men-do", "flow-men-tsuki",
       "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-hiki-do"]
   },

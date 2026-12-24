@@ -92,7 +92,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-kirikaeshi": 25
+        "flow-kirikaeshi": 10
       }
     }
   },
