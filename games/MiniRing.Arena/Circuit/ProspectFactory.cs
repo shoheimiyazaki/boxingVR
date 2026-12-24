@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Voxels;
+using MiniRing.Weapons;
 
 namespace MiniRing.Arena.Circuit;
 
@@ -52,12 +53,13 @@ internal static class ProspectFactory
     public static IReadOnlyList<Prospect> All(CircuitConfig config, Organization org, IReadOnlyCollection<string> takenIds)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var taken = new HashSet<string>(takenIds, StringComparer.Ordinal);
+        var taken = new HashSet<string>(takenIds.Concat(config.AvoidIds), StringComparer.Ordinal);
         var slots = Slots(config);
+        var gear = Gear(config);
         var list = new List<Prospect>(slots.Count);
         for (var i = 0; i < slots.Count; i++)
         {
-            var p = Make(config, org, i, slots[i].Division, slots[i].Country, taken);
+            var p = Make(config, org, i, slots[i].Division, slots[i].Country, taken, gear.Count > 0 ? gear[i] : null);
             taken.Add(p.Character.Id);
             list.Add(p);
         }
@@ -65,8 +67,42 @@ internal static class ProspectFactory
         return list;
     }
 
-    /// <summary>番号 <paramref name="index"/> の新人を 1 人作る。</summary>
-    public static Prospect Make(CircuitConfig config, Organization org, int index, string divisionId, string countryId, ISet<string> takenIds)
+    /// <summary>
+    /// 全員の装備（装備の組が無ければ空）: 組の人数どおりに並べ、武器は候補を混ぜて順に配り（候補より人数が多ければ、また混ぜて配る）、最後に全体を種で混ぜる。
+    /// </summary>
+    public static IReadOnlyList<(Loadout Loadout, string? Weapon)> Gear(CircuitConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var rng = new CircuitRandom(CircuitRandom.Mix(config.Seed, (ulong)config.GeneratorVersion, CircuitRandom.Hash("gear")));
+        // 部門ごとに分けて書いてあれば、席の並び（部門の順: Slots）に合わせて部門の中だけで混ぜる。
+        return config.Loadouts.Any(l => l.Division is not null)
+            ? [.. config.Divisions.SelectMany(d => Deal(rng, config.Loadouts.Where(l => l.Division == d.Id)))]
+            : Deal(rng, config.Loadouts);
+    }
+
+    private static IReadOnlyList<(Loadout Loadout, string? Weapon)> Deal(CircuitRandom rng, IEnumerable<Loadout> loadouts)
+    {
+        var all = new List<(Loadout, string?)>();
+        foreach (var l in loadouts)
+        {
+            var choices = (l.Weapons ?? []).SelectMany(w => w == WeaponLibrary.Prefix + "*" ? WeaponLibrary.Ids.Select(id => WeaponLibrary.Prefix + id) : [w]).ToList();
+            var deck = new Queue<string>();
+            for (var i = 0; i < l.Count; i++)
+            {
+                if (deck.Count == 0 && choices.Count > 0)
+                {
+                    deck = new Queue<string>(rng.Shuffle(choices));
+                }
+
+                all.Add((l, deck.Count > 0 ? deck.Dequeue() : null));
+            }
+        }
+
+        return rng.Shuffle(all);
+    }
+
+    /// <summary>番号 <paramref name="index"/> の新人を 1 人作る（<paramref name="gear"/> が無ければグローブのボクサー）。</summary>
+    public static Prospect Make(CircuitConfig config, Organization org, int index, string divisionId, string countryId, ISet<string> takenIds, (Loadout Loadout, string? Weapon)? gear = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(org);
@@ -77,21 +113,39 @@ internal static class ProspectFactory
         var (id, name, reading, hud) = NameOf(config, rng, countryId, country, takenIds);
         var (heightCm, weightKg, build) = BodyOf(config, org, rng, division);
         var face = FaceOf(config, rng, country);
-        var textbook = rng.Weighted(config.Textbooks);
+        var textbook = rng.Weighted(gear?.Loadout.Textbooks ?? config.Textbooks);
         var (style, southpaw) = EducationOf(config, rng, textbook);
+        var weapon = gear?.Weapon is { } held ? CharacterRoster.ParseWeaponName(held) : (WeaponKind?)null;
+        var weaponBot = weapon is { } armed && config.WeaponEducation.Count > 0
+            ? Jitter(config, rng, config.WeaponEducation, JsonNode.Parse(WeaponCatalog.Textbook(armed).ToJson())!.AsObject(), $"武器の教科書 {armed}") : null;
+        var wear = gear is not { } g ? "glove" : weapon is { } oneHand && !Weapon.CanTwoHand(oneHand) ? g.Loadout.OneHandWear ?? g.Loadout.Wear : g.Loadout.Wear;
         var age = rng.Range(config.Age.Min, config.Age.Max);
         var countryName = CharacterRoster.Countries[countryId].Name;
+        // 癖は最後に引く（体・名前・顔の乱数の順を変えない）。揺らぎの上に重ねる: 癖の値の方が勝つ。
+        var quirk = config.Ranking is null ? null : Ranking.FighterQuirks.Default.Pick(rng, textbook, weapon);
+        if (quirk?.Quirk.Style is { } habit)
+        {
+            EducationResolver.Merge(style, habit);
+        }
+
+        if (quirk is not null && weapon is { } own)
+        {
+            weaponBot ??= [];
+            EducationResolver.Merge(weaponBot, Ranking.FighterQuirks.Default.WeaponDiff(quirk, own));
+        }
+
         var draft = new CharacterDraft
         {
             Id = id,
-            Order = 1000 + index,
+            Order = (config.Ranking?.OrderBase ?? 1000) + index,
             Org = config.Org,
             Name = name,
             Reading = reading,
             HudName = hud,
             Origin = countryName,
             Country = countryId,
-            Tagline = $"{org.LogoText} 新人（{org.Division(division.Id).Name}）",
+            Tagline = config.Ranking is null ? $"{org.LogoText} 新人（{org.Division(division.Id).Name}）"
+                : (weapon is { } w ? $"{FighterCharacter.WeaponLabel(w)}の使い手" : $"{countryName}の{gear?.Loadout.Label ?? "ボクサー"}") + $"。{quirk!.Words}",
             HeightCm = heightCm,
             WeightKg = weightKg,
             HeightRatio = build.Height,
@@ -100,8 +154,9 @@ internal static class ProspectFactory
             Legs = build.Legs,
             Face = face,
             Textbook = textbook,
-            Wear = "glove",
-            Education = new JsonObject { ["style"] = style, ["vs"] = new JsonObject(), ["weaponBot"] = null },
+            Wear = wear,
+            Weapon = gear?.Weapon,
+            Education = new JsonObject { ["style"] = style, ["vs"] = new JsonObject(), ["weaponBot"] = weaponBot },
             Record =
             [
                 new JsonObject
@@ -113,15 +168,16 @@ internal static class ProspectFactory
                     ["index"] = index,
                     ["age"] = age,
                     ["stance"] = southpaw ? "サウスポー" : "オーソドックス",
-                    ["note"] = "新人リーグの生成（体格・教科書・教育の揺らぎは種から。docs/plans/IVF_PROSPECTS_PLAN.md）",
+                    ["note"] = config.Ranking is null ? "新人リーグの生成（体格・教科書・教育の揺らぎは種から。docs/plans/IVF_PROSPECTS_PLAN.md）"
+                        : "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）",
                 },
             ],
         };
         var (character, json) = CharacterMaker.ToFile(draft);
-        var weighed = org.DivisionOf(CharacterProfile.ScaleWeightOf(character.Build));
-        if (weighed.Id != division.Id)
+        // 計量の階級か、出場の条件で入る部門（本籍）が、作ろうとした席と同じか。
+        if (OrgBouts.DivisionOf(org, character) is var home && home?.Id != division.Id)
         {
-            throw new InvalidOperationException($"新人 {id} の計量 {CharacterProfile.WeightOf(character.Build)} kg が階級 {division.Id} に入りません（{weighed.Id}）。");
+            throw new InvalidOperationException($"新人 {id}（{CharacterProfile.WeightOf(character.Build)} kg・{character.StyleName}・{character.EquipmentName}）は {division.Id} に入りません（{home?.Id ?? OrgBouts.Ineligible(org, character)}）。");
         }
 
         return new Prospect(character, json, division.Id);
@@ -186,7 +242,7 @@ internal static class ProspectFactory
                 continue; // この身長では作れない体重
             }
 
-            if (build.Muscle < b.MinMuscle || build.Muscle > b.MaxMuscle || org.DivisionOf(CharacterProfile.ScaleWeightOf(build)).Id != division.Id)
+            if (build.Muscle < b.MinMuscle || build.Muscle > b.MaxMuscle || (org.HasWeightClasses && org.DivisionOf(CharacterProfile.ScaleWeightOf(build)).Id != division.Id))
             {
                 continue;
             }
@@ -219,15 +275,8 @@ internal static class ProspectFactory
     private static (JsonObject Style, bool Southpaw) EducationOf(CircuitConfig config, CircuitRandom rng, string textbook)
     {
         var book = JsonNode.Parse(BotCatalog.Style(textbook).ToJson())!.AsObject();
-        var style = new JsonObject();
         var e = config.Education;
-        foreach (var k in e.Keys)
-        {
-            var baseValue = book[k.Key]?.GetValue<float>() ?? throw new InvalidDataException($"education.keys: 教科書 {textbook} に鍵 '{k.Key}' がありません。");
-            var value = Math.Clamp(baseValue * (1.0 + (e.Sd * rng.TruncatedNormal(2.0))), k.Min, k.Max);
-            style[k.Key] = (float)Math.Round(value, 3);
-        }
-
+        var style = Jitter(config, rng, e.Keys, book, $"教科書 {textbook}");
         var southpaw = book["Southpaw"]?.GetValue<bool>() ?? false;
         if (!southpaw && rng.NextDouble() < e.Southpaw)
         {
@@ -236,6 +285,20 @@ internal static class ProspectFactory
         }
 
         return (style, southpaw);
+    }
+
+    /// <summary>教科書の値 × (1 + N(0, sd)) を鍵の幅に収めた差分。</summary>
+    private static JsonObject Jitter(CircuitConfig config, CircuitRandom rng, IReadOnlyList<JitterKey> keys, JsonObject book, string bookName)
+    {
+        var diff = new JsonObject();
+        foreach (var k in keys)
+        {
+            var baseValue = book[k.Key]?.GetValue<float>() ?? throw new InvalidDataException($"education.keys: {bookName} に鍵 '{k.Key}' がありません。");
+            var value = Math.Clamp(baseValue * (1.0 + (config.Education.Sd * rng.TruncatedNormal(2.0))), k.Min, k.Max);
+            diff[k.Key] = (float)Math.Round(value, 3);
+        }
+
+        return diff;
     }
 
     /// <summary>ファイルの中身のハッシュ（改行を LF にそろえた UTF-8 の SHA-256）。記録とファイルが同じかを確かめる。</summary>

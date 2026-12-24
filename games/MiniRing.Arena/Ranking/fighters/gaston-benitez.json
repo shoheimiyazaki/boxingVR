@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "gaston-benitez",
+  "order": 4016,
+  "org": "ivf",
+  "name": "ガストン・ベニテス",
+  "reading": "ガストン ベニテス",
+  "hudName": "ガストン",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.023,
+      "jaw": 0.988,
+      "noseLength": 0.938,
+      "cheekbones": 1.315,
+      "faceWidth": 0.909
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.023,
+      "jaw": 0.988,
+      "noseLength": 0.938,
+      "cheekbones": 1.315,
+      "faceWidth": 0.909
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9808,
+      "arms": 0.982,
+      "legs": 0.996,
+      "muscle": 0.9214
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.457,
+      "Circling": 0.776,
+      "HeadMovement": 0.331,
+      "DefenseRate": 0.711,
+      "CounterRate": 0.389,
+      "ExitAfterCombo": 0.95,
+      "AttackRange": 0.78,
+      "Southpaw": true,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 16,
+      "age": 31,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

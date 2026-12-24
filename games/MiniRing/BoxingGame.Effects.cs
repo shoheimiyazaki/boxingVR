@@ -120,7 +120,7 @@ public sealed partial class BoxingGame
     /// 塊のまま剥がれたボクセルを飛ばす: 1 つの塊として回りながら飛び、はがれた断面だけが一瞬光る（外側だった面は光らない）。
     /// 肉の混じった塊からは、断面から血が少し飛ぶ。
     /// </summary>
-    private void SpawnChunks(List<VoxelChunk> chunks, Vector3 recoil, VoxelBody? from = null)
+    private void SpawnChunks(List<VoxelChunk> chunks, Vector3 recoil, VoxelBody? from = null, float heat = ChunkHeat)
     {
         var (palette, _) = DebrisLook(from);
         foreach (var chunk in chunks)
@@ -137,7 +137,7 @@ public sealed partial class BoxingGame
 
             var velocity = (chunk.Velocity * ChunkFling) + recoil;
             var spin = chunk.AngularVelocity + (new Vector3(Jitter(), Jitter(), Jitter()) * ChunkSpin);
-            _debris.SpawnChunk(chunk.Position, velocity, chunk.Orientation, chunk.CellSize, cells, spin, tag: chunk.Cells[0].Material, heat: ChunkHeat);
+            _debris.SpawnChunk(chunk.Position, velocity, chunk.Orientation, chunk.CellSize, cells, spin, tag: chunk.Cells[0].Material, heat: heat);
             for (var k = 0; k < Math.Min(4, flesh / 2); k++)
             {
                 var drop = (velocity * 1.2f) + (new Vector3(Jitter(), Jitter(), Jitter()) * (0.3f * velocity.Length()));

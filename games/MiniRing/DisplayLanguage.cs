@@ -63,7 +63,8 @@ public static class LocaleOverlay
         return root.ToJsonString();
     }
 
-    private static void Merge(JsonObject target, JsonObject overlay)
+    /// <summary><paramref name="overlay"/> を <paramref name="target"/> へ深く重ねる（オブジェクトは再帰、配列と値は置き換え。<paramref name="target"/> を書き換える）。</summary>
+    internal static void Merge(JsonObject target, JsonObject overlay)
     {
         foreach (var (key, value) in overlay.ToList())
         {

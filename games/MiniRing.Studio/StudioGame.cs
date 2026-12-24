@@ -345,22 +345,24 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
-        if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
+        if (scene == "pose" && !ghost && _poseFighter != fighter.Id) { _poseFighter = fighter.Id; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? PoseGrip.GuardOf(fighter); } // 前に保存した構え、無ければ試合の今の構えから始める
         if (scene == "pose" && !_attackPosesLoaded) { _attackPosesLoaded = true; LoadAttackPoses(); }
         var editAttacker = scene == "pose" && _editAttacker;
-        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(editAttacker ? _attackPoses[_slot] : _lastPose, editAttacker, _attackWeapon) { StandDistance = _standDistance } : null;
-        var defender = editAttacker ? new StudioPoseScene(_lastPose) : null; // 打ち手の姿勢を作る間、受け手は決めた構えで止まる
+        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(editAttacker ? _attackPoses[_slot] : _lastPose, editAttacker, _attackWeapon, editAttacker ? null : PoseGrip.Of(fighter)) { StandDistance = _standDistance } : null;
+        var defender = editAttacker ? new StudioPoseScene(_lastPose, grip: PoseGrip.Of(fighter)) : null; // 打ち手の姿勢を作る間、受け手は決めた構えで止まる
         // 打ち込み: 構えを取る側（Player）の頭へ、打ち手（Cpu。決まった経路で頭の上から振り下ろす）が打つ。B で 1 回、V で連続。
-        var attacker = poseScene is not null && !editAttacker ? NewAttacker() : null;
+        var attacker = poseScene is not null && !editAttacker && _opponentCalled ? NewAttacker() : null;
+        var alone = poseScene is not null && !editAttacker && attacker is null; // 構えを作る間は、相手は呼ばれるまで場の端で素手で立つ
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
-            Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
+            Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => alone ? AloneStage : RingLayout.BalanceStage },
             Training = scene == "bag" ? TrainingScene.HeavyBag : null,
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        if (poseScene is not null && editAttacker) { corners = corners with { Cpu = _ => poseScene, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => defender!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        else if (poseScene is not null) { corners = corners with { Cpu = _ => attacker!, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (poseScene is not null && editAttacker) { corners = corners with { Cpu = _ => poseScene, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) != 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => defender!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        else if (alone) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => poseScene!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        else if (poseScene is not null) { corners = corners with { Cpu = _ => attacker!, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) != 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch
@@ -487,6 +489,10 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                 list.Add(new ScreenTextDraw($"打ち手の姿勢を編集中（{_attackWeapon}）  A: 受け手に戻す  {slots}  B: 再生{(edit.Playing ? "中" : "")}  [ ]: 切りつけ {f1(_strikeSeconds)} s  ←→: 間合い {f1(_standDistance)} m  直近 刃先の最大 {m.LastPeakTip.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s → {last}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
+            else if (Current is { Attacker: null })
+            {
+                list.Add(new ScreenTextDraw("O: 相手を呼ぶ / どかす（B で打たせるときも呼ぶ）", new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(.7f, .8f, .9f, 1)));
+            }
             else if (Current?.Attacker is { } a)
             {
                 var (shots, heads, blocks, misses, bodies) = a.Meter.Tally;
@@ -611,6 +617,19 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
+    /// <summary>構えを作る間、相手が離れて立つ場（面は <see cref="RingLayout.BalanceStage"/> と同じ、始めの間が 7 m）。</summary>
+    internal static readonly RingLayout AloneStage = new(8f, 7f, ArenaShape.OpenFloor);
+
+    private bool _opponentCalled; // 打ち込みの相手を呼んだか（既定は呼ばない: 構えの編集の邪魔になる）
+
+    /// <summary>打ち込みの相手を呼ぶ / どかす。世界を作り直し、構えは今のまま引き継ぐ。</summary>
+    public void ToggleOpponent()
+    {
+        if (Scene != "pose" || _editAttacker) { return; }
+        _opponentCalled = !_opponentCalled;
+        ResetAttack();
+    }
+
     private bool _editAttacker;
     private int _slot;
     private bool _attackPosesLoaded;
@@ -697,6 +716,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         if (reset) { ResetAttack(); return; }
         if (Scene == "pose" && _editAttacker && Current?.PoseScene is { } editing) { EditAttackInput(editing, fire, speedStep, standoffStep); return; }
+        if (Scene == "pose" && Current is { PoseScene: not null, Attacker: null } && !_opponentCalled && (fire || toggleAuto)) { ToggleOpponent(); return; } // 相手がいなければ、まず呼ぶ
         if (Scene != "pose" || Current is not { Attacker: { } attacker }) { return; }
         if (toggleAuto) { _attackAuto = !_attackAuto; }
         if (speedStep != 0 && attacker is PoseStrikeControl pose)
@@ -719,7 +739,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (fire || (_attackAuto && attacker.Idle)) { attacker.Fire(); }
     }
 
-    private bool _poseLoaded;
+    private string? _poseFighter; // _lastPose を読み込んだファイター
 
     /// <summary>pose 場面の操作（Blender と同じ）。毎フレーム呼ぶ。左クリックは選択か決定、G / R で動かし始め、X / Y / Z で軸、右クリック・Esc で取消。</summary>
     public void PoseInput(Vector2 pixel, Vector2 screen, bool leftPressed, bool rightPressed, PoseKeys keys)

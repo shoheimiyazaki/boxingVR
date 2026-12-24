@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "ricardo-dimaculangan",
+  "order": 5007,
+  "org": "vkf",
+  "name": "リカルド・ディマクランガン",
+  "reading": "リカルド ディマクランガン",
+  "hudName": "リカルド",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「面」",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.831,
+      "jaw": 1.016,
+      "noseWidth": 1.12,
+      "noseLength": 0.963,
+      "cheekbones": 1.388,
+      "faceWidth": 1.098
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.831,
+      "jaw": 1.016,
+      "noseWidth": 1.12,
+      "noseLength": 0.963,
+      "cheekbones": 1.388,
+      "faceWidth": 1.098
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0743,
+      "arms": 0.972,
+      "legs": 1.009,
+      "muscle": 0.8714
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.473,
+      "Circling": 0.691,
+      "HeadMovement": 0.276,
+      "DefenseRate": 0.621,
+      "CounterRate": 0.443,
+      "ExitAfterCombo": 0.854,
+      "AttackRange": 0.973
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.4,
+      "Defense": {
+        "BlockShare": 1,
+        "Counter": true
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 7,
+      "age": 43,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

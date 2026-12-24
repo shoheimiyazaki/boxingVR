@@ -104,14 +104,14 @@ public sealed class BojutsuTests
     // ── 両手の握り ──
 
     [TestMethod]
-    public void TheStaffGrips_AreSymmetricAboutTheMiddle_AShoulderWidthApart()
+    public void TheStaffGrips_RightHandAtTheRearEnd_LeftHandAhead()
     {
         var (top, bottom) = Weapon.TwoHandGripsOf(WeaponKind.Staff);
-        Assert.AreEqual(-top.X, bottom.X, 1e-6f, "held by the middle");
-        Assert.AreEqual(Weapon.StaffHandSpacing, top.X - bottom.X, 1e-6f);
+        Assert.AreEqual(Weapon.SlideSpanOf(WeaponKind.Staff)!.Value.Min, top.X, 1e-6f, "the right hand holds the rear end");
+        Assert.AreEqual(Weapon.BoHandSpacing, bottom.X - top.X, 1e-6f, "the left hand leads");
         Assert.AreEqual(top, Weapon.GripOf(WeaponKind.Staff));
         Assert.IsGreaterThan(top.X + 0.5634f, Weapon.TipOf(WeaponKind.Staff).X, "the front end is far beyond the hand");
-        Assert.AreEqual(StaffForms.Spacing, Weapon.StaffHandSpacing / ArmReach, 0.01f, "the form spacing in arm lengths is the same distance");
+        Assert.AreEqual(-StaffForms.BoSpacing, Weapon.BoHandSpacing / ArmReach, 0.01f, "the form spacing in arm lengths is the same distance");
     }
 
     [TestMethod]
@@ -127,9 +127,12 @@ public sealed class BojutsuTests
         var fighter = game.Cpu;
         Assert.AreEqual(Hand.Left, fighter.SupportOf(Hand.Right), "the left hand grips the staff beside the right");
         var between = Vector3.Distance(fighter.GloveCenter(Hand.Right), fighter.GloveCenter(Hand.Left));
-        Assert.AreEqual(Weapon.StaffHandSpacing, between, 0.0563f, "the hands stay a grip apart along the staff");
-        var shoulders = Vector3.Distance(fighter.ShoulderPosition(Hand.Left), fighter.ShoulderPosition(Hand.Right));
-        Assert.AreEqual(Weapon.StaffHandSpacing, shoulders, 0.0282f, "that is the width of the shoulders");
+        Assert.AreEqual(Weapon.BoHandSpacing, between, 0.0563f, "the hands stay a grip apart along the staff");
+        // ユーザーが作った構え（2026-12-24）: 左手が前・右手が後ろの腰。体が実際にその形で両手とも握って立つ。
+        Assert.IsTrue(fighter.GripsWeapon(Hand.Left) && fighter.GripsWeapon(Hand.Right), "both hands hold it");
+        var left = fighter.Frame.WorldToLocal(fighter.GloveCenter(Hand.Left)) / fighter.ArmReach;
+        var right = fighter.Frame.WorldToLocal(fighter.GloveCenter(Hand.Right)) / fighter.ArmReach;
+        Assert.IsGreaterThan(right.Z + 0.6f, left.Z, $"the left hand leads (left {left}, right {right})");
     }
 
     // ── 型 ──
@@ -145,7 +148,7 @@ public sealed class BojutsuTests
             Assert.IsLessThan(1e-3f, Vector3.Distance(form.Frames[0].Right, guard.Right), form.Name);
             Assert.IsLessThan(0.01f, Vector3.Distance(form.Frames[^1].Right, guard.Right), form.Name);
             Assert.IsGreaterThan(0.999f, Vector3.Dot(form.Frames[^1].Blade, guard.Blade), $"{form.Name} returns the staff to the guard direction");
-            Assert.IsLessThan(1e-3f, Vector3.Distance(form.Frames[0].Left, guard.Right - (guard.Blade * StaffForms.Spacing)), "the left hand is a grip behind");
+            Assert.IsLessThan(1e-3f, Vector3.Distance(form.Frames[0].Left, guard.Right - (guard.Blade * StaffForms.BoSpacing)), "the left hand is a grip ahead");
         }
     }
 
@@ -162,9 +165,9 @@ public sealed class BojutsuTests
             {
                 var back = MotionImitation.FitBack(f.Right, f.Left, ShoulderHalfWidth);
                 reach = MathF.Max(reach, MathF.Max(Vector3.Distance(f.Right - back, new Vector3(-ShoulderHalfWidth, 0f, 0f)), Vector3.Distance(f.Left - back, new Vector3(ShoulderHalfWidth, 0f, 0f))));
-                for (var s = -1.94f; s <= 1.36f; s += 0.05f)
+                for (var s = 0f; s <= 2.88f; s += 0.05f)
                 {
-                    if (MathF.Abs(s) < 0.1f || MathF.Abs(s + StaffForms.Spacing) < 0.1f)
+                    if (MathF.Abs(s) < 0.1f || MathF.Abs(s + StaffForms.BoSpacing) < 0.1f)
                     {
                         continue;
                     }
@@ -204,7 +207,7 @@ public sealed class BojutsuTests
             var (result, hits) = Drill(form);
             Assert.IsGreaterThan(0, result.Cells, $"{form.Name} damages the opponent");
             Assert.IsNotEmpty(hits, $"{form.Name} registers a blow");
-            Assert.IsLessThan(1.549f, Technique(form).Range, $"{form.Name}: the range is the reach of a staff, not further");
+            Assert.IsLessThan(2.1f, Technique(form).Range, $"{form.Name}: the range is the reach of a staff, not further");
             Assert.IsGreaterThan(0.845f, Technique(form).Range, $"{form.Name}: a staff outreaches a sword range");
         }
     }
@@ -238,7 +241,6 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
     public void TheStaffUser_DoesNotCutItselfMuchWhileTheFormsRun()
     {
         var total = 0;
@@ -256,7 +258,7 @@ public sealed class BojutsuTests
 
     private static SwordsmanBot StaffBot(SwordDefense defense) =>
         new([.. FormSwordsman.Techniques(WeaponKind.Staff, ArmReach)], FormSwordsman.Guard(WeaponKind.Staff), seed: 1, SwordStance.Rate, defense: defense,
-            bladeLength: FormSwordsman.BladeLength(WeaponKind.Staff, ArmReach), spacing: StaffForms.Spacing);
+            bladeLength: FormSwordsman.BladeLength(WeaponKind.Staff, ArmReach), spacing: StaffForms.BoSpacing);
 
     /// <summary>相手の刀・棍棒が、上から自分の頭へ速く振り下ろされてくる見え方（相手は 1.27 m 前）。</summary>
     private static FighterSense Overhead() =>
@@ -273,12 +275,14 @@ public sealed class BojutsuTests
         var command = bot.Read(Overhead(), 1f / 60f);
         Assert.IsTrue(bot.Blocking);
         var staff = Vector3.Transform(Vector3.UnitX, command.Right.Orientation!.Value);
-        Assert.IsLessThan(0.55f, MathF.Abs(staff.Y), "the staff lies across the downward cut, not along it");
+        // 2026-12-24（右手が後ろの端を握る左手前の構え）: 左手が棒の下から 1/3 の所なので、両手が肩から届く受けは斜めになる（真横の 0 でなく 0.64）。守るのは
+        // 「縦に来る斬りに、棒が 45° より寝て交わる」（|y| < sin 45°）。
+        Assert.IsLessThan(0.707f, MathF.Abs(staff.Y), $"the staff lies across the downward cut, not along it ({staff}, right {command.Right.TargetLocal / ArmReach}, left {command.Left.TargetLocal / ArmReach})");
         Assert.IsGreaterThan(0f, command.Right.TargetLocal.Y, "and is raised to meet it");
         // 左手は右手の「棒の向き × 間隔」後ろ（握りは棒の上で変わらない）。
         var left = command.Left.TargetLocal / ArmReach;
         var right = command.Right.TargetLocal / ArmReach;
-        Assert.AreEqual(StaffForms.Spacing, Vector3.Distance(left, right), 0.03f, "the hands stay a grip apart while parrying");
+        Assert.AreEqual(-StaffForms.BoSpacing, Vector3.Distance(left, right), 0.03f, "the hands stay a grip apart while parrying");
     }
 
     [TestMethod]
@@ -288,8 +292,8 @@ public sealed class BojutsuTests
         var defense = new SwordDefense(Mode: DefenseMode.Parry, Deflect: 0.5f);
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
         var rear = FormSwordsman.RearLength(WeaponKind.Staff, ArmReach)!.Value;
-        // 後ろの打つ所は右手から「握りの間隔の半分 + 棒の半分の長さ − 端の丸み」（0.20 + 0.845 m）。前の体の腕 0.53 m では 1.89 腕だった。
-        Assert.AreEqual((0.5f * Weapon.StaffHandSpacing) + 0.845f, rear * ArmReach, 0.016f, "the rear striking point is about a metre behind the right hand");
+        // 左手前の握り（2026-12-24）: 右手が後ろの端を握るので、後ろの打つ所は右手の所。
+        Assert.AreEqual(0f, rear * ArmReach, 0.02f, "the right hand holds the rear end");
         Assert.IsNull(FormSwordsman.RearLength(WeaponKind.Katana, ArmReach), "a sword has one striking end");
         var guard = FormSwordsman.Guard(WeaponKind.Staff).Blade;
         var length = FormSwordsman.BladeLength(WeaponKind.Staff, ArmReach);
@@ -307,7 +311,7 @@ public sealed class BojutsuTests
             return best;
         }
 
-        var whole = WeaponDefense.Parry(sense, threat, defense, length, StaffForms.Spacing, guard, FormSwordsman.Guard(WeaponKind.Staff).Right, rear);
+        var whole = WeaponDefense.Parry(sense, threat, defense, length, StaffForms.BoSpacing, guard, FormSwordsman.Guard(WeaponKind.Staff).Right, rear);
         Assert.IsGreaterThanOrEqualTo(defense.Clearance - 0.03f, Closest(whole, rear), "the whole staff, rear end included, stays clear of the head-to-waist line");
     }
 
@@ -330,7 +334,7 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
+    [Ignore("2026-12-23 に測り直した: 削られたセル 守る / 守らないは、体 162・判断 132 で 1106 / 419（失敗）、体 163・判断 133 で成功。種 2 つだけで振れが大きく、守りが効くとは言えないので外したまま（種を増やして測り直す。docs/BOJUTSU.md「長柄の振り」の残り）。")]
     public void AStaffUser_WhoGuards_TakesFewerCutsFromASwordsmanThanOneWhoDoesNot()
     {
         var guarded = (Lost: 0, Blocks: 0, Evasions: 0);
@@ -368,13 +372,13 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
+    [Ignore("2026-12-23 に測り直した: このテストが探す刀の技が教科書から無くなっていて、比べに入る前に落ちる。今の刀の型で書き直す（docs/BOJUTSU.md「長柄の振り」の残り）。")]
     public void AStaffHeldAcrossTheCut_StopsTheSwordBeforeTheHead()
     {
         // 受けの構え: 右手を体の右の高い所、棒を横にして頭の前の上に（左手は右手から棒の向き × 間隔）。構えの棒（前へ突き出した中段）との比べ。
-        var across = SwordForms.Block(new Vector3(-0.3f, 0.65f, 0.5f), new Vector3(-1f, 0f, 0f), new Vector3(0f, -1f, 0f), StaffForms.Spacing);
+        var across = SwordForms.Block(new Vector3(-0.3f, 0.65f, 0.5f), new Vector3(1f, 0f, 0f), new Vector3(0f, -1f, 0f), StaffForms.BoSpacing);
         // 比べる構え: 棒を右の脇へ縦に下げて、頭の前を空ける。
-        var hanging = SwordForms.Block(new Vector3(-0.45f, -0.6f, 0.3f), new Vector3(0f, -1f, 0f), new Vector3(1f, 0f, 0f), StaffForms.Spacing);
+        var hanging = SwordForms.Block(new Vector3(-0.45f, -0.6f, 0.3f), new Vector3(0f, 1f, 0f), new Vector3(1f, 0f, 0f), StaffForms.BoSpacing);
         var lostBlocking = 0;
         var lostGuarding = 0;
         foreach (var seed in new[] { 1, 2, 3 })

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "shinji-ishiguro",
+  "order": 5092,
+  "org": "vkf",
+  "name": "石黒 真司",
+  "reading": "イシグロ しんじ",
+  "hudName": "しんじ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「逆胴」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.928,
+      "jaw": 1.056,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.005,
+      "cheekbones": 1.144,
+      "faceWidth": 0.97
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.928,
+      "jaw": 1.056,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.005,
+      "cheekbones": 1.144,
+      "faceWidth": 0.97
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0701,
+      "arms": 1.056,
+      "legs": 1.048,
+      "muscle": 0.9268
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.923,
+      "Circling": 0.121,
+      "HeadMovement": 0.517,
+      "DefenseRate": 0.593,
+      "CounterRate": 0.718,
+      "ExitAfterCombo": 0.695,
+      "AttackRange": 1.046
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.193,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 92,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

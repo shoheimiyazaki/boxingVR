@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "oisin-brennock",
+  "order": 5120,
+  "org": "vkf",
+  "name": "オシーン・ブレノック",
+  "reading": "オシーン ブレノック",
+  "hudName": "オシーン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手面」",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.987,
+      "jaw": 0.971,
+      "noseLength": 1.081,
+      "cheekbones": 1.236,
+      "faceWidth": 0.986
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.987,
+      "jaw": 0.971,
+      "noseLength": 1.081,
+      "cheekbones": 1.236,
+      "faceWidth": 0.986
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9995,
+      "arms": 1.026,
+      "legs": 1.001,
+      "muscle": 1.1058
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.948,
+      "Circling": 0.13,
+      "HeadMovement": 0.403,
+      "DefenseRate": 0.616,
+      "CounterRate": 0.657,
+      "ExitAfterCombo": 0.718,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "flow-kote-men": 2
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 120,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

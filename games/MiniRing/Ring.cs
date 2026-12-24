@@ -22,13 +22,13 @@ public sealed class Ring
     /// <param name="surfaceHeight">キャンバスの高さ（床から）。</param>
     /// <param name="baseHeight">リングの台が立つ高さ（テーブルに置いた台座の上面）。</param>
     public Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight)
-        : this(world, center, size, surfaceHeight, baseHeight, null, false)
+        : this(world, center, size, surfaceHeight, baseHeight, null, null)
     {
     }
 
     /// <summary>場の形（<see cref="RingLayout.Shape"/>）で作る: 四角いリングは上と同じ、檻は六角形の金網（<see cref="HexCage"/>）。</summary>
     public Ring(PhysicsWorld world, RingLayout layout, float surfaceHeight, float baseHeight)
-        : this(world, layout?.Center ?? throw new ArgumentNullException(nameof(layout)), layout.Size, surfaceHeight, baseHeight, layout.IsCage ? layout : null, layout.IsOpenFloor)
+        : this(world, layout?.Center ?? throw new ArgumentNullException(nameof(layout)), layout.Size, surfaceHeight, baseHeight, layout.IsCage ? layout : null, layout.IsOpenFloor ? layout : null)
     {
     }
 
@@ -44,7 +44,7 @@ public sealed class Ring
         SurfaceHeight = surfaceHeight;
     }
 
-    private Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight, RingLayout? cage, bool openFloor)
+    private Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight, RingLayout? cage, RingLayout? openFloor)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!(baseHeight >= 0f && baseHeight < surfaceHeight - 0.169f))
@@ -66,9 +66,16 @@ public sealed class Ring
         var stand = surfaceHeight - 0.169f - baseHeight;
         Box(world, new Vector3(center.X, baseHeight + (stand * 0.5f), center.Z), new Vector3(half * 0.9f, stand * 0.5f, half * 0.9f), new Vector4(0.12f, 0.12f, 0.14f, 1f), solid: true);
         Box(world, new Vector3(center.X, surfaceHeight - 0.08451f, center.Z), new Vector3(half + 0.05634f, 0.08451f, half + 0.05634f), new Vector4(0.15f, 0.25f, 0.6f, 1f), solid: true);
-        Box(world, new Vector3(center.X, surfaceHeight - 0.00845f, center.Z), new Vector3(half, 0.01127f, half), new Vector4(0.64f, 0.63f, 0.61f, 1f), solid: false);
+        Box(world, new Vector3(center.X, surfaceHeight - 0.00845f, center.Z), new Vector3(half, 0.01127f, half),
+            openFloor?.Court is null ? new Vector4(0.64f, 0.63f, 0.61f, 1f) : new Vector4(0.55f, 0.36f, 0.2f, 1f), solid: false); // 試合場は板の間の色
 
-        if (openFloor)
+        if (openFloor?.Court is { } court)
+        {
+            AddCourt(center, court * 0.5f, openFloor.StartGap * 0.5f, surfaceHeight);
+            return;
+        }
+
+        if (openFloor is not null)
         {
             // 釣り合いの撮影用の床（RingLayout.BalanceStage）: ここまでが床。ポストもロープも置かない。見た目だけの目盛りの線を引く。
             AddGrid(center, half, surfaceHeight);
@@ -95,6 +102,26 @@ public sealed class Ring
                 Rope(world, new Vector3(center.X, y, center.Z + (sign * half)), new Vector3(half, RopeThickness, RopeThickness), ropeColors[level]);
                 Rope(world, new Vector3(center.X + (sign * half), y, center.Z), new Vector3(RopeThickness, RopeThickness, half), ropeColors[level]);
             }
+        }
+    }
+
+    /// <summary>試合場の線の幅の半分 [m]（剣道の試合場の白線は幅 5〜10 cm）。</summary>
+    private const float CourtLineHalf = 0.035f;
+
+    /// <summary>剣道の試合場の線（描画だけ）: 境界の四角・真ん中の × 印・2 本の開始線（Z 方向に向き合う）。</summary>
+    private void AddCourt(Vector3 center, float half, float startLine, float surfaceHeight)
+    {
+        var white = new Vector4(0.93f, 0.93f, 0.9f, 1f);
+        const float thickness = 0.0005f;
+        var y = surfaceHeight + 0.00282f + 0.001f;
+        void Line(float x, float z, float halfX, float halfZ, float turn = 0f) => _visuals.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+            Matrix4x4.CreateScale(new Vector3(halfX, thickness, halfZ) * 2f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(new Vector3(center.X + x, y, center.Z + z)), Vector3.Zero, white));
+        foreach (var side in new[] { -1f, 1f })
+        {
+            Line(side * half, 0f, CourtLineHalf, half + CourtLineHalf);
+            Line(0f, side * half, half - CourtLineHalf, CourtLineHalf);
+            Line(0f, side * startLine, 0.25f, CourtLineHalf);
+            Line(0f, 0f, 0.15f, CourtLineHalf * 0.7f, side * MathF.PI * 0.25f);
         }
     }
 

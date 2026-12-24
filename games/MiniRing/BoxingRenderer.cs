@@ -335,7 +335,7 @@ public static class BoxingRenderer
         foreach (var weapon in game.Weapons)
         {
             var first = voxels.Count;
-            weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.SkinColor, game.WielderOf(weapon)?.Build.Form); // 素手の拳は持ち主の肌の色で
+            weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.HandColor, game.WielderOf(weapon)?.Build.Form); // 素手の拳は持ち主の肌の色（小手の色）で
             if (staging is not null && staging.Solids.TryGetValue(weapon.Kind, out var shade))
             {
                 for (var i = first; i < voxels.Count; i++)

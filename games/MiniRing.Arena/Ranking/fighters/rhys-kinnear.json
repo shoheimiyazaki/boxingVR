@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "rhys-kinnear",
+  "order": 3058,
+  "org": "vfc",
+  "name": "リース・キニア",
+  "reading": "リース キニア",
+  "hudName": "リース",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "双手剣の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「八の字斬り」",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.954,
+      "jaw": 0.951,
+      "noseLength": 1.075,
+      "cheekbones": 1.295,
+      "faceWidth": 0.975
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.954,
+      "jaw": 0.951,
+      "noseLength": 1.075,
+      "cheekbones": 1.295,
+      "faceWidth": 0.975
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0097,
+      "arms": 1.019,
+      "legs": 0.98,
+      "muscle": 0.9725
+    },
+    "wear": "glove",
+    "weapon": "catalog:shuangshou-jian"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.809,
+      "Circling": 0.189,
+      "HeadMovement": 0.894,
+      "DefenseRate": 0.525,
+      "CounterRate": 0.639,
+      "ExitAfterCombo": 0.083,
+      "AttackRange": 0.754
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "great-hachi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 58,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

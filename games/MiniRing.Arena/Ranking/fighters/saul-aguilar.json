@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "saul-aguilar",
+  "order": 2181,
+  "org": "wvc",
+  "name": "サウル・アギラル",
+  "reading": "サウル アギラル",
+  "hudName": "サウル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのテコンドー使い。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.029,
+      "jaw": 1.019,
+      "noseWidth": 1.1,
+      "noseLength": 1.028,
+      "cheekbones": 1.489,
+      "faceWidth": 0.968
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.029,
+      "jaw": 1.019,
+      "noseWidth": 1.1,
+      "noseLength": 1.028,
+      "cheekbones": 1.489,
+      "faceWidth": 0.968
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1145,
+      "arms": 1.01,
+      "legs": 1.032,
+      "muscle": 0.875
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.867,
+      "Circling": 0.566,
+      "HeadMovement": 0.527,
+      "DefenseRate": 0.704,
+      "CounterRate": 0.7,
+      "ExitAfterCombo": 0.479,
+      "AttackRange": 0.872,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 181,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

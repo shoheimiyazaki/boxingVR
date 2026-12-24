@@ -138,7 +138,7 @@ public sealed partial class BoxingGame
                 fine.Add(tunings[k].Build, detailed);
             }
 
-            _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, face, limbBendStrength, clothes);
+            _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, face, limbBendStrength, clothes: clothes);
             _crowd[k].Voxels!.HoldJointsLike(detailed);
             _crowd[k].RefreshVoxelMass();
             _crowdSkins[k] = new BoxerSkin(model, _crowd[k], tunings[k]);

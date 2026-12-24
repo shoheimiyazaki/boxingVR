@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "kyungsoo-park",
+  "order": 4095,
+  "org": "ivf",
+  "name": "パク・ギョンス",
+  "reading": "パク ギョンス",
+  "hudName": "ギョンス",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "韓国のボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.027,
+      "jaw": 1.018,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.906,
+      "cheekbones": 1.276,
+      "faceWidth": 0.898
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.027,
+      "jaw": 1.018,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.906,
+      "cheekbones": 1.276,
+      "faceWidth": 0.898
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.952,
+      "arms": 1.007,
+      "legs": 1.013,
+      "muscle": 1.1059
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.892,
+      "HeadMovement": 0.256,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.926,
+      "AttackRange": 0.89,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 95,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

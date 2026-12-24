@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "yusei-miyagi",
+  "order": 5060,
+  "org": "vkf",
+  "name": "宮城 勇成",
+  "reading": "ミヤギ ユウセイ",
+  "hudName": "ユウセイ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「面」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.035,
+      "jaw": 1.038,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.091,
+      "cheekbones": 1.273,
+      "faceWidth": 0.984
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.035,
+      "jaw": 1.038,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.091,
+      "cheekbones": 1.273,
+      "faceWidth": 0.984
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0489,
+      "arms": 0.951,
+      "legs": 0.976,
+      "muscle": 0.9363
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.17,
+      "Circling": 0.484,
+      "HeadMovement": 0.539,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.862,
+      "ExitAfterCombo": 0.507,
+      "AttackRange": 0.976,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 60,
+      "age": 19,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

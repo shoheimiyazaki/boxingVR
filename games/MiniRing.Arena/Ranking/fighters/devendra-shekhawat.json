@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "devendra-shekhawat",
+  "order": 3095,
+  "org": "vfc",
+  "name": "デヴェンドラ・シェカワト",
+  "reading": "デヴェンドラ シェカワト",
+  "hudName": "デヴェンドラ",
+  "origin": "インド",
+  "country": "india",
+  "tagline": "グレイヴの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「斬り上げ」",
+  "look": {
+    "skin": [0.753, 0.541, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.982,
+      "jaw": 1.029,
+      "browThickness": 1.3,
+      "noseLength": 1.163,
+      "cheekbones": 1.42,
+      "faceWidth": 0.984
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.3": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.982,
+      "jaw": 1.029,
+      "browThickness": 1.3,
+      "noseLength": 1.163,
+      "cheekbones": 1.42,
+      "faceWidth": 0.984
+    },
+    "skin": [0.753, 0.541, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0535,
+      "arms": 1.036,
+      "legs": 0.967,
+      "muscle": 1.0753
+    },
+    "wear": "glove",
+    "weapon": "catalog:glaive"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.767,
+      "Circling": 0.156,
+      "HeadMovement": 0.184,
+      "DefenseRate": 0.335,
+      "CounterRate": 0.325,
+      "ExitAfterCombo": 0.152,
+      "AttackRange": 0.811
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "glaive-age": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 95,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "yusei-sakuma",
+  "order": 3023,
+  "org": "vfc",
+  "name": "佐久間 勇成",
+  "reading": "サクマ ユウセイ",
+  "hudName": "ユウセイ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "ホッケースティックの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「一本足」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.028,
+      "jaw": 0.999,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.984,
+      "cheekbones": 1.221,
+      "faceWidth": 1.058
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.028,
+      "jaw": 0.999,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.984,
+      "cheekbones": 1.221,
+      "faceWidth": 1.058
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0252,
+      "arms": 0.988,
+      "legs": 0.938,
+      "muscle": 0.9423
+    },
+    "wear": "glove",
+    "weapon": "catalog:hockey-stick"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.536,
+      "Circling": 0.75,
+      "HeadMovement": 0.307,
+      "DefenseRate": 0.653,
+      "CounterRate": 0.451,
+      "ExitAfterCombo": 0.896,
+      "AttackRange": 0.994
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.978,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "swing-ma": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 23,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{"format": 1, "name": "杵", "handling": "bat", "cell": 0.0052, "grip": 0.32, "handle": {"from": 0, "to": 0.66}, "tip": [0.92, -0.2],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.05, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "wood", "from": [0.92, -0.21, 0], "to": [0.92, 0.17, 0], "radius": 0.046}
+  ]
+}

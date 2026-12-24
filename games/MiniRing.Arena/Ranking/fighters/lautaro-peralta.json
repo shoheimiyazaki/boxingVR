@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "lautaro-peralta",
+  "order": 2093,
+  "org": "wvc",
+  "name": "ラウタロ・ペラルタ",
+  "reading": "ラウタロ ペラルタ",
+  "hudName": "ラウタロ",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.997,
+      "jaw": 0.985,
+      "noseLength": 0.948,
+      "cheekbones": 1.354,
+      "faceWidth": 1.071
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.997,
+      "jaw": 0.985,
+      "noseLength": 0.948,
+      "cheekbones": 1.354,
+      "faceWidth": 1.071
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0721,
+      "arms": 1.003,
+      "legs": 0.962,
+      "muscle": 1.1533
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.624,
+      "Circling": 0.766,
+      "HeadMovement": 0.198,
+      "DefenseRate": 0.383,
+      "CounterRate": 0.485,
+      "ExitAfterCombo": 0.912,
+      "AttackRange": 1.199,
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 93,
+      "age": 33,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

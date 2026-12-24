@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "dindo-lacson",
+  "order": 2103,
+  "org": "wvc",
+  "name": "ディンド・ラクソン",
+  "reading": "ディンド ラクソン",
+  "hudName": "ディンド",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.945,
+      "jaw": 1.057,
+      "noseWidth": 1.12,
+      "noseLength": 1.063,
+      "cheekbones": 1.442,
+      "faceWidth": 1.062
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.945,
+      "jaw": 1.057,
+      "noseWidth": 1.12,
+      "noseLength": 1.063,
+      "cheekbones": 1.442,
+      "faceWidth": 1.062
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9436,
+      "arms": 0.966,
+      "legs": 0.985,
+      "muscle": 1.1771
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.804,
+      "Circling": 0.214,
+      "HeadMovement": 0.699,
+      "DefenseRate": 0.581,
+      "CounterRate": 0.523,
+      "ExitAfterCombo": 0.077,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 103,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "dwayne-gaines",
+  "order": 2143,
+  "org": "wvc",
+  "name": "ドウェイン・ゲインズ",
+  "reading": "ドウェイン ゲインズ",
+  "hudName": "ドウェイン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの空手家。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.987,
+      "jaw": 0.958,
+      "noseWidth": 1.2,
+      "noseLength": 0.989,
+      "lips": 1.1,
+      "cheekbones": 1.337,
+      "faceWidth": 1.013
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.987,
+      "jaw": 0.958,
+      "noseWidth": 1.2,
+      "noseLength": 0.989,
+      "lips": 1.1,
+      "cheekbones": 1.337,
+      "faceWidth": 1.013
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.081,
+      "arms": 1.008,
+      "legs": 0.996,
+      "muscle": 0.9723
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.71,
+      "Circling": 0.411,
+      "HeadMovement": 0.429,
+      "DefenseRate": 0.834,
+      "CounterRate": 0.911,
+      "ExitAfterCombo": 0.327,
+      "AttackRange": 0.854,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 143,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

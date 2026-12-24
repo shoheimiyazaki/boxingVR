@@ -160,7 +160,7 @@ internal sealed partial class MenuView
     private static readonly Vector2 CreatePreviewSize = new(280f, 150f);
 
     /// <summary>見込みの絵の置き場（同じ置き場の前の絵は、新しい絵ができるまで出しておく）。</summary>
-    private enum PreviewSlot { Create, WeightNow, WeightTarget }
+    private enum PreviewSlot { Create, WeightNow, WeightTarget, Opponent }
 
     /// <summary>値が止まってから絵を作るまでの間 [s]（スライダーを動かしている間に重い構築を積まない）。</summary>
     private const double PreviewSettleSeconds = 0.15;

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "ezequiel-villalba",
+  "order": 2023,
+  "org": "wvc",
+  "name": "エセキエル・ビジャルバ",
+  "reading": "エセキエル ビジャルバ",
+  "hudName": "エセキエル",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.01,
+      "jaw": 1.021,
+      "noseWidth": 1.1,
+      "noseLength": 0.919,
+      "cheekbones": 1.42,
+      "faceWidth": 1.043
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.01,
+      "jaw": 1.021,
+      "noseWidth": 1.1,
+      "noseLength": 0.919,
+      "cheekbones": 1.42,
+      "faceWidth": 1.043
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0498,
+      "arms": 1.055,
+      "legs": 1.016,
+      "muscle": 1.0936
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.725,
+      "Circling": 0.663,
+      "HeadMovement": 0.248,
+      "DefenseRate": 0.397,
+      "CounterRate": 0.476,
+      "ExitAfterCombo": 0.979,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 23,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

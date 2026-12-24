@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "hector-villegas",
+  "order": 4137,
+  "org": "ivf",
+  "name": "エクトル・ビジェガス",
+  "reading": "エクトル ビジェガス",
+  "hudName": "エクトル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.04,
+      "jaw": 1.016,
+      "noseWidth": 1.1,
+      "noseLength": 1.064,
+      "cheekbones": 1.318,
+      "faceWidth": 0.999
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.04,
+      "jaw": 1.016,
+      "noseWidth": 1.1,
+      "noseLength": 1.064,
+      "cheekbones": 1.318,
+      "faceWidth": 0.999
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0461,
+      "arms": 0.96,
+      "legs": 0.971,
+      "muscle": 1.1556
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.161,
+      "HeadMovement": 0.819,
+      "DefenseRate": 0.639,
+      "CounterRate": 0.567,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.869,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 137,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

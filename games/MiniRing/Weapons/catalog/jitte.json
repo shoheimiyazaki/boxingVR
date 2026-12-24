@@ -1,0 +1,8 @@
+{"format": 1, "name": "十手", "handling": "club", "grip": 0.07, "handle": {"from": 0, "to": 0.13}, "tip": [0.46, 0],
+  "parts": [
+    {"shape": "rod", "material": "leather", "from": [0, 0.0, 0.0], "to": [0.13, 0.0, 0.0], "radius": 0.0135},
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.46, 0.0, 0.0], "radius": 0.0085},
+    {"shape": "box", "material": "iron", "center": [0.16, -0.018, 0.0], "size": [0.0143, 0.04, 0.0143]},
+    {"shape": "rod", "material": "iron", "from": [0.155, -0.034, 0.0], "to": [0.22, -0.034, 0.0], "radius": 0.0068}
+  ]
+}

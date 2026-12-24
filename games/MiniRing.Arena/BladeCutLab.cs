@@ -28,6 +28,9 @@ internal static class BladeCutLab
     /// <summary>肩（円弧の中心）から握りまでの長さ [m]: 伸ばした腕（肩から握った拳の中心）。成人男性の肩峰から握りの中心でおよそ 0.6〜0.65 m。</summary>
     private const float ArmLength = 0.62f;
 
+    /// <summary>突きの円弧の半径 [m]: 走る 0.5 m で 0.3° しか回らない（まっすぐとみなせる）長さ。</summary>
+    private const float ThrustRadius = 100f;
+
     /// <summary>当たる前に円弧を進める長さ [m]（部位の表面の手前、打つ点の道のりで）。</summary>
     private const float RunUp = 0.10f;
 
@@ -65,10 +68,11 @@ internal static class BladeCutLab
     /// <param name="Tilt">刃筋の傾き [度]: 刃の面と打つ向きのなす角（刀身の軸のまわりに刃を回す）。0 なら刃筋が通る（刃の面が打つ向きに沿う）。</param>
     /// <param name="Slide">引き切り: 刃の面の中で刃を回した角度 [度]。打つ向きに刃の長さの向きの成分（sin）の滑りが入る。0 なら刃は打つ向きに直角。</param>
     /// <param name="Behind">刃の後ろで一緒に動く質量 [kg]（握った腕と体の連なった質量の代わり。接触のエネルギーに入る。<c>BoxingGame.FreeBehind</c>）。</param>
-    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f, float Behind = 0f)
+    /// <param name="Thrust">突き: 刃を打つ向きへまっすぐ向け、先から当てる（円弧の半径を <see cref="ThrustRadius"/> にして、ほぼ平行に動かす）。</param>
+    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f, float Behind = 0f, bool Thrust = false)
     {
         public string Label => string.Create(CultureInfo.InvariantCulture,
-            $"{WeaponName(Kind)} {TargetName(Target)} {Speed:0.#} m/s{(Drive > 0f ? $" +{Drive:0}N" : "")}{(MassScale != 1f ? $" 質量×{MassScale:0.##}" : "")}{(FromTip != 0.12f ? $" 先から{FromTip * 100f:0}cm" : "")}{(Mode == Mode.Imposed ? " 角速度保持" : "")}{(Tilt != 0f ? $" 刃筋{Tilt:0}°" : "")}{(Slide != 0f ? $" 引き{Slide:0}°" : "")}");
+            $"{WeaponName(Kind)} {TargetName(Target)} {Speed:0.#} m/s{(Drive > 0f ? $" +{Drive:0}N" : "")}{(MassScale != 1f ? $" 質量×{MassScale:0.##}" : "")}{(FromTip != 0.12f ? $" 先から{FromTip * 100f:0}cm" : "")}{(Mode == Mode.Imposed ? " 角速度保持" : "")}{(Tilt != 0f ? $" 刃筋{Tilt:0}°" : "")}{(Slide != 0f ? $" 引き{Slide:0}°" : "")}{(Thrust ? " 突き" : "")}{(Behind > 0f ? $" 後ろ{Behind:0.#}kg" : "")}");
     }
 
     /// <summary>1 回の結果。</summary>
@@ -295,13 +299,13 @@ internal static class BladeCutLab
     {
         var game = into ?? Still(c.Target);
         var aim = Place(game, c.Target);
-        var strike = StrikeLocal(c.Kind, c.FromTip);
+        var strike = c.Thrust ? Weapon.TipOf(c.Kind) : StrikeLocal(c.Kind, c.FromTip);
         var grip = Weapon.GripOf(c.Kind).X;
-        var radius = ArmLength + (strike.X - grip);
+        var radius = c.Thrust ? ThrustRadius : ArmLength + (strike.X - grip);
         var pivot = aim.Point - (aim.Across * radius);
         var n = Vector3.Normalize(Vector3.Cross(aim.Across, aim.Heading));
         // 刃筋の傾き: 刀身の軸（across）のまわりに刃を回す（打つ点は刃の縁なので、回しても当たる所はほぼ同じ）。
-        var orientation = Quaternion.Concatenate(EdgeFacing(c.Kind, aim.Heading, aim.Across), Quaternion.CreateFromAxisAngle(aim.Across, c.Tilt * MathF.PI / 180f));
+        var orientation = Quaternion.Concatenate(c.Thrust ? EdgeFacing(c.Kind, -aim.Across, aim.Heading) : EdgeFacing(c.Kind, aim.Heading, aim.Across), Quaternion.CreateFromAxisAngle(aim.Across, c.Tilt * MathF.PI / 180f));
         // 引き切り: 刃の面の中で刃を回し、打つ向きに刃の長さの向きの成分（滑り）を持たせる（刃の面は打つ向きを含んだまま）。
         orientation = Quaternion.Concatenate(orientation, Quaternion.CreateFromAxisAngle(n, c.Slide * MathF.PI / 180f));
         var runUp = (aim.Entry + RunUp) / radius;
@@ -862,6 +866,6 @@ internal static class BladeCutLab
         "katana" => WeaponKind.Katana,
         "longsword" => WeaponKind.Longsword,
         "claw" or "sickleclaw" => WeaponKind.SickleClaw,
-        _ => throw new ArgumentException($"知らない刃物: {name}（sword, katana, longsword, claw）"),
+        _ => MiniRing.Characters.CharacterRoster.ParseWeaponName(name), // カタログの刃物（catalog:naginata など）
     };
 }

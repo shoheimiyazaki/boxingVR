@@ -37,16 +37,53 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
         /// <summary>添える手を戻す。</summary>
         Regrip,
+
+        /// <summary>開いた回転弾倉・銃身を、手を当てて閉じる。</summary>
+        Close,
     }
 
     /// <summary>1 つの段がこれより長く進まなければ、初めからやり直す [s]（手を払われた・持ち物を落とした）。</summary>
-    private const float StageTimeout = 1.6f;
+    private const float StageTimeout = 3f;
+
+    /// <summary>抜けていた力がここまで戻れば、次を撃つ（重く長い銃は、振り戻しにくい分だけ長くかかる: <see cref="Nimbleness"/>。連射の銃は、跳ねの中でも撃ち続ける）。</summary>
+    private const float SteadyGive = 0.12f;
 
     /// <summary>1 回引いて 1 発の引き金を、戻して引き直すのにかかる時間 [s]（人が速く続けて撃って 1 秒に 5 発ほど）。</summary>
     private const float TriggerReset = 0.17f;
 
     /// <summary>空いた手の目標が動く速さの上限 [m/s]（人が物を扱う手の速さ。打つ速さではない）。</summary>
     private const float HandPace = 2.0f;
+
+    // ── 込める手の拍子（2026-12-23、「速すぎる、もたつく感じに」というユーザーの指定）: 運ぶ手は撃つ構えの手より遅く、取る・口に合わせる所で止まる。
+    // 弾倉の交換 3 秒前後、ばらの弾は 1 発 1.7 秒前後（慣れていない人の、公開の動画の拍子）。
+    private const float CarryPace = 0.8f;
+    private const float PushPace = 0.35f;
+
+    /// <summary>弾入れの中で探ってつかむ間・口の前で向きを合わせる間・開いてから薬莢を振り落とす間 [s]。</summary>
+    private const float FumbleSeconds = 0.5f;
+    private const float AlignSeconds = 0.35f;
+    private const float ShakeSeconds = 0.4f;
+
+    /// <summary>握った弾の次の 1 発を、指先へ送る時間 [s]。</summary>
+    private const float NextRoundSeconds = 0.45f;
+
+    // ── 反動の間の手（2026-12-23）: 人の筋肉は、押されてから力を足すまでに 0.1 秒ほどかかる（伸張反射〜随意の反応）。その間、手と手首は今ある所を保つだけで、
+    // 狙いへ押し戻さない。跳ねの大きさは、銃の力積・質量・銃身の高さと腕の重さから出る（種類ごとの値は無い）。
+    private const float ReflexSeconds = 0.1f;
+
+    /// <summary>続けて撃つと、次の跳ねに備えて前から押さえる: 1 発ごとに抜ける力が減る割合・その限り・撃つのをやめて備えが解ける時定数 [s]。</summary>
+    private const float BracePerShot = 0.25f;
+    private const float BraceMost = 0.9f;
+    private const float BraceSeconds = 0.5f;
+
+    /// <summary>跳ねがおさまるまで、照準の補正を動かさない間 [s]。</summary>
+    private const float SettleSeconds = 0.3f;
+
+    /// <summary>力が戻ってくる時定数 [s]（下手なら長い: 上手さ 1 で 1 倍、0 で 1.5 倍）。</summary>
+    private const float RecoverSeconds = 0.16f;
+
+    /// <summary>筋肉の粘り（動く向きへ逆らう分）を打ち消して、反動が押した向きへの流れに任せる先読み [s]。垂れる・横へ振れる動きは、いつもの手が止める。</summary>
+    private const float YieldLead = 0.036f;
 
     /// <summary>握る所の目標が動く速さの上限 [m/s] と、銃の向きの目標が回る速さの上限 [rad/s]: 下げた銃を肩へ上げて狙うまで 0.3〜0.4 s（人の速い構え）。</summary>
     private const float MountPace = 1.8f;
@@ -69,6 +106,12 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private float _sinceShot = 1f;
     private int _lastRounds;
     private Vector3 _offBias;
+    private float _there;
+    private Vector3? _lastHeld;
+    private (Vector3 Grip, Quaternion Turn) _effort = (Vector3.Zero, Quaternion.Identity);
+    private float _brace;
+    private float _unsteady;
+    private int _roundsIn;
     private (Vector3 Grip, Quaternion Turn)? _carried;
 
     /// <summary>今の段。</summary>
@@ -79,6 +122,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
     /// <summary>込める必要があるか: 撃てる弾が銃の中に 1 発も無い。</summary>
     public static bool Empty(in FirearmSense gun) => !gun.Chambered && gun.Rounds == 0;
+
+    /// <summary>薬室を開いて込めている途中で、もう何発か入っている（閉じれば撃てる）。</summary>
+    public static bool PartLoaded(in FirearmSense gun) => gun.Spec.Feed == FeedKind.Chambers && !gun.MagazineIn && gun.Rounds > 0;
 
     /// <summary>弾倉に弾があるのに薬室が空のまま止まっている（弾倉を差した後、動く部品をまだ引いていない）。</summary>
     public static bool Uncharged(in FirearmSense gun) =>
@@ -120,7 +166,13 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         Vector3 grip;
         Quaternion orientation;
         var head = Vector3.Zero;
-        if (aim is { } point)
+        if (Reloading != Stage.None && spec.Feed == FeedKind.Chambers && busy)
+        {
+            AimError = float.PositiveInfinity;
+            _aimTrim = default;
+            (grip, orientation, head) = OpenPose(gun, sense, side);
+        }
+        else if (aim is { } point)
         {
             var local = frame.WorldToLocal(point);
             // 短い銃は、近い相手の手前へ引き付ける（銃口が相手の体の向こうへ出ない）。
@@ -133,7 +185,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             if (braced)
             {
                 grip = ShoulderGrip(spec, sense, side, orientation);
-                head = new Vector3(side * 0.075f, -0.05f, 0.05f); // 頬を銃床へ: 目を照準の線へ下ろす
+                head = new Vector3(side * 0.075f, -0.015f, 0.07f); // 頬を銃床へ寄せる。頭を下げてしゃがむと、引けた腰を足が追って、撃たなくても後ろへ歩き続けた（25 cm/s）
             }
         }
         else
@@ -157,7 +209,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             }
         }
 
-        (grip, orientation) = Carry(grip, orientation, dt);
+        (grip, orientation) = Yield(gun, frame, Carry(grip, orientation, dt), dt);
         var pumping = !spec.SelfLoading && gun.Supported && !busy && (gun.Spent || !gun.Chambered) && gun.Rounds + (gun.Spent ? 1 : 0) > 0;
         // 先台: 後ろいっぱいまで引いてから、前まで戻す（戻り切ると次の弾が入る）。
         _rack = pumping ? _rack + dt : 0f;
@@ -168,9 +220,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             : _pumped ? 1f - Math.Clamp((_rack - _backAt - RackDwell) / RackPush, 0f, 1f)
             : Math.Clamp((_rack - RackSettle) / RackPull, 0f, 1f);
         var (offTarget, offCommand, handle) = OffHand(gun, spec, grip, orientation, frame, dt);
-        var trigger = aim is not null && intent.Fire && AimError <= intent.Tolerance && !pumping ? 1f : 0f;
+        var trigger = aim is not null && intent.Fire && (spec.Automatic || _unsteady < SteadyGive) && AimError <= intent.Tolerance && !pumping ? 1f : 0f;
         var held = gun.Rounds + (gun.Chambered ? 1 : 0);
-        _sinceShot = held < _lastRounds ? 0f : _sinceShot + dt;
+        _sinceShot = held < _lastRounds && gun.MagazineIn ? 0f : _sinceShot + dt;
         _lastRounds = held;
         if (!spec.Automatic && (!gun.Chambered || _sinceShot < TriggerReset))
         {
@@ -179,7 +231,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
         var main = new HandCommand(grip, true, Orientation: orientation);
         var off = new HandCommand(offTarget, offCommand == OffAction.Hold, LetGo: offCommand == OffAction.LetGo, Orientation: gun.Supported ? orientation : null);
-        var firearm = new FirearmCommand(trigger, Release: Reloading == Stage.Drop && gun.MagazineIn, Handle: handle, Pump: _pull);
+        var firearm = new FirearmCommand(trigger, Release: (Reloading == Stage.Drop && gun.MagazineIn) || (Reloading == Stage.Close && !gun.MagazineIn && _there > 0.15f), Handle: handle, Pump: _pull);
         return new FighterCommand(move, Faced(face, braced && !busy ? side : 0f), gun.Main == Hand.Left ? main : off, gun.Main == Hand.Left ? off : main, HeadOffset: head, Firearm: firearm);
     }
 
@@ -238,6 +290,80 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
         _carried = (grip, turn);
         return (grip, turn);
+    }
+
+    /// <summary>
+    /// 撃った直後の手の目標: 反射の間（<see cref="ReflexSeconds"/>）は銃の今の姿勢（流れて行く先）を目標にして、そのあと狙いへ戻す。跳ねる・下がるのは物理の結果で、
+    /// ここは押し戻す力を抜くだけ。
+    /// </summary>
+    private (Vector3 Grip, Quaternion Turn) Yield(in FirearmSense gun, in BodyFrame frame, (Vector3 Grip, Quaternion Turn) aimed, float dt)
+    {
+        var at = frame.WorldToLocal(gun.At(gun.Spec.Grip));
+        var speed = _lastHeld is { } last ? (at - last) / dt : Vector3.Zero;
+        _lastHeld = at;
+        var turn = Quaternion.Normalize(Quaternion.Concatenate(gun.Orientation, Quaternion.Conjugate(FrameTurn(frame))));
+        if (_sinceShot == 0f)
+        {
+            _brace = MathF.Min(BraceMost, _brace + BracePerShot);
+        }
+        else if (_sinceShot > ReflexSeconds)
+        {
+            _brace *= MathF.Exp(-dt / BraceSeconds);
+        }
+
+        if (_sinceShot > 0.4f)
+        {
+            _effort = (aimed.Grip - at, Quaternion.Normalize(Quaternion.Concatenate(Quaternion.Conjugate(turn), aimed.Turn))); // 銃の重さを支えている、いつもの力
+        }
+
+        var give = (1f - _brace + BracePerShot) * (_sinceShot < ReflexSeconds ? 1f : MathF.Exp(-(_sinceShot - ReflexSeconds) / (RecoverSeconds * (1.5f - (0.5f * recoilControl)))));
+        give = MathF.Min(1f, give);
+        _unsteady = MathF.Exp(-MathF.Max(0f, _sinceShot - ReflexSeconds) * Nimbleness(gun.Kind) / RecoverSeconds);
+        if (give < 0.02f || Reloading is not (Stage.None or Stage.Regrip))
+        {
+            return aimed;
+        }
+
+        var spin = frame.InverseRotate(gun.AngularVelocity);
+        // 反動の押す向き: 銃身の線に沿って後ろへ。支える点（銃床・握り）が線より下なので、銃口は上へ回る（形から出る向き）。
+        var kick = -gun.Forward;
+        var kickSpin = frame.InverseRotate(Vector3.Normalize(Vector3.Cross(gun.At(gun.Spec.Muzzle) - gun.At(gun.Spec.Butt ?? gun.Spec.Grip), kick)));
+        kick = frame.InverseRotate(kick);
+        spin = kickSpin * MathF.Max(0f, Vector3.Dot(spin, kickSpin));
+        speed = kick * MathF.Max(0f, Vector3.Dot(speed, kick));
+        var rate = spin.Length();
+        turn = rate > 1e-3f ? Quaternion.Normalize(Quaternion.Concatenate(turn, Quaternion.CreateFromAxisAngle(spin / rate, MathF.Min(0.5f, rate * YieldLead)))) : turn;
+        var drift = speed * YieldLead;
+        drift = drift.Length() > 0.08f ? Vector3.Normalize(drift) * 0.08f : drift;
+        // 力は撃つ前のまま（重さを支える分は抜けない）: 目標は、今の所から、撃つ前と同じだけ離れた所。
+        var held = Quaternion.Normalize(Quaternion.Concatenate(turn, _effort.Turn));
+        return (Vector3.Lerp(aimed.Grip, at + drift + _effort.Grip, give), Quaternion.Normalize(Quaternion.Slerp(aimed.Turn, held, give)));
+    }
+
+    /// <summary>体フレーム → ワールドの回転。</summary>
+    private static Quaternion FrameTurn(in BodyFrame frame)
+    {
+        var (x, y, z) = (frame.Rotate(Vector3.UnitX), frame.Rotate(Vector3.UnitY), frame.Rotate(Vector3.UnitZ));
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f)));
+    }
+
+    /// <summary>
+    /// 開いて込める銃の持ち方: 開く間は銃口を上げて薬莢を後ろへ落とし、込める間は銃口を下げて薬室の口を手へ向ける。回転弾倉はその向きのまま手で押し込み、
+    /// 中折れは腰の横へ引いて折れた銃身を下へ垂らし、跳ね上げて閉じる。
+    /// </summary>
+    private (Vector3 Grip, Quaternion Turn, Vector3 Head) OpenPose(in FirearmSense gun, in FighterSense sense, float side)
+    {
+        var braced = gun.Spec.Butt is not null;
+        var grip = new Vector3(side * (braced ? 0.16f : 0.06f), braced ? -0.13f : 0.02f, (braced ? 0.5f : 0.6f) * sense.ArmReach);
+        var (up, across) = (Reloading, braced) switch
+        {
+            (Stage.Drop, true) => (0.45f, 0.2f),
+            (Stage.Drop, false) => (1.6f, 0.3f),
+            (Stage.Close, true) => (0.5f, 0.15f),
+            (_, true) => (0.3f, 0.3f),
+            _ => (-0.9f, -0.3f), // 込める・閉じる: 銃口は下・右へ: 左へ開いた薬室の口が、上の左手へ向く
+        };
+        return (grip, Pointing(Vector3.Normalize(new Vector3(-side * across, up, 1f)), default, roll: 0f), new Vector3(0f, -0.04f, 0.05f));
     }
 
     /// <summary>銃床を肩のくぼみへ軽く（3 mm）押し付けたときの、握る所の目標。</summary>
@@ -302,6 +428,11 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         var now = gun.Forward;
         var right = Vector3.Normalize(Vector3.Cross(to, Vector3.UnitY));
         var up = Vector3.Cross(right, to);
+        if (_sinceShot < SettleSeconds)
+        {
+            return; // 跳ねている間のずれは、狙いの癖ではない
+        }
+
         var error = new Vector2(Vector3.Dot(to - now, right), Vector3.Dot(to - now, up));
         if (error.Length() > 0.6f)
         {
@@ -342,6 +473,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     {
         var spec = gun.Spec;
         var tube = spec.Feed == FeedKind.Tube;
+        var chambers = spec.Feed == FeedKind.Chambers;
         var full = gun.Full;
         var next = Reloading;
         switch (Reloading)
@@ -349,7 +481,11 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             case Stage.None:
                 if (intent.Reload && !full)
                 {
-                    next = tube ? Stage.Fetch : Stage.Drop;
+                    next = tube || (chambers && !gun.MagazineIn) ? Stage.Fetch : Stage.Drop;
+                }
+                else if (chambers && !gun.MagazineIn)
+                {
+                    next = Stage.Close; // 開いたままやめていた
                 }
                 else if (Uncharged(gun))
                 {
@@ -361,16 +497,17 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 }
 
                 break;
-            case Stage.Drop when !gun.MagazineIn:
+            case Stage.Drop when !gun.MagazineIn && (!chambers || (gun.Action >= 0.98f && _clock > ShakeSeconds + 0.35f)):
                 next = Stage.Fetch;
                 break;
             case Stage.Fetch when gun.Carried != CarriedAmmo.None:
                 next = Stage.Insert;
                 break;
             case Stage.Insert when gun.Carried == CarriedAmmo.None:
-                next = tube ? (full || !intent.Reload ? Stage.Regrip : Stage.Fetch) : !gun.MagazineIn ? Stage.Fetch : gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge;
+                next = chambers ? (full || !intent.Reload ? Stage.Close : Stage.Fetch) : tube ? (full || !intent.Reload ? Stage.Regrip : Stage.Fetch) : !gun.MagazineIn ? Stage.Fetch : gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge;
                 break;
             case Stage.Charge when gun.Chambered:
+            case Stage.Close when gun.MagazineIn && gun.Action <= 0.02f:
                 next = Stage.Regrip;
                 break;
             case Stage.Regrip when gun.Supported:
@@ -378,9 +515,15 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 break;
         }
 
+        if (Reloading == Stage.Insert && next == Stage.Insert && gun.Rounds > _roundsIn)
+        {
+            (_there, _clock) = (-NextRoundSeconds, 0f); // 1 発入った: 口の外へ引いて、手の中の次の弾を指先へ送ってから入れ直す
+        }
+
+        _roundsIn = gun.Rounds;
         if (next == Reloading && Reloading != Stage.None && _clock > StageTimeout)
         {
-            next = Reloading == Stage.Regrip ? Stage.Regrip : gun.MagazineIn && !tube ? (gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge) : Stage.Fetch;
+            next = Reloading is Stage.Regrip or Stage.Close ? Reloading : gun.MagazineIn && !tube ? (gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge) : Stage.Fetch;
             _clock = 0f;
             _charging = 0;
             _offTarget = null;
@@ -389,6 +532,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         if (next != Reloading)
         {
             Reloading = next;
+            _there = 0f;
             _clock = 0f;
             _charging = 0;
         }
@@ -407,21 +551,31 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 _offBias = default;
                 return (OnGun(spec.Support + new Vector3(0f, _pull * spec.Travel, 0f)), OffAction.Hold, false);
             case Stage.Drop:
-                return (Toward(fist, frame.WorldToLocal(gun.Pouch), dt), gun.Supported ? OffAction.LetGo : OffAction.Free, false);
+                return (Toward(fist, frame.WorldToLocal(gun.Pouch), dt, CarryPace), gun.Supported ? OffAction.LetGo : OffAction.Free, false);
             case Stage.Fetch:
             {
                 var pouch = frame.WorldToLocal(gun.Pouch);
                 var there = Vector3.Distance(fist, pouch) < 0.8f * FirearmSpec.HandReachOfPouch;
-                return (Toward(fist, pouch, dt), gun.Supported ? OffAction.LetGo : OffAction.Free, there);
+                _there = there ? _there + dt : 0f;
+                return (Toward(fist, pouch, dt, CarryPace), gun.Supported ? OffAction.LetGo : OffAction.Free, there && _there > FumbleSeconds);
             }
 
             case Stage.Insert:
             {
                 // まず口の外（弾倉は下、散弾は下の手前）へ運び、そろったら押し込む。
                 var port = Seen(spec.LoadPort);
-                var below = Seen(spec.LoadPort + new Vector3(-0.13f, 0f, 0f));
-                var lined = Vector3.Distance(fist, below) < 0.05f || Vector3.Distance(fist, port) < 0.1f;
-                return (Toward(fist, lined ? port + ((port - below) * 0.25f) : below, dt), OffAction.Free, true);
+                var below = Seen(spec.LoadPort + spec.LoadFrom);
+                _there = _there != 0f || Vector3.Distance(fist, below) < 0.05f ? _there + dt : 0f;
+                var lined = _there > AlignSeconds;
+                return (Toward(fist, lined ? port + ((port - below) * 0.25f) : below, dt, lined ? PushPace : CarryPace), OffAction.Free, true);
+            }
+
+            case Stage.Close:
+            {
+                // 開いた部品へ手を当てて、押し戻す。
+                var at = Seen(spec.Shut.From);
+                _there = _there > 0f || Vector3.Distance(fist, at) < 0.12f || _clock > 1.2f ? _there + dt : 0f;
+                return (Toward(fist, _there > 0.15f ? Seen(spec.Shut.To) : at, dt, PushPace), OffAction.Free, false);
             }
 
             case Stage.Charge:
@@ -451,11 +605,11 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     }
 
     /// <summary>空いた手の目標を、上限の速さで <paramref name="to"/> へ動かす（目標が飛ばない）。</summary>
-    private Vector3 Toward(Vector3 fist, Vector3 to, float dt)
+    private Vector3 Toward(Vector3 fist, Vector3 to, float dt, float pace = HandPace)
     {
         var from = _offTarget ?? fist;
         var d = to - from;
-        var step = HandPace * dt;
+        var step = pace * dt;
         var next = d.Length() <= step ? to : from + (Vector3.Normalize(d) * step);
         _offTarget = next;
         // 目標を追う手は少し遅れて手前に止まるので、見て寄せる（12 cm まで）。

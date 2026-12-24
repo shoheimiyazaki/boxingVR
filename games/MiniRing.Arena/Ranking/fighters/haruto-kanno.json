@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "haruto-kanno",
+  "order": 5013,
+  "org": "vkf",
+  "name": "菅野 悠斗",
+  "reading": "カンノ はると",
+  "hudName": "はると",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「突き」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.99,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.01,
+      "cheekbones": 1.205,
+      "faceWidth": 0.933
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.99,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.01,
+      "cheekbones": 1.205,
+      "faceWidth": 0.933
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9517,
+      "arms": 0.994,
+      "legs": 0.979,
+      "muscle": 1.2336
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.477,
+      "Circling": 0.473,
+      "HeadMovement": 0.439,
+      "DefenseRate": 0.445,
+      "CounterRate": 0.414,
+      "ExitAfterCombo": 0.332,
+      "AttackRange": 0.877
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.006,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 13,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

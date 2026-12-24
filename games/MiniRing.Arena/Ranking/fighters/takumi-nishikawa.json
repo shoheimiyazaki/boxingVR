@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "takumi-nishikawa",
+  "order": 2179,
+  "org": "wvc",
+  "name": "西川 拓海",
+  "reading": "ニシカワ タクミ",
+  "hudName": "タクミ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のナックムエ。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.979,
+      "jaw": 0.972,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.999,
+      "cheekbones": 1.185,
+      "faceWidth": 0.959
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.979,
+      "jaw": 0.972,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.999,
+      "cheekbones": 1.185,
+      "faceWidth": 0.959
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.999,
+      "arms": 1.023,
+      "legs": 0.936,
+      "muscle": 1.2322
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.873,
+      "Circling": 1,
+      "HeadMovement": 0.374,
+      "DefenseRate": 0.758,
+      "CounterRate": 0.555,
+      "ExitAfterCombo": 0.271,
+      "AttackRange": 0.79,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 179,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

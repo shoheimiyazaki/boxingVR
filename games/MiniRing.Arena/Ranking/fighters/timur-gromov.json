@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "timur-gromov",
+  "order": 5100,
+  "org": "vkf",
+  "name": "ティムール・グロモフ",
+  "reading": "ティムール グロモフ",
+  "hudName": "ティムール",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.989,
+      "jaw": 1.041,
+      "noseLength": 1.078,
+      "cheekbones": 1.348,
+      "faceWidth": 0.979
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.989,
+      "jaw": 1.041,
+      "noseLength": 1.078,
+      "cheekbones": 1.348,
+      "faceWidth": 0.979
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0364,
+      "arms": 0.959,
+      "legs": 0.969,
+      "muscle": 0.867
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.998,
+      "Circling": 0.207,
+      "HeadMovement": 0.978,
+      "DefenseRate": 0.526,
+      "CounterRate": 0.611,
+      "ExitAfterCombo": 0.107,
+      "AttackRange": 0.886
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-kote": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 100,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

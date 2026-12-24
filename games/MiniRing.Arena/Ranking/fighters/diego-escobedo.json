@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "diego-escobedo",
+  "order": 4047,
+  "org": "ivf",
+  "name": "ディエゴ・エスコベド",
+  "reading": "ディエゴ エスコベド",
+  "hudName": "ディエゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "jaw": 1.041,
+      "noseWidth": 1.1,
+      "noseLength": 0.984,
+      "cheekbones": 1.392,
+      "faceWidth": 1.014
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "jaw": 1.041,
+      "noseWidth": 1.1,
+      "noseLength": 0.984,
+      "cheekbones": 1.392,
+      "faceWidth": 1.014
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0122,
+      "arms": 1.04,
+      "legs": 0.964,
+      "muscle": 0.9088
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.666,
+      "Circling": 0.155,
+      "HeadMovement": 0.212,
+      "DefenseRate": 0.339,
+      "CounterRate": 0.32,
+      "ExitAfterCombo": 0.137,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 47,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "karim-benali",
+  "order": 5044,
+  "org": "vkf",
+  "name": "カリム・ベナリ",
+  "reading": "カリム ベナリ",
+  "hudName": "カリム",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「面」",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Crop",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.972,
+      "jaw": 1.061,
+      "noseLength": 1.092,
+      "cheekbones": 1.362,
+      "faceWidth": 1.032
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.972,
+      "jaw": 1.061,
+      "noseLength": 1.092,
+      "cheekbones": 1.362,
+      "faceWidth": 1.032
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0393,
+      "arms": 0.983,
+      "legs": 0.995,
+      "muscle": 1.1379
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.203,
+      "Circling": 0.461,
+      "HeadMovement": 0.472,
+      "DefenseRate": 0.81,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.403,
+      "AttackRange": 0.73
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.11,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 44,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

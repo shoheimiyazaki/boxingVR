@@ -1,0 +1,6 @@
+{"format": 1, "name": "クリケットバット", "handling": "bat", "cell": 0.0045, "grip": 0.13, "handle": {"from": 0, "to": 0.27}, "tip": [0.85, -0.05],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.32, 0.0, 0.0], "radius": 0.0165},
+    {"shape": "box", "material": "wood", "center": [0.58, 0, 0.0], "size": [0.56, 0.108, 0.034]}
+  ]
+}

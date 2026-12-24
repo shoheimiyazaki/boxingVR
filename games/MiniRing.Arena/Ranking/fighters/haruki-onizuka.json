@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "haruki-onizuka",
+  "order": 2222,
+  "org": "wvc",
+  "name": "鬼塚 陽樹",
+  "reading": "おにづか ハルキ",
+  "hudName": "ハルキ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本の空手家。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.99,
+      "jaw": 1.024,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.049,
+      "cheekbones": 1.229,
+      "faceWidth": 0.883
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.99,
+      "jaw": 1.024,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.049,
+      "cheekbones": 1.229,
+      "faceWidth": 0.883
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.114,
+      "arms": 0.946,
+      "legs": 0.954,
+      "muscle": 0.8214
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.32,
+      "HeadMovement": 0.365,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.431,
+      "AttackRange": 0.719,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 222,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "shota-mizushima",
+  "order": 2150,
+  "org": "wvc",
+  "name": "水島 翔太",
+  "reading": "みずしま ショウタ",
+  "hudName": "ショウタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本の空手家。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.016,
+      "jaw": 0.986,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.023,
+      "cheekbones": 1.258,
+      "faceWidth": 0.922
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.016,
+      "jaw": 0.986,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.023,
+      "cheekbones": 1.258,
+      "faceWidth": 0.922
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0303,
+      "arms": 0.991,
+      "legs": 0.992,
+      "muscle": 1.0423
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.798,
+      "Circling": 0.36,
+      "HeadMovement": 0.458,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.886,
+      "ExitAfterCombo": 0.31,
+      "AttackRange": 0.839,
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 150,
+      "age": 31,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

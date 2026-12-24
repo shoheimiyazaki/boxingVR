@@ -73,15 +73,15 @@ internal sealed partial class MenuView
         plate(462, 160, 300, 120, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 6);
         frame(462, 160, 300, 120, Edge, 1.5f, 6);
         label("団体の席", 326, 106, 14, Dim);
-        var y = 130f;
+        var y = 126f;
         foreach (var org in CampaignPlan.Orgs)
         {
             var division = CampaignPlan.DivisionFor(org, boxer);
             var seat = career.SeatIn(org.Id, division.Id);
             label(org.LogoText, 326, y, 14, org.Colors.Accent with { W = 1f });
-            label(org.HasWeightClasses ? division.Name : "無差別", 376, y, 14, Pale, maxWidth: 130);
+            label(division.Name, 376, y, 14, Pale, maxWidth: 130);
             label(Seat(seat), 600, y, 14, seat is null ? Dim : Gold, TextAnchor.Right);
-            y += 26f;
+            y += 17f;
         }
 
         // 次の試合（大きく）。
@@ -135,8 +135,8 @@ internal sealed partial class MenuView
             Box(plate, frame, c, CampaignLayout.OrgSize, selected, accent with { W = 0.6f });
             label(org.LogoText, 44, c.Y - 16, 28, selected ? Gold : accent);
             var division = CampaignPlan.DivisionFor(org, boxer);
-            label(org.Name, 140, c.Y - 22, 14, Dim, maxWidth: 290);
-            label($"{(org.HasWeightClasses ? division.Name : "無差別")}・{Seat(boxer.Career.SeatIn(org.Id, division.Id))}", 140, c.Y + 2, 14, selected ? Gold : Pale, maxWidth: 290);
+            label(org.Name, 140, c.Y - 18, 13, Dim, maxWidth: 290);
+            label($"{division.Name}・{Seat(boxer.Career.SeatIn(org.Id, division.Id))}", 140, c.Y + 1, 14, selected ? Gold : Pale, maxWidth: 290);
             // 3 段の開き具合（緑 = 出られる）。
             var path = CampaignPlan.Path(state.Stops, org, boxer);
             string[] pips = ["新人", "順位", "王座"];
@@ -163,7 +163,7 @@ internal sealed partial class MenuView
         var division = CampaignPlan.DivisionFor(org, boxer);
         var path = state.PathStops;
         var seat = boxer.Career.SeatIn(org.Id, division.Id);
-        label($"{(org.HasWeightClasses ? division.Name : "無差別級")}（{(org.Entry.WeighIn ? "計量" : "体重")} {boxer.WeightKg.ToString(CultureInfo.InvariantCulture)} kg）", 30, 94, 14, Pale, maxWidth: 380);
+        label($"{division.Name}（{(org.Entry.WeighIn ? "計量" : "体重")} {boxer.WeightKg.ToString(CultureInfo.InvariantCulture)} kg）", 30, 94, 14, Pale, maxWidth: 380);
         label($"今の席  {Seat(seat)}", 610, 94, 14, seat is null ? Dim : Gold, TextAnchor.Right);
 
         // いまここ = 出られる一番先の段、次の目標 = その先で数で近づける段。

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "alonso-arellano",
+  "order": 3167,
+  "org": "vfc",
+  "name": "アロンソ・アレジャーノ",
+  "reading": "アロンソ アレジャーノ",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "釘バットの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「振って返して」",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.093,
+      "jaw": 0.984,
+      "noseWidth": 1.1,
+      "noseLength": 0.94,
+      "cheekbones": 1.291,
+      "faceWidth": 1.041
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.093,
+      "jaw": 0.984,
+      "noseWidth": 1.1,
+      "noseLength": 0.94,
+      "cheekbones": 1.291,
+      "faceWidth": 1.041
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0676,
+      "arms": 1.057,
+      "legs": 0.981,
+      "muscle": 0.9031
+    },
+    "wear": "glove",
+    "weapon": "catalog:nail-bat"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.698,
+      "Circling": 0.138,
+      "HeadMovement": 0.212,
+      "DefenseRate": 0.302,
+      "CounterRate": 0.253,
+      "ExitAfterCombo": 0.153,
+      "AttackRange": 0.824
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "swing-oufuku": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 167,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

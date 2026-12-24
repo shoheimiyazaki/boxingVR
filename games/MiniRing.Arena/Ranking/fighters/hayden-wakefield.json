@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "hayden-wakefield",
+  "order": 3137,
+  "org": "vfc",
+  "name": "ヘイデン・ウェイクフィールド",
+  "reading": "ヘイデン ウェイクフィールド",
+  "hudName": "ヘイデン",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "エストックの使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「斬ると見せて突き」",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 1.014,
+      "noseLength": 1.245,
+      "cheekbones": 1.264,
+      "faceWidth": 0.996
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 1.014,
+      "noseLength": 1.245,
+      "cheekbones": 1.264,
+      "faceWidth": 0.996
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.14,
+      "arms": 1.002,
+      "legs": 0.975,
+      "muscle": 0.8691
+    },
+    "wear": "glove",
+    "weapon": "catalog:estoc"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.54,
+      "Circling": 0.325,
+      "HeadMovement": 0.408,
+      "DefenseRate": 0.522,
+      "CounterRate": 0.484,
+      "ExitAfterCombo": 0.413,
+      "AttackRange": 0.943
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.736,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 137,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

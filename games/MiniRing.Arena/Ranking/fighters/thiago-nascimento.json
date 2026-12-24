@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "thiago-nascimento",
+  "order": 2067,
+  "org": "wvc",
+  "name": "チアゴ・ナシメント",
+  "reading": "チアゴ ナシメント",
+  "hudName": "チアゴ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.988,
+      "jaw": 1.087,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.352,
+      "faceWidth": 1.054
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.988,
+      "jaw": 1.087,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.352,
+      "faceWidth": 1.054
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9432,
+      "arms": 1.012,
+      "legs": 0.986,
+      "muscle": 1.1287
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.185,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.276,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 67,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

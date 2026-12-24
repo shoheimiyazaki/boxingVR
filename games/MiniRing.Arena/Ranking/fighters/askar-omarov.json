@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "askar-omarov",
+  "order": 2243,
+  "org": "wvc",
+  "name": "アスカル・オマロフ",
+  "reading": "アスカル オマロフ",
+  "hudName": "アスカル",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのナックムエ。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.049,
+      "jaw": 1.063,
+      "noseLength": 1.22,
+      "cheekbones": 1.371,
+      "faceWidth": 1.001
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.049,
+      "jaw": 1.063,
+      "noseLength": 1.22,
+      "cheekbones": 1.371,
+      "faceWidth": 1.001
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0665,
+      "arms": 1.027,
+      "legs": 1.014,
+      "muscle": 0.8221
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.855,
+      "Circling": 1,
+      "HeadMovement": 0.355,
+      "DefenseRate": 0.782,
+      "CounterRate": 0.801,
+      "ExitAfterCombo": 0.316,
+      "AttackRange": 0.796,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 243,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

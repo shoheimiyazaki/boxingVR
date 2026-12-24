@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "soma-sakuma",
+  "order": 5061,
+  "org": "vkf",
+  "name": "佐久間 蒼真",
+  "reading": "サクマ そうま",
+  "hudName": "そうま",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.949,
+      "jaw": 1.023,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.967,
+      "cheekbones": 1.166,
+      "faceWidth": 1.023
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.949,
+      "jaw": 1.023,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.967,
+      "cheekbones": 1.166,
+      "faceWidth": 1.023
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0079,
+      "arms": 1.006,
+      "legs": 1.049,
+      "muscle": 0.8691
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.762,
+      "Circling": 0.133,
+      "HeadMovement": 0.426,
+      "DefenseRate": 0.653,
+      "CounterRate": 0.674,
+      "ExitAfterCombo": 0.627,
+      "AttackRange": 1.189
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.247,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 61,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

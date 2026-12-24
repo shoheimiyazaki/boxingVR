@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "yuto-ishiguro",
+  "order": 3119,
+  "org": "vfc",
+  "name": "石黒 悠斗",
+  "reading": "イシグロ ユウト",
+  "hudName": "ユウト",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "鎌の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「手斧の引っ掛け」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.968,
+      "jaw": 0.971,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.975,
+      "cheekbones": 1.175,
+      "faceWidth": 1.01
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.968,
+      "jaw": 0.971,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.975,
+      "cheekbones": 1.175,
+      "faceWidth": 1.01
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1335,
+      "arms": 1.056,
+      "legs": 0.977,
+      "muscle": 1.0513
+    },
+    "wear": "glove",
+    "weapon": "catalog:kama"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.471,
+      "Circling": 0.76,
+      "HeadMovement": 0.314,
+      "DefenseRate": 0.659,
+      "CounterRate": 0.456,
+      "ExitAfterCombo": 0.838,
+      "AttackRange": 0.801
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.002,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "hatchet-hook": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 119,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

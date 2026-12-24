@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "raudel-valdes",
+  "order": 3128,
+  "org": "vfc",
+  "name": "ラウデル・バルデス",
+  "reading": "ラウデル バルデス",
+  "hudName": "ラウデル",
+  "origin": "キューバ",
+  "country": "cuba",
+  "tagline": "鮪包丁の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「上段の誘い」",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.05,
+      "jaw": 1.038,
+      "noseWidth": 1.1,
+      "noseLength": 1.047,
+      "cheekbones": 1.341,
+      "faceWidth": 1.038
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.05,
+      "jaw": 1.038,
+      "noseWidth": 1.1,
+      "noseLength": 1.047,
+      "cheekbones": 1.341,
+      "faceWidth": 1.038
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0814,
+      "arms": 0.996,
+      "legs": 0.975,
+      "muscle": 1.1239
+    },
+    "wear": "glove",
+    "weapon": "catalog:maguro"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.162,
+      "HeadMovement": 0.369,
+      "DefenseRate": 0.647,
+      "CounterRate": 0.873,
+      "ExitAfterCombo": 0.799,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.4,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "great-damashi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 128,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

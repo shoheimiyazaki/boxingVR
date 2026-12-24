@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "id": "tetsuo-kurosawa",
+  "order": 4156,
+  "org": "ivf",
+  "name": "黒沢 哲男",
+  "reading": "くろさわ てつお",
+  "hudName": "てつお",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「腹狙い」構えが低い。頭が空く",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.073,
+      "jaw": 0.925,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.991,
+      "cheekbones": 1.123,
+      "faceWidth": 0.915
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.073,
+      "jaw": 0.925,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.991,
+      "cheekbones": 1.123,
+      "faceWidth": 0.915
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0067,
+      "arms": 0.973,
+      "legs": 1.008,
+      "muscle": 1.1959
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.684,
+      "Circling": 0.152,
+      "HeadMovement": 0.227,
+      "DefenseRate": 0.344,
+      "CounterRate": 0.263,
+      "ExitAfterCombo": 0.147,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 156,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "grady-gaines",
+  "order": 5104,
+  "org": "vkf",
+  "name": "グレイディ・ゲインズ",
+  "reading": "グレイディ ゲインズ",
+  "hudName": "グレイディ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「突き」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.918,
+      "jaw": 0.991,
+      "noseWidth": 1.2,
+      "noseLength": 1.01,
+      "lips": 1.1,
+      "cheekbones": 1.315,
+      "faceWidth": 1.015
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.918,
+      "jaw": 0.991,
+      "noseWidth": 1.2,
+      "noseLength": 1.01,
+      "lips": 1.1,
+      "cheekbones": 1.315,
+      "faceWidth": 1.015
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.98,
+      "arms": 0.944,
+      "legs": 1.009,
+      "muscle": 1.0042
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.492,
+      "Circling": 0.444,
+      "HeadMovement": 0.325,
+      "DefenseRate": 0.485,
+      "CounterRate": 0.468,
+      "ExitAfterCombo": 0.36,
+      "AttackRange": 0.777
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-tsuki": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 104,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

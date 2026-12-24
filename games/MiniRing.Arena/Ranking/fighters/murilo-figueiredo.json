@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "murilo-figueiredo",
+  "order": 3013,
+  "org": "vfc",
+  "name": "ムリーロ・フィゲイレード",
+  "reading": "ムリーロ フィゲイレード",
+  "hudName": "ムリーロ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "バールの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「あご打ち」",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.431, 0.486, 0.42],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.939,
+      "jaw": 1.062,
+      "noseLength": 0.99,
+      "cheekbones": 1.322,
+      "faceWidth": 1.039
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.939,
+      "jaw": 1.062,
+      "noseLength": 0.99,
+      "cheekbones": 1.322,
+      "faceWidth": 1.039
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.431, 0.486, 0.42]
+  },
+  "body": {
+    "build": {
+      "height": 1.0191,
+      "arms": 0.999,
+      "legs": 1.004,
+      "muscle": 0.916
+    },
+    "wear": "glove",
+    "weapon": "catalog:crowbar"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.876,
+      "Circling": 0.194,
+      "HeadMovement": 0.789,
+      "DefenseRate": 0.532,
+      "CounterRate": 0.618,
+      "ExitAfterCombo": 0.116,
+      "AttackRange": 0.748
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.58,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "brawl-kachi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 13,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

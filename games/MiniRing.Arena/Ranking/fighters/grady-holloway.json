@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "grady-holloway",
+  "order": 2202,
+  "org": "wvc",
+  "name": "グレイディ・ホロウェイ",
+  "reading": "グレイディ ホロウェイ",
+  "hudName": "グレイディ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのテコンドー使い。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.962,
+      "jaw": 1.049,
+      "noseWidth": 1.2,
+      "noseLength": 0.936,
+      "lips": 1.1,
+      "cheekbones": 1.363,
+      "faceWidth": 1.091
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.962,
+      "jaw": 1.049,
+      "noseWidth": 1.2,
+      "noseLength": 0.936,
+      "lips": 1.1,
+      "cheekbones": 1.363,
+      "faceWidth": 1.091
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9845,
+      "arms": 1.034,
+      "legs": 0.977,
+      "muscle": 1.2315
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.656,
+      "Circling": 0.579,
+      "HeadMovement": 0.49,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.727,
+      "ExitAfterCombo": 0.593,
+      "AttackRange": 0.991,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 202,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

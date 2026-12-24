@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "chaiwat-siriwat",
+  "order": 2050,
+  "org": "wvc",
+  "name": "チャイワット・シリワット",
+  "reading": "チャイワット シリワット",
+  "hudName": "チャイワット",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.925,
+      "jaw": 1.029,
+      "noseWidth": 1.12,
+      "noseLength": 1.032,
+      "cheekbones": 1.465,
+      "faceWidth": 0.951
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.925,
+      "jaw": 1.029,
+      "noseWidth": 1.12,
+      "noseLength": 1.032,
+      "cheekbones": 1.465,
+      "faceWidth": 0.951
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0578,
+      "arms": 0.969,
+      "legs": 0.969,
+      "muscle": 1.0407
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.779,
+      "Circling": 0.222,
+      "HeadMovement": 0.877,
+      "DefenseRate": 0.542,
+      "CounterRate": 0.562,
+      "ExitAfterCombo": 0.119,
+      "AttackRange": 0.746,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 50,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

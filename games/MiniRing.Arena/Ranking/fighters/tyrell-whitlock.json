@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "tyrell-whitlock",
+  "order": 5034,
+  "org": "vkf",
+  "name": "タイレル・ウィットロック",
+  "reading": "タイレル ウィットロック",
+  "hudName": "タイレル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.018,
+      "jaw": 0.969,
+      "noseWidth": 1.2,
+      "noseLength": 0.99,
+      "lips": 1.1,
+      "cheekbones": 1.403,
+      "faceWidth": 1.01
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.018,
+      "jaw": 0.969,
+      "noseWidth": 1.2,
+      "noseLength": 0.99,
+      "lips": 1.1,
+      "cheekbones": 1.403,
+      "faceWidth": 1.01
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9741,
+      "arms": 0.936,
+      "legs": 0.954,
+      "muscle": 1.1623
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.244,
+      "Circling": 0.486,
+      "HeadMovement": 0.414,
+      "DefenseRate": 0.843,
+      "CounterRate": 0.92,
+      "ExitAfterCombo": 0.485,
+      "AttackRange": 0.856
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.244,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 34,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -914,8 +914,8 @@ public static class WeaponDefense
                     var arm = right - shoulderRight;
                     var armLength = arm.Length();
                     var wrist = armLength > 1e-6f ? MathF.Acos(Math.Clamp(Vector3.Dot(arm / armLength, axis), -1f, 1f)) : 0f;
-                    // 両手で握る武器（間隔 > 0）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
-                    var leftReach = spacing > 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
+                    // 両手で握る武器（間隔が 0 でない。負は左手が前）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
+                    var leftReach = spacing != 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
                     var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist) + slip;
                     var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand)) + (fit.BehindCost * MathF.Max(0f, shoulderRight.Z - right.Z));
                     // 条件の内の形が先。条件の内に無ければ、外れの重みを足した和で比べる（外れのわずかな差で、大きく回る形へ跳ばない）。
@@ -1156,7 +1156,7 @@ public static class WeaponDefense
                         }
 
                         var left = right - (axis * spacing);
-                        if (Vector3.Distance(right, shoulderRight) > 1f || (spacing > 0f && Vector3.Distance(left, shoulderLeft) > 1f))
+                        if (Vector3.Distance(right, shoulderRight) > 1f || (spacing != 0f && Vector3.Distance(left, shoulderLeft) > 1f))
                         {
                             continue;
                         }
@@ -1327,7 +1327,7 @@ public static class WeaponDefense
                     var lean = headWorld * MathF.Min(1f, tau / defense.HeadTime);
                     var a = top + shift + lean;
                     var b = bottom + shift;
-                    depth += MathF.Max(0f, ropeMargin - ring.EdgeDistance(sense.Self.Origin + shift));
+                    depth += MathF.Max(0f, ropeMargin - (ring.EdgeDistance(sense.Self.Origin + shift) - (ring.Half - ring.PlayHalf)));
                     if (keepAway > 0f)
                     {
                         var chest = sense.OpponentChest + (sense.OpponentVelocity * (defense.Follow * tau));
@@ -1459,7 +1459,7 @@ public static class WeaponDefense
         var to = from + shift;
         foreach (var normal in ring.EdgeNormals())
         {
-            var limit = MathF.Max(MathF.Abs(Vector3.Dot(from, normal)), ring.Half - margin);
+            var limit = MathF.Max(MathF.Abs(Vector3.Dot(from, normal)), ring.PlayHalf - margin);
             var along = Vector3.Dot(to, normal);
             if (MathF.Abs(along) > limit)
             {

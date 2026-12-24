@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "marlon-whitfield",
+  "order": 5057,
+  "org": "vkf",
+  "name": "マーロン・ウィットフィールド",
+  "reading": "マーロン ウィットフィールド",
+  "hudName": "マーロン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.062,
+      "jaw": 1.028,
+      "noseLength": 1.139,
+      "cheekbones": 1.301,
+      "faceWidth": 0.97
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.062,
+      "jaw": 1.028,
+      "noseLength": 1.139,
+      "cheekbones": 1.301,
+      "faceWidth": 0.97
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0072,
+      "arms": 1.017,
+      "legs": 0.985,
+      "muscle": 0.8641
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.485,
+      "Circling": 0.44,
+      "HeadMovement": 0.453,
+      "DefenseRate": 0.552,
+      "CounterRate": 0.541,
+      "ExitAfterCombo": 0.415,
+      "AttackRange": 0.895
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.061,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 57,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

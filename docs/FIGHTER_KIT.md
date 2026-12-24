@@ -50,7 +50,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `face` | | 顔の部品の重み `parts.{部位}.{部品 id: 重み}`・`values`（顔の値）・`skin`・`hair`・`iris`。無ければ id と look から決まる |
 | `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
 | `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
-| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat・custom（`weapon/` の武器。`weapon/` があるのに custom でない、またはその逆は断る） |
+| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat・`catalog:<id>`（武器カタログの 120 本、[WEAPON_CATALOG.md](WEAPON_CATALOG.md)）・custom（`weapon/` の武器。`weapon/` があるのに custom でない、またはその逆は断る） |
 | `body.oneHanded` | | `true` で刀・ロングソードを片手持ち（左手は空けて腰の後ろ。型は片手の型）。**`"format": 2` が要る**。刀・ロングソード以外に付けると断る |
 | `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
 | `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
@@ -97,6 +97,7 @@ return {
 - **座標** [m]: X = 長い向き（打つ端が +X）、Y = 刃の幅（片刃は −Y）、Z = 厚さ、柄の芯は Y = Z = 0。セルは 3.5〜7.5 mm（既定 3.5）、全長 0.2〜2.2 m、質量 0.1〜8 kg、格子 600 万セル・中身 6 万セルまで。つながっていない部品・握れない太さの柄・薄すぎる刃は、欄の名前を言って断る。
 - **刃の楔は薄い所だけに効く**（`EdgeSection.ThinPartsOnly`）: 斧の柄が刃として切れない。組み込みの刀剣は今までの計算のまま。
 - **振り方**は組み込みの武器（`handling`）から借りる: 型・構え・両手の間隔・ボット。長さの違いは間合いに足す（`FormSwordsman.LengthShortfall`）。
+- **しなり**（`flex` [N/m]、20〜10000、省けば固い）: 竹刀・鞭のようにたわむ武器。当たる時間が延びて、打つ力が小さくなる。
 - **番号は中身のハッシュ**: `WeaponKind` の一覧には足さず、読んだ武器を登録簿に置く。同じ中身なら同じ武器で、書式（改行・空白）には依らない。
 - **記録は武器の中身ごと持つ**（リプレイの形式 26、`ReplayMatchSettings.CustomWeapons`）: パッケージが無い所でも再生できる。
 - 使えない物: はめる武器（グローブ・爪の形）・鎖など関節のある武器・両手に 1 本ずつ・焼き切る刃。人の操作（意図操作）では借りた武器と同じ操作になる。

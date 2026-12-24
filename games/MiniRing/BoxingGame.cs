@@ -82,6 +82,9 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// </summary>
     public Bots.BotStyle? CpuControlStyle { get; init; }
 
+    /// <summary>両者が着ける防具（剣道: docs/KENDO.md）。体の外側の層の材質を替えるので、試合の形。既定は無し（トランクスと靴）。</summary>
+    public Voxels.ArmorKind Armor { get; init; }
+
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
 
@@ -575,6 +578,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 Drive(other, TargetOf(other), HoldCommand(other, TargetOf(other)), dt);
             }
         }
+        else if (InReset)
+        {
+            // 一本・反則の後の「やめ」（BoxingGame.Points.cs）: 開始線へ歩いて戻り、構え直す。入力元は読まない。
+            Drive(Player, Cpu, ResetCommand(Player, Cpu), dt);
+            Drive(Cpu, Player, ResetCommand(Cpu, Player), dt);
+            _resumeHold = 0f;
+        }
         else if (Resting)
         {
             // ラウンドの間（と試合の後）: 自分のコーナーへ歩いて戻り、ガードを下げて休む。入力元（ボット・プレイヤー）は読まない。
@@ -780,9 +790,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     /// <summary>
     /// 相手の体への打撃を数えてよいか（ゲームの決まり。物理は同じ）。立っている相手には常に数える。倒れている相手（起き上がり中を含む）は、
+    /// 審判が「やめ」をかけている間（<see cref="InReset"/>）は誰にも数えない。
     /// レフェリーがいれば数えない（ダウンはカウントで決着）、いなければ数える（<see cref="BoxingCorners.Referee"/>。技の種類では分けない）。
     /// </summary>
-    private bool MayStrike(Fighter victim) => victim.State == FighterState.Standing || !_corners.Referee;
+    private bool MayStrike(Fighter victim) => !InReset && (victim.State == FighterState.Standing || !_corners.Referee);
 
     /// <summary>ダウンを数えるか（<see cref="MatchRules.CountsDowns"/>。<see cref="Rules"/> が無ければ数える）。数えないなら 10 カウント・動かないままの K.O. で決着せず、一呼吸も無い。</summary>
     public bool CountsDowns => VenueCounts && (Rules?.CountsDowns ?? true);
@@ -892,7 +903,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 手 <paramref name="hand"/> が握っている武器を放す（<see cref="HandCommand.LetGo"/>）。利き手なら、添えていた手も放す（その手も同じ歩に
     /// 放すとき。そうでなければ添えていた手がそのまま片手で持つ）。添えていた手なら、利き手は片手で持つ。はめた物（グローブ）は外さない。
     /// </summary>
-    private void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
+    internal void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
     {
         if (self.WearsGlove(hand) || !self.Wields(hand))
         {
@@ -1625,7 +1636,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public string? FinishReason { get; private set; }
 
     /// <summary>休んでいる（ラウンドの間・試合の後）: 入力元を読まず、コーナーへ戻って休む（K.O. の後も打ち続けない）。</summary>
-    public bool Resting => InBreak || MatchOver || InIntro;
+    public bool Resting => InBreak || MatchOver || InIntro || InReset;
 
     /// <summary>傷の前線の再生の抽選の乱数（試合の種から作った専用の流れ。ほかの乱数の流れを動かさない: CLAUDE.md §1.6）。</summary>
     private Random? _regrowRandom;
@@ -1796,6 +1807,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
+        if (InReset)
+        {
+            UpdateReset(rules, rules.PointRules!, dt);
+            return;
+        }
+
+        if (rules.PointRules is { } pointRules && !IsRoyale)
+        {
+            CheckPoints(pointRules, dt); // 有効打突・反則
+            if (InReset)
+            {
+                return;
+            }
+        }
+
         CheckIppon(rules, dt); // 一本勝負（決まりにあれば）: 有効打・相打ちの判定
         if (MatchOver)
         {
@@ -1822,6 +1848,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         RoundLeft = 0f;
+        if (rules.PointRules is not null && !IsRoyale && TimeUpOnPoints(rules))
+        {
+            return;
+        }
+
         RecentBell = RoundBell.End;
         if (MatchRound >= rules.Rounds && rules.IpponDamage > 0f && !IsRoyale)
         {
@@ -1836,7 +1867,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds && (!rules.JudgesDecision || IsRoyale))
         {
             // 判定しない団体: 5 ラウンドを終えて両者が生きていれば引き分け（勝ち数は増やさない）。バトルロイヤルは判定を持たず、生き残りの数を出す。
-            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : "DRAW — BOTH SURVIVE";
+            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : rules.PointRules is null ? "DRAW — BOTH SURVIVE" : "DRAW";
             MatchOver = true;
             ShowMessage(Decision, 1e6f);
             return;
@@ -2192,6 +2223,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         return (playerTuning, cpuTuning, otherTunings);
     }
 
+    /// <summary>席の身なり（防具を着けるなら、裸の体に防具と道着を着せる: <see cref="Armor"/>）。</summary>
+    private Outfit? KitOf(int seat) => _corners.Armor != ArmorKind.None ? null : _corners.RedKit(seat) ? Outfit.RedCorner : Outfit.BlueCorner;
+
     /// <summary>選手の体（ボクセル・顔・服）と皮を作る。</summary>
     private void BuildRoundBodies(FighterTuning playerTuning, FighterTuning cpuTuning, FighterTuning[] otherTunings)
     {
@@ -2206,10 +2240,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var cpuLook = _corners.CpuLook ?? (FaceLook.For(Bots.BotNames.RingNameOf(_corners.CpuName)) with { Parts = _corners.CpuFace ?? FaceParts.For(_corners.CpuName) });
         // 顔の層の形（部品）: 名簿のキャラは自分の顔（PlayerFaceSpec / CpuFaceSpec）、無ければ見た目の髪型・眉・ひげと名前から（FaceSpec.FromLook）。
         var limbBendStrength = Rules?.LimbBendStrengthScale ?? (LimbBendProbeScale > 0f ? LimbBendProbeScale : 1f);
-        Player.Voxels = new BoxerBody(Player, _world, playerTuning, playerModel, _corners.RedKit(0) ? Outfit.RedCorner : Outfit.BlueCorner, BoxerVoxelOverrides.Shipped, playerLook,
-            _corners.PlayerFaceSpec ?? (playerLook is null ? null : FaceSpec.FromLook(playerLook, _corners.PlayerLabel ?? _corners.PlayerName ?? "player")), limbBendStrength);
-        Cpu.Voxels = new BoxerBody(Cpu, _world, cpuTuning, cpuModel, _corners.RedKit(1) ? Outfit.RedCorner : Outfit.BlueCorner, BoxerVoxelOverrides.Shipped, cpuLook,
-            _corners.CpuFaceSpec ?? FaceSpec.FromLook(cpuLook, _corners.CpuLabel ?? _corners.CpuName), limbBendStrength);
+        Player.Voxels = new BoxerBody(Player, _world, playerTuning, playerModel, KitOf(0), BoxerVoxelOverrides.Shipped, playerLook,
+            _corners.PlayerFaceSpec ?? (playerLook is null ? null : FaceSpec.FromLook(playerLook, _corners.PlayerLabel ?? _corners.PlayerName ?? "player")), limbBendStrength, Armor.Of(_corners.Armor, _corners.RedKit(0)));
+        Cpu.Voxels = new BoxerBody(Cpu, _world, cpuTuning, cpuModel, KitOf(1), BoxerVoxelOverrides.Shipped, cpuLook,
+            _corners.CpuFaceSpec ?? FaceSpec.FromLook(cpuLook, _corners.CpuLabel ?? _corners.CpuName), limbBendStrength, Armor.Of(_corners.Armor, _corners.RedKit(1)));
         Player.RefreshVoxelMass();
         Cpu.RefreshVoxelMass();
         _otherSkins = new BoxerSkin[others.Count];
@@ -2430,6 +2464,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MatchOver = false;
         Decision = null;
         FinishReason = null;
+        ResetPoints();
         _roundFadeIn = _round > 1 ? RoundFadeSeconds : 0f; // 作り直した後は暗いところから明ける（最初のラウンドは暗くしない）
     }
 
@@ -2466,9 +2501,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>ボットに倒れた相手への攻めを足す（武器を握る側は、その武器の長さ・握りで）。</summary>
     private static IFighterControl GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
     {
-        if (bot is Bots.DisarmedFallback { Armed: Bots.GunBot })
+        if (weapon is { } gun && MiniRing.Weapons.Weapon.IsFirearm(gun))
         {
-            return bot; // 銃のボットは、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）
+            return bot; // 銃を持つ者は、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）。込め直しの途中で銃を振り上げさせない
         }
 
         var tool = Bots.GroundTool.Fist;
@@ -2792,7 +2827,7 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     public float LimbBendStrengthScale { get; init; } = 1f;
 
     /// <summary>試合の長さの合計 [s]（始めの待ち時間・全ラウンドと休み。決着の後の <see cref="EndSeconds"/> は含まない）。</summary>
-    public float TotalSeconds => IntroSeconds + (RoundSeconds * Rounds) + (BreakSeconds * Math.Max(0, Rounds - 1));
+    public float TotalSeconds => IntroSeconds + (RoundSeconds * Rounds) + (BreakSeconds * Math.Max(0, Rounds - 1)) + (PointRules?.MaxResetSeconds(Rounds) ?? 0f);
 
     /// <summary>判定で引き分けとする、与えたダメージの差の割合（両者の平均に対して）。</summary>
     public float DrawShare { get; init; } = 0.05f;
@@ -2912,6 +2947,9 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// 値は審判の判定の線（物理量ではない）。<see cref="Ippon"/> の根拠を見よ。
     /// </summary>
     public float IpponDamage { get; init; }
+
+    /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負。<see cref="BoxingGame.PointCalls"/>）。null なら無い（既定）。1 ラウンド目が本戦、2 ラウンド目からは延長（休みは挟まない）。</summary>
+    public PointRules? PointRules { get; init; }
 
     /// <summary>
     /// 相打ちの間 [s]: 先に有効打を取られた側の有効打がこの間に返れば相打ち。既定は人の最も速い反応（<see cref="Bots.BotStyle.MinReactionTime"/>）:

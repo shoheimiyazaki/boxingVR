@@ -130,6 +130,7 @@ public sealed class StageCollapseTests
     [TestMethod]
     public void ReadingBots_TakeLessFromTheSite_ThanBlindOnes()
     {
+        // 1 試合に当たる回数は少なく、3 試合の合計では、体の版 164 でも 167 でも 16 組のうち 3〜4 組が逆になる（種 1〜48）。16 試合の合計なら、ずらした 33 通りの全部で読む方が少なかった。
         var read = SiteWork(blind: false);
         var blind = SiteWork(blind: true);
         Assert.IsGreaterThan(0f, blind, "読まないボットには当たる");
@@ -138,9 +139,11 @@ public sealed class StageCollapseTests
 
     private static float SiteWork(bool blind)
     {
-        var work = 0f;
-        for (var seed = 1; seed <= 3; seed++)
+        const int Bouts = 16;
+        var works = new float[Bouts]; // 試合ごとに別の世界なので並べて回せる（足す順は種の順）
+        Parallel.For(0, Bouts, new ParallelOptions { MaxDegreeOfParallelism = 4 }, bout =>
         {
+            var (seed, work) = (bout + 1, 0f);
             var cpu = BotCatalog.Corners("swarmer");
             IFighterControl Eyes(IFighterControl c) => blind ? new Blind(c) : c;
             using var game = new BoxingGame(null, seed, cpu with { Cpu = s => Eyes(cpu.Cpu(s)), Player = s => Eyes(BotCatalog.Create("champion", s)), Venue = VenueCatalog.Get("demolition") });
@@ -149,9 +152,11 @@ public sealed class StageCollapseTests
                 game.Step(default, Dt);
                 work += game.SiteHits.Sum(h => h.Energy);
             }
-        }
 
-        return work;
+            works[bout] = work;
+        });
+
+        return works.Sum();
     }
 
     /// <summary>迫る物だけを見せない入力元（足場の縁は見える）。</summary>

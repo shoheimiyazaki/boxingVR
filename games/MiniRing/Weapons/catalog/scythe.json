@@ -1,0 +1,7 @@
+{"format": 1, "name": "大鎌", "handling": "katana", "grip": 0.55, "handle": {"from": 0, "to": 0.95}, "tip": [1.36, -0.36],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.45, 0.0, 0.0], "radius": 0.0155},
+    {"shape": "plate", "material": "iron", "points": [[1.43, 0.02], [1.445, -0.1], [1.42, -0.22], [1.36, -0.33], [1.27, -0.395], [1.335, -0.3], [1.375, -0.2], [1.39, -0.1], [1.375, 0.02]], "thickness": 0.0085, "bevel": 0.02},
+    {"shape": "box", "material": "iron", "center": [1.4, 0, 0.0], "size": [0.075, 0.042, 0.036]}
+  ]
+}

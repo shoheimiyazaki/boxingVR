@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "romeo-ocampo",
+  "order": 4048,
+  "org": "ivf",
+  "name": "ロメオ・オカンポ",
+  "reading": "ロメオ オカンポ",
+  "hudName": "ロメオ",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.899,
+      "jaw": 1.035,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.279,
+      "faceWidth": 1.012
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.899,
+      "jaw": 1.035,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.279,
+      "faceWidth": 1.012
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0318,
+      "arms": 0.969,
+      "legs": 0.989,
+      "muscle": 0.9082
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.186,
+      "HeadMovement": 0.851,
+      "DefenseRate": 0.536,
+      "CounterRate": 0.629,
+      "ExitAfterCombo": 0.097,
+      "AttackRange": 0.78,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 48,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

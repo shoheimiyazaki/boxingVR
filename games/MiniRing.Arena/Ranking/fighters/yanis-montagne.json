@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "yanis-montagne",
+  "order": 4136,
+  "org": "ivf",
+  "name": "ヤニス・モンターニュ",
+  "reading": "ヤニス モンターニュ",
+  "hudName": "ヤニス",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.939,
+      "jaw": 0.995,
+      "noseWidth": 1.2,
+      "noseLength": 0.969,
+      "lips": 1.1,
+      "cheekbones": 1.346,
+      "faceWidth": 0.986
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.939,
+      "jaw": 0.995,
+      "noseWidth": 1.2,
+      "noseLength": 0.969,
+      "lips": 1.1,
+      "cheekbones": 1.346,
+      "faceWidth": 0.986
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9423,
+      "arms": 1.024,
+      "legs": 0.988,
+      "muscle": 1.2424
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.551,
+      "Circling": 0.776,
+      "HeadMovement": 0.277,
+      "DefenseRate": 0.712,
+      "CounterRate": 0.472,
+      "ExitAfterCombo": 0.874,
+      "AttackRange": 0.905,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 136,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -43,6 +43,32 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     HandWear Wear, WeaponKind? Weapon, string StyleName, BodyBuild Build, FaceLook Look, string Tagline,
     CharacterEducation Education, IReadOnlyList<System.Text.Json.Nodes.JsonObject> Record)
 {
+    /// <summary>
+    /// 試合の画面で見分けがつく 2 人: 呼び名（<see cref="HudName"/>）が同じ別人どうしなら、呼び名をそれぞれの名字にした写しを返す（名字も同じなら本名）。違えばそのまま。
+    /// </summary>
+    public static (FighterCharacter? Red, FighterCharacter? Blue) Told(FighterCharacter? red, FighterCharacter? blue)
+    {
+        if (red is null || blue is null || red.Id == blue.Id || red.HudName != blue.HudName)
+        {
+            return (red, blue);
+        }
+
+        var (r, b) = (red.FamilyName, blue.FamilyName);
+        return r != b ? (red with { HudName = r }, blue with { HudName = b }) : (red with { HudName = red.Name }, blue with { HudName = blue.Name });
+    }
+
+    /// <summary>名前のうち、呼び名でない方（「名・姓」「姓・名」「姓 名」のどの並びでも。呼び名の位置は名前か読みから探す）。分けられなければ本名。</summary>
+    private string FamilyName
+    {
+        get
+        {
+            char[] marks = ['・', ' ', '　'];
+            var name = Name.Split(marks, StringSplitOptions.RemoveEmptyEntries);
+            var given = Array.IndexOf(name, HudName) is >= 0 and var i ? i : Array.IndexOf(Reading.Split(marks, StringSplitOptions.RemoveEmptyEntries), HudName);
+            return name.Length < 2 || given < 0 || given >= name.Length ? Name : string.Join('・', name.Where((_, k) => k != given));
+        }
+    }
+
     /// <summary>この人のボットのスタイル（相手を決めない教育まで。<see cref="Resolve(string)"/> の <c>null</c>）。</summary>
     /// <summary>プロフィール（経歴・人柄。実況・解説の資料。<see cref="CharacterProfile"/>）。ファイルに無ければ null。</summary>
     public CharacterProfile? Profile { get; init; }

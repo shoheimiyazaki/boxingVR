@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "kittisak-inthasorn",
+  "order": 2076,
+  "org": "wvc",
+  "name": "キティサック・インタソーン",
+  "reading": "キティサック インタソーン",
+  "hudName": "キティサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.909,
+      "jaw": 0.941,
+      "noseWidth": 1.12,
+      "noseLength": 0.953,
+      "cheekbones": 1.423,
+      "faceWidth": 1.121
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.909,
+      "jaw": 0.941,
+      "noseWidth": 1.12,
+      "noseLength": 0.953,
+      "cheekbones": 1.423,
+      "faceWidth": 1.121
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0119,
+      "arms": 0.976,
+      "legs": 1.008,
+      "muscle": 1.0161
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.897,
+      "HeadMovement": 0.251,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.097,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 76,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

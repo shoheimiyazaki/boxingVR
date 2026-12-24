@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "id": "hyunwoo-bae",
+  "order": 5016,
+  "org": "vkf",
+  "name": "ペ・ヒョヌ",
+  "reading": "ペ ヒョヌ",
+  "hudName": "ヒョヌ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.971,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.965,
+      "cheekbones": 1.265,
+      "faceWidth": 0.931
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.971,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.965,
+      "cheekbones": 1.265,
+      "faceWidth": 0.931
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0448,
+      "arms": 1.036,
+      "legs": 0.984,
+      "muscle": 1.0496
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.477,
+      "Circling": 0.819,
+      "HeadMovement": 0.273,
+      "DefenseRate": 0.691,
+      "CounterRate": 0.465,
+      "ExitAfterCombo": 0.784,
+      "AttackRange": 1.04,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.086,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 16,
+      "age": 36,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

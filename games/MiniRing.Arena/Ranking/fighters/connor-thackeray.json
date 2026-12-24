@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "connor-thackeray",
+  "order": 2251,
+  "org": "wvc",
+  "name": "コナー・サッカレー",
+  "reading": "コナー サッカレー",
+  "hudName": "コナー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスの柔術家。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.028,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 1.072,
+      "lips": 1.1,
+      "cheekbones": 1.403,
+      "faceWidth": 1.005
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.028,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 1.072,
+      "lips": 1.1,
+      "cheekbones": 1.403,
+      "faceWidth": 1.005
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9715,
+      "arms": 0.972,
+      "legs": 0.982,
+      "muscle": 0.9655
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.418,
+      "HeadMovement": 0.441,
+      "DefenseRate": 0.716,
+      "CounterRate": 0.307,
+      "ExitAfterCombo": 0.491,
+      "AttackRange": 0.949,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 251,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

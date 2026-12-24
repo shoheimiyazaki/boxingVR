@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "kojiro-nishikawa",
+  "order": 2092,
+  "org": "wvc",
+  "name": "西川 虎次郎",
+  "reading": "ニシカワ こじろう",
+  "hudName": "こじろう",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.974,
+      "jaw": 0.923,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.981,
+      "cheekbones": 1.143,
+      "faceWidth": 0.93
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.974,
+      "jaw": 0.923,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.981,
+      "cheekbones": 1.143,
+      "faceWidth": 0.93
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.951,
+      "arms": 0.967,
+      "legs": 0.992,
+      "muscle": 1.1754
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.205,
+      "Circling": 0.433,
+      "HeadMovement": 0.515,
+      "DefenseRate": 0.794,
+      "CounterRate": 0.965,
+      "ExitAfterCombo": 0.587,
+      "AttackRange": 0.933,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 92,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "kieran-cobden",
+  "order": 2148,
+  "org": "wvc",
+  "name": "キーラン・コブデン",
+  "reading": "キーラン コブデン",
+  "hudName": "キーラン",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのテコンドー使い。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.98,
+      "jaw": 0.967,
+      "noseLength": 1.062,
+      "cheekbones": 1.314,
+      "faceWidth": 0.948
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.98,
+      "jaw": 0.967,
+      "noseLength": 1.062,
+      "cheekbones": 1.314,
+      "faceWidth": 0.948
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.982,
+      "arms": 1.024,
+      "legs": 1.027,
+      "muscle": 1.212
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.692,
+      "Circling": 0.6,
+      "HeadMovement": 0.579,
+      "DefenseRate": 0.707,
+      "CounterRate": 0.795,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.157,
+      "Southpaw": true,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 148,
+      "age": 35,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

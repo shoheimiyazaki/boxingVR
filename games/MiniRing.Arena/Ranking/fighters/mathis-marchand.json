@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "mathis-marchand",
+  "order": 3111,
+  "org": "vfc",
+  "name": "マティス・マルシャン",
+  "reading": "マティス マルシャン",
+  "hudName": "マティス",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "麺棒の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「振り上げのふり」",
+  "look": {
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.045,
+      "jaw": 1.032,
+      "browThickness": 1.35,
+      "noseLength": 1.157,
+      "cheekbones": 1.371,
+      "faceWidth": 1.016
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.045,
+      "jaw": 1.032,
+      "browThickness": 1.35,
+      "noseLength": 1.157,
+      "cheekbones": 1.371,
+      "faceWidth": 1.016
+    },
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0306,
+      "arms": 1.053,
+      "legs": 1.034,
+      "muscle": 1.1233
+    },
+    "wear": "shield",
+    "weapon": "catalog:rolling-pin"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.968,
+      "Circling": 0.216,
+      "HeadMovement": 0.847,
+      "DefenseRate": 0.565,
+      "CounterRate": 0.678,
+      "ExitAfterCombo": 0.096,
+      "AttackRange": 0.756
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "brawl-damashi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 111,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

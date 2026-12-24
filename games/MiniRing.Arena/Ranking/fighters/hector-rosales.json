@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "hector-rosales",
+  "order": 2031,
+  "org": "wvc",
+  "name": "エクトル・ロサレス",
+  "reading": "エクトル ロサレス",
+  "hudName": "エクトル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.919,
+      "jaw": 1.075,
+      "noseWidth": 1.1,
+      "noseLength": 1.022,
+      "cheekbones": 1.479,
+      "faceWidth": 1.016
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.919,
+      "jaw": 1.075,
+      "noseWidth": 1.1,
+      "noseLength": 1.022,
+      "cheekbones": 1.479,
+      "faceWidth": 1.016
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.133,
+      "arms": 0.954,
+      "legs": 0.978,
+      "muscle": 0.9535
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.875,
+      "Circling": 1,
+      "HeadMovement": 0.784,
+      "DefenseRate": 0.528,
+      "CounterRate": 0.596,
+      "ExitAfterCombo": 0.123,
+      "AttackRange": 0.715,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 31,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

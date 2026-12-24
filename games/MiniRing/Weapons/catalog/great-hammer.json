@@ -1,0 +1,7 @@
+{"format": 1, "name": "両手鎚", "handling": "bat", "grip": 0.3, "handle": {"from": 0, "to": 0.62}, "tip": [0.88, -0.075],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.95, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "leather", "from": [0.0, 0.0, 0.0], "to": [0.36, 0.0, 0.0], "radius": 0.0175},
+    {"shape": "box", "material": "iron", "center": [0.88, -0.01, 0.0], "size": [0.055, 0.14, 0.055]}
+  ]
+}

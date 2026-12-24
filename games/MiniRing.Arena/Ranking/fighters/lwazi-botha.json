@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "lwazi-botha",
+  "order": 4093,
+  "org": "ivf",
+  "name": "ルワジ・ボタ",
+  "reading": "ルワジ ボタ",
+  "hudName": "ルワジ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.985,
+      "jaw": 0.999,
+      "noseWidth": 1.2,
+      "noseLength": 1.031,
+      "lips": 1.1,
+      "cheekbones": 1.467,
+      "faceWidth": 1.075
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.985,
+      "jaw": 0.999,
+      "noseWidth": 1.2,
+      "noseLength": 1.031,
+      "lips": 1.1,
+      "cheekbones": 1.467,
+      "faceWidth": 1.075
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0837,
+      "arms": 1.042,
+      "legs": 1.001,
+      "muscle": 0.8772
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.771,
+      "Circling": 0.138,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.339,
+      "CounterRate": 0.313,
+      "ExitAfterCombo": 0.16,
+      "AttackRange": 0.918,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 93,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

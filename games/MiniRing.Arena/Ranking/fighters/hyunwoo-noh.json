@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "hyunwoo-noh",
+  "order": 2235,
+  "org": "wvc",
+  "name": "ノ・ヒョヌ",
+  "reading": "ノ ヒョヌ",
+  "hudName": "ヒョヌ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "韓国のテコンドー使い。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.041,
+      "jaw": 1.058,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.986,
+      "cheekbones": 1.144,
+      "faceWidth": 0.962
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.041,
+      "jaw": 1.058,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.986,
+      "cheekbones": 1.144,
+      "faceWidth": 0.962
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9706,
+      "arms": 1.017,
+      "legs": 1.018,
+      "muscle": 1.0696
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.757,
+      "Circling": 0.545,
+      "HeadMovement": 0.389,
+      "DefenseRate": 0.608,
+      "CounterRate": 0.761,
+      "ExitAfterCombo": 0.55,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 235,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

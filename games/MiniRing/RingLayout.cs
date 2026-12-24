@@ -31,6 +31,16 @@ public enum ArenaShape
 /// 離れて向き合う（技のドリル・調べもの・リーグ・テストで、すぐに打ち合う形。今までの記録とも同じ）。</param>
 public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = ArenaShape.RopedSquare, bool FromCorners = false)
 {
+    /// <summary>
+    /// 床に白線で描いた試合場の 1 辺 [m]（<see cref="ArenaShape.OpenFloor"/>。剣道の試合場: docs/KENDO.md）。線に当たりは無く、出たかは試合の決まり（<see cref="PointRules"/>）が見る。
+    /// null なら線は無い。
+    /// </summary>
+    public float? Court { get; init; }
+
+    /// <summary>試合をしてよい範囲の半分の幅 [m]: 白線の試合場なら線まで、無ければ場の縁まで（<see cref="Half"/>）。ボットが「ロープ際」と読む線（外へ出ると反則・床の縁）。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public float PlayHalf => Court is { } court ? court * 0.5f : Half;
+
     /// <summary>テーブルの手前の縁から、プレイヤーの立つ所（原点）までの距離 [m]。</summary>
     private const float NearEdge = 0.5634f;
 
@@ -294,7 +304,7 @@ public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = A
 
     /// <summary>形の検査をして自分を返す（リングが小さすぎる・始めの間がリングに収まらない・形が未知の場合は例外）。</summary>
     public RingLayout Validated() =>
-        Enum.IsDefined(Shape) && Size is >= 2.254f and <= 10.14f && StartGap > 0.2817f && StartGap <= Size - 0.8451f
+        Enum.IsDefined(Shape) && Size is >= 2.254f and <= 10.14f && StartGap > 0.2817f && StartGap <= Size - 0.8451f && !(Court <= StartGap) && !(Court > Size)
             ? this
             : throw new ArgumentOutOfRangeException(nameof(Size), $"リングは 1 辺 2.25〜10.1 m、始めの間は 0.28 m より広くリングの縁から 42 cm ずつ内に収まること（{Size} m, {StartGap} m, {Shape}）。");
 }

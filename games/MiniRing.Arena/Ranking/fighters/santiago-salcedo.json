@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "santiago-salcedo",
+  "order": 2258,
+  "org": "wvc",
+  "name": "サンティアゴ・サルセド",
+  "reading": "サンティアゴ サルセド",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのナックムエ。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.975,
+      "jaw": 0.994,
+      "noseWidth": 1.1,
+      "noseLength": 0.992,
+      "cheekbones": 1.398,
+      "faceWidth": 0.976
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.975,
+      "jaw": 0.994,
+      "noseWidth": 1.1,
+      "noseLength": 0.992,
+      "cheekbones": 1.398,
+      "faceWidth": 0.976
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9506,
+      "arms": 1.053,
+      "legs": 0.993,
+      "muscle": 0.9691
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.817,
+      "Circling": 0.433,
+      "HeadMovement": 0.375,
+      "DefenseRate": 0.747,
+      "CounterRate": 0.617,
+      "ExitAfterCombo": 0.294,
+      "AttackRange": 0.841,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 258,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

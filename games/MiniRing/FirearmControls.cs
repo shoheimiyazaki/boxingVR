@@ -28,7 +28,7 @@ public sealed class FirearmIntent
         var empty = GunHandling.Empty(gun);
         var full = gun.Full;
         // 押せば満ちるまで込め続ける。撃とうとすれば（弾があれば）途中でやめる。
-        _reload = !full && (_reload || input.Grab || (empty && input.Heavy)) && !(input.Heavy && GunHandling.Loaded(gun));
+        _reload = !full && (_reload || input.Grab || (empty && input.Heavy)) && !(input.Heavy && (GunHandling.Loaded(gun) || GunHandling.PartLoaded(gun)));
         var ready = GunHandling.Loaded(gun);
         var distance = ((sense.OpponentChest - sense.Self.Origin) with { Y = 0f }).Length();
         FighterCommand held;

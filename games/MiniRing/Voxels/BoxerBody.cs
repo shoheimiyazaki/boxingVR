@@ -630,9 +630,10 @@ public sealed partial class BoxerBody
     /// <param name="look">顔（肌・髪の色と髪型・眉・ひげ。<see cref="FaceLook"/>）。null なら作ったまま。見た目だけ。</param>
     /// <param name="face">顔の層の形（<see cref="FaceSpec"/>: 部位ごとの部品と値）。null なら <paramref name="look"/> から（<see cref="FaceSpec.FromLook"/>）、それも無ければ既定の顔。</param>
     /// <param name="limbBendStrength">腕・脚の骨の曲げ破断応力に掛ける倍率。</param>
+    /// <param name="armor">防具（外側の 1 層の材質を替える。<see cref="Armor"/>）。null なら着けない。</param>
     /// <param name="clothes">服の色と小物（<see cref="Clothes"/>、会場の人）。null なら材質の色のまま。見た目だけ。</param>
     public BoxerBody(Fighter fighter, PhysicsWorld world, FighterTuning tuning, LowPoly.BoxerModel? shapes = null, Outfit? outfit = null, BoxerVoxelOverrides? overrides = null, FaceLook? look = null,
-        FaceSpec? face = null, float limbBendStrength = 1f, Clothes? clothes = null)
+        FaceSpec? face = null, float limbBendStrength = 1f, Armor? armor = null, Clothes? clothes = null)
     {
         ArgumentNullException.ThrowIfNull(fighter);
         ArgumentNullException.ThrowIfNull(world);
@@ -693,6 +694,12 @@ public sealed partial class BoxerBody
                 var spec = face ?? (look is not null ? FaceSpec.FromLook(look, "face") : FaceSpec.For("standard"));
                 (grid, faceGrid, faceColors) = FaceLayer.Build(grid, spec);
                 BoxerAnatomy.DropStrayCells(grid); // 顔の層へ出した後に、頭の格子へ 1〜2 セルだけ離れて残った骨・肉は、最初の歩で黙って破片になるので作る時に除く
+            }
+
+            if (armor is not null)
+            {
+                armor.Wear(kind, grid, distalHigh, faceGrid);
+                HandColor = grid.Palette[BoxerAnatomy.ArmorPad].Color; // 小手の拳
             }
 
             StepProfile.End(StepProfile.Slot.BodyGrid, faceStart);
@@ -1575,6 +1582,11 @@ public sealed partial class BoxerBody
     /// 見た目だけ。
     /// </summary>
     public Vector4 SkinColor => _parts[0].Body.Grid.Palette[BoxerAnatomy.Skin].Color;
+
+    /// <summary>素手の拳を描く色: 肌の色、小手を着けていれば小手の色（描画だけ）。</summary>
+    public Vector4 HandColor { get => _handColor ?? SkinColor; private set => _handColor = value; }
+
+    private Vector4? _handColor;
 
     /// <summary>体に付いている部位（Aigis の 13 + つま先 2）。</summary>
     public IReadOnlyList<VoxelPart> Parts => _parts;

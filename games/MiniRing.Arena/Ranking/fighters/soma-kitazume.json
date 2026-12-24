@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "soma-kitazume",
+  "order": 5082,
+  "org": "vkf",
+  "name": "北爪 蒼真",
+  "reading": "きたづめ そうま",
+  "hudName": "そうま",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.038,
+      "jaw": 0.942,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.07,
+      "cheekbones": 1.237,
+      "faceWidth": 0.983
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.038,
+      "jaw": 0.942,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.07,
+      "cheekbones": 1.237,
+      "faceWidth": 0.983
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9821,
+      "arms": 0.993,
+      "legs": 0.971,
+      "muscle": 1.2077
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.592,
+      "Circling": 0.405,
+      "HeadMovement": 0.427,
+      "DefenseRate": 0.595,
+      "CounterRate": 0.462,
+      "ExitAfterCombo": 0.369,
+      "AttackRange": 0.99
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 82,
+      "age": 43,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

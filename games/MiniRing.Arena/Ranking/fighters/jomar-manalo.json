@@ -1,0 +1,122 @@
+{
+  "format": 1,
+  "id": "jomar-manalo",
+  "order": 2113,
+  "org": "wvc",
+  "name": "ジョマール・マナロ",
+  "reading": "ジョマール マナロ",
+  "hudName": "ジョマール",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー。癖「腹狙い」構えが低い。頭が空く",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.947,
+      "jaw": 0.943,
+      "noseWidth": 1.12,
+      "noseLength": 0.999,
+      "cheekbones": 1.347,
+      "faceWidth": 1.047
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.947,
+      "jaw": 0.943,
+      "noseWidth": 1.12,
+      "noseLength": 0.999,
+      "cheekbones": 1.347,
+      "faceWidth": 1.047
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9928,
+      "arms": 1.042,
+      "legs": 0.982,
+      "muscle": 1.0217
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.493,
+      "Circling": 0.375,
+      "HeadMovement": 0.461,
+      "DefenseRate": 0.544,
+      "CounterRate": 0.549,
+      "ExitAfterCombo": 0.442,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 113,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

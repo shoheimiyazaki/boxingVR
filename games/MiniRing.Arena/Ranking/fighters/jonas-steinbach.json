@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "jonas-steinbach",
+  "order": 4035,
+  "org": "ivf",
+  "name": "ヨナス・シュタインバッハ",
+  "reading": "ヨナス シュタインバッハ",
+  "hudName": "ヨナス",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.983,
+      "jaw": 0.935,
+      "noseLength": 1.127,
+      "cheekbones": 1.417,
+      "faceWidth": 1.006
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.983,
+      "jaw": 0.935,
+      "noseLength": 1.127,
+      "cheekbones": 1.417,
+      "faceWidth": 1.006
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9026,
+      "arms": 1.03,
+      "legs": 1.067,
+      "muscle": 1.1066
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.151,
+      "HeadMovement": 0.43,
+      "DefenseRate": 0.621,
+      "CounterRate": 0.714,
+      "ExitAfterCombo": 0.738,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 35,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

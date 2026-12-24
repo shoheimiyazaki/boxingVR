@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "lautaro-ledesma",
+  "order": 4131,
+  "org": "ivf",
+  "name": "ラウタロ・レデスマ",
+  "reading": "ラウタロ レデスマ",
+  "hudName": "ラウタロ",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.974,
+      "jaw": 1.019,
+      "noseWidth": 1.1,
+      "noseLength": 0.95,
+      "cheekbones": 1.396,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.974,
+      "jaw": 1.019,
+      "noseWidth": 1.1,
+      "noseLength": 0.95,
+      "cheekbones": 1.396,
+      "faceWidth": 0.98
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1026,
+      "arms": 1.007,
+      "legs": 1.035,
+      "muscle": 1.08
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.169,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.611,
+      "CounterRate": 0.751,
+      "ExitAfterCombo": 0.625,
+      "AttackRange": 1.199,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 131,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

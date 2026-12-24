@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "soma-onizuka",
+  "order": 5010,
+  "org": "vkf",
+  "name": "鬼塚 蒼真",
+  "reading": "おにづか そうま",
+  "hudName": "そうま",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「胴」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.968,
+      "jaw": 0.973,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.953,
+      "cheekbones": 1.164,
+      "faceWidth": 1.018
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.968,
+      "jaw": 0.973,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.953,
+      "cheekbones": 1.164,
+      "faceWidth": 1.018
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1574,
+      "arms": 0.988,
+      "legs": 0.944,
+      "muscle": 0.9245
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.182,
+      "HeadMovement": 0.831,
+      "DefenseRate": 0.484,
+      "CounterRate": 0.577,
+      "ExitAfterCombo": 0.11,
+      "AttackRange": 0.757
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.849,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 10,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

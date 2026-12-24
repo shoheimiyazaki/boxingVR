@@ -122,10 +122,10 @@ public static class TvHud
         var clockX = Left + width + 6f + (ClockWidth * 0.5f);
         var rounds = game.Rules?.Rounds ?? 0;
         var (label, clock) = game.MatchOver
-            ? ("FINAL", rounds > 0 ? $"R{game.MatchRound}" : "")
+            ? ("FINAL", rounds > 0 ? game.FinalLabel : "")
             : game.InBreak
                 ? ("BREAK", Seconds(game.BreakLeft))
-                : ($"ROUND {game.MatchRound}/{rounds}", Seconds(game.RoundLeft));
+                : (game.PeriodLabel, Seconds(game.RoundLeft));
         yield return new ScreenTextDraw(label, new Vector2(clockX, Top + 4f), 18f, Ink, TextAnchor.Center);
         yield return new ScreenTextDraw(clock, new Vector2(clockX, Top + 26f), 32f, Ink, TextAnchor.Center);
         yield return new ScreenTextDraw("LIVE", new Vector2(screen.X - 60f, Top + 3f), 20f, White, TextAnchor.Center);

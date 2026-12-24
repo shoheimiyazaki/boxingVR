@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "bohdan-bondar",
+  "order": 4134,
+  "org": "ivf",
+  "name": "ボフダン・ボンダル",
+  "reading": "ボフダン ボンダル",
+  "hudName": "ボフダン",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 0.998,
+      "noseLength": 1.18,
+      "cheekbones": 1.464,
+      "faceWidth": 1.024
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 0.998,
+      "noseLength": 1.18,
+      "cheekbones": 1.464,
+      "faceWidth": 1.024
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0921,
+      "arms": 0.951,
+      "legs": 0.985,
+      "muscle": 0.9958
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.505,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.907,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 134,
+      "age": 21,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

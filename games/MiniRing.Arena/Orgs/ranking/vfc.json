@@ -1,0 +1,33 @@
+{
+  // VFC のランキングの選手の作り方と、ランキング戦の決まり（docs/RANKING.md）。書いていない値（国の割合・教育の揺らぎ・顔）は新人リーグの表 Orgs/circuit/ivf.json のまま、名前は names.json を足す。
+  // 強さの値は持たない（体格・教科書・装備・教育の小さな揺らぎだけ。CLAUDE.md §1.7・§1.8）。
+  "org": "vfc",
+  "seed": 20261224,
+  "generatorVersion": 1,
+  // 作り直して消えた WVC の選手（2026-12-23）と重なって引き直していた名前。避け続けないと、同じ種でも別の選手になる（docs/RANKING.md）。
+  "avoidIds": ["abel-rosales", "brandon-langston", "abel-zamudio", "declan-pemberton", "rodrigo-villegas", "fermin-trujillo", "rodrigo-benitez", "emiliano-quintero", "diego-quintero", "ulises-lozano", "kenta-hirano", "agustin-sosa", "ramiro-arellano", "joaquin-olvera", "nattapong-kaewkla", "hayden-garrick", "hayden-pearce"],
+  // 体: 無差別級なので軽い人から重い人まで（実物のライト級〜ヘビー級の幅）。
+  "divisions": [ { "id": "open", "count": 170, "minKg": 58, "maxKg": 120 } ],
+  "age": { "min": 19, "max": 38 },
+  // 装備の組: label（紹介の言葉）・人数・教科書の重み・はめる物・武器（"catalog:*" は武器カタログの全部。混ぜて順に配るので、人数が本数以上なら全部の武器に使い手がつく）。
+  // oneHandWear: 片手で握る武器のとき、空いた手の物（片手剣の教科書は盾を持つ型）。
+  "loadouts": [
+    {"label": "武器使い", "count": 120, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "glove", "oneHandWear": "shield", "weapons": ["catalog:*"]},
+    {"label": "武器使い", "count": 14, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "glove", "oneHandWear": "shield", "weapons": ["katana", "longsword", "ironSword", "club", "staff", "jo", "bat"]},
+    {"label": "空手家", "count": 6, "textbooks": {"karate": 1}, "wear": "none"},
+    {"label": "テコンドー使い", "count": 5, "textbooks": {"taekwondo": 1}, "wear": "none"},
+    {"label": "ナックムエ", "count": 7, "textbooks": {"muaythai": 1}, "wear": "glove"},
+    {"label": "柔術家", "count": 4, "textbooks": {"jujutsu": 1}, "wear": "none"},
+    {"label": "トンファー使い", "count": 5, "textbooks": {"tonfa": 1}, "wear": "tonfa"},
+    {"label": "メリケンサックの殴り屋", "count": 4, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "knuckles"},
+    {"label": "鉄甲の殴り屋", "count": 3, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "gauntlet"},
+    {"label": "カタール使い", "count": 2, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "katar"}
+  ],
+  // 武器の教科書の揺らぎ（education と同じ式。技の後の間だけ = 手数の違い）。
+  "weaponEducation": [ { "key": "Rest", "min": 0.5, "max": 1.8 } ],
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 近い強さどうしの順位決定戦（placementRounds 回）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
+  "ranking": { "orderBase": 3000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4,
+    // 軽い更新（run --update yes、docs/RANKING.md §2）: 前の記録の重み・順位決定戦の回数・総当たりの人数（王者を含む）。
+    "update": { "oldWeight": 0.5, "placementRounds": 4, "roundRobin": 8 } }
+}

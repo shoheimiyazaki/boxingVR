@@ -40,10 +40,191 @@ public sealed class FirearmTests
         }
     }
 
-    private static BoxingGame Match(WeaponKind gun, Shooter shooter, int seed = 1) =>
-        new(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => shooter, PlayerWeapon: gun, PlayerTwoHanded: true, Referee: false));
+    /// <summary>武器の試合の間合い（拳の間合いでは、長い銃の銃身が構える前から相手に触れる）。</summary>
+    private static BoxingGame Match(WeaponKind gun, Shooter shooter, int seed = 1, RingLayout? ring = null) =>
+        new(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => shooter, PlayerWeapon: gun, PlayerTwoHanded: true, Referee: false, Ring: ring ?? RingLayout.Weapons));
 
     private static BoxingGame Quiet() => new(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard()));
+
+    /// <summary>構えて立つ相手の部位（<paramref name="aimAt"/> を渡せば、その材質の真ん中）へ、1.5 m から 1 発だけ撃つ（銃は宙に置く）。</summary>
+    private static (BoxingGame Game, VoxelPart Part) ShootOnce(WeaponKind kind, Func<Fighter, int> of, byte aimAt = 0)
+    {
+        var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard(), Ring: RingLayout.Weapons, Referee: false));
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        var part = game.Cpu.Voxels!.PartOf(of(game.Cpu))!;
+        var grid = part.Body.Grid;
+        var cells = Enumerable.Range(0, grid.CellCount).Where(c => aimAt == 0 ? grid.MaterialAt(c) != 0 : grid.MaterialAt(c) == aimAt).Select(c =>
+        {
+            var (x, y, z) = grid.Coordinates(c);
+            return grid.CellCenter(x, y, z);
+        }).ToArray();
+        var at = Vector3.Transform(cells.Aggregate(Vector3.Zero, (a, b) => a + b) / cells.Length, part.Body.GridToWorld());
+        var way = Vector3.Normalize((at - game.Player.ChestPosition) with { Y = 0f });
+        way = part.Kind == BodyPartKind.UpperArm ? Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)) : way; // 腕は横から（胴を先に通らない）
+        var turn = GunHandling.Pointing(way, default, 0f);
+        var gun = game.AddWeapon(kind, at - (way * 1.5f) - Vector3.Transform(FirearmSpec.For(kind).Muzzle, turn), turn);
+        game.Discharge(gun, gun.Firearm!, null);
+        return (game, part);
+    }
+
+    [TestMethod]
+    public void PushedTissue_TearsWhereItReachesTheSurface()
+    {
+        // 押しのけた組織の勢い: 弱い弾は肉が受け止めて穴だけ、強い弾は表面まで届いて大きく千切れる（腕は断たれる、厚い胴は断たれない）。
+        var (gone, broken) = (new Dictionary<WeaponKind, int>(), new Dictionary<WeaponKind, int>());
+        foreach (var kind in new[] { WeaponKind.Pistol, WeaponKind.AssaultRifle, WeaponKind.AntiMaterielRifle })
+        {
+            var (chest, part) = ShootOnce(kind, f => f.Parts.Chest);
+            var (arm, _) = ShootOnce(kind, f => f.Parts.LeftUpperArm);
+            using (chest)
+            using (arm)
+            {
+                var before = part.Body.Grid.FilledCount;
+                for (var i = 0; i < 12; i++)
+                {
+                    chest.Step(default, Dt);
+                    arm.Step(default, Dt);
+                    broken[kind] = broken.GetValueOrDefault(kind) + arm.RecentSevers.Count + (kind == WeaponKind.Pistol ? 0 : arm.BrokenBones.Count); // 拳銃でも上腕の骨は折れうる（腕は付いたまま）
+                    Assert.IsEmpty(chest.RecentSevers, "a trunk is never cut in two by one bullet");
+                }
+
+                gone[kind] = before - part.Body.Grid.FilledCount;
+            }
+        }
+
+        Assert.IsGreaterThan(gone[WeaponKind.Pistol], gone[WeaponKind.AssaultRifle]);
+        Assert.IsGreaterThan(3 * gone[WeaponKind.AssaultRifle], gone[WeaponKind.AntiMaterielRifle], "a far bigger exit wound");
+        Assert.AreEqual(0, broken[WeaponKind.Pistol], "a pistol leaves the arm on");
+        Assert.IsGreaterThan(0, broken[WeaponKind.AntiMaterielRifle], "the arm bone goes with the tissue around it");
+    }
+
+    [TestMethod]
+    public void HeavyBullet_ShattersOrgansAndBone_WiderThanTheFleshAroundThem()
+    {
+        // 伝わる衝撃: 重い弾の通り道のまわりでは、伸びない臓器と骨が、伸びる肉より広く砕ける。拳銃は細い穴だけ。
+        int[] Lost(WeaponKind kind)
+        {
+            var (game, part) = ShootOnce(kind, f => f.Parts.Chest);
+            using (game)
+            {
+                var grid = part.Body.Grid;
+                var before = Enumerable.Range(0, grid.CellCount).Select(grid.MaterialAt).ToArray();
+                for (var i = 0; i < 12; i++)
+                {
+                    game.Step(default, Dt);
+                }
+
+                var lost = new int[Enum.GetValues<VoxelTissue>().Length];
+                for (var i = 0; i < before.Length; i++)
+                {
+                    lost[(int)grid.Palette[before[i]].Tissue] += before[i] != 0 && grid.MaterialAt(i) == 0 ? 1 : 0;
+                }
+
+                return lost;
+            }
+        }
+
+        var (pistol, heavy) = (Lost(WeaponKind.Pistol), Lost(WeaponKind.AntiMaterielRifle));
+        Assert.IsGreaterThan(8 * pistol[(int)VoxelTissue.Organ], heavy[(int)VoxelTissue.Organ]);
+        Assert.IsGreaterThan(30, heavy[(int)VoxelTissue.Bone], "ribs and spine go with it");
+        var material = BoxerAnatomy.Palette;
+        Assert.IsLessThan(Ballistics.TearWork(material[BoxerAnatomy.Muscle]), Ballistics.TearWork(material[BoxerAnatomy.Heart]));
+    }
+
+    [TestMethod]
+    public void Recoil_PushesTheShooterBack_AsMuchAsTheMomentum()
+    {
+        float Back(WeaponKind kind)
+        {
+            using var game = Match(kind, new Shooter(fireFrom: 100f), ring: RingLayout.Weapons);
+            for (var i = 0; i < 480; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            var way = game.FirearmSenseOf(game.Player)!.Value.Forward;
+            var from = game.Player.ChestPosition;
+            game.Player.PushedBy(-way * FirearmSpec.For(kind).RecoilImpulse); // 腕を通る力積を除いた、足が受け止める分だけ
+            for (var i = 0; i < 480; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            return Vector3.Dot(from - game.Player.ChestPosition, Vector3.Normalize(way with { Y = 0f }));
+        }
+
+        var (pistol, shotgun, heavy) = (Back(WeaponKind.Pistol), Back(WeaponKind.Shotgun), Back(WeaponKind.AntiMaterielRifle));
+        Assert.IsGreaterThan(pistol + 0.03f, shotgun);
+        Assert.IsGreaterThan(shotgun + 0.05f, heavy);
+        Assert.IsGreaterThan(0.2f, heavy, "a heavy rifle drives the shooter back a step");
+    }
+
+    [TestMethod]
+    public void HeartShot_BleedsOutInSeconds_NotAtOnce()
+    {
+        var (game, _) = ShootOnce(WeaponKind.Pistol, f => f.Parts.Chest, BoxerAnatomy.Heart);
+        using (game)
+        {
+            var (faint, rate) = (-1f, 0f);
+            for (var i = 0; i < 25 * 240 && faint < 0f; i++)
+            {
+                game.Step(default, Dt);
+                rate = MathF.Max(rate, game.Cpu.BleedRate);
+                faint = game.Cpu.Consciousness < 0.1f ? i * Dt : faint;
+            }
+
+            Assert.IsGreaterThan(100e-6f, rate, "a hole in the heart pours, though it is thinner than a voxel");
+            Assert.IsLessThan(game.Cpu.CardiacOutput * 10f, rate, "but no more than the vessel can carry");
+            Assert.IsTrue(faint is > 4f and < 25f, $"faints after {faint:0.0} s: the brain lives on the blood it has for a while");
+        }
+    }
+
+    [TestMethod]
+    public void Points_FollowTheEnergyLeft_AndOneBlastIsOneBlow()
+    {
+        Assert.IsGreaterThan(PunchMechanics.DamageOfEnergy(300f), PunchMechanics.DamageOfEnergy(900f));
+        var scores = new[] { WeaponKind.Pistol, WeaponKind.Shotgun }.Select(kind =>
+        {
+            var (game, _) = ShootOnce(kind, f => f.Parts.Chest);
+            using (game)
+            {
+                for (var i = 0; i < 12; i++)
+                {
+                    game.Step(default, Dt);
+                }
+
+                return game.Cpu.Condition.TotalDamage;
+            }
+        }).ToArray();
+        Assert.IsGreaterThan(5f, scores[0], "a pistol wound counts for more than a jab");
+        Assert.IsGreaterThan(scores[0], scores[1]);
+        Assert.IsLessThan(2f * PunchMechanics.MaxDamage, scores[1], "nine pellets across several parts are still one blow");
+    }
+
+    [TestMethod]
+    [DataRow(WeaponKind.Pistol)]
+    [DataRow(WeaponKind.Revolver)]
+    [DataRow(WeaponKind.Shotgun)]
+    public void Recoil_ThrowsTheMuzzleUp_AndTheHandsBringItBack(WeaponKind kind)
+    {
+        using var game = Match(kind, new Shooter(), ring: RingLayout.Weapons); // 銃身が相手に触れない間合い
+        var (at, from, rise, last) = (-1, 0f, 0f, 0f);
+        for (var i = 0; i < 6 * 240 && (at < 0 || i < at + 120) && !(at >= 0 && i > at + 20 && game.Shots.Count > 0); i++)
+        {
+            var before = game.FirearmSenseOf(game.Player)!.Value.Forward.Y;
+            game.Step(default, Dt);
+            (at, from) = at < 0 && game.Shots.Count > 0 ? (i, before) : (at, from);
+            last = MathF.Asin(game.FirearmSenseOf(game.Player)!.Value.Forward.Y) - MathF.Asin(from);
+            rise = at >= 0 ? MathF.Max(rise, last) : rise;
+        }
+
+        Assert.IsGreaterThan(0.1f, rise, "the muzzle visibly climbs (over 6 degrees)");
+        Assert.IsLessThan(0.5f * rise, last, "and comes back down on target");
+    }
 
     [TestMethod]
     public void Depth_GrowsWithSpeed_AndShrinksWithStrength()
@@ -203,7 +384,7 @@ public sealed class FirearmTests
     {
         using var game = Match(kind, new Shooter());
         var (shots, hits) = (0, 0);
-        for (var i = 0; i < 5 * 240 && shots < 6; i++) // 重い銃ほど構えるのに時間がかかる
+        for (var i = 0; i < 9 * 240 && shots < 6; i++) // 重い銃ほど構えるのに時間がかかり、跳ねがおさまるまで次を撃たない
         {
             game.Step(default, Dt);
             shots += game.Shots.Count;
@@ -230,18 +411,34 @@ public sealed class FirearmTests
         firearm.Rounds = 0;
         firearm.Chambered = false;
         var events = new List<FirearmEventKind>();
-        for (var i = 0; i < 8 * 240 && !(firearm.Chambered && firearm.Rounds > 0); i++)
+        var chipped = 0;
+        for (var i = 0; i < 18 * 240 && !(firearm.Chambered && firearm.Rounds > 0); i++)
         {
             game.Step(default, Dt);
             events.AddRange(game.FirearmEvents.Select(e => e.Kind));
+            chipped += game.RecentShatters.Sum(s => s.Grains.Count(g => g.Material == BoxerAnatomy.GunSteel));
         }
 
+        Assert.AreEqual(0, chipped, "the hand working the gun does not chip its steel");
+
         Assert.IsTrue(firearm.Chambered, $"ready to fire again: {string.Join(", ", events)}");
-        Assert.IsTrue(events.Contains(FirearmEventKind.Grab) && events.IndexOf(FirearmEventKind.Grab) < events.IndexOf(firearm.Spec.Feed == FeedKind.Tube ? FirearmEventKind.RoundIn : FirearmEventKind.MagazineIn),
+        Assert.IsTrue(events.Contains(FirearmEventKind.Grab) && events.IndexOf(FirearmEventKind.Grab) < events.IndexOf(firearm.Spec.Feed == FeedKind.Magazine ? FirearmEventKind.MagazineIn : FirearmEventKind.RoundIn),
             "taken from the pouch before it goes in");
         if (firearm.Spec.Feed != FeedKind.Tube)
         {
             Assert.IsLessThan(events.IndexOf(FirearmEventKind.MagazineIn), events.IndexOf(FirearmEventKind.MagazineOut), "the old magazine leaves first");
+        }
+
+        if (firearm.Spec.Feed != FeedKind.Magazine)
+        {
+            var (loaded, grabs) = (events.Count(e => e == FirearmEventKind.RoundIn), events.Count(e => e == FirearmEventKind.Grab));
+            Assert.AreEqual((loaded + FirearmSpec.Handful - 1) / FirearmSpec.Handful, grabs, "a handful at a time, and back to the pouch only when the hand is empty");
+        }
+
+        if (firearm.Spec.Feed == FeedKind.Chambers)
+        {
+            Assert.AreEqual(firearm.Spec.Capacity, events.Count(e => e == FirearmEventKind.RoundIn), "one round at a time");
+            Assert.IsGreaterThan(events.LastIndexOf(FirearmEventKind.RoundIn), events.IndexOf(FirearmEventKind.MagazineIn), "and it closes after the last one");
         }
     }
 
@@ -292,7 +489,7 @@ public sealed class FirearmTests
         // 武器の試合の広さのリングで、前へ出てくるボクサーに、銃のボット（教科書のまま）が撃って当てる。拳の間合いから始めると、長い銃は銃口が相手の体の向こうへ出る。
         using var game = new BoxingGame(seed: 2, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = kind, PlayerTwoHanded = true, UseWeaponBots = true, Ring = RingLayout.Weapons, Referee = false });
         var (shots, hits) = (0, 0);
-        for (var i = 0; i < 6 * 240 && !game.Cpu.IsDead && shots < 8; i++)
+        for (var i = 0; i < 12 * 240 && !game.Cpu.IsDead && shots < 8; i++)
         {
             game.Step(default, Dt);
             shots += game.Shots.Count;
@@ -377,7 +574,7 @@ public sealed class FirearmTests
     {
         var venue = MiniRing.Venues.VenueCatalog.Get(MiniRing.Venues.VenueCatalog.Ids.First(id => MiniRing.Venues.VenueCatalog.Get(id).Presses is { } p && p.Any()));
         using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard(), Referee: false, Venue: venue));
-        var plate = game.Presses[0];
+        var plate = game.GimmickStates<PressView>()[0];
         var from = plate.Center + new Vector3(0f, 0f, plate.Half.Z + 0.05f);
         var hit = game.SolidAlong(from, -Vector3.UnitZ, 1f);
         Assert.IsNotNull(hit);
@@ -576,10 +773,11 @@ public sealed class FirearmTests
     public void Chambers_KeepTheirCasesUntilOpened(WeaponKind kind)
     {
         // 薬室へ直に込める銃: 全部撃つまで薬莢は出ず、開いた所でまとめて落ち、込めて閉じるとまた撃てる。
-        using var game = Match(kind, new Shooter());
+        // 武器のリングの間合いで: 拳の間合いで棒立ちのままだと、反動で下がった銃口が相手の腕の下に引っかかって撃てなくなる。
+        using var game = Match(kind, new Shooter(), ring: RingLayout.Weapons);
         var firearm = game.Weapons.Single(w => w.Firearm is not null).Firearm!;
         var (shots, early, dropped, opened) = (0, 0, 0, false);
-        for (var i = 0; i < 9 * 240 && shots <= firearm.Spec.Capacity; i++)
+        for (var i = 0; i < 22 * 240 && shots <= firearm.Spec.Capacity; i++)
         {
             game.Step(default, Dt);
             shots += game.Shots.Count;

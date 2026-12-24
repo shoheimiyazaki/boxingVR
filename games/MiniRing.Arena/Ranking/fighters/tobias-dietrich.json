@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "tobias-dietrich",
+  "order": 2075,
+  "org": "wvc",
+  "name": "トビアス・ディートリヒ",
+  "reading": "トビアス ディートリヒ",
+  "hudName": "トビアス",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.072,
+      "jaw": 0.979,
+      "noseLength": 1.11,
+      "cheekbones": 1.326,
+      "faceWidth": 0.964
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.072,
+      "jaw": 0.979,
+      "noseLength": 1.11,
+      "cheekbones": 1.326,
+      "faceWidth": 0.964
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.1123,
+      "arms": 1.045,
+      "legs": 0.967,
+      "muscle": 0.942
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.157,
+      "HeadMovement": 0.217,
+      "DefenseRate": 0.303,
+      "CounterRate": 0.288,
+      "ExitAfterCombo": 0.153,
+      "AttackRange": 0.975,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 75,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

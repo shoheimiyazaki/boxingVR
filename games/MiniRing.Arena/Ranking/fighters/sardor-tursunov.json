@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "sardor-tursunov",
+  "order": 2017,
+  "org": "wvc",
+  "name": "サルドル・トゥルスノフ",
+  "reading": "サルドル トゥルスノフ",
+  "hudName": "サルドル",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
+  "look": {
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.974,
+      "jaw": 1.032,
+      "browThickness": 1.35,
+      "noseLength": 1.154,
+      "cheekbones": 1.377,
+      "faceWidth": 0.934
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.974,
+      "jaw": 1.032,
+      "browThickness": 1.35,
+      "noseLength": 1.154,
+      "cheekbones": 1.377,
+      "faceWidth": 0.934
+    },
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0088,
+      "arms": 0.969,
+      "legs": 1.069,
+      "muscle": 1.2074
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.196,
+      "Circling": 0.6,
+      "HeadMovement": 0.574,
+      "DefenseRate": 0.806,
+      "CounterRate": 0.745,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.883,
+      "Southpaw": true,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 17,
+      "age": 36,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "wellington-teixeira",
+  "order": 2048,
+  "org": "wvc",
+  "name": "ウェリントン・テイシェイラ",
+  "reading": "ウェリントン テイシェイラ",
+  "hudName": "ウェリントン",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.081,
+      "jaw": 1.062,
+      "noseWidth": 1.2,
+      "noseLength": 1.064,
+      "lips": 1.1,
+      "cheekbones": 1.326,
+      "faceWidth": 1.077
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.081,
+      "jaw": 1.062,
+      "noseWidth": 1.2,
+      "noseLength": 1.064,
+      "lips": 1.1,
+      "cheekbones": 1.326,
+      "faceWidth": 1.077
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0033,
+      "arms": 0.965,
+      "legs": 1.026,
+      "muscle": 1.2406
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 1,
+      "HeadMovement": 0.387,
+      "DefenseRate": 0.68,
+      "CounterRate": 0.817,
+      "ExitAfterCombo": 0.757,
+      "AttackRange": 1.199,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 48,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

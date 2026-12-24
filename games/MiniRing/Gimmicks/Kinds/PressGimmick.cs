@@ -21,6 +21,7 @@ namespace MiniRing.Gimmicks.Kinds
         private readonly IGimmickHost _host;
         private readonly PressState _state;
         private readonly int _body;
+
         private readonly Vector3 _rest;
         private readonly Vector3 _half;
         private readonly List<PressCrush> _crushes = [];

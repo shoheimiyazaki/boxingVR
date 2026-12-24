@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "taeho-seo",
+  "order": 5004,
+  "org": "vkf",
+  "name": "ソ・テホ",
+  "reading": "ソ テホ",
+  "hudName": "テホ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「面」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.07,
+      "jaw": 1.027,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.048,
+      "cheekbones": 1.242,
+      "faceWidth": 0.935
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.07,
+      "jaw": 1.027,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.048,
+      "cheekbones": 1.242,
+      "faceWidth": 0.935
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0686,
+      "arms": 0.933,
+      "legs": 1.01,
+      "muscle": 0.8878
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.92,
+      "Circling": 0.223,
+      "HeadMovement": 0.812,
+      "DefenseRate": 0.638,
+      "CounterRate": 0.578,
+      "ExitAfterCombo": 0.097,
+      "AttackRange": 0.829
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-men": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 4,
+      "age": 43,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "caleb-rhodes",
+  "order": 2115,
+  "org": "wvc",
+  "name": "ケイレブ・ローズ",
+  "reading": "ケイレブ ローズ",
+  "hudName": "ケイレブ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.012,
+      "jaw": 0.97,
+      "noseWidth": 1.2,
+      "noseLength": 0.963,
+      "lips": 1.1,
+      "cheekbones": 1.332,
+      "faceWidth": 1.018
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.012,
+      "jaw": 0.97,
+      "noseWidth": 1.2,
+      "noseLength": 0.963,
+      "lips": 1.1,
+      "cheekbones": 1.332,
+      "faceWidth": 1.018
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1283,
+      "arms": 1,
+      "legs": 1.006,
+      "muscle": 1.0005
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.43,
+      "Circling": 0.863,
+      "HeadMovement": 0.334,
+      "DefenseRate": 0.66,
+      "CounterRate": 0.349,
+      "ExitAfterCombo": 0.812,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 115,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "isaiah-booker",
+  "order": 4086,
+  "org": "ivf",
+  "name": "アイゼイア・ブッカー",
+  "reading": "アイゼイア ブッカー",
+  "hudName": "アイゼイア",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.058,
+      "jaw": 0.969,
+      "noseWidth": 1.2,
+      "noseLength": 1.039,
+      "lips": 1.1,
+      "cheekbones": 1.353,
+      "faceWidth": 0.982
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.058,
+      "jaw": 0.969,
+      "noseWidth": 1.2,
+      "noseLength": 1.039,
+      "lips": 1.1,
+      "cheekbones": 1.353,
+      "faceWidth": 0.982
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9893,
+      "arms": 1.016,
+      "legs": 0.956,
+      "muscle": 1.0192
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.172,
+      "HeadMovement": 0.23,
+      "DefenseRate": 0.291,
+      "CounterRate": 0.33,
+      "ExitAfterCombo": 0.172,
+      "AttackRange": 0.715,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 86,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

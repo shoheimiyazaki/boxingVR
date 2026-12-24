@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "taeho-kim",
+  "order": 4122,
+  "org": "ivf",
+  "name": "キム・テホ",
+  "reading": "キム テホ",
+  "hudName": "テホ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "韓国のボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.058,
+      "jaw": 1.066,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.978,
+      "cheekbones": 1.208,
+      "faceWidth": 1.027
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.058,
+      "jaw": 1.066,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.978,
+      "cheekbones": 1.208,
+      "faceWidth": 1.027
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.963,
+      "arms": 1.024,
+      "legs": 1.046,
+      "muscle": 1.0923
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.741,
+      "Circling": 0.207,
+      "HeadMovement": 0.891,
+      "DefenseRate": 0.622,
+      "CounterRate": 0.617,
+      "ExitAfterCombo": 0.108,
+      "AttackRange": 0.829,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 122,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -77,6 +77,9 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     /// <summary>地のざわめきにかける倍率（団体の違い）。1 が既定の音。</summary>
     public float AmbienceGain { get; init; } = 1f;
 
+    /// <summary>有効打突の審判の宣告の言葉（団体ごと。<see cref="PointCallHud.Word"/>）。</summary>
+    public IReadOnlyDictionary<string, string>? PointWords { get; init; }
+
     /// <summary>大会名（台本の資料）。</summary>
     public string? Event { get; init; }
 
@@ -125,6 +128,7 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     private float _lastReaction = -10f;
     private float _lastOoh = -10f;
     private int _round;
+    private int _calls;
     private bool _inBreak;
     private bool _over;
     private readonly Dictionary<Fighter, VisionState> _vision = [];
@@ -154,6 +158,7 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
             // 試合が作り直された（デスクトップの R など）: 新しい試合として数え直す。
             _over = false;
             _round = 0;
+            _calls = 0;
             _seen.Clear();
             _vision.Clear();
             _limbs.Clear();
@@ -162,8 +167,17 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
         if (game.MatchRound != _round && !game.InBreak && !game.MatchOver && !game.InIntro) // 入場からゴングまで（始めのエモート）はまだ始まっていない
         {
             _round = game.MatchRound;
-            Log(at, "round_start", null, $"第{_round}ラウンド開始", Announcer);
+            Log(at, "round_start", null, game.Rules?.PointRules is null ? $"第{_round}ラウンド開始" : _round == 1 ? "試合開始" : $"延長{_round - 1}回目開始。先に1本取った方の勝ち", Announcer);
             React(CrowdReaction.Cheer, 0.4f, at, step, force: true);
+        }
+
+        // 有効打突の試合: 審判の宣告（一本・反則・相打ち）と、そのときの本数。
+        for (; _calls < game.PointCalls.Count; _calls++)
+        {
+            var call = game.PointCalls[_calls];
+            var word = PointCallHud.Word(call, PointWords);
+            Log(at, call.Point ? "point" : "foul", call.Fighter is { } caller ? NameOf(game, caller) : null, call.Fighter is { } by ? $"審判の宣告: {NameOf(game, by)}、{word}。{Tally(game)}" : $"審判の宣告: {word}。どちらも一本にならない", Announcer);
+            React(CrowdReaction.Cheer, call.Point ? 0.8f : 0.3f, at, step, force: call.Point);
         }
 
         if (game.InBreak && !_inBreak)
@@ -596,6 +610,11 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     /// <summary>ここまでの優劣（解説の言葉。与えたダメージの比で）。</summary>
     private string Lead(BoxingGame game)
     {
+        if (game.Rules?.PointRules is not null)
+        {
+            return Tally(game);
+        }
+
         var red = game.ScoredAgainst(game.Cpu);
         var blue = game.ScoredAgainst(game.Player);
         var (ahead, behind, more, less) = red >= blue ? (redName, blueName, red, blue) : (blueName, redName, blue, red);
@@ -603,9 +622,17 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
         return ratio < 1.15f ? "ここまでの打ち合いは、ほぼ互角" : ratio < 2f ? $"ここまでは{ahead}がやや優勢" : $"ここまでは{ahead}が{behind}を大きく上回っている";
     }
 
+    /// <summary>取った本数（「ソジン2本、マーロン1本」）。</summary>
+    private string Tally(BoxingGame game) => $"{redName}{game.PointsOf(game.Player)}本、{blueName}{game.PointsOf(game.Cpu)}本";
+
     /// <summary>決着の言葉（実況）。</summary>
     private string Finish(BoxingGame game)
     {
+        if (game.Rules?.PointRules is not null && game.Decision is not null && game.PointsOf(game.Player) != game.PointsOf(game.Cpu))
+        {
+            return $"{Tally(game)}。{(game.PlayerWins > game.CpuWins ? redName : blueName)}の勝ち";
+        }
+
         if (game.Decision is { } decision)
         {
             return decision == "DRAW" ? "判定、引き分け" : $"判定で{(game.PlayerWins > game.CpuWins ? redName : blueName)}の勝ち";

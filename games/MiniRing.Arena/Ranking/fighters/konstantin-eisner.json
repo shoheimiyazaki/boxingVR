@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "konstantin-eisner",
+  "order": 5029,
+  "org": "vkf",
+  "name": "コンスタンティン・アイスナー",
+  "reading": "コンスタンティン アイスナー",
+  "hudName": "コンスタンティン",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「小手」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.917,
+      "jaw": 1.033,
+      "noseLength": 1.194,
+      "cheekbones": 1.333,
+      "faceWidth": 0.965
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.917,
+      "jaw": 1.033,
+      "noseLength": 1.194,
+      "cheekbones": 1.333,
+      "faceWidth": 0.965
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0843,
+      "arms": 0.972,
+      "legs": 1.01,
+      "muscle": 0.8573
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.455,
+      "Circling": 0.648,
+      "HeadMovement": 0.309,
+      "DefenseRate": 0.614,
+      "CounterRate": 0.447,
+      "ExitAfterCombo": 0.869,
+      "AttackRange": 0.905,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 29,
+      "age": 29,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

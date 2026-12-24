@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "saul-navarrete",
+  "order": 2245,
+  "org": "wvc",
+  "name": "サウル・ナバレテ",
+  "reading": "サウル ナバレテ",
+  "hudName": "サウル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのナックムエ。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.905,
+      "jaw": 0.948,
+      "noseWidth": 1.1,
+      "noseLength": 0.946,
+      "cheekbones": 1.409,
+      "faceWidth": 1.015
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.905,
+      "jaw": 0.948,
+      "noseWidth": 1.1,
+      "noseLength": 0.946,
+      "cheekbones": 1.409,
+      "faceWidth": 1.015
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9556,
+      "arms": 1.019,
+      "legs": 1.051,
+      "muscle": 0.9855
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.368,
+      "HeadMovement": 0.42,
+      "DefenseRate": 0.679,
+      "CounterRate": 0.744,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.98,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 245,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

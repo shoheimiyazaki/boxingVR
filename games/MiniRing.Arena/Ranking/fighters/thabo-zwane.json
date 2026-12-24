@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "thabo-zwane",
+  "order": 2046,
+  "org": "wvc",
+  "name": "タボ・ズワネ",
+  "reading": "タボ ズワネ",
+  "hudName": "タボ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.987,
+      "jaw": 0.983,
+      "noseWidth": 1.2,
+      "noseLength": 0.997,
+      "lips": 1.1,
+      "cheekbones": 1.408,
+      "faceWidth": 1.025
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.987,
+      "jaw": 0.983,
+      "noseWidth": 1.2,
+      "noseLength": 0.997,
+      "lips": 1.1,
+      "cheekbones": 1.408,
+      "faceWidth": 1.025
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1191,
+      "arms": 0.98,
+      "legs": 0.984,
+      "muscle": 1.0144
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.797,
+      "Circling": 0.154,
+      "HeadMovement": 0.177,
+      "DefenseRate": 0.332,
+      "CounterRate": 0.308,
+      "ExitAfterCombo": 0.129,
+      "AttackRange": 0.84,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 46,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

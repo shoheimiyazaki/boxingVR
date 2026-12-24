@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "id": "hyunwoo-han",
+  "order": 5058,
+  "org": "vkf",
+  "name": "ハン・ヒョヌ",
+  "reading": "ハン ヒョヌ",
+  "hudName": "ヒョヌ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「燕返し」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.977,
+      "jaw": 1.006,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.05,
+      "cheekbones": 1.137,
+      "faceWidth": 0.954
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.977,
+      "jaw": 1.006,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.05,
+      "cheekbones": 1.137,
+      "faceWidth": 0.954
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9646,
+      "arms": 1.007,
+      "legs": 1.031,
+      "muscle": 1.0317
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.794,
+      "Circling": 0.169,
+      "HeadMovement": 0.728,
+      "DefenseRate": 0.583,
+      "CounterRate": 0.685,
+      "ExitAfterCombo": 0.095,
+      "AttackRange": 0.761
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.059,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 58,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

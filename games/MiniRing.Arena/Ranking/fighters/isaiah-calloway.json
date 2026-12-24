@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "isaiah-calloway",
+  "order": 5102,
+  "org": "vkf",
+  "name": "アイゼイア・キャロウェイ",
+  "reading": "アイゼイア キャロウェイ",
+  "hudName": "アイゼイア",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「燕返し」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 0.988,
+      "noseWidth": 1.1,
+      "noseLength": 0.918,
+      "cheekbones": 1.434,
+      "faceWidth": 0.925
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 0.988,
+      "noseWidth": 1.1,
+      "noseLength": 0.918,
+      "cheekbones": 1.434,
+      "faceWidth": 0.925
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9283,
+      "arms": 0.978,
+      "legs": 1.043,
+      "muscle": 1.2468
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.355,
+      "Circling": 0.702,
+      "HeadMovement": 0.297,
+      "DefenseRate": 0.595,
+      "CounterRate": 0.497,
+      "ExitAfterCombo": 0.967,
+      "AttackRange": 1.032
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.4,
+      "Defense": {
+        "BlockShare": 1,
+        "Counter": true
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 102,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "jonas-hartmann",
+  "order": 2207,
+  "org": "wvc",
+  "name": "ヨナス・ハルトマン",
+  "reading": "ヨナス ハルトマン",
+  "hudName": "ヨナス",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツのテコンドー使い。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.992,
+      "jaw": 1.025,
+      "noseLength": 1.163,
+      "cheekbones": 1.327,
+      "faceWidth": 0.915
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.992,
+      "jaw": 1.025,
+      "noseLength": 1.163,
+      "cheekbones": 1.327,
+      "faceWidth": 0.915
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0253,
+      "arms": 1.033,
+      "legs": 0.97,
+      "muscle": 1.1301
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.454,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.685,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 207,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

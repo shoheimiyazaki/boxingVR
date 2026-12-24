@@ -677,8 +677,8 @@ public sealed class Weapon
         WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
         WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
-        _ when WeaponDesign.Find(kind) is { } made => made.Grip,
         _ when IsFirearm(kind) => FirearmSpec.For(kind).Grip,
+        _ when WeaponDesign.Find(kind) is { } made => made.Grip,
         _ when PropShapes.IsProp(kind) => PropShapes.Grip(kind),
         WeaponKind.Fist => HandSkeleton.Wrist, // 腕の先が手を握る所（手首）
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => HandSkeleton.Wrist - WornBoundsOf(kind, mirrored).Center, // 中の手の手首（腕の先が手を握る点）
@@ -876,7 +876,11 @@ public sealed class Weapon
             case WeaponKind.WoodenClub or WeaponKind.Bat:
                 var bottom = new Vector3(-ClubHalfLength + 0.04225f, 0f, 0f); // 片手で握る所（棍棒の握りの端から 4.2cm）
                 return (bottom + new Vector3(HandSpacing, 0f, 0f), bottom);
-            case WeaponKind.Staff or WeaponKind.Jo:
+            case WeaponKind.Staff:
+                // 左手が前（2026-12-24、ユーザーが Studio で作った基本の構え）: 右手が −X の端（後ろの腰）、左手がその前。棒は対称なので、前の端がいつも +X。
+                var end = SlideSpanOf(kind)!.Value.Min;
+                return (new Vector3(end, 0f, 0f), new Vector3(end + BoHandSpacing, 0f, 0f));
+            case WeaponKind.Jo:
                 // 棒の真ん中をはさんで、両手を肩幅ほど離す（右手が +X 側、左手が −X 側。棒は対称で、どちらの端も打つ）。
                 return (new Vector3(0.5f * StaffHandSpacing, 0f, 0f), new Vector3(-0.5f * StaffHandSpacing, 0f, 0f));
             case var _ when IsFirearm(kind):
@@ -1102,6 +1106,9 @@ public sealed class Weapon
     /// 2026-11-27: 前の体の肩幅 31 cm から。型の両手を今の体の肩から届く深さへずらす式（<see cref="Motion.MotionImitation.FitBack"/>）を入れてから広げた。
     /// </summary>
     public const float StaffHandSpacing = 0.40f;
+
+    /// <summary>六尺棒の両手の間隔 [m]: 基本の構えの右手と左手の距離（0.897 腕 × 基準の体の腕の長さ 0.581 m。<see cref="Motion.StaffForms.BoSpacing"/>）。</summary>
+    public const float BoHandSpacing = 0.521f;
 
     // ── 杖（4 尺 2 寸 ≒ 128 cm、ユーザーの指定で 130 cm（値は人形の単位の 46 cm の換算で 1.296 m）、太さ 2.4 cm）。
     // 実物の半径 12 mm を、7 mm のセルで丸く見えるよう 14 mm（セル 4 個ぶん）にした（六尺棒と同じ丸め方）。

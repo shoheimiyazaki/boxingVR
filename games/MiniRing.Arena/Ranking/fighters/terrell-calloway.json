@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "terrell-calloway",
+  "order": 2168,
+  "org": "wvc",
+  "name": "テレル・キャロウェイ",
+  "reading": "テレル キャロウェイ",
+  "hudName": "テレル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの柔術家。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.949,
+      "jaw": 1.085,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.426,
+      "faceWidth": 1.004
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.949,
+      "jaw": 1.085,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.426,
+      "faceWidth": 1.004
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.02,
+      "arms": 0.989,
+      "legs": 0.959,
+      "muscle": 1.1321
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.357,
+      "Circling": 0.313,
+      "HeadMovement": 0.36,
+      "DefenseRate": 0.832,
+      "CounterRate": 0.3,
+      "ExitAfterCombo": 0.405,
+      "AttackRange": 0.884,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 168,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

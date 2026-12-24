@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "chaiwat-phromma",
+  "order": 3086,
+  "org": "vfc",
+  "name": "チャイワット・プロムマー",
+  "reading": "チャイワット プロムマー",
+  "hudName": "チャイワット",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "クシポスの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「遅れ袈裟」",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.918,
+      "jaw": 0.972,
+      "noseWidth": 1.12,
+      "noseLength": 0.986,
+      "cheekbones": 1.388,
+      "faceWidth": 1.067
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.918,
+      "jaw": 0.972,
+      "noseWidth": 1.12,
+      "noseLength": 0.986,
+      "cheekbones": 1.388,
+      "faceWidth": 1.067
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9788,
+      "arms": 0.96,
+      "legs": 0.989,
+      "muscle": 1.0017
+    },
+    "wear": "shield",
+    "weapon": "catalog:xiphos"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.828,
+      "Circling": 0.22,
+      "HeadMovement": 0.857,
+      "DefenseRate": 0.514,
+      "CounterRate": 0.637,
+      "ExitAfterCombo": 0.092,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "sword-ma": 37.5
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 86,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

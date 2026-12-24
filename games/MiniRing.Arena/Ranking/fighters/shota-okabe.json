@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "shota-okabe",
+  "order": 5002,
+  "org": "vkf",
+  "name": "岡部 翔太",
+  "reading": "オカベ ショウタ",
+  "hudName": "ショウタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「胴」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.039,
+      "jaw": 0.952,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.055,
+      "cheekbones": 1.25,
+      "faceWidth": 0.955
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.039,
+      "jaw": 0.952,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.055,
+      "cheekbones": 1.25,
+      "faceWidth": 0.955
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9295,
+      "arms": 1.059,
+      "legs": 0.981,
+      "muscle": 1.1708
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.211,
+      "Circling": 0.462,
+      "HeadMovement": 0.524,
+      "DefenseRate": 0.845,
+      "CounterRate": 0.849,
+      "ExitAfterCombo": 0.502,
+      "AttackRange": 0.769,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 2,
+      "age": 19,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

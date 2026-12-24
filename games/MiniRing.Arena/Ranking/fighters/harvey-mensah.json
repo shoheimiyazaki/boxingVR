@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "harvey-mensah",
+  "order": 5112,
+  "org": "vkf",
+  "name": "ハーベイ・メンサー",
+  "reading": "ハーベイ メンサー",
+  "hudName": "ハーベイ",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 0.974,
+      "noseLength": 1.083,
+      "cheekbones": 1.398
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 0.974,
+      "noseLength": 1.083,
+      "cheekbones": 1.398
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9914,
+      "arms": 0.998,
+      "legs": 0.996,
+      "muscle": 1.1502
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.768,
+      "Circling": 0.194,
+      "HeadMovement": 0.896,
+      "DefenseRate": 0.544,
+      "CounterRate": 0.488,
+      "ExitAfterCombo": 0.104,
+      "AttackRange": 0.823
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.864,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 112,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

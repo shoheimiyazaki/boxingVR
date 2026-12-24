@@ -6,6 +6,9 @@
   title --org ivf --winner id --loser id [--out standings.json]   試合の結果で王座とランキングを動かす
   circuit season|fight|register|challenge|profiles|report|verify [--org ivf] [--league league/ivf] [--workers N] [--events K] [--only 階級] [--limit N] [--bout id] [--out f.md]
                                                                                   新人リーグ: 種から大量の新人を作り、戦績の近い同士で興行を回し、負けが込めば引退、上位を名簿とランキングへ登録して挑戦させる（docs/plans/IVF_PROSPECTS_PLAN.md）
+  griproll --pairs 赤:青,... | --drill 武器,... [--move 技] [--seed 1] [--bouts 4] [--seconds 15] [--parallel 4] [--tune 名前=値] [--out f.md]   握った武器が手の中で柄の軸まわりに回る量（場面 × 握る手ごと。赤だけ。id@武器 で名簿の人に別の武器を持たせられる。docs/BOJUTSU.md「握りの摩擦」）
+  weapons [--only id,...] [--cards 絵のフォルダ] [--bouts N [--seconds 20] [--workers N]] [--out f.md] [--moves yes [--move id,...] [--shard i --of n] [--video x.mp4 [--slow 2]] [--lag 秒 --lead 秒 --tempo 倍 --reach m]] [--tune yes --org vkf [--move 型,...] [--workers N]]   武器カタログの一覧（長さ・重さ・振り方）・絵・1 本ずつの試し・種類ごとの技が届くかの測りと動画・団体の武器で型ごとの間合い / 高さ / 刃の起こし / 横向きの総当たり（--tune。docs/WEAPON_CATALOG.md）
+  rankleague generate | run --org wvc|vfc|ivf|vkf|all [--workers N] [--update yes（前の記録を下敷きに、少ない試合で更新）] | publish --org id | report --org id | verify --org id --bout 試合の id [--league dir] | climb --org id [--division 部門（wvc の boxing | mma）] --fighter id|フォルダ [--bouts 10] [--seed 1] [--store 戦績の置き場]   約 700 人の選手を種から作り、全順位のトーナメント・順位決定戦・上位の総当たり・王座戦で 100 位まで決める（docs/RANKING.md）
   fighter check <id|パッケージのフォルダ|<id>.json> [--vs id] [--seconds 10] [--seed 1]   ファイターのパッケージを読んで確かめ、短い試合を 1 本回してまとめを出す（docs/CHARACTERS.md §5「パッケージ」）
   league [--bots a,b,...] [--bouts N] [--seconds S] [--seed X] [--out file.md]   総当たりの順位表と技の内訳
   excitement [--red a] [--blue b] [--seconds S] [--seeds N] [--seed X] [--out file.md] [--curve 接頭辞]   試合の面白さ（見どころ・ドラマ・緩急）の一覧とまとめ（docs/EXCITEMENT.md）
@@ -138,7 +141,7 @@
   trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--steps] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
   tameshigiri [--char jin] [--form|--forms flow-kesa,flow-do] [--tune textbook|trained] [--count 4] [--spacing 0.3] [--diameter 0.03] [--height 1.0] [--base 0.3] [--node 0.25] [--angle] [--distance -0.25] [--weld 60] [--seed] [--seeds] [--label] [--out x.csv] [--video x.mp4] [--slow 6] [--width] [--height-px] [--fps] | --probe free [--speeds 4,8,12,16] [--tilts 0,15,30,45]   竹の試し斬り（竹の列を 1 振りで何本断てるか。docs/TAMESHIGIRI.md）
   onecut [--gap] [--char] [--forms] [--tune] [--tune-set] [--aim] [--victims] [--seed] [--seeds] [--jobs] [--parallel] [--out] [--geom] [--video] [--slow] [--width] [--height] [--fps] [--bridges]   (docs/ONE_CUT.md)
-  gunlab [--gun pistol|pistol45|pistol9|revolver|shotgun|overunder|smg|rifle|antimateriel|all] [--seconds 12] [--seed 1] [--trace] [--video x.mp4] [--bouts 2 --red ramon --blue galva]
+  gunlab [--gun pistol|pistol45|pistol9|revolver|shotgun|overunder|smg|rifle|antimateriel|all] [--seconds 12] [--seed 1] [--trace] [--recoil] [--wound] [--video x.mp4]（--recoil / --wound と一緒なら、下がる全身 / 着弾を撮る） [--bouts 2 --red ramon --blue galva]
   selfburn --chars id|file,.. --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel 8] [--out]
   selfcuts [--pairs] [--seeds] [--seconds] [--out] [--hitaway] [--passes] [--clearance] [--margin] [--tilt] [--pacing] [--slack] [--angle]
   selfpath [--margin] [--from] [--tilt] [--out] [--forms]
@@ -146,7 +149,7 @@
   splitlab [--at hip|waist|chest|neck] [--dir side|back] [--offset] [--speed] [--seconds] [--seed] [--lead] [--video] [--slow] | --saw <Joint> [--depth] [--after] [--video] | --scan red,blue [--seeds] [--seconds]
   necklab [--mode geom|slash] [--heights] [--offsets] [--speeds] [--speed] [--dir] [--bridges off] [--tilt] [--arms] [--video] [--height] [--side] [--offset] [--slow] [--out]
   tunnel [--pairs] [--bouts] [--seconds] [--out] [--passes] [--hz] [--sample]
-  bladecut [--mode study|edge|one|film|ingame] [--tilt] [--weapon] [--target] [--speed] [--speeds] [--targets] [--weapons] [--drive] [--mass] [--fromtip] [--imposed] [--parallel] [--out] [--csv] [--slow] [--pairs] [--seeds] [--seconds]   刃の切れ味の計測台（1 関節の円弧の振り。docs/BLADE_CUT_STUDY.md）
+  bladecut [--mode study|edge|thrust|one|film|ingame] [--tilt] [--weapon] [--target] [--speed] [--speeds] [--targets] [--weapons] [--drive] [--mass] [--fromtip] [--imposed] [--parallel] [--out] [--csv] [--slow] [--pairs] [--seeds] [--seconds]   刃の切れ味の計測台（1 関節の円弧の振り。docs/BLADE_CUT_STUDY.md）
   ladder [--mode run|probe] [--weapon longsword] [--speed 14] [--rungs cut,clash,self-through,all] [--repeats 5] [--series on] [--align peak] [--selffactor 2] [--otherfactor 1] [--out x.md]   武器の当たりの種類ごとの費用（相手の体・自傷・刃どうしを 1 種類ずつ起こす系と、その組み合わせ。docs/PERFORMANCE.md §12.10）
   bladeprobe [--pairs] [--bouts] [--seconds] [--out]
   versus [--bouts] [--seconds] [--seed] [--out] [--defense] [--video] [--red] [--blue] [--hitaway] [--clearance] [--passes] [--hz] [--sample] [--margin] [--tilt] [--pacing] [--slack] [--angle]

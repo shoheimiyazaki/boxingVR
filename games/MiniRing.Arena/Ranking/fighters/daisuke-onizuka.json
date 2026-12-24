@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "daisuke-onizuka",
+  "order": 5030,
+  "org": "vkf",
+  "name": "鬼塚 大輔",
+  "reading": "おにづか ダイスケ",
+  "hudName": "ダイスケ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「切り返し」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.037,
+      "jaw": 0.974,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.008,
+      "cheekbones": 1.187,
+      "faceWidth": 0.952
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.037,
+      "jaw": 0.974,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.008,
+      "cheekbones": 1.187,
+      "faceWidth": 0.952
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9995,
+      "arms": 1.062,
+      "legs": 1.001,
+      "muscle": 0.9755
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.495,
+      "Circling": 0.432,
+      "HeadMovement": 0.37,
+      "DefenseRate": 0.617,
+      "CounterRate": 0.491,
+      "ExitAfterCombo": 0.351,
+      "AttackRange": 0.835
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 30,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

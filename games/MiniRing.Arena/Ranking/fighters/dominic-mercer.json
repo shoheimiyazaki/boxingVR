@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "dominic-mercer",
+  "order": 3120,
+  "org": "vfc",
+  "name": "ドミニク・マーサー",
+  "reading": "ドミニク マーサー",
+  "hudName": "ドミニク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "ヤタガンの使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「頭と見せて脚」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.033,
+      "jaw": 0.986,
+      "noseWidth": 1.2,
+      "noseLength": 1.051,
+      "lips": 1.1,
+      "cheekbones": 1.38,
+      "faceWidth": 1.024
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.033,
+      "jaw": 0.986,
+      "noseWidth": 1.2,
+      "noseLength": 1.051,
+      "lips": 1.1,
+      "cheekbones": 1.38,
+      "faceWidth": 1.024
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0202,
+      "arms": 0.992,
+      "legs": 1.034,
+      "muscle": 1.1691
+    },
+    "wear": "shield",
+    "weapon": "catalog:yatagan"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.776,
+      "Circling": 0.131,
+      "HeadMovement": 0.195,
+      "DefenseRate": 0.32,
+      "CounterRate": 0.333,
+      "ExitAfterCombo": 0.156,
+      "AttackRange": 0.842,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.679,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 120,
+      "age": 32,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

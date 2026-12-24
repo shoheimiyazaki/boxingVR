@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "shinji-mizushima",
+  "order": 5116,
+  "org": "vkf",
+  "name": "水島 真司",
+  "reading": "みずしま しんじ",
+  "hudName": "しんじ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.064,
+      "jaw": 1.028,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.931,
+      "cheekbones": 1.245,
+      "faceWidth": 1.002
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.064,
+      "jaw": 1.028,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.931,
+      "cheekbones": 1.245,
+      "faceWidth": 1.002
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0941,
+      "arms": 1.046,
+      "legs": 0.951,
+      "muscle": 1.0682
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.411,
+      "Circling": 0.868,
+      "HeadMovement": 0.299,
+      "DefenseRate": 0.713,
+      "CounterRate": 0.399,
+      "ExitAfterCombo": 0.68,
+      "AttackRange": 1.16
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 116,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

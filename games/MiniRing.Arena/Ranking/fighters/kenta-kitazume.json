@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "kenta-kitazume",
+  "order": 2193,
+  "org": "wvc",
+  "name": "北爪 健太",
+  "reading": "きたづめ ケンタ",
+  "hudName": "ケンタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のテコンドー使い。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.939,
+      "jaw": 1.067,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.043,
+      "cheekbones": 1.149,
+      "faceWidth": 0.99
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.939,
+      "jaw": 1.067,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.043,
+      "cheekbones": 1.149,
+      "faceWidth": 0.99
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0953,
+      "arms": 1.012,
+      "legs": 1.029,
+      "muscle": 0.8896
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.783,
+      "Circling": 0.521,
+      "HeadMovement": 0.568,
+      "DefenseRate": 0.612,
+      "CounterRate": 0.675,
+      "ExitAfterCombo": 0.564,
+      "AttackRange": 0.966,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 193,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

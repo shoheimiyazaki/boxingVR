@@ -31,9 +31,9 @@ internal static class OrgLeague
             {
                 foreach (var (a, b) in new[] { (fighters[i], fighters[j]), (fighters[j], fighters[i]) })
                 {
-                    var (red, blue, _) = OrgBouts.Enter(org, a, b);
+                    var (red, blue, division) = OrgBouts.Enter(org, a, b);
                     var results = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
-                        rounds, seeds, GameSpeed.Standard, 30, red, blue, referee: true, breakSeconds, org);
+                        rounds, seeds, GameSpeed.Standard, 30, red, blue, referee: true, breakSeconds, org.In(division));
                     foreach (var r in results)
                     {
                         var winner = r.Winner > 0 ? red.Id : r.Winner < 0 ? blue.Id : null;

@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "hector-barrientos",
+  "order": 3110,
+  "org": "vfc",
+  "name": "エクトル・バリエントス",
+  "reading": "エクトル バリエントス",
+  "hudName": "エクトル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの空手家。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.04,
+      "jaw": 0.952,
+      "noseWidth": 1.1,
+      "noseLength": 1.033,
+      "cheekbones": 1.43,
+      "faceWidth": 1.028
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.04,
+      "jaw": 0.952,
+      "noseWidth": 1.1,
+      "noseLength": 1.033,
+      "cheekbones": 1.43,
+      "faceWidth": 1.028
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9838,
+      "arms": 1.016,
+      "legs": 1.012,
+      "muscle": 1.1397
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.655,
+      "Circling": 0.439,
+      "HeadMovement": 0.397,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.954,
+      "ExitAfterCombo": 0.371,
+      "AttackRange": 0.762,
+      "Southpaw": true,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 110,
+      "age": 21,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

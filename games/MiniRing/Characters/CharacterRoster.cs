@@ -548,6 +548,11 @@ public static class CharacterRoster
     /// <summary>目録の <c>body.weapon</c>: 組み込みの名前か、パッケージの武器（<see cref="FighterPackage.CustomWeaponName"/>）。weapon/ があるのに握らない目録は断る（黙って無視しない）。</summary>
     private static WeaponKind? WeaponOf(string? name, WeaponSource? packed)
     {
+        if (name is not null && WeaponLibrary.TryParse(name, out var listed) && (packed is null || WeaponDesign.Load(packed).Kind == listed.Kind))
+        {
+            return listed.Kind; // 武器カタログの武器（catalog:<id>）
+        }
+
         if (name?.Trim().Equals(FighterPackage.CustomWeaponName, StringComparison.OrdinalIgnoreCase) != true)
         {
             return packed is null ? name is null ? null : ParseWeapon(name)
@@ -569,6 +574,9 @@ public static class CharacterRoster
         }
     }
 
+    /// <summary>ファイルの武器の名前（<c>katana</c>・<c>catalog:&lt;id&gt;</c>…）から武器の種類。知らない名前は <see cref="InvalidDataException"/>。</summary>
+    public static WeaponKind ParseWeaponName(string name) => WeaponLibrary.TryParse(name, out var listed) ? listed.Kind : ParseWeapon(name);
+
     private static WeaponKind ParseWeapon(string name) => name.Trim().ToLowerInvariant() switch
     {
         "katana" => WeaponKind.Katana,
@@ -580,7 +588,7 @@ public static class CharacterRoster
         "bat" => WeaponKind.Bat,
         "lightsaber" => WeaponKind.Lightsaber,
         { } id when FirearmCatalog.Find(id) is { } gun => gun.Kind,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber|{FirearmCatalog.Ids}、オリジナルの武器は custom）。"),
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber|{FirearmCatalog.Ids}、武器カタログは catalog:<id>、オリジナルの武器は custom）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)

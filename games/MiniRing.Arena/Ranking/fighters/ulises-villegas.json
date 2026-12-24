@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "ulises-villegas",
+  "order": 2145,
+  "org": "wvc",
+  "name": "ウリセス・ビジェガス",
+  "reading": "ウリセス ビジェガス",
+  "hudName": "ウリセス",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの空手家。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.923,
+      "jaw": 1.01,
+      "noseWidth": 1.1,
+      "noseLength": 1.012,
+      "cheekbones": 1.489,
+      "faceWidth": 0.952
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.923,
+      "jaw": 1.01,
+      "noseWidth": 1.1,
+      "noseLength": 1.012,
+      "cheekbones": 1.489,
+      "faceWidth": 0.952
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0226,
+      "arms": 0.988,
+      "legs": 1.029,
+      "muscle": 1.1482
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.67,
+      "Circling": 0.439,
+      "HeadMovement": 0.411,
+      "DefenseRate": 0.626,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.403,
+      "AttackRange": 0.96,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 145,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "ostap-shevchuk",
+  "order": 4021,
+  "org": "ivf",
+  "name": "オスタプ・シェフチュク",
+  "reading": "オスタプ シェフチュク",
+  "hudName": "オスタプ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 0.965,
+      "noseLength": 1.11,
+      "cheekbones": 1.381,
+      "faceWidth": 1.072
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 0.965,
+      "noseLength": 1.11,
+      "cheekbones": 1.381,
+      "faceWidth": 1.072
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0319,
+      "arms": 0.978,
+      "legs": 1.042,
+      "muscle": 0.8364
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.409,
+      "Circling": 0.794,
+      "HeadMovement": 0.277,
+      "DefenseRate": 0.707,
+      "CounterRate": 0.399,
+      "ExitAfterCombo": 0.991,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 21,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

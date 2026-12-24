@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "wesley-sutton",
+  "order": 5126,
+  "org": "vkf",
+  "name": "ウェズリー・サットン",
+  "reading": "ウェズリー サットン",
+  "hudName": "ウェズリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.992,
+      "jaw": 0.997,
+      "noseWidth": 1.1,
+      "noseLength": 1.058,
+      "cheekbones": 1.341,
+      "faceWidth": 1.025
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.992,
+      "jaw": 0.997,
+      "noseWidth": 1.1,
+      "noseLength": 1.058,
+      "cheekbones": 1.341,
+      "faceWidth": 1.025
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9554,
+      "arms": 1.019,
+      "legs": 1.063,
+      "muscle": 1.0411
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.583,
+      "Circling": 0.428,
+      "HeadMovement": 0.422,
+      "DefenseRate": 0.599,
+      "CounterRate": 0.47,
+      "ExitAfterCombo": 0.476,
+      "AttackRange": 1.048
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.082,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 126,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

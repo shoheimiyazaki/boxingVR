@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "wesley-prescott",
+  "order": 2064,
+  "org": "wvc",
+  "name": "ウェズリー・プレスコット",
+  "reading": "ウェズリー プレスコット",
+  "hudName": "ウェズリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.007,
+      "jaw": 1.069,
+      "noseWidth": 1.1,
+      "noseLength": 0.972,
+      "cheekbones": 1.481,
+      "faceWidth": 0.929
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.007,
+      "jaw": 1.069,
+      "noseWidth": 1.1,
+      "noseLength": 0.972,
+      "cheekbones": 1.481,
+      "faceWidth": 0.929
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0119,
+      "arms": 0.934,
+      "legs": 1.008,
+      "muscle": 1.1448
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.934,
+      "Circling": 0.6,
+      "HeadMovement": 0.946,
+      "DefenseRate": 0.488,
+      "CounterRate": 0.662,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.719,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 64,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

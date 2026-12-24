@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "fintan-costigan",
+  "order": 2009,
+  "org": "wvc",
+  "name": "フィンタン・コスティガン",
+  "reading": "フィンタン コスティガン",
+  "hudName": "フィンタン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのボクサー。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.036,
+      "jaw": 1.029,
+      "noseLength": 1.172,
+      "cheekbones": 1.29,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.036,
+      "jaw": 1.029,
+      "noseLength": 1.172,
+      "cheekbones": 1.29,
+      "faceWidth": 0.98
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0536,
+      "arms": 1.003,
+      "legs": 0.998,
+      "muscle": 0.9089
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.449,
+      "HeadMovement": 0.373,
+      "DefenseRate": 0.517,
+      "CounterRate": 0.462,
+      "ExitAfterCombo": 0.35,
+      "AttackRange": 0.943,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 9,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

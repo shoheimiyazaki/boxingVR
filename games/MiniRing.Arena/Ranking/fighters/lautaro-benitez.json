@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "lautaro-benitez",
+  "order": 4159,
+  "org": "ivf",
+  "name": "ラウタロ・ベニテス",
+  "reading": "ラウタロ ベニテス",
+  "hudName": "ラウタロ",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Crop",
+    "eyes": [0.431, 0.486, 0.42],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.982,
+      "jaw": 0.981,
+      "noseLength": 1.045,
+      "cheekbones": 1.393,
+      "faceWidth": 1.047
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.982,
+      "jaw": 0.981,
+      "noseLength": 1.045,
+      "cheekbones": 1.393,
+      "faceWidth": 1.047
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.431, 0.486, 0.42]
+  },
+  "body": {
+    "build": {
+      "height": 1.1093,
+      "arms": 1.052,
+      "legs": 1.042,
+      "muscle": 0.9545
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.154,
+      "HeadMovement": 0.182,
+      "DefenseRate": 0.251,
+      "CounterRate": 0.312,
+      "ExitAfterCombo": 0.144,
+      "AttackRange": 0.867,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 159,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

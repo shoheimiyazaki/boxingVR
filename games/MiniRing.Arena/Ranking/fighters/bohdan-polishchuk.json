@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "bohdan-polishchuk",
+  "order": 5108,
+  "org": "vkf",
+  "name": "ボフダン・ポリシュチュク",
+  "reading": "ボフダン ポリシュチュク",
+  "hudName": "ボフダン",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「小手」",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.042,
+      "jaw": 1.039,
+      "noseLength": 1.23,
+      "cheekbones": 1.274
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.042,
+      "jaw": 1.039,
+      "noseLength": 1.23,
+      "cheekbones": 1.274
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9587,
+      "arms": 0.964,
+      "legs": 0.941,
+      "muscle": 1.1194
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.165,
+      "Circling": 0.503,
+      "HeadMovement": 0.567,
+      "DefenseRate": 0.757,
+      "CounterRate": 0.894,
+      "ExitAfterCombo": 0.506,
+      "AttackRange": 1.004
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.875,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 108,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

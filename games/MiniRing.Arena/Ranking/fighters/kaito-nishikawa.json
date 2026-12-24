@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "kaito-nishikawa",
+  "order": 4010,
+  "org": "ivf",
+  "name": "西川 海斗",
+  "reading": "ニシカワ カイト",
+  "hudName": "カイト",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.075,
+      "jaw": 0.997,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.987,
+      "cheekbones": 1.168,
+      "faceWidth": 1.023
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.075,
+      "jaw": 0.997,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.987,
+      "cheekbones": 1.168,
+      "faceWidth": 1.023
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9472,
+      "arms": 1.017,
+      "legs": 1.012,
+      "muscle": 0.9364
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.68,
+      "Circling": 0.816,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.388,
+      "CounterRate": 0.387,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.051,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 10,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

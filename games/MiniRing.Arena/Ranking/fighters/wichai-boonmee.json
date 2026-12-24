@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "wichai-boonmee",
+  "order": 5049,
+  "org": "vkf",
+  "name": "ウィチャイ・ブンミー",
+  "reading": "ウィチャイ ブンミー",
+  "hudName": "ウィチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.944,
+      "jaw": 1.038,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.305,
+      "faceWidth": 1.048
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.944,
+      "jaw": 1.038,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.305,
+      "faceWidth": 1.048
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.929,
+      "arms": 0.938,
+      "legs": 0.994,
+      "muscle": 1.0398
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.172,
+      "HeadMovement": 0.564,
+      "DefenseRate": 0.573,
+      "CounterRate": 0.895,
+      "ExitAfterCombo": 0.781,
+      "AttackRange": 1.122
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 49,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "dindo-dimaculangan",
+  "order": 2232,
+  "org": "wvc",
+  "name": "ディンド・ディマクランガン",
+  "reading": "ディンド ディマクランガン",
+  "hudName": "ディンド",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンの空手家。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.893,
+      "jaw": 0.928,
+      "noseWidth": 1.12,
+      "noseLength": 1.053,
+      "cheekbones": 1.376,
+      "faceWidth": 1.034
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.893,
+      "jaw": 0.928,
+      "noseWidth": 1.12,
+      "noseLength": 1.053,
+      "cheekbones": 1.376,
+      "faceWidth": 1.034
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1416,
+      "arms": 0.991,
+      "legs": 0.972,
+      "muscle": 0.8679
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.328,
+      "HeadMovement": 0.437,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.747,
+      "ExitAfterCombo": 0.444,
+      "AttackRange": 0.85,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 232,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

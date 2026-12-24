@@ -1,0 +1,313 @@
+{
+  "format": 1,
+  "id": "galva",
+  "order": 99,
+  "name": "ガルヴァ",
+  "reading": "ガルヴァ",
+  "hudName": "ガルヴァ",
+  "origin": "赤色矮星の惑星トゥルガ",
+  "country": "turga",
+  "tagline": "熱風の谷を走り、群れの獲物の脚を刈る四脚の狩人",
+  "org": "vfc",
+  "look": {
+    "skin": [
+      0.7,
+      0.3,
+      0.11
+    ],
+    "hair": [
+      0.1,
+      0.19,
+      0.17
+    ],
+    "hairstyle": "Bald",
+    "eyes": [
+      0.95,
+      0.48,
+      0.1
+    ],
+    "brows": false,
+    "beard": false
+  },
+  "body": {
+    "build": {
+      "height": 0.99,
+      "arms": 1.5,
+      "legs": 0.96,
+      "muscle": 1.08,
+      "fourLegged": true,
+      "form": {
+        "trunkWidth": 0.95,
+        "trunkHeight": 1.9,
+        "thoraxWidth": 0.9,
+        "headWidth": 1.1,
+        "headHeight": 1.05,
+        "headLength": 1.5,
+        "waist": 0.3,
+        "tailTaper": 0.45,
+        "dome": 0.25,
+        "dorsalFin": 0.55,
+        "finRays": 7,
+        "rimSpines": 0,
+        "plates": 8,
+        "seam": 0.2,
+        "thoraxTaper": 0.3,
+        "limbTaper": 0.32,
+        "limbSpines": 0.16,
+        "frill": 0,
+        "crest": 0.42,
+        "snout": 0.62,
+        "tusks": 0.35,
+        "eyeX": 0.33,
+        "eyeY": 0.04,
+        "eyeSize": 0.18,
+        "minorEyes": 3,
+        "pupilWidth": 0.36,
+        "pupilHeight": 0.9,
+        "shell": [0.7, 0.3, 0.11],
+        "band": [0.1, 0.07, 0.07],
+        "rim": [0.93, 0.66, 0.32],
+        "membrane": [0.09, 0.25, 0.28],
+        "belly": [0.8, 0.62, 0.42],
+        "flesh": [0.16, 0.36, 0.62],
+        "eye": [1.0, 0.72, 0.12],
+        "pupil": [0.02, 0.01, 0.01],
+        "glow": [0.2, 0.95, 0.8],
+        "claw": [0.2, 0.13, 0.12],
+        "bands": 4,
+        "bandStrength": 0.85,
+        "glowSpots": 0,
+        "copperBlood": 1
+      }
+    },
+    "wear": "sickle-claw",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "KickRate": 0.4,
+      "KickDuration": 0.72,
+      "KickShift": 0,
+      "KickWeights": {
+        "Front": 1,
+        "Low": 1
+      },
+      "BreakLikes": {
+        "roar": 3,
+        "stretcharms": 2,
+        "deepbreath": 2,
+        "bow": 1.4,
+        "neckroll": 1.3
+      },
+      "ClawDriveSeconds": 0.42,
+      "ClawWindup": 1.3,
+      "ClawOverlap": 0.45,
+      "ClawAimArm": 0,
+      "ClawGround": 1,
+      "ClawGroundReach": 0.8,
+      "ClawGroundSink": 0,
+      "ClawAimTorso": 0.5,
+      "ClawAimLeg": 1,
+      "ClawLoad": 0.2,
+      "ClawRecover": 0.24,
+      "ClawTrack": 1,
+      "ClawChase": 0.8,
+      "ClawCircle": 0.3
+    }
+  },
+  "record": [
+    {
+      "stage": "claw-plane",
+      "date": "2026-11-24",
+      "drills": 72,
+      "practice": [
+        "jin:13",
+        "marcus:31"
+      ],
+      "holdout": [
+        "ramon:77",
+        "albert:119"
+      ],
+      "baselineRemoved": 363,
+      "trainedRemoved": 461,
+      "planeErrorCm": 16.7
+    },
+    {
+      "stage": "long-claw-separation",
+      "date": "2026-11-25",
+      "drills": 48,
+      "practice": [
+        "jin:13",
+        "marcus:31"
+      ],
+      "holdout": [
+        "ramon:77",
+        "albert:119"
+      ],
+      "baselineRemoved": 911,
+      "trainedRemoved": 2038,
+      "planeErrorCm": 46.7
+    },
+    {
+      "stage": "hunt-passive",
+      "date": "2026-11-25",
+      "drill": "huntlab（抵抗しない素手の人間、VFC、90 s）",
+      "practice": [
+        "jin",
+        "marcus",
+        "daichi"
+      ],
+      "holdout": [
+        "ramon",
+        "konrad",
+        "sean"
+      ],
+      "seeds": "1,2 と 3,4,5",
+      "bodyBefore": "physics 102: 0/12・0/18",
+      "bodyAfter": "physics 103: 3/12・3/18（daichi 35.37 s 心臓）",
+      "candidates": "l02（ClawRest 0.3・ClawDriveSeconds 0.2・ClawWindup 1.3）5/12、首 1（練習の相手では名簿より悪い）",
+      "adopted": false,
+      "note": "教育は採らず名簿のまま。docs/BOT_PDCA.md「ガルヴァの狩り」"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-23",
+      "tool": "beastlab（VFC、本物のボットの人間、50 s、physics 163・logic 133）",
+      "values": "ClawWindup 0.75 → 1.3・ClawOverlap 0.45・ClawAimArm 0・ClawGround 1・ClawGroundReach 0.8・ClawGroundSink 0",
+      "selection": "種 61001〜67005、相手 marcus,narong,ramon,jin,konrad,sean",
+      "holdout": [
+        "albert,dmitri,akira,daichi,edgar,joao:72001〜72006",
+        "marcus,narong,ramon,jin,konrad,sean:82001〜82006"
+      ],
+      "removed": "990 → 2000（差 +412〜+1675）、957 → 2108（差 +633〜+1744）。増えた分の多くは倒れた相手への攻め",
+      "strokesPerMinute": "63.7 → 176.8、53.4 → 108.3",
+      "winLoss": "72 試合で勝ち 43 → 54%・負け 15 → 17%（差は区間の中）",
+      "selfFalls": "72 試合で 0.46 → 0.42 回/試合（組ごとには 0.47 → 0.56、0.44 → 0.28）",
+      "adopted": true,
+      "note": "1 回目の確かめ（詰めながら振る案、種 71001〜・81001〜）は自分で転ぶ回数が増えて不採用。docs/BOT_PDCA.md「多足の狩りを攻撃的に」"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-24",
+      "tool": "beastlab（VFC、本物のボットの人間、40 s、体 167・判断 136）",
+      "values": "ClawAimLeg 1・ClawAimTorso 0.5・ClawLoad 0.2・ClawRecover 0.24・ClawTrack 1・ClawChase 0.8・ClawCircle 0.3",
+      "selection": "種 61001〜61002・63001〜63002、相手 marcus,narong,ramon,jin,konrad,sean、7 案",
+      "holdout": [
+        "albert,dmitri,akira,daichi,edgar,joao:72001〜72003"
+      ],
+      "wins": "16/18 → 17/18（負け 1 → 0。差は区間の中）",
+      "movedMeters": "11.8 → 21.7（差 +6.8〜+13.3）",
+      "removed": "2991 → 2072（差 -1635〜-202。多くは倒れた相手への攻めが減った分）",
+      "adopted": true,
+      "note": "大きさで狩り方を分けるための採用（勝ち・与ダメは区間の中、削りは減った）。docs/XENOBIOLOGY.md"
+    }
+  ],
+  "profile": {
+    "age": 24,
+    "heightCm": 144,
+    "weightKg": 108,
+    "birthplace": "赤色矮星の惑星トゥルガ",
+    "hometown": "日本の観測施設",
+    "stance": "四足立ち",
+    "nicknameStory": "観測班が記録していた呼び名が登録名になった。",
+    "trainer": "観測施設の運動班",
+    "fightingStyle": "走り続けて獲物の横へ回り込み、脚を刈って足を止め、首へ細い鎌を入れる。",
+    "strengths": [
+      "回り込みながら止まらない二本の鎌",
+      "脚と首を続けて狙う",
+      "背のひれで熱を捨て、走り続けられる"
+    ],
+    "weaknesses": [
+      "殻が薄く、重い刃を受けると割れる",
+      "一撃は大型のオルグドより軽い"
+    ],
+    "personality": "止まらない。獲物の後ろへ回ろうとする。",
+    "hobbies": [
+      "熱い機械のそばで背のひれを広げる"
+    ],
+    "family": "昼の縁の「風の谷」で狩る走裂種。オルグドとは同じ祖先から分かれた。",
+    "quote": "〔低い二連の鳴き声〕",
+    "career": [
+      "観測施設で歩行と対面訓練を開始",
+      "公開練習の後にVFCへ登録"
+    ],
+    "episodes": [
+      "鏡に映る自分に横向きの構えを取った",
+      "初めてのマットで前脚を交互に上げて硬さを確かめた",
+      "練習では動く標的にも左右どちらの鎌も使った",
+      "試合前は四つの足裏で床を叩いて反響を確かめる"
+    ],
+    "commentaryNotes": [
+      "青い血は、酸素を運ぶ金属が鉄でなく銅だから",
+      "八つの目のうち大きい二つで距離を測り、小さい六つは熱を見る",
+      "故郷の重力は地球の約 1.9 倍。地球では体が軽く、人の三倍の速さで走る"
+    ]
+  },
+  "face": {
+    "parts": {
+      "hair": {},
+      "brows": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "nose": {
+        "nose.4": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "jaw": {
+        "jaw.9": 1
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "beard": {},
+      "browridge": {}
+    },
+    "values": {
+      "eyeSize": 1.35,
+      "eyeSpacing": 1.25,
+      "eyeTilt": 0.35,
+      "noseWidth": 0.7,
+      "noseLength": 0.7,
+      "mouthWidth": 0.66,
+      "lips": 0.5,
+      "earSize": 0.65,
+      "faceWidth": 1.15,
+      "jawWidth": 0.82,
+      "cheekbones": 1.55
+    },
+    "skin": [
+      0.7,
+      0.3,
+      0.11
+    ],
+    "hair": [
+      0.1,
+      0.19,
+      0.17
+    ],
+    "iris": [
+      0.025,
+      0.023,
+      0.031
+    ]
+  },
+  "locales": {
+    "en": {
+      "name": "Galva",
+      "reading": "Galva",
+      "hudName": "Galva",
+      "origin": "Turga, a red-dwarf world",
+      "tagline": "A four-legged runner from the hot wind valleys that hamstrings its prey",
+      "profile": {
+        "birthplace": "Turga, a red-dwarf world",
+        "hometown": "An observation station in Japan",
+        "stance": "Four-legged stance",
+        "quote": "[two low calls]"
+      }
+    }
+  }
+}

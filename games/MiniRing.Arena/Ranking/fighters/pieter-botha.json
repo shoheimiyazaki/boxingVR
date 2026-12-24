@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "pieter-botha",
+  "order": 3007,
+  "org": "vfc",
+  "name": "ピーテル・ボタ",
+  "reading": "ピーテル ボタ",
+  "hudName": "ピーテル",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "十手の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「振り上げのふり」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.906,
+      "jaw": 1.003,
+      "noseWidth": 1.2,
+      "noseLength": 0.923,
+      "lips": 1.1,
+      "cheekbones": 1.397,
+      "faceWidth": 0.988
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.906,
+      "jaw": 1.003,
+      "noseWidth": 1.2,
+      "noseLength": 0.923,
+      "lips": 1.1,
+      "cheekbones": 1.397,
+      "faceWidth": 0.988
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0434,
+      "arms": 1.044,
+      "legs": 1.05,
+      "muscle": 0.9871
+    },
+    "wear": "shield",
+    "weapon": "catalog:jitte"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.657,
+      "Circling": 0.165,
+      "HeadMovement": 0.197,
+      "DefenseRate": 0.266,
+      "CounterRate": 0.239,
+      "ExitAfterCombo": 0.16,
+      "AttackRange": 0.814
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.754,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "brawl-damashi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 7,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

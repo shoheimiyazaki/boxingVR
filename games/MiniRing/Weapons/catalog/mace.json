@@ -1,0 +1,10 @@
+{"format": 1, "name": "メイス", "handling": "club", "grip": 0.05, "handle": {"from": 0, "to": 0.34}, "tip": [0.57, -0.045],
+  "parts": [
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.62, 0.0, 0.0], "radius": 0.0095},
+    {"shape": "rod", "material": "leather", "from": [0.0, 0.0, 0.0], "to": [0.16, 0.0, 0.0], "radius": 0.0125},
+    {"shape": "plate", "material": "iron", "points": [[0.49, 0.008], [0.53, 0.048], [0.6, 0.048], [0.64, 0.008]], "thickness": 0.0075},
+    {"shape": "plate", "material": "iron", "points": [[0.49, -0.008], [0.53, -0.048], [0.6, -0.048], [0.64, -0.008]], "thickness": 0.0075},
+    {"shape": "box", "material": "iron", "center": [0.565, 0, 0.0], "size": [0.09, 0.0107, 0.085]},
+    {"shape": "rod", "material": "iron", "from": [0.47, 0.0, 0.0], "to": [0.65, 0.0, 0.0], "radius": 0.0165}
+  ]
+}

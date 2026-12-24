@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "dongwook-jung",
+  "order": 5077,
+  "org": "vkf",
+  "name": "チョン・ドンウク",
+  "reading": "チョン ドンウク",
+  "hudName": "ドンウク",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.086,
+      "jaw": 1.009,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.973,
+      "cheekbones": 1.251,
+      "faceWidth": 0.987
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.086,
+      "jaw": 1.009,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.973,
+      "cheekbones": 1.251,
+      "faceWidth": 0.987
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.015,
+      "arms": 0.975,
+      "legs": 1.045,
+      "muscle": 1.1409
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.442,
+      "Circling": 0.366,
+      "HeadMovement": 0.414,
+      "DefenseRate": 0.662,
+      "CounterRate": 0.581,
+      "ExitAfterCombo": 0.371,
+      "AttackRange": 0.838
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.4,
+      "Defense": {
+        "BlockShare": 1,
+        "Counter": true
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 77,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

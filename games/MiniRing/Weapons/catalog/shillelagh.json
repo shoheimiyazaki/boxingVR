@@ -1,0 +1,7 @@
+{"format": 1, "name": "シレイラ", "handling": "club", "grip": 0.06, "handle": {"from": 0, "to": 0.36}, "tip": [0.68, -0.04],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.72, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "ball", "material": "wood", "center": [0.68, 0.0, 0.0], "radius": 0.046},
+    {"shape": "rod", "material": "wood", "from": [0.3, 0.0, 0.0], "to": [0.68, 0.0, 0.0], "radius": 0.0145, "endRadius": 0.021}
+  ]
+}

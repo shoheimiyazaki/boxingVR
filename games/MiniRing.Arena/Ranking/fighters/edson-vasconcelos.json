@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "edson-vasconcelos",
+  "order": 5043,
+  "org": "vkf",
+  "name": "エジソン・ヴァスコンセロス",
+  "reading": "エジソン ヴァスコンセロス",
+  "hudName": "エジソン",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「面」",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.943,
+      "jaw": 0.979,
+      "noseWidth": 1.1,
+      "noseLength": 0.943,
+      "cheekbones": 1.377,
+      "faceWidth": 0.987
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.943,
+      "jaw": 0.979,
+      "noseWidth": 1.1,
+      "noseLength": 0.943,
+      "cheekbones": 1.377,
+      "faceWidth": 0.987
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0285,
+      "arms": 0.998,
+      "legs": 1.049,
+      "muscle": 0.8785
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.17,
+      "Circling": 0.454,
+      "HeadMovement": 0.453,
+      "DefenseRate": 0.804,
+      "CounterRate": 0.917,
+      "ExitAfterCombo": 0.417,
+      "AttackRange": 0.885
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.081,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 43,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

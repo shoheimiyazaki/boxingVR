@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "henrik-hartmann",
+  "order": 5097,
+  "org": "vkf",
+  "name": "ヘンリック・ハルトマン",
+  "reading": "ヘンリック ハルトマン",
+  "hudName": "ヘンリック",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.071,
+      "jaw": 1.073,
+      "noseLength": 1.071,
+      "cheekbones": 1.335,
+      "faceWidth": 0.964
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.071,
+      "jaw": 1.073,
+      "noseLength": 1.071,
+      "cheekbones": 1.335,
+      "faceWidth": 0.964
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9981,
+      "arms": 0.966,
+      "legs": 0.982,
+      "muscle": 0.889
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.548,
+      "Circling": 0.38,
+      "HeadMovement": 0.359,
+      "DefenseRate": 0.557,
+      "CounterRate": 0.467,
+      "ExitAfterCombo": 0.373,
+      "AttackRange": 0.781
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-kote": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 97,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

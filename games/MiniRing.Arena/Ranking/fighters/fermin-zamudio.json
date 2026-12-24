@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "fermin-zamudio",
+  "order": 3037,
+  "org": "vfc",
+  "name": "フェルミン・サムディオ",
+  "reading": "フェルミン サムディオ",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "象使いの鉤の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「引き倒し」",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.99,
+      "jaw": 0.967,
+      "noseWidth": 1.1,
+      "noseLength": 0.94,
+      "cheekbones": 1.288,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.99,
+      "jaw": 0.967,
+      "noseWidth": 1.1,
+      "noseLength": 0.94,
+      "cheekbones": 1.288,
+      "faceWidth": 1.009
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0245,
+      "arms": 0.995,
+      "legs": 0.95,
+      "muscle": 1.132
+    },
+    "wear": "glove",
+    "weapon": "catalog:ankus"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.418,
+      "Circling": 0.865,
+      "HeadMovement": 0.291,
+      "DefenseRate": 0.704,
+      "CounterRate": 0.468,
+      "ExitAfterCombo": 0.737,
+      "AttackRange": 0.846
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.081,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "polehook-hiki": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 37,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

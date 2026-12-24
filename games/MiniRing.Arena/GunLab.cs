@@ -21,6 +21,11 @@ internal static class GunLab
 
         public bool Hold { get; set; }
 
+        /// <summary>相手でなく、相手の横の動かない点を狙う（反動だけを測る。相手が倒れると、狙いが下がって混ざる）。</summary>
+        public bool Aside { get; init; }
+
+        private Vector3? _aside;
+
         public FighterCommand Read(in FighterSense sense, float dt)
         {
             if (sense.SelfFirearm is not { } gun)
@@ -30,8 +35,10 @@ internal static class GunLab
 
             _settle += dt;
             var face = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+            _aside ??= sense.OpponentChest + (Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)) * 0.8f);
+            face = Aside ? (_aside.Value - sense.Self.Origin) with { Y = 0f } : face;
             var empty = GunHandling.Empty(gun);
-            return Handling.Drive(sense, gun, new GunIntent(_settle > 0.5f ? sense.OpponentChest : null, _settle > 1.5f && !Hold, reload && (empty || Handling.Reloading != GunHandling.Stage.None)), Vector3.Zero, face, dt);
+            return Handling.Drive(sense, gun, new GunIntent(_settle > 0.5f ? (Aside ? _aside.Value : sense.OpponentChest) : null, _settle > 1.5f && !Hold, reload && (empty || Handling.Reloading != GunHandling.Stage.None)), Vector3.Zero, face, dt);
         }
     }
 
@@ -46,7 +53,7 @@ internal static class GunLab
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (Value("--video") is { } video)
         {
-            new GunVideo(1280, 720, 30).Make(kinds, seed, video);
+            new GunVideo(1280, 720, 30).Make(kinds, seed, video, args.Contains("--wound"), args.Contains("--recoil"));
             return 0;
         }
 
@@ -56,6 +63,22 @@ internal static class GunLab
             foreach (var kind in kinds)
             {
                 Bouts(kind, Value("--red") ?? "ramon", Value("--blue") ?? "galva", int.Parse(bouts, CultureInfo.InvariantCulture), seconds, seed, trace);
+            }
+
+            return 0;
+        }
+
+        if (args.Contains("--wound"))
+        {
+            Wounds(kinds, seed);
+            return 0;
+        }
+
+        if (args.Contains("--recoil"))
+        {
+            foreach (var kind in kinds)
+            {
+                Recoil(kind, seed, trace);
             }
 
             return 0;
@@ -120,6 +143,175 @@ internal static class GunLab
             var spread = heavy.OrderByDescending(h => h.Ms).ToList();
             Console.WriteLine($"{kind} {redId} 対 {blueId} 種 {seed + n}: {end:0.0} s 赤 {(game.Player.IsDead ? "死" : game.Player.State)} 青 {(game.Cpu.IsDead ? $"死（{game.Cpu.DeathCause}）" : game.Cpu.State)}  間合いの平均 {near / steps:0.00} m  撃った {shots} 当たり {hits} 込めた {loads} 銃で打った {blows} 打たれた {taken} 銃を失った {(lostGun < 0f ? "-" : lostGun.ToString("0.0", CultureInfo.InvariantCulture))}"
                 + $"  1 歩 平均 {total / steps:0.0} p99 {spread[steps / 100].Ms:0.0} 最大 {slowest:0.0} ms（{string.Join(" ", spread.Take(4).Select(h => $"{h.T:0.00}s:{h.Ms:0}ms/{h.Hits}発"))}）");
+        }
+    }
+
+    /// <summary>構えて立つ相手の部位の真ん中へ、1.5 m から 1 発だけ撃ち、削れた量・断たれたか・血・倒れるまで・点数を読む（銃は宙に置く: 当たりの所を揃える）。</summary>
+    private static void Wounds(IReadOnlyList<WeaponKind> kinds, int seed)
+    {
+        const float dt = 1f / 240f;
+        const float seconds = 20f;
+        var cases = kinds.SelectMany(k => Places.Select(p => (Gun: k, Place: p))).ToArray();
+        var lines = new string[cases.Length];
+        Parallel.For(0, cases.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
+        {
+            var (kind, place) = cases[i];
+            using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard(), Ring: RingLayout.Weapons, Referee: false));
+            for (var n = 0; n < 240; n++)
+            {
+                game.Step(default, dt);
+            }
+
+            var body = game.Cpu.Voxels!;
+            var (part, _) = ShootAt(game, kind, place);
+            var own = part.Body.Grid.FilledCount; // 弾が届くのは次の歩から
+            var (severed, down, out_, dead, at5) = (0, -1f, -1f, -1f, 0f);
+            var (gone, parted) = (0, 0);
+            // 部位と、そこから骨が断たれて分かれた破片（破片へ移っただけのセルは、失った分に数えない）。
+            IEnumerable<Aigis.Foundation.Voxels.VoxelGrid> Pieces() => body.Fragments.Where(f => f.FragmentOf == part.Body.BodyId).Select(f => f.Body.Grid).Prepend(part.Body.Grid);
+            var points = 0f;
+            var lostArtery = 0;
+            var rate = 0f;
+            for (var n = 0; n < seconds / dt && dead < 0f; n++)
+            {
+                game.Step(default, dt);
+                severed += game.RecentSevers.Count(s => s.Victim == game.Cpu) + game.BrokenBones.Count(s => s.Victim == game.Cpu);
+                points = n <= 12 ? game.Cpu.Condition.TotalDamage : points; // 当たった分だけ（後で倒れた衝撃は入れない）
+                lostArtery = n <= 12 ? part.Body.Grid.Initial(Voxels.BoxerAnatomy.Artery) - Pieces().Sum(g => Enumerable.Range(0, g.CellCount).Count(c => g.MaterialAt(c) == Voxels.BoxerAnatomy.Artery)) : lostArtery;
+                gone = n <= 12 ? own - Pieces().Sum(g => g.FilledCount) : gone;
+                parted = n <= 12 ? Pieces().Skip(1).Sum(g => g.FilledCount) : parted;
+                rate = MathF.Max(rate, game.Cpu.BleedRate * 1e6f);
+                var t = n * dt;
+                down = down < 0f && game.Cpu.State != FighterState.Standing ? t : down;
+                out_ = out_ < 0f && game.Cpu.Consciousness < 0.1f ? t : out_;
+                dead = game.Cpu.IsDead ? t : dead;
+                at5 = t < 5f ? game.Cpu.BloodLoss : at5;
+            }
+
+            var cell = part.Body.Grid.CellVolume * 1e6f;
+            lines[i] = $"{kind,-17} {place}\t抜けた {gone,4} セル（{gone * cell,5:0} cm³、部位の {100f * gone / own:0}%、断たれた先 {100f * parted / own:0}%） 骨が断たれた {severed} 動脈 {part.Body.Grid.Initial(Voxels.BoxerAnatomy.Artery)} セル中 {lostArtery} 出血 最大 {rate,4:0} ml/s 5 s で血 −{at5 * 100f:0}% 倒れる {Time(down)} 気を失う {Time(out_)} 死 {Time(dead)}（{game.Cpu.DeathCause}） 点 {points:0.0}";
+        });
+        foreach (var line in lines)
+        {
+            Console.WriteLine(line);
+        }
+
+        static string Time(float t) => t < 0f ? "-" : t.ToString("0.0", CultureInfo.InvariantCulture) + " s";
+    }
+
+    /// <summary>傷を測る・撮る部位。</summary>
+    internal static readonly string[] Places = ["心臓", "腹", "上腕", "腿", "頭"];
+
+    /// <summary>構えて立つ相手の部位の真ん中へ、1.5 m から 1 発撃つ（銃は宙に置く: 当たりの所を揃える）。撃った部位と弾の向きを返す。</summary>
+    internal static (Voxels.VoxelPart Part, Vector3 Way) ShootAt(BoxingGame game, WeaponKind kind, string place)
+    {
+        var parts = game.Cpu.Parts;
+        var part = game.Cpu.Voxels!.PartOf((place switch { "心臓" => parts.Chest, "腹" => parts.Abdomen, "上腕" => parts.LeftUpperArm, "腿" => parts.LeftThigh, _ => (int?)parts.Head }) ?? parts.Chest)!;
+        var at = place == "心臓" ? Heart(part) : game.World.GetState(part.Body.BodyId).Position;
+        var way = Vector3.Normalize((at - game.Player.ChestPosition) with { Y = 0f });
+        if (place is "上腕" or "腿")
+        {
+            way = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way) * -1f); // 手足は横から（胴を先に通らない）
+        }
+
+        var turn = GunHandling.Pointing(way, default, 0f);
+        var gun = game.AddWeapon(kind, at - (way * 1.5f) - Vector3.Transform(FirearmSpec.For(kind).Muzzle, turn), turn);
+        game.Discharge(gun, gun.Firearm!, null);
+        return (part, way);
+    }
+
+    private static Vector3 Heart(Voxels.VoxelPart part)
+    {
+        var (grid, sum, count) = (part.Body.Grid, Vector3.Zero, 0);
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            if (grid.MaterialAt(i) == Voxels.BoxerAnatomy.Heart)
+            {
+                var (x, y, z) = grid.Coordinates(i);
+                (sum, count) = (sum + grid.CellCenter(x, y, z), count + 1);
+            }
+        }
+
+        return Vector3.Transform(sum / Math.Max(1, count), part.Body.GridToWorld());
+    }
+
+    /// <summary>撃たない同じ試合（引き金を <paramref name="holdFrom"/> 歩目から引かない）の、銃と胸の位置。</summary>
+    private static List<(Vector3 Gun, Vector3 Chest)> Unfired(WeaponKind kind, int seed, int holdFrom, int steps)
+    {
+        var shooter = new Shooter(reload: false) { Aside = true };
+        using var game = RecoilMatch(kind, seed, shooter);
+        var track = new List<(Vector3, Vector3)>();
+        for (var i = 0; i < steps; i++)
+        {
+            shooter.Hold = i >= holdFrom;
+            game.Step(default, 1f / 240f);
+            track.Add((game.FirearmSenseOf(game.Player)?.Position ?? track[^1].Item1, game.Player.ChestPosition));
+        }
+
+        return track;
+    }
+
+    private static BoxingGame RecoilMatch(WeaponKind kind, int seed, Shooter shooter) =>
+        new(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => shooter, PlayerWeapon: kind, PlayerTwoHanded: true, Ring: RingLayout.Weapons, Referee: false));
+
+    /// <summary>1 発だけ撃って、撃った人の動きを読む: 銃口の上がり・銃と胸が後ろへ動いた量（撃たない同じ試合との差）・戻るまでの時間。</summary>
+    private static void Recoil(WeaponKind kind, int seed, bool trace)
+    {
+        var shooter = new Shooter(reload: false) { Aside = true };
+        using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => shooter, PlayerWeapon: kind, PlayerTwoHanded: true, Ring: RingLayout.Weapons, Referee: false));
+        const float dt = 1f / 240f;
+        var (at, pitch0, way) = (-1f, 0f, Vector3.Zero);
+        var (rise, riseAt, back, backAt, sway, swayAt, settled) = (0f, 0f, 0f, 0f, 0f, 0f, 0f);
+        var line = new List<string>();
+        List<(Vector3 Gun, Vector3 Chest)> still = [];
+        var origin = Vector3.Zero;
+        var (bore, butt) = (0f, 0f);
+        for (var i = 0; i < 5f / dt && (at < 0f || i * dt < at + 2.5f); i++)
+        {
+            var t = i * dt;
+            if (game.FirearmSenseOf(game.Player) is not { } before)
+            {
+                break;
+            }
+
+            game.Step(default, dt);
+            if (at < 0f && game.Shots.Count > 0)
+            {
+                (at, way) = (t, before.Forward);
+                origin = game.World.GetState(game.Player.Parts.Pelvis).Position;
+                still = Unfired(kind, seed, i - 2, i + 1 + (int)(2.5f / dt)); // 引き金は 1〜2 歩前から引かれている
+                pitch0 = MathF.Asin(before.Forward.Y);
+                var top = Vector3.Transform(Vector3.UnitX, before.Orientation);
+                bore = Vector3.Dot(game.Shots[0].Muzzle - game.FirearmSenseOf(game.Player)!.Value.Position, top);
+                butt = before.Spec.Butt is { } end ? Vector3.Dot(before.At(end) - before.Position, top) : 0f;
+                shooter.Hold = true;
+            }
+
+            if (at < 0f || game.FirearmSenseOf(game.Player) is not { } g)
+            {
+                continue;
+            }
+
+            var since = t - at;
+            var up = (MathF.Asin(Math.Clamp(g.Forward.Y, -1f, 1f)) - pitch0) * 180f / MathF.PI;
+            var gunBack = -Vector3.Dot(g.Position - still[Math.Min(i, still.Count - 1)].Gun, way);
+            var chestBack = -Vector3.Dot(game.Player.ChestPosition - still[Math.Min(i, still.Count - 1)].Chest, way);
+            (rise, riseAt) = up > rise ? (up, since) : (rise, riseAt);
+            (back, backAt) = gunBack > back ? (gunBack, since) : (back, backAt);
+            (sway, swayAt) = chestBack > sway ? (chestBack, since) : (sway, swayAt);
+            settled = up > 0.25f * rise ? since : settled;
+            if (trace && i % 6 == 0)
+            {
+                line.Add($"{since * 1000f:0}ms {up:0.0}°/{gunBack * 100f:0.0}/{chestBack * 100f:0.0}cm 足 {Foot(game.Player.Parts.LeftFoot):0}/{Foot(game.Player.Parts.RightFoot):0} 腰 {Foot(game.Player.Parts.Pelvis):0}");
+
+                float Foot(int body) => -100f * Vector3.Dot(game.World.GetState(body).Position - origin, way);
+            }
+        }
+
+        Console.WriteLine($"{kind,-18} 銃口 +{rise:0.0}°（{riseAt * 1000f:0} ms） 銃 {back * 100f:0.0} cm 後ろ（{backAt * 1000f:0} ms） 胸 {sway * 100f:0.0} cm 後ろ（{swayAt * 1000f:0} ms） 戻り {settled * 1000f:0} ms  銃身の線は重心の {bore * 100f:0.0} cm 上・銃床は {butt * 100f:0.0} cm");
+        if (trace)
+        {
+            Console.WriteLine("  " + string.Join(" | ", line));
         }
     }
 

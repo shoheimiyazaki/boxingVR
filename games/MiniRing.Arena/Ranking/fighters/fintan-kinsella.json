@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "fintan-kinsella",
+  "order": 4154,
+  "org": "ivf",
+  "name": "フィンタン・キンセラ",
+  "reading": "フィンタン キンセラ",
+  "hudName": "フィンタン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.016,
+      "jaw": 1.048,
+      "noseLength": 1.219,
+      "cheekbones": 1.281,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.016,
+      "jaw": 1.048,
+      "noseLength": 1.219,
+      "cheekbones": 1.281,
+      "faceWidth": 1.019
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.1152,
+      "arms": 1.043,
+      "legs": 1.011,
+      "muscle": 1.0119
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.145,
+      "HeadMovement": 0.161,
+      "DefenseRate": 0.271,
+      "CounterRate": 0.293,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 154,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "ryusei-okabe",
+  "order": 5063,
+  "org": "vkf",
+  "name": "岡部 龍星",
+  "reading": "オカベ りゅうせい",
+  "hudName": "りゅうせい",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.005,
+      "jaw": 1.013,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.934,
+      "cheekbones": 1.224,
+      "faceWidth": 1.053
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.005,
+      "jaw": 1.013,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.934,
+      "cheekbones": 1.224,
+      "faceWidth": 1.053
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0403,
+      "arms": 0.937,
+      "legs": 0.972,
+      "muscle": 0.8459
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.205,
+      "Circling": 0.393,
+      "HeadMovement": 0.494,
+      "DefenseRate": 0.8,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.525,
+      "AttackRange": 1.066
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.171,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 63,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "themba-mokoena",
+  "order": 3059,
+  "org": "vfc",
+  "name": "テンバ・モコエナ",
+  "reading": "テンバ モコエナ",
+  "hudName": "テンバ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "一升瓶の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「滅多打ち」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 0.946,
+      "noseWidth": 1.2,
+      "noseLength": 1.043,
+      "lips": 1.1,
+      "cheekbones": 1.358,
+      "faceWidth": 1.079
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 0.946,
+      "noseWidth": 1.2,
+      "noseLength": 1.043,
+      "lips": 1.1,
+      "cheekbones": 1.358,
+      "faceWidth": 1.079
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0619,
+      "arms": 1.048,
+      "legs": 0.961,
+      "muscle": 0.9086
+    },
+    "wear": "shield",
+    "weapon": "catalog:glass-bottle"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.558,
+      "Circling": 0.151,
+      "HeadMovement": 0.239,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.237,
+      "ExitAfterCombo": 0.125,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "brawl-renda": 10
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 59,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

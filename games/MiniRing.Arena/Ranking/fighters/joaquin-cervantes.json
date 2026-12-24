@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "joaquin-cervantes",
+  "order": 2005,
+  "org": "wvc",
+  "name": "ホアキン・セルバンテス",
+  "reading": "ホアキン セルバンテス",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 1.009,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.422,
+      "faceWidth": 1.028
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 1.009,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.422,
+      "faceWidth": 1.028
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0215,
+      "arms": 1.019,
+      "legs": 0.999,
+      "muscle": 1.0934
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.233,
+      "Circling": 1,
+      "HeadMovement": 0.491,
+      "DefenseRate": 0.806,
+      "CounterRate": 0.84,
+      "ExitAfterCombo": 0.469,
+      "AttackRange": 0.768,
+      "Southpaw": true,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 5,
+      "age": 32,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

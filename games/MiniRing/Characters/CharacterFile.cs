@@ -214,8 +214,9 @@ public static partial class CharacterFile
         WeaponKind.Jo => "jo",
         WeaponKind.Bat => "bat",
         WeaponKind.Lightsaber => "lightsaber",
-        _ when WeaponDesign.Find(weapon) is not null => FighterPackage.CustomWeaponName, // 形はパッケージの weapon/ が持つ
         { } k when FirearmCatalog.Find(k) is { } gun => gun.Id,
+        _ when WeaponLibrary.IdOf(weapon) is { } listed => WeaponLibrary.Prefix + listed,
+        _ when WeaponDesign.Find(weapon) is not null => FighterPackage.CustomWeaponName, // 形はパッケージの weapon/ が持つ
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "名簿のキャラが握れる武器ではありません。"),
     };
 

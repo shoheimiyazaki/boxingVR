@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "brandon-pruitt",
+  "order": 5027,
+  "org": "vkf",
+  "name": "ブランドン・プルーイット",
+  "reading": "ブランドン プルーイット",
+  "hudName": "ブランドン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「小手面」",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.977,
+      "jaw": 1.084,
+      "noseWidth": 1.2,
+      "noseLength": 0.948,
+      "lips": 1.1,
+      "cheekbones": 1.361,
+      "faceWidth": 1.075
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.977,
+      "jaw": 1.084,
+      "noseWidth": 1.2,
+      "noseLength": 0.948,
+      "lips": 1.1,
+      "cheekbones": 1.361,
+      "faceWidth": 1.075
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.053,
+      "arms": 0.965,
+      "legs": 0.968,
+      "muscle": 0.9517
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.454,
+      "Circling": 0.691,
+      "HeadMovement": 0.317,
+      "DefenseRate": 0.607,
+      "CounterRate": 0.4,
+      "ExitAfterCombo": 0.766,
+      "AttackRange": 1.081
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.902,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kote-men": 2
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 27,
+      "age": 43,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

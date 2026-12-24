@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "murilo-araujo",
+  "order": 2176,
+  "org": "wvc",
+  "name": "ムリーロ・アラウージョ",
+  "reading": "ムリーロ アラウージョ",
+  "hudName": "ムリーロ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルの空手家。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 0.971,
+      "noseWidth": 1.1,
+      "noseLength": 1.033,
+      "cheekbones": 1.412,
+      "faceWidth": 1.011
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 0.971,
+      "noseWidth": 1.1,
+      "noseLength": 1.033,
+      "cheekbones": 1.412,
+      "faceWidth": 1.011
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0877,
+      "arms": 0.977,
+      "legs": 0.963,
+      "muscle": 1.1222
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.714,
+      "Circling": 0.397,
+      "HeadMovement": 0.376,
+      "DefenseRate": 0.769,
+      "CounterRate": 0.866,
+      "ExitAfterCombo": 0.393,
+      "AttackRange": 0.911,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 176,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

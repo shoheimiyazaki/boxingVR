@@ -109,7 +109,7 @@ public sealed class CampaignTests
         // 計量のない団体（WVC・VFC）は体重を発表するだけで弾かない。
         Assert.IsFalse(Organizations.Get("wvc").Entry.WeighIn);
         Assert.IsTrue(Organizations.Get("ivf").Entry.WeighIn);
-        Assert.IsNull(CampaignLadder.Check(CampaignEvents.Get("wvc-rookie"), BoxerOfWeight(150), CharacterRoster.All).Reason);
+        Assert.IsNull(CampaignLadder.Check(CampaignEvents.Get("wvc-rookie-boxing"), BoxerOfWeight(150), CharacterRoster.All).Reason);
     }
 
     [TestMethod]
@@ -130,7 +130,7 @@ public sealed class CampaignTests
         var division = Organizations.Get("ivf").DivisionOf(boxer.WeightKg).Id;
         var third = WithBouts(boxer, "wvc", "open", wins: 2, losses: 1); // 次が 4 戦目
         var fourth = WithBouts(third, "vfc", "open", wins: 1);            // 次が 5 戦目
-        foreach (var id in new[] { $"ivf-rookie-{division}", "wvc-rookie" })
+        foreach (var id in new[] { $"ivf-rookie-{division}", "wvc-rookie-boxing" })
         {
             var ev = CampaignEvents.Get(id);
             Assert.IsNull(CampaignLadder.Check(ev, third, CharacterRoster.All).Reason, $"{id}: the 4th pro bout is still a rookie bout");
@@ -154,7 +154,7 @@ public sealed class CampaignTests
         Assert.IsNotNull(CampaignLadder.Check(ranking, WithBouts(boxer, "ivf", other, wins: 3), CharacterRoster.All).Reason, "wins in another division do not count");
         Assert.IsNotNull(CampaignLadder.Check(ranking, WithBouts(boxer, "wvc", "open", wins: 3), CharacterRoster.All).Reason, "wins in another org do not count");
 
-        var wvc = CampaignEvents.Get("wvc-ranking");
+        var wvc = CampaignEvents.Get("wvc-ranking-boxing");
         Assert.IsNotNull(CampaignLadder.Check(wvc, WithBouts(boxer, "ivf", division, wins: 2), CharacterRoster.All).Reason);
         Assert.IsNull(CampaignLadder.Check(wvc, WithBouts(boxer, "ivf", division, wins: 3), CharacterRoster.All).Reason, "WVC counts pro wins anywhere");
 
@@ -184,7 +184,7 @@ public sealed class CampaignTests
         boxer = boxer with { Career = boxer.Career.WithSeat("ivf", middle.Id, 1) };
         var title = CampaignLadder.Check(Ivf("title", middle.Id), boxer, CharacterRoster.All);
         Assert.AreEqual(standings.For(middle).Champion, title.Entry!.Opponent.Id);
-        boxer = boxer.AfterBout(title.Entry, BoutResult.Win, finish: true, weapon: null, standings.For(middle).Ranking.Count);
+        boxer = boxer.AfterBout(title.Entry, BoutResult.Win, finish: true, weapon: null);
         Assert.AreEqual(0, boxer.Career.SeatIn("ivf", middle.Id), "champion of the middleweight division");
         Assert.IsNull(boxer.Career.SeatIn("ivf", heavier.Id), "other divisions keep their own ranking");
 
@@ -216,25 +216,28 @@ public sealed class CampaignTests
         for (var i = 0; i < 3; i++)
         {
             var rookie = CampaignLadder.Check(Ivf("rookie", division.Id), boxer, CharacterRoster.All).Entry!;
-            boxer = boxer.AfterBout(rookie, BoutResult.Win, finish: true, weapon: null, ranked);
+            boxer = boxer.AfterBout(rookie, BoutResult.Win, finish: true, weapon: null);
         }
 
         Assert.AreEqual(3, boxer.Career.Wins);
         Assert.IsNull(boxer.Career.SeatIn("ivf", division.Id), "rookie wins do not seat the boxer");
-        for (var expected = ranked; expected >= 1; expected--)
+        // ランキング外からは最下位に挑み、その後は勝つたびに相手の席に座って、必ず 1 位まで上がる。
+        for (var seat = ranked + 1; seat > 1;)
         {
-            var bout = CampaignLadder.Check(Ivf("ranking", division.Id), boxer, CharacterRoster.All);
-            if (bout.Entry is null) { break; }
-            boxer = boxer.AfterBout(bout.Entry, BoutResult.Win, finish: false, weapon: null, ranked);
-            Assert.AreEqual(expected, boxer.Career.SeatIn("ivf", division.Id));
+            var entry = CampaignLadder.Check(Ivf("ranking", division.Id), boxer, CharacterRoster.All).Entry!;
+            Assert.IsTrue(entry.OpponentSeat < seat, "the opponent sits above");
+            boxer = boxer.AfterBout(entry, BoutResult.Win, finish: false, weapon: null);
+            Assert.AreEqual(entry.OpponentSeat, boxer.Career.SeatIn("ivf", division.Id));
+            Assert.AreEqual(entry.Opponent.Id, OrgStandings.Of(org).For(division).Ranking[entry.OpponentSeat!.Value - 1]);
+            seat = entry.OpponentSeat.Value;
         }
 
         Assert.AreEqual(1, boxer.Career.SeatIn("ivf", division.Id));
         var title = CampaignLadder.Check(Ivf("title", division.Id), boxer, CharacterRoster.All);
         Assert.AreEqual(OrgStandings.Of(org).For(division).Champion, title.Entry!.Opponent.Id);
-        var losing = boxer.AfterBout(title.Entry, BoutResult.Loss, finish: true, weapon: null, ranked);
+        var losing = boxer.AfterBout(title.Entry, BoutResult.Loss, finish: true, weapon: null);
         Assert.AreEqual(1, losing.Career.SeatIn("ivf", division.Id), "a failed challenge keeps the seat");
-        boxer = boxer.AfterBout(title.Entry, BoutResult.Win, finish: true, weapon: null, ranked);
+        boxer = boxer.AfterBout(title.Entry, BoutResult.Win, finish: true, weapon: null);
         Assert.AreEqual(0, boxer.Career.SeatIn("ivf", division.Id));
         Assert.AreEqual("王者", CampaignLadder.SeatName(boxer.Career.SeatIn("ivf", division.Id)));
     }
@@ -273,8 +276,8 @@ public sealed class CampaignTests
             Assert.IsFalse(CharacterRoster.All.Any(r => r.Id == a.Id || r.Id == b.Id || r.Id == c.Id), "boxers never collide with the fictional roster");
             Assert.AreEqual("細い人", b.Character.Name);
 
-            var entry = CampaignLadder.Check(CampaignEvents.Get("wvc-rookie"), a, CharacterRoster.All).Entry!;
-            var played = a.AfterBout(entry, BoutResult.Win, finish: true, weapon: MiniRing.Weapons.WeaponKind.Katana, rankedCount: 3).ChangeWeight(a.WeightKg - 2);
+            var entry = CampaignLadder.Check(CampaignEvents.Get("wvc-rookie-boxing"), a, CharacterRoster.All).Entry!;
+            var played = a.AfterBout(entry, BoutResult.Win, finish: true, weapon: MiniRing.Weapons.WeaponKind.Katana).ChangeWeight(a.WeightKg - 2);
             store.Save(played);
 
             var loaded = store.LoadAll();
@@ -314,7 +317,7 @@ public sealed class CampaignTests
         var expanded = CampaignEvents.FromJson("""{ "events": [ { "id": "x", "name": "X {division}", "org": "ivf", "tier": "rookie", "record": { "scope": "career", "maxBouts": 4 } } ] }""");
         Assert.AreEqual(Organizations.Get("ivf").Divisions.Count, expanded.Count);
         Assert.AreEqual("X ヘビー級", expanded[^1].Name);
-        Assert.AreEqual(3 + (3 * Organizations.Get("ivf").Divisions.Count) + 3, CampaignEvents.All.Count);
+        Assert.AreEqual(Organizations.All.Values.Sum(o => 3 * o.Divisions.Count), CampaignEvents.All.Count);
     }
 
     /// <summary>既定の置き場は LocalApplicationData の下のゲームのフォルダー（作業フォルダーでない）。</summary>
@@ -376,7 +379,6 @@ public sealed class CampaignTests
                 var division = org.DivisionOf(boxer.WeightKg);
                 if (!seen.Add(division.Id)) { continue; }
                 var standings = OrgStandings.Of(org);
-                var ranked = standings.For(division).Ranking.Count;
                 CampaignEntry? Enter(string tier, CampaignBoxer b) => CampaignLadder.Check(
                     CampaignEvents.All.Single(e => e.Org == org.Id && e.Division == division && e.Tier.ToString().Equals(tier, StringComparison.OrdinalIgnoreCase)),
                     b, CharacterRoster.All).Entry;
@@ -399,7 +401,7 @@ public sealed class CampaignTests
                     var ranking = Enter("ranking", climber);
                     if (ranking is null) { break; }
                     strengths.Add(($"ranking seat {CampaignLadder.SeatName(climber.Career.SeatIn(org.Id, division.Id))}", CampaignLadder.StrengthOf(ranking, standings)));
-                    climber = climber with { Career = climber.Career.WithSeat(org.Id, division.Id, CampaignLadder.SeatAfter(CampaignTier.Ranking, climber.Career.SeatIn(org.Id, division.Id), BoutResult.Win, ranked)) };
+                    climber = climber with { Career = climber.Career.WithSeat(org.Id, division.Id, CampaignLadder.SeatAfter(CampaignTier.Ranking, climber.Career.SeatIn(org.Id, division.Id), BoutResult.Win, ranking.OpponentSeat)) };
                 }
 
                 var challenger = climber with { Career = climber.Career.WithSeat(org.Id, division.Id, 1) };

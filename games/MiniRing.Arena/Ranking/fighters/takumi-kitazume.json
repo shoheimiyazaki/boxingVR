@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "takumi-kitazume",
+  "order": 5071,
+  "org": "vkf",
+  "name": "北爪 拓海",
+  "reading": "きたづめ タクミ",
+  "hudName": "タクミ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「面」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.957,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.085,
+      "cheekbones": 1.234,
+      "faceWidth": 1.039
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.957,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.085,
+      "cheekbones": 1.234,
+      "faceWidth": 1.039
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9864,
+      "arms": 0.99,
+      "legs": 1.04,
+      "muscle": 1.0884
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.192,
+      "Circling": 0.521,
+      "HeadMovement": 0.515,
+      "DefenseRate": 0.723,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.478,
+      "AttackRange": 1.011
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.995,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 71,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

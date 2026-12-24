@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "leandro-godoy",
+  "order": 2242,
+  "org": "wvc",
+  "name": "レアンドロ・ゴドイ",
+  "reading": "レアンドロ ゴドイ",
+  "hudName": "レアンドロ",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのナックムエ。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.946,
+      "jaw": 0.911,
+      "noseLength": 1.034,
+      "cheekbones": 1.35,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.946,
+      "jaw": 0.911,
+      "noseLength": 1.034,
+      "cheekbones": 1.35,
+      "faceWidth": 1.026
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0269,
+      "arms": 1.035,
+      "legs": 1.031,
+      "muscle": 1.0572
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.931,
+      "Circling": 0.314,
+      "HeadMovement": 0.308,
+      "DefenseRate": 0.828,
+      "CounterRate": 0.782,
+      "ExitAfterCombo": 0.296,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 242,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

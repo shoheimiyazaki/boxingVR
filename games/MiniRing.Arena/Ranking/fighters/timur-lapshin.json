@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "timur-lapshin",
+  "order": 3080,
+  "org": "vfc",
+  "name": "ティムール・ラプシン",
+  "reading": "ティムール ラプシン",
+  "hudName": "ティムール",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロングソードの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「燕返し」",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.07,
+      "jaw": 1.021,
+      "noseLength": 1.109,
+      "cheekbones": 1.347,
+      "faceWidth": 0.954
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.07,
+      "jaw": 1.021,
+      "noseLength": 1.109,
+      "cheekbones": 1.347,
+      "faceWidth": 0.954
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9538,
+      "arms": 1.039,
+      "legs": 0.986,
+      "muscle": 1.2108
+    },
+    "wear": "glove",
+    "weapon": "longsword"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.495,
+      "Circling": 0.364,
+      "HeadMovement": 0.409,
+      "DefenseRate": 0.525,
+      "CounterRate": 0.515,
+      "ExitAfterCombo": 0.395,
+      "AttackRange": 0.844
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.191,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 80,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

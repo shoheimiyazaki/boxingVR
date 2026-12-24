@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "ramiro-ibarra",
+  "order": 2253,
+  "org": "wvc",
+  "name": "ラミロ・イバラ",
+  "reading": "ラミロ イバラ",
+  "hudName": "ラミロ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのテコンドー使い。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.995,
+      "jaw": 0.952,
+      "noseWidth": 1.1,
+      "noseLength": 1.015,
+      "cheekbones": 1.42,
+      "faceWidth": 0.991
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.995,
+      "jaw": 0.952,
+      "noseWidth": 1.1,
+      "noseLength": 1.015,
+      "cheekbones": 1.42,
+      "faceWidth": 0.991
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9094,
+      "arms": 1.02,
+      "legs": 1.051,
+      "muscle": 1.0239
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.724,
+      "Circling": 0.589,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.612,
+      "CounterRate": 0.759,
+      "ExitAfterCombo": 0.476,
+      "AttackRange": 0.961,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 253,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

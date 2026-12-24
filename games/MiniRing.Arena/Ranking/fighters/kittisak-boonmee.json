@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "kittisak-boonmee",
+  "order": 2194,
+  "org": "wvc",
+  "name": "キティサック・ブンミー",
+  "reading": "キティサック ブンミー",
+  "hudName": "キティサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのテコンドー使い。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.898,
+      "jaw": 1.012,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.391,
+      "faceWidth": 1.046
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.898,
+      "jaw": 1.012,
+      "noseWidth": 1.12,
+      "noseLength": 0.969,
+      "cheekbones": 1.391,
+      "faceWidth": 1.046
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0947,
+      "arms": 1.028,
+      "legs": 0.98,
+      "muscle": 1.0671
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.572,
+      "Circling": 0.607,
+      "HeadMovement": 0.421,
+      "DefenseRate": 0.66,
+      "CounterRate": 0.622,
+      "ExitAfterCombo": 0.473,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 194,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

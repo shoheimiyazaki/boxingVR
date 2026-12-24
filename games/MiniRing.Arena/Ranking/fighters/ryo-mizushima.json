@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "ryo-mizushima",
+  "order": 3049,
+  "org": "vfc",
+  "name": "水島 亮",
+  "reading": "みずしま リョウ",
+  "hudName": "リョウ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "野太刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「上段の誘い」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.907,
+      "jaw": 0.997,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.964,
+      "cheekbones": 1.264,
+      "faceWidth": 1.073
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.907,
+      "jaw": 0.997,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.964,
+      "cheekbones": 1.264,
+      "faceWidth": 1.073
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9986,
+      "arms": 0.989,
+      "legs": 1.003,
+      "muscle": 1.1744
+    },
+    "wear": "glove",
+    "weapon": "catalog:nodachi"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.448,
+      "Circling": 0.805,
+      "HeadMovement": 0.363,
+      "DefenseRate": 0.785,
+      "CounterRate": 0.512,
+      "ExitAfterCombo": 0.817,
+      "AttackRange": 1.136
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.058,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "great-damashi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 49,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

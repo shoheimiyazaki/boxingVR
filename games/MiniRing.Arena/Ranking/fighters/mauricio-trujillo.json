@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "mauricio-trujillo",
+  "order": 2189,
+  "org": "wvc",
+  "name": "マウリシオ・トルヒーヨ",
+  "reading": "マウリシオ トルヒーヨ",
+  "hudName": "マウリシオ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのナックムエ。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.998,
+      "jaw": 1.052,
+      "noseWidth": 1.1,
+      "noseLength": 1.037,
+      "cheekbones": 1.381,
+      "faceWidth": 1.034
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.998,
+      "jaw": 1.052,
+      "noseWidth": 1.1,
+      "noseLength": 1.037,
+      "cheekbones": 1.381,
+      "faceWidth": 1.034
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0479,
+      "arms": 0.959,
+      "legs": 0.999,
+      "muscle": 1.1904
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.343,
+      "HeadMovement": 0.401,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.694,
+      "ExitAfterCombo": 0.295,
+      "AttackRange": 0.801,
+      "Southpaw": true,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 189,
+      "age": 35,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

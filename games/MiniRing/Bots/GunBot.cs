@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Weapons;
 
 namespace MiniRing.Bots;
 
@@ -109,8 +110,9 @@ public sealed class GunBot(GunStyle style, int seed) : IFighterControl
 
         CountBurst(gun, dt);
         var low = gun.Rounds <= Style.ReloadBelow * gun.Spec.Capacity && distance > Style.Range;
-        var reload = GunHandling.Empty(gun) || low || (!standing && !gun.Full && !target)
-            || (_handling.Reloading != GunHandling.Stage.None && !gun.Full && !(gun.Chambered && distance < Style.StrikeRange * 1.5f));
+        var topUp = gun.Spec.Feed != FeedKind.Chambers && (low || (!standing && !gun.Full && !target)); // 開くと残りの弾も落ちる銃は、撃ち尽くしてから開く
+        var reload = GunHandling.Empty(gun) || topUp
+            || (_handling.Reloading != GunHandling.Stage.None && !gun.Full && !((gun.Chambered || GunHandling.PartLoaded(gun)) && distance < Style.StrikeRange * 1.5f));
         var ready = GunHandling.Loaded(gun) && _handling.Reloading is (GunHandling.Stage.None or GunHandling.Stage.Regrip);
         var move = Move(sense, face, distance, gun.LineClear, ready);
         var near = standing && distance < Style.StrikeRange;
