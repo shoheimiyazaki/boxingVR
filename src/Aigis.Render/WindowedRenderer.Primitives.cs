@@ -284,6 +284,7 @@ public sealed unsafe partial class WindowedRenderer
         // outside the breakdown — a frame that paid for one read as unattributed time, which is exactly
         // what a mid-round hitch needs a name for. See Phase.PrepareTextures.
         RenderPhases.Begin();
+        SettlePreviousFrameForProfile();
 
         // Before TryBeginFrame, and therefore before any render pass or frame recording: the
         // texture upload records image barriers and a buffer→image copy on its OWN one-shot
@@ -510,6 +511,7 @@ public sealed unsafe partial class WindowedRenderer
         }
 
         RenderPhases.Begin();
+        SettlePreviousFrameForProfile();
         ValidateViewsForSwapchain(views);
         var effectiveImages = images ?? [];
         PrepareOverlayImages(effectiveImages);
