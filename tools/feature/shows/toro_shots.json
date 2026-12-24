@@ -264,6 +264,21 @@
      "dist": 1.4
     }
    ]
+  },
+  "add": {
+   "card": "main",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "k4",
+     "from": 218.6,
+     "to": 231.7,
+     "on": "redHead",
+     "az": 25,
+     "el": 16,
+     "dist": 1.9
+    }
+   ]
   }
  }
 }

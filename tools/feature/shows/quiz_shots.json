@@ -1,0 +1,269 @@
+{
+ "common": {},
+ "fights": {
+  "ry18": {
+   "card": "ramon_yoandry",
+   "seed": 18,
+   "takes": [
+    {
+     "name": "A",
+     "from": 123.55,
+     "to": 126.55,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 124.8,
+     "to": 125.4,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "ry6": {
+   "card": "ramon_yoandry",
+   "seed": 6,
+   "takes": [
+    {
+     "name": "A",
+     "from": 7.13,
+     "to": 10.13,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 8.38,
+     "to": 8.98,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "yr39": {
+   "card": "yoandry_ramon",
+   "seed": 39,
+   "takes": [
+    {
+     "name": "A",
+     "from": 41.16,
+     "to": 44.16,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 42.41,
+     "to": 43.01,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "yr14": {
+   "card": "yoandry_ramon",
+   "seed": 14,
+   "takes": [
+    {
+     "name": "A",
+     "from": 27.0,
+     "to": 30.0,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 28.25,
+     "to": 28.85,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "md13": {
+   "card": "marcus_dmitri",
+   "seed": 13,
+   "takes": [
+    {
+     "name": "A",
+     "from": 41.13,
+     "to": 44.13,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 42.38,
+     "to": 42.98,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "vj14": {
+   "card": "vikram_joao",
+   "seed": 14,
+   "takes": [
+    {
+     "name": "A",
+     "from": 21.98,
+     "to": 24.98,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 23.23,
+     "to": 23.83,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "yr34": {
+   "card": "yoandry_ramon",
+   "seed": 34,
+   "takes": [
+    {
+     "name": "A",
+     "from": 11.15,
+     "to": 14.15,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 12.4,
+     "to": 13.0,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "dy18": {
+   "card": "dmitri_yoandry",
+   "seed": 18,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.85,
+     "to": 4.85,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 3.1,
+     "to": 3.7,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "vj7": {
+   "card": "vikram_joao",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "A",
+     "from": 2.03,
+     "to": 5.03,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 3.28,
+     "to": 3.88,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "dy17": {
+   "card": "dmitri_yoandry",
+   "seed": 17,
+   "takes": [
+    {
+     "name": "A",
+     "from": 40.46,
+     "to": 43.66,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 40.76,
+     "to": 42.96,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "ry13": {
+   "card": "ramon_yoandry",
+   "seed": 13,
+   "takes": [
+    {
+     "name": "A",
+     "from": 28.98,
+     "to": 31.98,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 30.13,
+     "to": 30.73,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "gd7": {
+   "card": "gaston_dmitri",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "A",
+     "from": 16.86,
+     "to": 19.86,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 18.11,
+     "to": 18.71,
+     "on": "pair",
+     "zoom": 0.66,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  }
+ }
+}

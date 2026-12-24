@@ -20,7 +20,7 @@ LOOK = "colorlevels=romax=0.80:gomax=0.84:bomax=0.88,eq=contrast=1.02:gamma=1.2:
 DARK = LOOK + ",eq=brightness=-0.16:contrast=0.55:saturation=0.5"
 BACK, CREAM, FAINT, GREY = (24, 17, 15), (246, 238, 222), (58, 44, 38), (170, 154, 138)
 TORO, YOAN, GOLD = (226, 66, 48), (64, 128, 236), (232, 186, 92)
-F = lambda n: ("main/" if n[0] in "AL" and n[1:].isdigit() else "slow/") + n
+F = lambda n: ("main/" if n[0] in "AL" and n[1:].isdigit() else "add/" if n == "k4" else "slow/") + n
 
 # ---- 試合の記録 ----
 ROUNDS = [(0, 50.35), (60.36, 110.71), (120.72, 171.07), (181.08, 231.43), (241.43, 291.79), (301.79, 327.58)]
@@ -172,18 +172,18 @@ def plate(name, sub, color, left):
 def tall(f, t, dur):
     """身長の差。"""
     paper(f)
-    base, k = 880, ease((t - .1) / .7)
+    base, k = 780, ease((t - .1) / .7)
     for x, cm, kg, c, n in ((620, 160, 69, TORO, "エル・トロ"), (1300, 179, 80, YOAN, "ヨアンドリ")):
         h_ = cm * 3.6 * k
         box(f, x - 90, base - h_, x + 90, base, c)
         blend(f, text(f"{cm} cm", 72, CREAM, SANS, 900), x, base - h_ - 54, k, "mm")
         blend(f, text(f"{kg} kg", 52, BACK, SANS, 900), x, base - 60, k, "mm")
-        blend(f, text(n, 46, c, SANS, 800), x, base + 50, 1, "mm")
+        blend(f, text(n, 46, c, SANS, 800), x, base + 46, 1, "mm")
     a, b = base - 160 * 3.6, base - 179 * 3.6
     g = ease((t - .9) / .4)
     box(f, 710, a - 2, 1210, a + 2, GREY, g)
     box(f, 900, b, 904, a, GOLD, g), box(f, 870, b - 2, 1210, b + 2, GREY, g)
-    blend(f, text("19 cm", 64, GOLD, SANS, 900), 880, (a + b) / 2, g, "rm")
+    blend(f, text("19 cm", 64, GOLD, SANS, 900), 1010, (a + b) / 2, g, "mm")
 
 
 def title(f, t, dur):
@@ -249,14 +249,14 @@ s.say("a8", at=-2.5)
 held("a1", 2.7, None)
 replay("a1", 2.7, None, say=[("a9", .2)], pad=.5)
 s.card(None, tally(0), say=[("a10", .2)], pad=.6)
-s.card(None, breaths(0, 50.3, .3, 4.0), say=[("a11", .2), ("a12", None)], pad=.8)
+s.card(None, breaths(6, 50.3, .3, 4.0), say=[("a11", .2), ("a12", None)], pad=.8)
 
 # ==== 第二ラウンド ====
 s.chapter("3r2")
 s.stop(.5, 1.5)
 s.say("b0", at=.4)
 fight([(60.5, "L2"), (69.0, "A2"), (77.0, "L2"), (87.6, "A2"), (96.0, "L2"), (104.0, "A2")], 110.8,
-      [("b1", 70.2), ("b2", 74.6), ("b3", 80.2), ("b4", 86.6), ("b5", 100.1)])
+      [("b1", 70.2), ("b2", 74.6), ("b3", 80.2), ("b3b", 82.9), ("b4", 86.6), ("b4b", 90.0), ("b5", 100.1)])
 s.music("toro_thin", skip=24, gain=-14, fade_in=.5)
 replay("b2", 0, None, say=[("b6", .3)], pad=.2)
 held("b2", 5.4, [("b7", .1)], pad=.4)
@@ -284,7 +284,7 @@ held("c2", 5.4, [("c11", .2), ("c12", None)], pad=.8)
 s.chapter("5r4")
 s.card(None, tally(2), say=[("d0", .5), ("d1", None)], pad=.5)
 s.stop(-.4, 1.2)
-fight([(181.0, "A4"), (187.0, "L4"), (198.0, "A4"), (206.0, "L4"), (212.0, "A4"), (221.5, "L4")], 231.8, [("d2", 189.6), ("d3", 194.3), ("d4", 206.6), ("d5", 217.3)])
+fight([(181.0, "A4"), (187.0, "L4"), (198.0, "A4"), (206.0, "L4"), (212.0, "A4"), (219.4, "k4")], 231.6, [("d2", 189.6), ("d3", 194.3), ("d4", 206.6), ("d5", 217.3)])
 s.music("toro_thin", skip=10, gain=-14, fade_in=.5)
 s.say("d6", at=.2)
 replay("d2", 0, 9.6, over=[note("左", .8, hold=1.0), note("左", 2.45, hold=1.2), note("右", 7.5, hold=1.4)])
@@ -308,12 +308,11 @@ s.card(None, tally(4), say=[("e11", .5)], pad=1.0)
 s.chapter("7r6")
 fight([(301.8, "L6"), (307.0, "A6")], 312.6, [("f0", 302.0), ("f1", 304.0), ("f2", 310.55)])
 s.music("count", at=-1.0, gain=-10, fade_in=1.0)
-s.clip(F("kf"), 312.6 - 310.9, 320.6 - 310.9, look=LOOK, over=[board("kf", 1.7), count("kf", 1.7)], gain=0)
-fight([(320.6, "L6")], 327.3, ())
+s.clip(F("kf"), 312.6 - 310.9, 327.3 - 310.9, look=LOOK, over=[board("kf", 1.7), count("kf", 1.7)], gain=0)
 s.stop(-.1, .3)
 s.say("f3", at=.25)
 s.sound("boom", .2, -6)
-s.freeze(F("L6"), 327.3 - 301.6, 2.6, look=DARK, zoom=.05, over=[note("十", 0.2, W / 2, 500, 420)])
+s.freeze(F("kf"), 327.3 - 310.9, 2.6, look=DARK, zoom=.05, over=[note("十", 0.2, W / 2, 500, 420)])
 replay("f1", 0, None, say=[("f4", .3)], pad=.1)
 replay("f1c", 0, None, say=[("f5", .2)], pad=.2)
 held("f1", 3.36, [("f6", .2)], pad=1.0)
