@@ -454,6 +454,8 @@ public sealed class Footwork
         _sinceStep += dt;
         _caughtLanding = false;
         _coasting = input.Coast.LengthSquared() > 1e-6f;
+        _landedInCoast &= _coasting;
+        _coast = input.Coast;
         _stance = input.Stance is { IsValid: true } stance ? stance : new FootStance(_tuning.StanceLength, _tuning.StanceWidth, _tuning.LeadYawDegrees, _tuning.RearYawDegrees);
         Swing? aborted = null;
         if (_swinging >= 0)
@@ -465,6 +467,7 @@ public sealed class Footwork
                 _caughtLanding = input.Coast.LengthSquared() > 1e-6f && Vector2.Dot(_to - input.Body, input.Coast) > 0f;
                 _ball[_swinging] = _to;
                 _yaw[_swinging] = _toYaw;
+                _landedInCoast = _coasting;
                 _swinging = -1;
             }
             else if (input.Coast.LengthSquared() > 1e-6f)
@@ -540,6 +543,16 @@ public sealed class Footwork
 
     /// <summary>この歩に、惰性の宙の足が着いたか。</summary>
     private bool _caughtLanding;
+
+    /// <summary>
+    /// 今の惰性の間に、もう足が 1 つ着いたか。着いた足は体重を受けているので、次はもう一方の足が体の前へ出る（よろけて数歩で止まる人の足の運び）。
+    /// 倒れていく向きの側の足だけを選び続けると、着いた足がその場で踏み直され続け、取り残されたもう一方の足が開きの上限で着地点を体の下へ引き留めて、
+    /// 受け止める足が無いまま体が流れ続けた（剣道の 946 試合で 57 試合が床の外へ落ちた。docs/KENDO.md）。
+    /// </summary>
+    private bool _landedInCoast;
+
+    /// <summary>この歩の惰性の速さ（<see cref="FootworkInput.Coast"/>）。</summary>
+    private Vector2 _coast;
 
     /// <summary>この歩が脚のバネで跳んだ後の惰性の間か（足の開きの上限を <see cref="FootworkTuning.LungeSpread"/> にする）。</summary>
     private bool _coasting;
@@ -661,9 +674,9 @@ public sealed class Footwork
         {
             foot0 = need[Lead] ? Lead : Rear;
         }
-        else if (_lastFoot >= 0 && _sinceStep < t.FollowTime && !falling)
+        else if (_lastFoot >= 0 && _sinceStep < t.FollowTime && (!falling || _landedInCoast))
         {
-            foot0 = 1 - _lastFoot; // 踏んだばかりなら、もう一方の足が付いていく（同じ足で刻み続けない）
+            foot0 = 1 - _lastFoot; // 踏んだばかりなら、もう一方の足が付いていく（同じ足で刻み続けない）。惰性の間に着いた足は、倒れかけでも体重を受けている（下の _landedInCoast）
         }
         else if (travel.LengthSquared() > MathF.Pow(0.5f * t.StepThreshold * leg, 2f))
         {
@@ -773,7 +786,10 @@ public sealed class Footwork
     private bool TryTarget(int foot, ReadOnlySpan<Vector2> home, float facingYaw, out Vector2 target, out float targetYaw)
     {
         var t = _tuning;
-        var step = ClampLength(home[foot] - _ball[foot], t.MaxStride * _legLength);
+        // 1 歩の長さの上限は脚を腰に対して振れる幅。惰性の間に受け止めに出る足は、振っている間に腰が進む分だけ床の上では遠くへ届く
+        // （床の上の長さで切ると、足が体と同じ速さでしか進めず、いつも体の後ろに着いた）。
+        var carried = _landedInCoast ? _coast * t.StepTimeMax : Vector2.Zero;
+        var step = ClampLength(home[foot] - _ball[foot] - carried, t.MaxStride * _legLength) + carried;
         target = KeepStance(foot, _ball[foot] + step, _ball[1 - foot], facingYaw);
         // 脚が届く範囲（1 歩の後の体の位置から）に収める。
         var hip = _reachCenter + Rotate(new Vector2(foot == Lead ? _hipOffset : -_hipOffset, 0f), _facing);
@@ -794,7 +810,9 @@ public sealed class Footwork
         var maxSpread = (_coasting ? _tuning.LungeSpread : _tuning.MaxSpread) * _legLength;
         var sign = foot == Lead ? 1f : -1f; // 前足から見た相手の足は右後ろ、後ろ足から見れば左前
         var along = sign * front;
-        local = new Vector2(sign * MathF.Max(sign * local.X, minX), along * MathF.Max(along * local.Y, minZ));
+        // 惰性の間に足が 1 つ着いた後の 1 歩は、歩くときと同じに、もう一方の足を前後に追い越してよい（左右の幅は保つので、脚はぶつからない）。
+        var z = _landedInCoast ? local.Y : along * MathF.Max(along * local.Y, minZ);
+        local = new Vector2(sign * MathF.Max(sign * local.X, minX), z);
         local = ClampLength(local, maxSpread);
         return other + Rotate(local, yaw);
     }
