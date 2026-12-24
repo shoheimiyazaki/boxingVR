@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
+using MiniRing.Presentation;
 using MiniRing.Characters;
 using MiniRing.Weapons;
 
@@ -99,10 +100,13 @@ internal static class PerfCommand
             foreach (var seed in seeds)
             {
                 using var game = Create(scene, seed);
+                MatchMemory.BeforeMatch(); // 遊ぶホストと同じ条件
+                var round = game.Round;
                 for (var i = 0; i < frames && !game.MatchOver; i++)
                 {
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
+                    CollectAfterRebuild(game, ref round);
                     plainMs[(seed, i)] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 }
 
@@ -124,6 +128,8 @@ internal static class PerfCommand
             foreach (var seed in seeds)
             {
                 using var game = Create(scene, seed);
+                MatchMemory.BeforeMatch();
+                var round = game.Round;
                 long selfTouches = 0, selfCells = 0, selfHits = 0;
                 var lastRound = game.Round;
                 var lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
@@ -135,6 +141,7 @@ internal static class PerfCommand
                     var pause = GC.GetTotalPauseDuration();
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
+                    CollectAfterRebuild(game, ref round);
                     var total = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     var pauseMs = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds;
                     if (trace is { } window && window.Seed == seed && i >= window.From && i <= window.To)
@@ -369,6 +376,16 @@ internal static class PerfCommand
     {
         CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = venue,
     });
+
+    /// <summary>ラウンドを作り直したフレームの終わりに、ホストと同じく前のラウンドを集めさせる（かかる時間はそのフレームに入る）。</summary>
+    private static void CollectAfterRebuild(BoxingGame game, ref int round)
+    {
+        if (game.Round != round)
+        {
+            round = game.Round;
+            MatchMemory.AfterRebuild();
+        }
+    }
 
     /// <summary>`--venue` の会場（無ければ null = 今までの部屋とリング）。</summary>
     private static MiniRing.Venues.Venue? _venue;

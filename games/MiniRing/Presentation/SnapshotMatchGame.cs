@@ -52,12 +52,20 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
         _frame = Capture(-1);
         var published = _frame;
         var nextCapture = 0L;
+        var round = game.Round;
+        MatchMemory.BeforeMatch();
         // 90 Hz copies suffice for presentation; every physical step still records input and sound.
         _simulation = new(_frame, default,
             (old, next) => next with { ResetRequested = old.ResetRequested || next.ResetRequested },
             input => input with { ResetRequested = false }, (step, input, dt) =>
             {
                 source.Step(input, dt);
+                if (game.Round != round)
+                {
+                    round = game.Round;
+                    MatchMemory.AfterRebuild();
+                }
+
                 var now = Stopwatch.GetTimestamp();
                 if (now >= nextCapture)
                 {

@@ -170,6 +170,8 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         var right = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, frame.HeadOrientation);
         return control.Mapper.Placement is { } placement ? System.Numerics.Vector3.Normalize(placement.Direction(right)) : right;
     }
+    var round = Game().Round;
+    MiniRing.Presentation.MatchMemory.BeforeMatch();
     using var simulation = new VrSimulation(scene, (frame, dt) =>
     {
         var game = Game();
@@ -193,6 +195,13 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         {
             recorder.Step(game, input, dt);
         }
+
+        if (game.Round != round)
+        {
+            round = game.Round;
+            MiniRing.Presentation.MatchMemory.AfterRebuild();
+        }
+
         audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds, siteAudio, RightOf(frame)));
         return capture.Capture(game) with { Placement = control.Mapper.Placement };
     });
