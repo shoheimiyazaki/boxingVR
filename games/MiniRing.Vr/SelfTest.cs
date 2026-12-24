@@ -30,7 +30,10 @@ internal static unsafe class SelfTest
             CpuTwoHanded = true,
             UseWeaponBots = true,
         } : BoxingCorners.Default;
-        using var game = new BoxingGame(seed: 3, corners: corners with { Venue = venue });
+        // 本番（Program.cs の matchGame）と同じ: 会場専用の見せ方は切り、起動の暖機とごみ集めを済ませてから測る。
+        GameWarmup.Run();
+        using var game = new BoxingGame(seed: 3, corners: corners with { Venue = venue }) { CinematicStage = false };
+        MiniRing.Presentation.MatchMemory.BeforeMatch();
         var capture = new VrSceneCapture();
         var scene = capture.Capture(game);
         using var context = VulkanContext.CreateInstance([]);
@@ -81,7 +84,7 @@ internal static unsafe class SelfTest
         work.Sort();
         double Percentile(double fraction) => work[Math.Clamp((int)Math.Ceiling(work.Count * fraction) - 1, 0, work.Count - 1)];
         var report = $"[vr headless profile] {(katana ? "katana" : "normal")}, venue {venue?.Name ?? "-"}, two eyes {width}x{height}, no VSync, "
-            + $"frames {work.Count}, fps {1000d / work.Average():F1}, render p95 {Percentile(0.95):F2} ms, "
+            + $"frames {work.Count}, fps {1000d / work.Average():F1}, render mean {work.Average():F2} ms, p95 {Percentile(0.95):F2} ms, "
             + $"p99 {Percentile(0.99):F2} ms, max {work[^1]:F2} ms, physics max {simulation.MaximumStepMilliseconds:F2} ms, steps {simulation.CompletedSteps}\n{worker.Report()}";
         Console.WriteLine(report);
         Directory.CreateDirectory(outputDirectory);
