@@ -96,7 +96,15 @@ public static class RunKernel
 
         /// <summary>1: the wedge counts only where the probe is one cell thick along EdgeAxis at the contact (EdgeSection.ThinPartsOnly).</summary>
         public int EdgeThinOnly;
+
+        /// <summary>The axis the edge faces along (−1: not said) and which way along it (0: both), EdgeSection.CutAxis and CutSign.</summary>
+        public int EdgeCutAxis, EdgeCutSign;
         public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
+
+        /// <summary>An edge that went in (EdgeSection.Resisted): on (1) for a blow the edge leads, the speed it resists, the mass along that way and the way (world).</summary>
+        public int CutOn;
+        public float CutInto, CutMass;
+        public KVec3 CutWay;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
         /// <summary>The commonest materials of the first touching sample (the faces reported if no patch replaces them).</summary>
@@ -447,6 +455,28 @@ public static class RunKernel
             }
         }
 
+        rc.CutOn = 0;
+        if (c.EdgeOn != 0 && c.EdgeCutAxis >= 0 && (c.EdgeThinOnly == 0 || rc.EdgeThin < 1f))
+        {
+            // EdgeSection.Lead and Resisted, the same arithmetic in the same order (VoxelContact's Run explains it).
+            var axis = new KVec3(c.EdgeCutAxis == 0 ? 1f : 0f, c.EdgeCutAxis == 1 ? 1f : 0f, c.EdgeCutAxis == 2 ? 1f : 0f);
+            var ahead = KMath.Dot(KMath.Rotate(KMath.Conjugate(qFirst), localAlong), axis);
+            var lead = ahead * c.EdgeCutSign < 0f ? 0f : ahead * ahead;
+            if (lead > 0f)
+            {
+                var way = KMath.Rotate(c.FieldOrientation, KMath.Rotate(qFirst, ahead < 0f ? KMath.Negate(axis) : axis));
+                var alignment = -KMath.Dot(normal, way);
+                var face = 1f - lead;
+                var length = MathF.Sqrt((face * face) + (lead * lead) + (2f * face * lead * alignment));
+                var into = ((face * approach) + (lead * (speed * MathF.Abs(ahead)))) / length;
+                energy = 0.5f * (c.BlowBehindProbe > 0f || c.BlowBehindField > 0f ? BlowMass(c, point, direction, c.BlowBehindProbe, c.BlowBehindField) : mass) * into * into;
+                rc.CutOn = 1;
+                rc.CutInto = into;
+                rc.CutWay = KMath.Sub(KMath.Scale(normal, face / length), KMath.Scale(way, lead / length));
+                rc.CutMass = EffectiveMass(c, point, rc.CutWay);
+            }
+        }
+
         rc.Energy = energy;
         rc.Drive = drive;
         rc.BlowEnergy = blowEnergy;
@@ -459,7 +489,7 @@ public static class RunKernel
         rc.FaceProbe = faceProbe;
         rc.FaceField = faceField;
         var r = Run(rc, ref v, g);
-        if (r.StoppedAt == first && r.HasImpulse != 0)
+        if (r.StoppedAt == first && r.HasImpulse != 0 && !(rc.CutOn != 0 && r.Left < rc.Energy))
         {
             // The push across the face as Finish worked it out (the same product as VoxelContact's, not read back off the impulse: bit for bit).
             var j = rc.NormalMass * (1f + rc.Restitution) * rc.Approach;
@@ -852,7 +882,8 @@ public static class RunKernel
         {
             // An inelastic collision along the face, and back to where the blow stopped.
             var j = c.NormalMass * (1f + c.Restitution) * c.Approach;
-            r.Impulse = KMath.Scale(c.Normal, j);
+            // An edge that went in stops along the way the cut resisted it (VoxelContact's Run).
+            r.Impulse = c.CutOn != 0 && r.Left < c.Energy ? KMath.Scale(c.CutWay, c.CutMass * (1f + c.Restitution) * c.CutInto) : KMath.Scale(c.Normal, j);
             r.HasImpulse = 1;
             if (c.Separate != 0)
             {

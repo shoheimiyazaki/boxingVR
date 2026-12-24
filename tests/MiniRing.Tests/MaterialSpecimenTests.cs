@@ -54,7 +54,7 @@ public sealed class MaterialSpecimenTests
         ("bone", MaterialTable.HumanBone, MaterialTable.Bone),
         ("organ", MaterialTable.HumanOrgan, MaterialTable.Organ),
         ("brain", MaterialTable.HumanBrain, MaterialTable.Brain),
-        ("hair", MaterialTable.HumanSkin, MaterialTable.Skin), // 髪は皮膚の値（BoxerAnatomy の表）
+        ("hair", MaterialTable.HumanHair, MaterialTable.Hair), // 皮膚の値で、刃にだけ弱い（BoxerAnatomy の表）
         ("cloth", MaterialTable.HumanCloth, MaterialTable.Cloth),
         ("iron", MaterialTable.HumanIron, MaterialTable.Iron),
         ("wood", MaterialTable.HumanWood, MaterialTable.Wood),

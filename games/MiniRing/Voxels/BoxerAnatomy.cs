@@ -186,7 +186,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("blue trunks", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.08f, 0.2f, 0.72f), Rgb(0.08f, 0.2f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("waistband", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.95f, 0.95f, 0.9f), Rgb(0.95f, 0.95f, 0.9f), Stainable: 0.8f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("boot", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.1f, 0.1f, 0.11f), Rgb(0.1f, 0.1f, 0.11f), Stainable: 0.3f, Mechanics: MaterialTable.Leather),
-        new VoxelMaterial("hair", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.13f, 0.08f, 0.05f), Rgb(0.13f, 0.08f, 0.05f), Stainable: 0.2f, Mechanics: MaterialTable.Skin),
+        new VoxelMaterial("hair", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.13f, 0.08f, 0.05f), Rgb(0.13f, 0.08f, 0.05f), Stainable: 0.2f, Mechanics: MaterialTable.Hair),
         new VoxelMaterial("pupil", VoxelTissue.Organ, 0.8f, false, Rgb(0.02f, 0.02f, 0.03f), Rgb(0.02f, 0.02f, 0.03f), Stainable: 0f, Mechanics: MaterialTable.Brain),
         new VoxelMaterial("iron", VoxelTissue.Solid, 50f, false, Rgb(0.72f, 0.74f, 0.78f), Rgb(0.82f, 0.84f, 0.88f), Stainable: 0.6f, Mechanics: MaterialTable.Iron),
         new VoxelMaterial("wood", VoxelTissue.Solid, MaterialTable.WoodToughness, false, Rgb(0.78f, 0.6f, 0.38f), Rgb(0.5f, 0.32f, 0.16f), Stainable: 0.7f, Mechanics: MaterialTable.Wood),

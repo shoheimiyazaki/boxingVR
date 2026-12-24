@@ -915,6 +915,7 @@ public static class VoxelContact
     public sealed class MechanicsTable
     {
         private static readonly ConditionalWeakTable<VoxelPalette, MechanicsTable> Tables = new();
+        private static readonly ConditionalWeakTable<VoxelPalette, MechanicsTable> CutTables = new();
 
         public float[] Strength { get; } = new float[256];
         public float[] Give { get; } = new float[256];
@@ -923,18 +924,20 @@ public static class VoxelContact
         public float[] Toughness { get; } = new float[256];
         public float[] Wear { get; } = new float[256];
 
-        private MechanicsTable(VoxelPalette palette)
+        private MechanicsTable(VoxelPalette palette, bool cut)
         {
             for (var m = 0; m < 256; m++)
             {
                 var k = m == 0 || m >= palette.Count ? VoxelMechanics.Default : palette[(byte)m].MechanicsOrDefault;
-                (Strength[m], Give[m]) = (k.Strength, k.Give);
+                (Strength[m], Give[m]) = (cut ? k.Cut ?? k.Strength : k.Strength, k.Give);
                 Toughness[m] = m == 0 || m >= palette.Count ? 1f : palette[(byte)m].Toughness;
                 Wear[m] = m == 0 || m >= palette.Count || k.Wear is not { } wear ? -1f : wear;
             }
         }
 
-        public static MechanicsTable Of(VoxelPalette palette) => Tables.GetValue(palette, p => new MechanicsTable(p));
+        /// <summary>The palette's table; with <paramref name="cut"/>, the strengths it has against a blade's edge (<see cref="VoxelMechanics.Cut"/>).</summary>
+        public static MechanicsTable Of(VoxelPalette palette, bool cut = false)
+            => cut ? CutTables.GetValue(palette, static p => new MechanicsTable(p, true)) : Tables.GetValue(palette, static p => new MechanicsTable(p, false));
     }
 
     /// <summary>
@@ -2223,6 +2226,8 @@ public static class VoxelContact
                 EdgeRadius = _edge?.Radius ?? 0f,
                 EdgeCell = _edge?.Cell ?? 1f,
                 EdgeThinOnly = _edge is { ThinPartsOnly: true } ? 1 : 0,
+                EdgeCutAxis = _edge?.CutAxis ?? -1,
+                EdgeCutSign = _edge?.CutSign ?? 0,
                 CrushStep = 0.25f * MinCell(fieldGrid),
                 CrushReach = MaxCell(fieldGrid),
                 CellVolume = fieldGrid.CellSize.X * fieldGrid.CellSize.Y * fieldGrid.CellSize.Z,
@@ -2282,7 +2287,7 @@ public static class VoxelContact
             WritePoses(poses, offset);
             poseFloats = offset + length;
             return new ContactPairInput(pair, _probe.Grid, _field.Grid, _kernelFilled, _fieldDistance, MechanicsTable.Of(_probe.Grid.Palette),
-                MechanicsTable.Of(_field.Grid.Palette), offset);
+                MechanicsTable.Of(_field.Grid.Palette, _edge is not null), offset);
         }
         /// <summary>The kernel's view of the lazy bricks (<see cref="SetupKernel.Candidates"/> writes them to <see cref="ReachScratch"/>) and the probe's filled cells they index.</summary>
         private RunKernel.ReachViews<ArrayKView<int>, Vector3KView> ReachViewsOf()
@@ -2494,7 +2499,7 @@ public static class VoxelContact
             b.EnsureHits(_capacityCells);
             var hits = BrickScratch;
             var probe = MechanicsTable.Of(_probe.Grid.Palette);
-            var field = MechanicsTable.Of(_field.Grid.Palette);
+            var field = MechanicsTable.Of(_field.Grid.Palette, _edge is not null);
             var c = new HoldKernel.Consts
             {
                 Count = count,
@@ -2541,7 +2546,7 @@ public static class VoxelContact
             var (_, probeHealth, probeStain) = _probe.Grid.KernelArrays();
             var (_, fieldHealth, fieldStain) = _field.Grid.KernelArrays();
             var probe = MechanicsTable.Of(_probe.Grid.Palette);
-            var field = MechanicsTable.Of(_field.Grid.Palette);
+            var field = MechanicsTable.Of(_field.Grid.Palette, _edge is not null);
             return new RunKernel.RunViews<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, GrowKView<int>>
             {
                 Pose = new(poses),
@@ -2770,6 +2775,24 @@ public static class VoxelContact
                 (edgeThin, edgeSide) = (1f, 0f); // not on the blade here: whole cells (EdgeSection.Scale gives 1)
             }
 
+            // 2026-12-24: a face takes only what comes in across it, but an edge led into it is not turned aside by a slanted face (EdgeSection.Resisted):
+            // by the share of the motion the edge leads, the contact resists along the way the edge faces instead of along the face's normal.
+            var (lead, into, resist) = (0f, approach, normal);
+            if (_edge is { CutAxis: >= 0 } blade && (!blade.ThinPartsOnly || edgeThin < 1f))
+            {
+                var axis = blade.CutAxis switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
+                var ahead = Vector3.Dot(Vector3.Transform(localAlong, Quaternion.Conjugate(qFirst)), axis);
+                lead = EdgeSection.Lead(ahead, blade.CutSign);
+                if (lead > 0f)
+                {
+                    var way = Vector3.Transform(Vector3.Transform(ahead < 0f ? -axis : axis, qFirst), fieldRotation);
+                    (into, var faceShare, var wayShare) = EdgeSection.Resisted(lead, approach, speed * MathF.Abs(ahead), -Vector3.Dot(normal, way));
+                    resist = (normal * faceShare) - (way * wayShare);
+                    energy = 0.5f * (_blowBehindProbe > 0f || _blowBehindField > 0f ? BlowMass(point, direction, _blowBehindProbe, _blowBehindField) : mEff) * into * into;
+                    left = energy;
+                }
+            }
+
             float peakPressure = 0f, peakForce = 0f;
             var stoppedAt = -1;
             // Where a blow stopped at the field's face without breaking it: the patch, its give and force (for what lies beneath).
@@ -2874,9 +2897,18 @@ public static class VoxelContact
             {
                 // An inelastic collision along the face, and back to where the blow stopped.
                 var j = mEffNormal * (1f + Restitution) * approach;
-                // Friction only where the faces held at the first touch: a face the blow went into gave way, and what it would have
-                // gripped with went into the cut (a drawn edge slices; it does not drag the arm along).
-                Push(point, stoppedAt == first ? (normal * j) + FrictionImpulse(point, normal, relative, j) : normal * j);
+                if (lead > 0f && left < energy)
+                {
+                    // An edge that went in is held by the cut: it stops along the way the cut resisted it (what its energy was counted along).
+                    Push(point, resist * (EffectiveMass(point, resist) * (1f + Restitution) * into));
+                }
+                else
+                {
+                    // Friction only where the faces held at the first touch: a face the blow went into gave way, and what it would have
+                    // gripped with went into the cut (a drawn edge slices; it does not drag the arm along).
+                    Push(point, stoppedAt == first ? (normal * j) + FrictionImpulse(point, normal, relative, j) : normal * j);
+                }
+
                 var separateStart = StepProfile.Begin();
                 Separate(contactOnProbe, normal, Math.Max(0, stoppedAt - 1), point);
                 StepProfile.End(StepProfile.Slot.RunSeparate, separateStart);
@@ -2920,7 +2952,10 @@ public static class VoxelContact
             return Math.Abs(ax - bx) + Math.Abs(ay - by) + Math.Abs(az - bz) == 1;
         }
 
-        private static float Strength(VoxelGrid grid, int cell) => grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault.Strength;
+        private float Strength(VoxelGrid grid, int cell) => FieldStrength(grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault);
+
+        /// <summary>What a field material bears here: against a blade's edge its <see cref="VoxelMechanics.Cut"/>, else its strength.</summary>
+        private float FieldStrength(VoxelMechanics mechanics) => _edge is null ? mechanics.Strength : mechanics.Cut ?? mechanics.Strength;
 
         /// <summary>The commonest material among one side of <paramref name="overlaps"/> (0 if none).</summary>
         private byte CommonestReference(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide) =>
@@ -3008,7 +3043,7 @@ public static class VoxelContact
             {
                 if (grid.MaterialAt(cell) is var material and not 0 && grid.Palette[material].MechanicsOrDefault is { Wear: { } wear } mechanics)
                 {
-                    var ratio = MathF.Min(1f, facePressure / mechanics.Strength);
+                    var ratio = MathF.Min(1f, facePressure / FieldStrength(mechanics));
                     grid.Wear(cell, wear * ratio * ratio, removedFace);
                 }
             }
@@ -3022,7 +3057,7 @@ public static class VoxelContact
                     continue;
                 }
 
-                var strength = grid.Palette[material].MechanicsOrDefault.Strength;
+                var strength = FieldStrength(grid.Palette[material].MechanicsOrDefault);
                 var spread = MathF.PI * (r0 + depth) * (r0 + depth);
                 var cost = strength * cellVolume;
                 if (force / spread <= strength || cost > left)
@@ -3712,7 +3747,8 @@ public static class VoxelContact
             for (var i = 0; i < patch.Count; i++)
             {
                 var bin = patch[i];
-                strengths[i] = grid.Palette[probeSide ? bin.Probe : bin.Field].MechanicsOrDefault.Strength;
+                var mechanics = grid.Palette[probeSide ? bin.Probe : bin.Field].MechanicsOrDefault;
+                strengths[i] = probeSide ? mechanics.Strength : FieldStrength(mechanics);
             }
             strengths.Sort();
             // Strongest first: the i-th weakest has (n − i) bins at least as strong.
@@ -3742,7 +3778,8 @@ public static class VoxelContact
                 var (slot, field, _) = overlaps[i];
                 var grid = probeSide ? _probe.Grid : _field.Grid;
                 var material = probeSide ? grid.MaterialAt(_cellIndex[slot]) : FieldMaterial(field);
-                var strength = (material == 0 ? VoxelMechanics.Default : grid.Palette[material].MechanicsOrDefault).Strength;
+                var mechanics = material == 0 ? VoxelMechanics.Default : grid.Palette[material].MechanicsOrDefault;
+                var strength = probeSide ? mechanics.Strength : FieldStrength(mechanics);
                 strengths[i] = strength;
                 if (Array.IndexOf(distinct, strength, 0, kinds) < 0)
                 {
@@ -3776,9 +3813,9 @@ public static class VoxelContact
                 n++;
                 var fm = FieldMaterial(field);
                 var k = fm == 0 ? VoxelMechanics.Default : _field.Grid.Palette[fm].MechanicsOrDefault;
-                if (k.Strength > hardest)
+                if (FieldStrength(k) > hardest)
                 {
-                    hardest = k.Strength;
+                    hardest = FieldStrength(k);
                     fieldGive = k.Give;
                 }
             }
