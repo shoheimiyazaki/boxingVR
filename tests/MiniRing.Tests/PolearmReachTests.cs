@@ -48,4 +48,20 @@ public sealed class PolearmReachTests
         Assert.IsGreaterThan(neck, at, "柄でなく、その先で当たる");
         Assert.IsLessThan(45f, angle, "刃筋の角（0 = 刃から、90 = 平）");
     }
+
+    /// <summary>
+    /// 突きは先から胴に刺さる。前は触れた最初の 1 歩で壊れたセルだけを数えて「刺さらない」に見え、狙いは頭（頭蓋骨で止まる）へ行っていた（docs/BOJUTSU.md「突きは刺さっていた」）。
+    /// </summary>
+    [TestMethod]
+    [DataRow("su-yari", "spear-nidan")]
+    [DataRow("trident", "fork-nidan")]
+    public void PolearmThrusts_PierceTheTrunk(string weapon, string move)
+    {
+        var trial = WeaponMoveDrill.One(weapon, move, seed: 1);
+        Console.WriteLine($"{weapon} {move}: {trial.Zones} {trial.Cells} セル {trial.Where}");
+        var first = trial.Where.Split(' ')[0].Split('×', '@');
+        Assert.IsGreaterThan(0.9f, float.Parse(first[0], System.Globalization.CultureInfo.InvariantCulture), "先から当たる");
+        Assert.IsTrue(trial.Zones.StartsWith("Chest", StringComparison.Ordinal) || trial.Zones.StartsWith("Abdomen", StringComparison.Ordinal), trial.Zones);
+        Assert.IsGreaterThan(50f, trial.Cells, "刺さる");
+    }
 }

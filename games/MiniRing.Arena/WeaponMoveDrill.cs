@@ -154,7 +154,7 @@ internal static class WeaponMoveDrill
         var (grip, tip) = (Weapon.GripOf(kind), Weapon.TipOf(kind));
         var at = new System.Numerics.Vector3(grip.X + (0.9f * (tip.X - grip.X)), 0f, 0f);
         System.Numerics.Vector3? was = null, wasAsked = null;
-        var (began, n) = (-1f, 0);
+        var (began, n, weaponCells) = (-1f, 0, 0);
         One(weapon, move, 1, (game, t, running) =>
         {
             var me = game.Player;
@@ -170,6 +170,26 @@ internal static class WeaponMoveDrill
             var p = pose.Position + System.Numerics.Vector3.Transform(at, pose.Orientation);
             var c = me.Frame.LocalToWorld(me.LastCommand.Right.TargetLocal) + System.Numerics.Vector3.Transform(at - grip, turn);
             var hit = string.Join(' ', game.WeaponHits.Where(h => h.Attacker == me).Select(h => string.Create(CultureInfo.InvariantCulture, $"{h.Part}:{h.Cells}")));
+            // 武器と相手の接触を 1 歩ごとに（事件にならない、押し込みの続きも含む）: 部位・壊したセル・近づく速さ・使ったエネルギー [J]・武器の軸と動く向きの角（突きなら 0 に近い）。
+            foreach (var c1 in game.RecentCuts.Where(h => h.Touched && (h.A.BodyId == held.Body.BodyId || h.B.BodyId == held.Body.BodyId)))
+            {
+                var struck = c1.A.BodyId == held.Body.BodyId ? c1.B : c1.A;
+                if (game.Cpu.Voxels?.PartOf(struck.BodyId)?.Kind is { } part)
+                {
+                    var axis = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, pose.Orientation);
+                    var push = pose.LinearVelocity + System.Numerics.Vector3.Cross(pose.AngularVelocity, c1.Point - pose.Position);
+                    var off = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(axis, push) / MathF.Max(1e-5f, push.Length()), -1f, 1f)) * 180f / MathF.PI;
+                    hit += string.Create(CultureInfo.InvariantCulture, $" [{part} {c1.RemovedFor(struck).Count} {push.Length():0.0}m/s {c1.EnergySpent:0.0}J 軸{off:0}°{(c1.Stopped ? "止" : "")}]");
+                }
+            }
+
+            var cellsNow = held.Body.Grid.FilledCount;
+            if (cellsNow < 0.98f * weaponCells)
+            {
+                hit += string.Create(CultureInfo.InvariantCulture, $" ［武器が欠けた・折れた {weaponCells} → {cellsNow} セル］");
+            }
+
+            weaponCells = cellsNow;
             if (was is { } w && wasAsked is { } a && (n++ % 4 == 0 || hit.Length > 0))
             {
                 rows.Add(string.Create(CultureInfo.InvariantCulture, $"{t - began:0.00} | {Row(p, p - w, pose.Orientation)} | {Row(c, c - a, turn)} | {(me.GripsWeapon(Hand.Left) ? "握" : "－")} | {System.Numerics.Vector3.Distance(me.ChestPosition, game.Cpu.ChestPosition):0.00} | {hit}"));
@@ -213,7 +233,8 @@ internal static class WeaponMoveDrill
         using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
             s => FormSwordsman.Bot(kind, s, BodyReach, FighterTuning.Default, style) is var bot && (sword = (SwordsmanBot)bot.Armed) is not null ? bot : throw new InvalidOperationException(),
             PlayerWeapon: kind, PlayerTwoHanded: twoHanded, PlayerWear: twoHanded ? HandWear.Glove : HandWear.Shield) { PlayerBody = body, CpuBody = target }.StartingAtCorners());
-        var (finished, self, cells) = (float.MaxValue, 0, 0);
+        var (finished, self) = (float.MaxValue, 0);
+        var whole = FilledCells(game.Cpu);
         var (nearest, gap) = (float.MaxValue, float.MaxValue);
         var (ran, plan) = (0f, 0f);
         var (tipSpeed, askedSpeed, rollError) = (0f, 0f, float.NaN);
@@ -284,10 +305,14 @@ internal static class WeaponMoveDrill
             }
         }
 
-        cells = hits.Sum(h => h.Cells);
+        // 相手の体（切り離された破片も含む）から失われたセル。当たりの事件のセルは触れた最初の 1 歩の分だけなので使わない: 突きは続く 0.05 秒ほどで刺さり、
+        // 事件だけを足すと 0 に見えた（槍の待ち突きは事件 0・実際 72）。
+        var cells = whole - FilledCells(game.Cpu);
         return new MoveTrial(weapon, move, sword!.UsedRange.FirstOrDefault(), sword.Used.FirstOrDefault() == move ? 1 : 0, hits.Count, hits.Count > 0 ? string.Join('+', hits.Select(h => h.Part)) : "—",
             hits.Count > 0 ? hits.Max(h => h.Speed) : 0f, hits.Sum(h => h.Momentum), cells, self, game.WeaponOf(game.Player) is null ? 1 : 0, sword.UsedAt.FirstOrDefault(), nearest, gap, ran, plan, sword.Abandoned, tipSpeed, askedSpeed, float.IsNaN(rollError) ? 0f : rollError, string.Join(' ', where));
     }
+
+    private static int FilledCells(Fighter fighter) => fighter.Voxels is { } v ? v.Parts.Concat(v.Fragments).Sum(p => p.Body.Grid.FilledCount) : 0;
 
     /// <summary>技の間合いの表を作る腕の長さ [m]（基準の体）。</summary>
     private const float BodyReach = 0.581f;

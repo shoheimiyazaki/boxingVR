@@ -174,7 +174,7 @@ internal static class WeaponExcitementLab
     {
         if (name.Split('@') is not [var id, var weapon])
         {
-            return CharacterRoster.Get(name);
+            return Ranking.RankedPool.Find(name) ?? CharacterRoster.Get(name);
         }
 
         return CharacterRoster.Get(id) with { Id = name, Weapon = CharacterRoster.ParseWeaponName(MiniRing.Weapons.WeaponLibrary.Ids.Contains(weapon) ? MiniRing.Weapons.WeaponLibrary.Prefix + weapon : weapon), Education = CharacterEducation.Empty };
