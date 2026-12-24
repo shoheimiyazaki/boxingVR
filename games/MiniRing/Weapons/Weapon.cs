@@ -343,30 +343,18 @@ public sealed class Weapon
             return null;
         }
 
-        var grid = Body.Grid;
-        var place = HandState.Placement;
+        var cells = StrikeCells(HandState);
         var unit = Vector3.Normalize(direction);
         var front = float.NegativeInfinity;
-        for (var i = 0; i < place.Count; i++)
+        foreach (var c in cells)
         {
-            if (grid.MaterialAt(place[i]) != 0)
-            {
-                var (x, y, z) = grid.Coordinates(place[i]);
-                front = MathF.Max(front, Vector3.Dot(grid.CellCenter(x, y, z), unit));
-            }
+            front = MathF.Max(front, Vector3.Dot(c, unit));
         }
 
         var sum = Vector3.Zero;
         var count = 0;
-        for (var i = 0; i < place.Count; i++)
+        foreach (var c in cells)
         {
-            if (grid.MaterialAt(place[i]) == 0)
-            {
-                continue;
-            }
-
-            var (x, y, z) = grid.Coordinates(place[i]);
-            var c = grid.CellCenter(x, y, z);
             if (Vector3.Dot(c, unit) >= front - (0.5f * HandSkeleton.Cell))
             {
                 sum += c;
@@ -375,6 +363,48 @@ public sealed class Weapon
         }
 
         return count == 0 ? null : (sum / count) - HandSkeleton.Wrist;
+    }
+
+    /// <summary><see cref="StrikeCells"/> の答えと、出したときの手の置き場・格子・格子の版。</summary>
+    private (IReadOnlyList<int> Place, VoxelGrid Grid, int Version, Vector3[] Cells)? _strikeCells;
+
+    /// <summary>
+    /// 打つ面の点になりうる手のセルの中心（置き場の順）。素手の人の両手が毎歩使うので、手が動く・削れるまで使い回す。
+    /// 6 つの隣がどれも残っている手のセルは入れない: 向きの成分のうち 1 つは 1/√3 以上なので、隣のセルが必ず 0.57 セル以上前にあり、「前から半セル以内」に入らない。
+    /// </summary>
+    private Vector3[] StrikeCells(BareHandState hand)
+    {
+        var grid = Body.Grid;
+        var place = hand.Placement;
+        if (_strikeCells is { } known && ReferenceEquals(known.Place, place) && ReferenceEquals(known.Grid, grid) && known.Version == grid.GeometryVersion)
+        {
+            return known.Cells;
+        }
+
+        var filled = new HashSet<(int X, int Y, int Z)>();
+        foreach (var cell in place)
+        {
+            if (grid.MaterialAt(cell) != 0)
+            {
+                filled.Add(grid.Coordinates(cell));
+            }
+        }
+
+        var cells = new List<Vector3>();
+        foreach (var cell in place)
+        {
+            var (x, y, z) = grid.Coordinates(cell);
+            var enclosed = filled.Contains((x - 1, y, z)) && filled.Contains((x + 1, y, z)) && filled.Contains((x, y - 1, z))
+                && filled.Contains((x, y + 1, z)) && filled.Contains((x, y, z - 1)) && filled.Contains((x, y, z + 1));
+            if (grid.MaterialAt(cell) != 0 && !enclosed)
+            {
+                cells.Add(grid.CellCenter(x, y, z));
+            }
+        }
+
+        var result = cells.ToArray();
+        _strikeCells = (place, grid, grid.GeometryVersion, result);
+        return result;
     }
 
     /// <summary>
