@@ -13,10 +13,8 @@ namespace MiniRing.Gimmicks.Kinds
     /// 細い物（腕）ほど面積が小さく応力が高いので骨まで断たれ、広く押された胴は柔らかい筋肉・臓器だけが潰れて骨は残る。種類で分けた式は無い。
     /// 潰れた後の骨の断ち・臓器の破壊による死は、拳・武器と同じ道（<see cref="IGimmickHost.Crush"/>）。
     /// </summary>
-    internal sealed class PressGimmick : IGimmick, IHazardSource, IGimmickMachine, IGimmickState<PressView>
+    internal sealed class PressGimmick : IGimmick, IHazardSource, IGimmickBarrier, IGimmickState<PressView>
     {
-        public (int Body, Vector3 Half) Machine => (_body, _half);
-
         /// <summary>板に触れているとみなすセルの深さ（セルの大きさの倍数）: 板の下面から 1.5 セル下まで。接触面の面積は、触れ始めた面全体の柱で数える（食い込んだセルだけだと、触れ始めに面積が極端に小さく応力が跳ね上がる）。</summary>
         private const float TouchCells = 1.5f;
 
@@ -44,6 +42,8 @@ namespace MiniRing.Gimmicks.Kinds
         private readonly record struct Overlap(Fighter Victim, VoxelPart Part, List<int> Cells, float ColumnArea);
 
         public string Name => _state.Press.Name;
+
+        public (int Body, Vector3 Half) Barrier => (_body, _half);
 
         /// <summary>部品: 板（plate）と、板の上がりきった所（rest）。信号: 予告のランプ（lamp）。</summary>
         public GimmickView View => new(Name, _state.Lamp ? GimmickPhase.Warned : _state.Mode == PressMode.Idle ? GimmickPhase.Idle : GimmickPhase.Active,

@@ -5,14 +5,14 @@
   "name": "ガルヴァ",
   "reading": "ガルヴァ",
   "hudName": "ガルヴァ",
-  "origin": "外縁宙域",
-  "country": "japan",
-  "tagline": "四脚の低い構えから左右の鎌を振るう異星生物",
+  "origin": "赤色矮星の惑星トゥルガ",
+  "country": "turga",
+  "tagline": "熱風の谷を走り、群れの獲物の脚を刈る四脚の狩人",
   "org": "vfc",
   "look": {
     "skin": [
-      0.32,
-      0.13,
+      0.7,
+      0.3,
       0.11
     ],
     "hair": [
@@ -35,7 +35,50 @@
       "arms": 1.5,
       "legs": 0.96,
       "muscle": 1.08,
-      "fourLegged": true
+      "fourLegged": true,
+      "form": {
+        "trunkWidth": 0.95,
+        "trunkHeight": 1.9,
+        "thoraxWidth": 0.9,
+        "headWidth": 1.1,
+        "headHeight": 1.05,
+        "headLength": 1.5,
+        "waist": 0.3,
+        "tailTaper": 0.45,
+        "dome": 0.25,
+        "dorsalFin": 0.55,
+        "finRays": 7,
+        "rimSpines": 0,
+        "plates": 8,
+        "seam": 0.2,
+        "thoraxTaper": 0.3,
+        "limbTaper": 0.32,
+        "limbSpines": 0.16,
+        "frill": 0,
+        "crest": 0.42,
+        "snout": 0.62,
+        "tusks": 0.35,
+        "eyeX": 0.33,
+        "eyeY": 0.04,
+        "eyeSize": 0.18,
+        "minorEyes": 3,
+        "pupilWidth": 0.36,
+        "pupilHeight": 0.9,
+        "shell": [0.7, 0.3, 0.11],
+        "band": [0.1, 0.07, 0.07],
+        "rim": [0.93, 0.66, 0.32],
+        "membrane": [0.09, 0.25, 0.28],
+        "belly": [0.8, 0.62, 0.42],
+        "flesh": [0.16, 0.36, 0.62],
+        "eye": [1.0, 0.72, 0.12],
+        "pupil": [0.02, 0.01, 0.01],
+        "glow": [0.2, 0.95, 0.8],
+        "claw": [0.2, 0.13, 0.12],
+        "bands": 4,
+        "bandStrength": 0.85,
+        "glowSpots": 0,
+        "copperBlood": 1
+      }
     },
     "wear": "sickle-claw",
     "weapon": null
@@ -63,7 +106,14 @@
       "ClawAimArm": 0,
       "ClawGround": 1,
       "ClawGroundReach": 0.8,
-      "ClawGroundSink": 0
+      "ClawGroundSink": 0,
+      "ClawAimTorso": 0.5,
+      "ClawAimLeg": 1,
+      "ClawLoad": 0.2,
+      "ClawRecover": 0.24,
+      "ClawTrack": 1,
+      "ClawChase": 0.8,
+      "ClawCircle": 0.3
     }
   },
   "record": [
@@ -136,30 +186,47 @@
       "selfFalls": "72 試合で 0.46 → 0.42 回/試合（組ごとには 0.47 → 0.56、0.44 → 0.28）",
       "adopted": true,
       "note": "1 回目の確かめ（詰めながら振る案、種 71001〜・81001〜）は自分で転ぶ回数が増えて不採用。docs/BOT_PDCA.md「多足の狩りを攻撃的に」"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-24",
+      "tool": "beastlab（VFC、本物のボットの人間、40 s、体 167・判断 136）",
+      "values": "ClawAimLeg 1・ClawAimTorso 0.5・ClawLoad 0.2・ClawRecover 0.24・ClawTrack 1・ClawChase 0.8・ClawCircle 0.3",
+      "selection": "種 61001〜61002・63001〜63002、相手 marcus,narong,ramon,jin,konrad,sean、7 案",
+      "holdout": [
+        "albert,dmitri,akira,daichi,edgar,joao:72001〜72003"
+      ],
+      "wins": "16/18 → 17/18（負け 1 → 0。差は区間の中）",
+      "movedMeters": "11.8 → 21.7（差 +6.8〜+13.3）",
+      "removed": "2991 → 2072（差 -1635〜-202。多くは倒れた相手への攻めが減った分）",
+      "adopted": true,
+      "note": "大きさで狩り方を分けるための採用（勝ち・与ダメは区間の中、削りは減った）。docs/XENOBIOLOGY.md"
     }
   ],
   "profile": {
     "age": 24,
-    "heightCm": 134,
-    "weightKg": 73,
-    "birthplace": "外縁宙域",
+    "heightCm": 144,
+    "weightKg": 108,
+    "birthplace": "赤色矮星の惑星トゥルガ",
     "hometown": "日本の観測施設",
     "stance": "四足立ち",
     "nicknameStory": "観測班が記録していた呼び名が登録名になった。",
     "trainer": "観測施設の運動班",
-    "fightingStyle": "相手との距離に応じて両腕の斬り払いと突きを使い、低い位置へ前脚を伸ばす。",
+    "fightingStyle": "走り続けて獲物の横へ回り込み、脚を刈って足を止め、首へ細い鎌を入れる。",
     "strengths": [
-      "左右の鎌の間合い",
-      "三脚で支えながら前脚を出せる"
+      "回り込みながら止まらない二本の鎌",
+      "脚と首を続けて狙う",
+      "背のひれで熱を捨て、走り続けられる"
     ],
     "weaknesses": [
-      "前脚を出している間は足の踏み替えが遅れる"
+      "殻が薄く、重い刃を受けると割れる",
+      "一撃は大型のオルグドより軽い"
     ],
-    "personality": "周囲を見回してから間合いを詰める。",
+    "personality": "止まらない。獲物の後ろへ回ろうとする。",
     "hobbies": [
-      "床の反響を聴く"
+      "熱い機械のそばで背のひれを広げる"
     ],
-    "family": "外縁宙域の個体群に属する。",
+    "family": "昼の縁の「風の谷」で狩る走裂種。オルグドとは同じ祖先から分かれた。",
     "quote": "〔低い二連の鳴き声〕",
     "career": [
       "観測施設で歩行と対面訓練を開始",
@@ -172,8 +239,9 @@
       "試合前は四つの足裏で床を叩いて反響を確かめる"
     ],
     "commentaryNotes": [
-      "前脚を出すときは残り三脚で支える",
-      "両手は骨質の鎌で、突きにも使う"
+      "青い血は、酸素を運ぶ金属が鉄でなく銅だから",
+      "八つの目のうち大きい二つで距離を測り、小さい六つは熱を見る",
+      "故郷の重力は地球の約 1.9 倍。地球では体が軽く、人の三倍の速さで走る"
     ]
   },
   "face": {
@@ -212,8 +280,8 @@
       "cheekbones": 1.55
     },
     "skin": [
-      0.32,
-      0.13,
+      0.7,
+      0.3,
       0.11
     ],
     "hair": [
@@ -232,10 +300,10 @@
       "name": "Galva",
       "reading": "Galva",
       "hudName": "Galva",
-      "origin": "The Outer Reaches",
-      "tagline": "An alien on four legs, swinging a sickle from each arm",
+      "origin": "Turga, a red-dwarf world",
+      "tagline": "A four-legged runner from the hot wind valleys that hamstrings its prey",
       "profile": {
-        "birthplace": "The Outer Reaches",
+        "birthplace": "Turga, a red-dwarf world",
         "hometown": "An observation station in Japan",
         "stance": "Four-legged stance",
         "quote": "[two low calls]"

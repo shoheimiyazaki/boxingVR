@@ -632,9 +632,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var readStart = StepProfile.Begin();
             // バトルロイヤルで脱落した人（死んだ体）は入力元を読まず、その場で構える指令（体は物理のまま）。2 人の試合は今までどおり読む。
             var cpuCommand = IsRoyale && !InPlay(Cpu) ? HoldCommand(Cpu, TargetOf(Cpu))
-                : _corners.ExternalBlue ? blue.GetValueOrDefault() : _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt);
+                : _corners.ExternalBlue ? blue.GetValueOrDefault() : Swat(Cpu, _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt), dt);
             var playerRead = IsRoyale && !InPlay(Player) ? HoldCommand(Player, TargetOf(Player))
-                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) ?? playerCommand;
+                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) is { } playerBot ? Swat(Player, playerBot, dt) : playerCommand;
             if (_otherCommands.Length != _others.Length)
             {
                 _otherCommands = new FighterCommand[_others.Length];
@@ -644,7 +644,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 var other = _others[k];
                 _otherCommands[k] = InPlay(other) && _otherControls[k] is { } control
-                    ? control.Read(ArmedSense(other, TargetOf(other)), dt)
+                    ? Swat(other, control.Read(ArmedSense(other, TargetOf(other)), dt), dt)
                     : HoldCommand(other, TargetOf(other));
             }
 
@@ -1412,6 +1412,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>
+    /// 削る量（試合のセル 1 個の肉 = 1）を <paramref name="victim"/> のセルの数へ直す比: セルの体積の比の逆数。同じエネルギーが壊す体積は、体をどの粗さのセルで
+    /// 表しても同じ（顔の層の <see cref="FaceLayer.CellVolumeRatio"/> と同じ換算）。選手は試合と同じ粗さなので 1、1 辺 2 倍の会場の NPC は 1/8。
+    /// </summary>
+    private float CarveCellRatio(Fighter victim)
+    {
+        var ratio = _tuning.VoxelSize / victim.Tuning.VoxelSize;
+        return ratio * ratio * ratio;
+    }
+
+    /// <summary>
     /// ボクセルの体を削る: ダメージに比例した量を、拳の進む向きへ掘る。削れたボクセルは破片と血しぶきになって飛ぶ。
     /// 腕・脚の骨が断たれたら、そこから先が落ちる。臓器が半分以上壊れたら死ぬ。
     /// </summary>
@@ -1423,7 +1433,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <param name="attacker">打った側（火花をその側のグローブの色にする）。分からなければ null。</param>
     /// <param name="recoil">打たれた体がこれから受ける押し込みの速度（破片はこれに乗って、のけぞる向きへ流れる）。</param>
     /// <param name="carve">削る量（肉 1 ボクセル = 1）。null ならダメージ × <see cref="FighterTuning.CarvePerDamage"/>。</param>
-    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null)
+    /// <param name="swallowed">削れた肉は飲み込まれる（取り付いた生き物のあご）: 欠片も打撃の光も出さない。</param>
+    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null, bool swallowed = false)
     {
         if (victim.Voxels is not { } body)
         {
@@ -1437,14 +1448,29 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _chips.Clear();
         _chunks.Clear();
         _cutFaces.Clear();
-        var result = body.Impact(victimBody, point, direction, carve ?? (damage * _tuning.CarvePerDamage), chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
-        if (result is { Part: var struck } && _cutFaces.Count > 0)
+        var budget = (carve ?? (damage * _tuning.CarvePerDamage)) * CarveCellRatio(victim);
+        var result = body.Impact(victimBody, point, direction, budget, chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
+        if (!swallowed && result is { Part: var struck } && _cutFaces.Count > 0)
         {
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく
         }
 
-        SpawnDebris(_chips, point, direction, strength, attacker, recoil);
-        SpawnChunks(_chunks, recoil);
+        var from = body.PartOf(victimBody)?.Body;
+        if (swallowed)
+        {
+            // 実際に削れたセルの体積だけを数える（骨が断たれて落ちた先は、食べた肉ではない）。顔の層（7 mm）も同じ数え方。
+            _swallowed = _chips.Sum(c => c.Size.X * c.Size.Y * c.Size.Z) + _chunks.Sum(c => c.Cells.Count * c.CellSize.X * c.CellSize.Y * c.CellSize.Z);
+        }
+        else // 噛み取られた肉は飲み込まれる: 欠片も、打撃の光も出ない
+        {
+            SpawnDebris(_chips, point, direction, strength, attacker, recoil, from);
+        }
+
+        if (!swallowed)
+        {
+            SpawnChunks(_chunks, recoil, from);
+        }
+
         if (result?.Break is { } broken)
         {
             BreakBone(victim, broken, strength, "carve");
@@ -2621,7 +2647,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
         { } gunKind when MiniRing.Weapons.Weapon.IsFirearm(gunKind) =>
-            Gunner(style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), seed),
+            Gunner(style ?? Bots.WeaponCatalog.Textbook(gunKind), seed),
         _ => null,
     };
 
@@ -2712,6 +2738,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             sink.Add(StateGroup.Bullet, i, 0, _bullets[i].Position.X);
             sink.Add(StateGroup.Bullet, i, 1, _bullets[i].Position.Y);
             sink.Add(StateGroup.Bullet, i, 2, _bullets[i].Position.Z);
+        }
+
+        // 這う生き物。いなければ何も足さない。
+        var crawler = 0;
+        foreach (var nest in GimmickStates<IReadOnlyList<Gimmicks.Kinds.CrawlSighting>>())
+        {
+            foreach (var animal in nest)
+            {
+                sink.Add(StateGroup.Crawler, crawler, 0, animal.Head.X);
+                sink.Add(StateGroup.Crawler, crawler, 1, animal.Head.Y);
+                sink.Add(StateGroup.Crawler, crawler, 2, animal.Head.Z);
+                sink.Add(StateGroup.Crawler, crawler, 3, animal.Eaten);
+                sink.Add(StateGroup.Crawler, crawler, 4, (float)animal.Mood);
+                crawler++;
+            }
         }
 
         sink.Add(StateGroup.Match, 0, 0, PlayerWins);

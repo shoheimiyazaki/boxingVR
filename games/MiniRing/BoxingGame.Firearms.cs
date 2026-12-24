@@ -418,8 +418,8 @@ public sealed partial class BoxingGame
     private void Note(Weapon weapon, FirearmEventKind kind, Vector3 local) =>
         _firearmEvents.Add(new FirearmEvent(weapon, kind, Vector3.Transform(local, weapon.Body.GridToWorld())));
 
-    /// <summary><paramref name="fighter"/> が握っている銃の見え方。握っていなければ null。</summary>
-    internal FirearmSense? FirearmSenseOf(Fighter fighter)
+    /// <summary><paramref name="fighter"/> が握っている銃の見え方（見通しは <paramref name="target"/> まで。null ならいつもの相手）。握っていなければ null。</summary>
+    internal FirearmSense? FirearmSenseOf(Fighter fighter, Fighter? target = null)
     {
         foreach (var weapon in _weapons)
         {
@@ -429,7 +429,7 @@ public sealed partial class BoxingGame
                 var off = main == Hand.Left ? Hand.Right : Hand.Left;
                 var s = _world.GetState(weapon.Body.BodyId);
                 return new FirearmSense(weapon.Kind, main, s.Position, s.Orientation, s.AngularVelocity, gun.Rounds, gun.Chambered, gun.Spent, gun.MagazineIn, gun.Action, gun.LockedOpen,
-                    gun.Carried, fighter.SupportOf(main) == off, fighter.GloveCenter(off), PouchOf(fighter, off), gun.BarrelIntact(weapon.Body.Grid), LineClear(s.Position, TargetOf(fighter).ChestPosition));
+                    gun.Carried, fighter.SupportOf(main) == off, fighter.GloveCenter(off), PouchOf(fighter, off), gun.BarrelIntact(weapon.Body.Grid), LineClear(s.Position, (target ?? TargetOf(fighter)).ChestPosition));
             }
         }
 

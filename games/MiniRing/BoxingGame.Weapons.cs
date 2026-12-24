@@ -1084,7 +1084,7 @@ public sealed partial class BoxingGame
     /// <see cref="Sense"/> に、握った武器の見え方を足したもの: 自分が武器を握っているか、相手の武器の握り・先・先の速度。
     /// </summary>
     private FighterSense ArmedSense(Fighter self, Fighter opponent)
-        => self.Vision != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
+        => self.Sight != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
 
     private readonly Dictionary<Fighter, VisionPerception> _perception = [];
     private readonly Dictionary<Fighter, FighterSense> _perceived = [];
@@ -1099,7 +1099,7 @@ public sealed partial class BoxingGame
                 _perception.Add(self, filter);
             }
             var raw = RawArmedSense(self, TargetOf(self));
-            _perceived[self] = filter.Update(raw, self.Vision, dt);
+            _perceived[self] = filter.Update(raw, self.Sight, dt);
         }
     }
 
@@ -1158,7 +1158,7 @@ public sealed partial class BoxingGame
 
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow() };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow(), SelfFloor = self.FloorY };
         if (_wielders.Count == 0)
         {
             return sense;
@@ -1304,7 +1304,7 @@ public sealed partial class BoxingGame
     private Fighter? OwnerOf(Weapon weapon) => HolderOf(weapon) ?? (_wielders.TryGetValue(weapon, out var f) && f.DeadHandOn(weapon.Body.BodyId) is not null ? f : null);
 
     /// <summary>今その武器を手に握っているファイター（腕ごと落ちた・放した武器なら null）。</summary>
-    private Fighter? HolderOf(Weapon weapon) =>
+    internal Fighter? HolderOf(Weapon weapon) =>
         _wielders.TryGetValue(weapon, out var holder) && holder.WieldedBody(HandOf(weapon)) == weapon.Body.BodyId ? holder : null;
 
     /// <summary>その武器を握る（グローブをはめる）手。</summary>
@@ -1384,9 +1384,9 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ + 握りから打たれた点までは片持ち梁の硬さ）で調べるか。
+    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ。しなりも同じモーメントの分布から出る）で調べるか。
     /// 既定は false（物が自由に飛んでいる前提。体の版 153 までと同じ）: 入れると折れる回数が増えた（VFC 3 組 × 種 8 × 2 ラウンドで武器の折れ 15 → 24、
-    /// 硬さだけなら 32。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
+    /// しなりを平均の断面から出していた頃（材料の版 7 まで）の測り。材料の版 8 の式では測り直していない。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
     /// </summary>
     public bool HeldSupport { get; set; }
 
@@ -2345,7 +2345,7 @@ public sealed partial class BoxingGame
             {
                 // しなる武器（竹刀）は、当たっている間にばねが伝える分まで。
                 var behindMomentum = MathF.Min(bodyMomentum + armMomentum, WeaponDesign.MassThroughFlex(weapon.Kind) * contactSpeed);
-                var momentum = hit.Direction * (behindMomentum * KnockbackTransfer);
+                var momentum = hit.Direction * (behindMomentum * KnockbackTransfer * HeldShare(swinger, contactVelocity, struckVelocity, hit.Direction));
                 var push = CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
                 _weaponCooldown[weapon] = RehitCooldown;
                 carried = true;
@@ -3165,16 +3165,16 @@ public sealed partial class BoxingGame
             materials.AddRange(hit.RemovedB.Select(v => v.Material));
             if (_chips.Count > 0)
             {
-                SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero);
+                SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero, from: b);
             }
         }
         else
         {
             AddChips(b, hit.RemovedB, outOfB, hit.Direction, chipSpeed);
-            SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero);
+            SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero, from: b);
         }
 
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnChunks(_chunks, Vector3.Zero, b);
         NoteCrumble(hit.Point, a, hit.RemovedA);
         NoteCrumble(hit.Point, b, hit.RemovedB);
         materials.AddRange(_chips.Select(c => c.Material));

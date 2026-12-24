@@ -191,7 +191,7 @@ internal sealed partial class MenuState
             Name = name,
             Reading = string.IsNullOrWhiteSpace(draft.Reading) ? name : draft.Reading.Trim(),
             HudName = string.IsNullOrWhiteSpace(draft.HudName) ? name : draft.HudName.Trim(),
-            Country = string.IsNullOrWhiteSpace(draft.Country) ? CharacterRoster.Countries.Keys.First() : draft.Country,
+            Country = string.IsNullOrWhiteSpace(draft.Country) ? CountryIds[0] : draft.Country,
         };
     }
 
@@ -210,7 +210,7 @@ internal sealed partial class MenuState
 
     private CharacterDraft Draft0 => MakerDraft ?? throw new InvalidOperationException("下書きがありません。");
 
-    private static readonly IReadOnlyList<string> CountryIds = [.. CharacterRoster.Countries.Keys];
+    private static readonly IReadOnlyList<string> CountryIds = CharacterGenerator.CountryIds;
 
     private (int Min, int Max) HeightBounds => CharacterMaker.HeightRange(Draft0.Legs);
 

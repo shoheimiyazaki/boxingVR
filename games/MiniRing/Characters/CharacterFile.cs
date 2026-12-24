@@ -179,6 +179,11 @@ public static partial class CharacterFile
             {
                 node["extraLegPairs"] = build.ExtraLegPairs;
             }
+
+            if (build.Form is { } form)
+            {
+                node["form"] = JsonSerializer.SerializeToNode(form, MiniRing.Body.Morphology.FileOptions);
+            }
         }
 
         return node;

@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 139; // 139（枝 claude/bojutsu-grip）: 長柄の突き 3 つと斬り上げの経路。138: 長柄（鉄棒・薙刀・槍など）の構えと技も左手前へ、刃のある長柄に斬る技（杖だけ右手前のまま）
+    public const int LogicVersion = 139; // 139（枝 claude/bojutsu-grip）: 長柄の突き 3 つと斬り上げの経路。138: 長柄（鉄棒・薙刀・槍など）の構えと技も左手前へ、刃のある長柄に斬る技（杖だけ右手前のまま）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

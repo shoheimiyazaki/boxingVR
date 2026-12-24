@@ -76,6 +76,9 @@ public sealed record CharacterDraft
     /// <summary>四足にさらに足す脚の対の数（<see cref="BodyBuild.ExtraLegPairs"/>: 1 で六足）。</summary>
     public int ExtraLegPairs { get; init; }
 
+    /// <summary>多足の体の形と体色（<see cref="BodyBuild.Form"/>。読み込んだ体のまま運ぶ）。</summary>
+    public MiniRing.Body.Morphology? Form { get; init; }
+
     /// <summary>顔（部品の重み・値・肌・髪・瞳の色）。ファイルの <c>"face"</c> と同じ形。</summary>
     public FaceDraft Face { get; init; } = new();
 
@@ -300,6 +303,7 @@ public static class CharacterMaker
             Legs = character.Build.Legs,
             FourLegged = character.Build.FourLegged,
             ExtraLegPairs = character.Build.ExtraLegPairs,
+            Form = character.Build.Form,
             Face = FaceDraft.From(character.Face, character.Look),
             Textbook = character.StyleName,
             Wear = CharacterFile.WearName(character.Wear),
@@ -363,11 +367,15 @@ public static class CharacterMaker
         BodyBuild build;
         try
         {
-            build = BodySizing.Solve(d.HeightCm, d.WeightKg, d.Arms, d.Legs, d.FourLegged, d.ExtraLegPairs);
-            if (d is { HeightRatio: { } h, MuscleRatio: { } m } && new BodyBuild(h, d.Arms, d.Legs, m, d.FourLegged, d.ExtraLegPairs) is var kept
+            // 読み込んだ体のまま（身長・体重を変えていない）ならそれを使い、変えたときだけ解く（比が上限の体は、解く範囲の端で断られる）。
+            if (d is { HeightRatio: { } h, MuscleRatio: { } m } && new BodyBuild(h, d.Arms, d.Legs, m, d.FourLegged, d.ExtraLegPairs) { Form = d.Form } is var kept
                 && kept.Validate() is var _ && CharacterProfile.HeightOf(kept) == d.HeightCm && CharacterProfile.WeightOf(kept) == d.WeightKg)
             {
-                build = kept; // 読み込んだ体のまま（身長・体重を変えていない）
+                build = kept;
+            }
+            else
+            {
+                build = BodySizing.Solve(d.HeightCm, d.WeightKg, d.Arms, d.Legs, d.FourLegged, d.ExtraLegPairs, d.Form);
             }
         }
         catch (ArgumentOutOfRangeException ex)

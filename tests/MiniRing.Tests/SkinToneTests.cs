@@ -23,7 +23,7 @@ public sealed class SkinToneTests
         {
             using var game = Game(c, c.Wear);
             var voxels = game.Cpu.Voxels!;
-            var expected = new Vector4(c.Face.Skin ?? c.Look.Skin, 1f);
+            var expected = new Vector4(c.Build.Form?.Membrane ?? c.Face.Skin ?? c.Look.Skin, 1f); // 多足の体色は体の形の値（Morphology）から
             Assert.AreEqual(expected, voxels.SkinColor, $"{c.Id}: body skin is the roster face skin");
             if (c.Build.FourLegged)
             {

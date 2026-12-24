@@ -63,18 +63,15 @@ public sealed class HeldSwordBendingTests
     }
 
     [TestMethod]
-    public void BetweenTheGripAndTheBlowThe_BeamIsASofterCantilever_ThanTheFreeBeam()
+    public void ABladeHeldAtTheGrip_IsStiffer_TheNearerTheGripItIsStruck()
     {
         foreach (var kind in Swords)
         {
             var (_, grip, tip) = Setup(kind, 0f);
             var grid = Weapon.Build(kind);
-            var free = VoxelBending.BeamStiffness(grid, Vector3.UnitZ)!.Value;
-            var held = VoxelBending.BeamStiffness(grid, Vector3.UnitZ, heldAt: new Vector3(grip.X, 0f, 0f), pushedAt: tip)!.Value;
-            Assert.IsTrue(held < free, $"{kind}: a tip push against the grip is softer ({held:0} < {free:0} N/m)");
-            // 押された点が握りの近くなら硬い（片持ちの 3 E I / l³ は l が短いほど大きい）。
-            var near = VoxelBending.BeamStiffness(grid, Vector3.UnitZ, heldAt: new Vector3(grip.X, 0f, 0f), pushedAt: new Vector3(grip.X + (tip.X > 0f ? 0.5f : -0.5f) * MathF.Abs(tip.X - grip.X), 0f, 0f))!.Value;
-            Assert.IsTrue(near > held, $"{kind}: nearer the grip is stiffer");
+            var hold = new BeamHold(new Vector3(grip.X, 0f, 0f), 30f);
+            float Give(float fraction) => VoxelBending.Compliance(grid, new Vector3(grip.X + (fraction * (tip.X - grip.X)), 0f, 0f), Vector3.UnitZ, out _, hold)!.Value;
+            Assert.IsTrue(Give(1f) > 4f * Give(0.5f), $"{kind}: 先のたわみやすさ {Give(1f):0.00000} m/N は、中ほど {Give(0.5f):0.00000} よりずっと大きい（片持ちは長さの 3 乗）");
         }
     }
 }

@@ -75,9 +75,12 @@ internal static class FitProfileCommand
         float Ratio(string name) => b[name] is { } v ? v.GetValue<float>() : 1f;
         try
         {
-            return new BodyBuild(Ratio("height"), Ratio("arms"), Ratio("legs"), Ratio("muscle"), b["fourLegged"]?.GetValue<bool>() ?? false, b["extraLegPairs"]?.GetValue<int>() ?? 0).Validate();
+            return new BodyBuild(Ratio("height"), Ratio("arms"), Ratio("legs"), Ratio("muscle"), b["fourLegged"]?.GetValue<bool>() ?? false, b["extraLegPairs"]?.GetValue<int>() ?? 0)
+            {
+                Form = MiniRing.Body.Morphology.Read(b["form"] as JsonObject),
+            }.Validate();
         }
-        catch (Exception e) when (e is ArgumentOutOfRangeException or InvalidOperationException or FormatException)
+        catch (Exception e) when (e is ArgumentOutOfRangeException or InvalidOperationException or FormatException or System.Text.Json.JsonException)
         {
             throw new KitException(ExitCodes.CheckFailed, "schema", $"body.build が読めません: {e.Message}", $"body.build is invalid: {e.Message}", path, "body.build");
         }

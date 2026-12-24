@@ -382,7 +382,7 @@ internal sealed class JointBridge
         if (_view is null)
         {
             var empty = new VoxelGrid(grid.Palette, grid.HalfExtents, grid.Dimensions, static (_, _) => 0);
-            _view = new VoxelPart(Child.Kind, new VoxelBody(Body.World, Body.BodyId, empty, Body.GridCenterLocal) { Massless = true }, VoxelVolume.For(empty), null, false);
+            _view = new VoxelPart(Child.Kind, new VoxelBody(Body.World, Body.BodyId, empty, Body.GridCenterLocal) { Massless = true }, VoxelVolume.For(empty, Child.Volume.StainColor), null, false);
         }
 
         var view = _view.Body.Grid;

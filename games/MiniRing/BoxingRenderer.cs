@@ -70,6 +70,11 @@ public static class BoxingRenderer
             Gimmicks.GimmickStage.Write(view, look, staging, instances); // 会場の仕掛け（ボクセルの物の部分は武器と一緒に描く）
         }
 
+        foreach (var figure in game.GimmickFigures)
+        {
+            figure.WriteInstances(instances); // 這う生き物
+        }
+
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
         {
@@ -330,7 +335,7 @@ public static class BoxingRenderer
         foreach (var weapon in game.Weapons)
         {
             var first = voxels.Count;
-            weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.HandColor); // 素手の拳は持ち主の肌の色（小手の色）で
+            weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.HandColor, game.WielderOf(weapon)?.Build.Form); // 素手の拳は持ち主の肌の色（小手の色）で
             if (staging is not null && staging.Solids.TryGetValue(weapon.Kind, out var shade))
             {
                 for (var i = first; i < voxels.Count; i++)

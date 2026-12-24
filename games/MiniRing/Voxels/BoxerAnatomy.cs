@@ -596,6 +596,11 @@ public static class BoxerAnatomy
             return shirt; // 胴と上腕（半袖）
         }
 
+        if (outfit is { Shirt: { } sleeve, LongSleeves: true } && kind == BodyPartKind.Forearm)
+        {
+            return sleeve;
+        }
+
         if (outfit.Trousers is { } trousers && (kind is BodyPartKind.Pelvis or BodyPartKind.Thigh || (kind == BodyPartKind.Shin && n.Y >= BootTopAt)))
         {
             return trousers; // 腰から靴の上まで
@@ -824,8 +829,9 @@ public static class BoxerAnatomy
 /// </summary>
 public sealed record Outfit
 {
-    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null)
+    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null, bool longSleeves = false)
     {
+        LongSleeves = longSleeves;
         Trunks = trunks;
         Shirt = shirt;
         Trousers = trousers;
@@ -834,13 +840,19 @@ public sealed record Outfit
     /// <summary>シャツの材質（胴と上腕）。無ければ裸。</summary>
     public byte? Shirt { get; }
 
+    /// <summary>シャツの袖が手首まであるか。</summary>
+    public bool LongSleeves { get; }
+
     /// <summary>ズボンの材質（腰から靴の上まで）。無ければトランクス。</summary>
     public byte? Trousers { get; }
 
     /// <summary>店員: 白いシャツと黒いズボン。</summary>
     public static Outfit Waiter { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers);
 
-    /// <summary>客（野次馬）: 緑のシャツと黒いズボン。</summary>
+    /// <summary>長袖のシャツか上着の人（色は <see cref="Clothes"/> が染める）。</summary>
+    internal static Outfit WaiterLongSleeved { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, longSleeves: true);
+
+    /// <summary>客: 緑のシャツと黒いズボン。</summary>
     public static Outfit Casual { get; } = new(BoxerAnatomy.BlueTrunks, BoxerAnatomy.GreenShirt, BoxerAnatomy.DarkTrousers);
 
     /// <summary>トランクスの材質（<see cref="BoxerAnatomy.RedTrunks"/> か <see cref="BoxerAnatomy.BlueTrunks"/>）。</summary>

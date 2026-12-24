@@ -6,14 +6,14 @@ using MiniRing.Voxels;
 namespace MiniRing.Vr;
 
 internal sealed record VrAudioFrame(float Dt, ImpactCue[] Impacts, ShatterEvent[] Shatters,
-    DebrisLanding[] Landings, SwingEvent[] Swings, RoundBell Bell, SeverEvent[] Severs, SiteCue[] Site, SoundListener? Listener = null)
+    DebrisLanding[] Landings, SwingEvent[] Swings, RoundBell Bell, SeverEvent[] Severs, SiteCue[] Site, SoundListener? Listener = null, IReadOnlyList<GunCue>? Guns = null)
 {
     public static VrAudioFrame Capture(BoxingGame game, float dt, bool playHits, SiteAudio site, System.Numerics.Vector3 right)
     {
         var shatters = game.RecentShatters.Select(value => value with { Grains = value.Grains.ToArray() }).ToArray();
         return new(dt, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, shatters, playHits,
             [.. game.WeaponHits, .. game.SelfWeaponHits]).ToArray(), shatters,
-            game.RecentLandings.ToArray(), game.RecentSwings.ToArray(), game.RecentBell, game.RecentSevers.ToArray(), [.. site.Gather(game, dt, right)], SoundListener.Of(game, right));
+            game.RecentLandings.ToArray(), game.RecentSwings.ToArray(), game.RecentBell, game.RecentSevers.ToArray(), [.. site.Gather(game, dt, right)], SoundListener.Of(game, right), GunAudio.Gather(game));
     }
 }
 
@@ -32,6 +32,7 @@ internal sealed class VrAudioPlayback : IDisposable
         sounds.PlayBell(frame.Bell);
         sounds.PlaySevers(frame.Severs);
         sounds.PlaySite(frame.Site);
+        sounds.PlayGuns(frame.Guns ?? []);
     }) { }
 
     public void Submit(VrAudioFrame frame) => _worker.Enqueue(frame);

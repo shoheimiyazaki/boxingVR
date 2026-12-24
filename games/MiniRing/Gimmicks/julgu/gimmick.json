@@ -1,0 +1,9 @@
+{
+  // ジュルグ（体長 30 cm の寄生種、docs/XENOBIOLOGY.md §7）の卵塊。置き場所は底の真ん中。
+  "Format": 1, "Id": "julgu", "Name": "ジュルグの卵塊", "Kind": "crawl",
+  "Animal": {
+    "Count": 8, "Hatch": 0.6, "Every": 0.8,
+    "Length": 0.3, "Radius": 0.016, "Speed": 1.5, "Leap": 3.4,
+    "BiteRate": 4, "Bite": 5, "Gut": 170, "Grip": 45, "Weep": 5, "Crush": 9
+  }
+}

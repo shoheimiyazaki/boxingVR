@@ -182,6 +182,7 @@ try
         "stageshot" => StageShot.Run(Options.Parse(argv[1..], StageShot.OptionNames)),
         "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
+        "pestvideo" => PestVideo.Run(Options.Parse(argv[1..], PestVideo.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "budget", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
@@ -210,7 +211,7 @@ try
         "rankleague" => MiniRing.Arena.Ranking.RankingCommand.Run(argv[1..]),
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
         "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "division", "hitlog")),
-        "video" => Video(Options.Parse(argv[1..], "division", "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", BalanceStage.OptionName, VenueOption.OptionName)),
+        "video" => Video(Options.Parse(argv[1..], "division", "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "daze-red", "daze-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", "tune", BalanceStage.OptionName, VenueOption.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
         "portraits" => Portraits(Options.Parse(argv[1..], "out", "scale")),
@@ -2930,6 +2931,7 @@ static int Video(Options o)
     var set = SetOf(o);
     // キャラクターは教科書に教育を重ねた解決済みのスタイル（相手ごとの備えは、もう片方がキャラクターのときだけ効く）。--set はその上にさらに重ねる。
     var red = o.Get("red") == "walk" ? new Contender("walk", _ => new WalkControl()) // ただ歩く（足の運びを見るため。体は --red-char で渡す）
+        : o.Get("red") == "dash" ? new Contender("dash", _ => new DashControl()) // 走っては止まる（走る足の運びを見るため）
         : redCharacter is not null ? RosterLeague.ContenderOf(redCharacter, blueCharacter?.Id, set)
         : o.Get("red") == "rush" ? new Contender("rush", _ => new RushControl()) // その場で打ち続ける（疲れ方を見るため。--blue stand と組む）
         : LoadWith(o.Get("red") ?? "champion", set);
@@ -2986,6 +2988,7 @@ static int Video(Options o)
         rules: PlainRules(o, tv),
         cameraScale: o.Float("camera-scale", 1f, min: 0.3f), focusRed: (o.Get("camera-focus") ?? "both") switch { "both" => false, "red" => true, _ => throw new ArgumentException("--camera-focus は both か red にしてください。") })
         {
+            Tuning = TuningOverride.Parse(o.Get("tune")),
             BalanceView = BalanceStage.Layout(o) is not null,
             Venue = VenueOption.Get(o),
             Settle = o.Get("settle") is null ? null : o.Float("settle", 0f, min: 0f), // --settle 0: 殿堂・リーグと同じ試合（助走なし）
@@ -3003,6 +3006,8 @@ static int Video(Options o)
             {
                 BlindStart(game.Player, o.Get("blind-red"));
                 BlindStart(game.Cpu, o.Get("blind-blue"));
+                game.Player.Concussion = o.Float("daze-red", 0f, min: 0f); // 始めから脳しんとうの残った体（ふらつきを同じ条件で並べる。時間とともに抜ける）
+                game.Cpu.Concussion = o.Float("daze-blue", 0f, min: 0f);
                 played = game;
             });
     if (played is { } finished)
@@ -3122,6 +3127,7 @@ static int TvScoutCommand(Options o)
     var hitlogs = new Dictionary<int, MiniRing.Diagnostics.HitLog>();
     var cellLogs = new Dictionary<int, System.Text.StringBuilder>();
     var holdLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var snapLogs = new Dictionary<int, MiniRing.Diagnostics.SnapLog>();
     var accelLogs = new Dictionary<int, Dictionary<string, List<float>>>();
     var results = TvScout.Run(red, blue, redWear, blueWear, redWeapon, blueWeapon,
         rounds, o.List("seeds", ["1", "2", "3", "4", "5", "6", "7", "8"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)), speed, o.Int("fps", 30, min: 10),
@@ -3130,6 +3136,9 @@ static int TvScoutCommand(Options o)
         {
             var log = new MiniRing.Diagnostics.HitLog(game);
             hitlogs[seed] = log;
+            // 武器の折れの年表（折れなかった打撃の限界比も）。観測口は 1 つなので、次の種の試合が始まると前の種の分は止まる（試合は 1 本ずつ順に回る）。
+            var snaps = new MiniRing.Diagnostics.SnapLog(game);
+            snapLogs[seed] = snaps;
             // 腕の部位ごとの残りセル（肉・骨）を 0.05 秒ごとに残す: 削れたセル数を数字で見る（読むだけ）。
             var cells = new System.Text.StringBuilder("time\tfighter\tpart\tbody\tflesh\tbone\twields\n");
             cellLogs[seed] = cells;
@@ -3146,6 +3155,7 @@ static int TvScoutCommand(Options o)
             return time =>
             {
                 log.Record(time);
+                snaps.Advance(time);
                 var step = time - lastTime;
                 lastTime = time;
                 foreach (var (who, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
@@ -3214,6 +3224,12 @@ static int TvScoutCommand(Options o)
 
         File.WriteAllText($"{hitlogPrefix}_seed{seed}.hold.txt", text.ToString(), System.Text.Encoding.UTF8);
         Console.WriteLine(text.ToString());
+    }
+
+    foreach (var (seed, snaps) in snapLogs)
+    {
+        snaps.Dispose();
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.snaps.tsv", snaps.Tsv(), System.Text.Encoding.UTF8);
     }
 
     foreach (var (seed, text) in cellLogs)

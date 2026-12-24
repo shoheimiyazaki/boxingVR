@@ -526,6 +526,9 @@ public sealed record BotStyle
     /// <summary>鎌の戻りの長さ [s]。既定 0.32（それまでの値）。</summary>
     public float ClawRecover { get; init; } = 0.32f;
 
+    /// <summary>鎌の目標を床から離しておく高さ [腕の長さ]（<see cref="Weapons.ClawSegment.Above"/>）。0 なら床を見ない。</summary>
+    public float ClawFloorGap { get; init; } = 0.1f;
+
     /// <summary>
     /// 倒れた相手（レフェリーのいない試合）を、立っている相手と同じ鎌の振りで攻めるか（0.5 以上）。0 は人と同じ拳・踏みつけ（<see cref="GroundStrike"/>、それまでの動き）。既定 0。
     /// </summary>

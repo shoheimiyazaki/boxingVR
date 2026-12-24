@@ -3,7 +3,6 @@ using Aigis.Foundation.Voxels;
 using Aigis.Physics;
 using Aigis.Physics.Voxels;
 using MiniRing.Audio;
-using MiniRing.Gimmicks;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -129,11 +128,6 @@ public sealed partial class BoxingGame
             AddTargets(fighter);
         }
 
-        foreach (var npc in _crowd)
-        {
-            AddTargets(npc);
-        }
-
         foreach (var weapon in _weapons)
         {
             foreach (var grid in weapon.Grids)
@@ -249,7 +243,7 @@ public sealed partial class BoxingGame
 
         foreach (var gimmick in _gimmicks)
         {
-            if (gimmick is IGimmickMachine { Machine: var (body, half) })
+            if (gimmick is Gimmicks.IGimmickBarrier { Barrier: var (body, half) })
             {
                 Try(body, half);
             }
@@ -751,14 +745,15 @@ public sealed partial class BoxingGame
         _chips.Clear();
         _chunks.Clear();
         Eject(target.Body, wound, energy, strength);
-        SpawnDebris(_chips, wound.Point, wound.Direction, strength, attacker: null, recoil: Vector3.Zero);
-        SpawnChunks(_chunks, Vector3.Zero, WetHeat);
+        SpawnDebris(_chips, wound.Point, wound.Direction, strength, attacker: null, recoil: Vector3.Zero, from: target.Body);
+        SpawnChunks(_chunks, Vector3.Zero, target.Body, WetHeat);
+        var (_, copper) = DebrisLook(target.Body);
         foreach (var chunk in _chunks)
         {
             var wet = chunk.Cells.Count(c => target.Body.Grid.Palette[c.Material].Tissue is VoxelTissue.Flesh or VoxelTissue.Organ);
             if (wet > 0)
             {
-                _blood.Splash(chunk.Position, chunk.Velocity * 1.4f, wet * target.Body.Grid.CellVolume * BloodPerFleshVolume);
+                _blood.Splash(chunk.Position, chunk.Velocity * 1.4f, wet * target.Body.Grid.CellVolume * BloodPerFleshVolume, copper);
             }
         }
 

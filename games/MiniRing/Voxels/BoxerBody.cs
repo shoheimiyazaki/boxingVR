@@ -18,6 +18,13 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
     /// <summary>セルごとの見た目の色（顔の層: <see cref="FaceLayer"/>。影・眉・唇・白目・無精ひげの色）。null なら材質の色だけ。見た目だけ。</summary>
     public FaceCellColors? CellColors { get; init; }
 
+    /// <summary>この部位の血の銅の割合（0 = 鉄の赤い血、1 = 銅の青い血。色だけ、<see cref="MiniRing.Body.Morphology.CopperBlood"/>）。</summary>
+    public float BloodCopper { get; init; }
+
+    /// <summary>この部位から分かれた破片: 体色と血の色を受け継ぐ（描画だけ）。</summary>
+    internal VoxelPart Piece(VoxelBody piece, int? severAxis, int fragmentOf) =>
+        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper };
+
     /// <summary>白目を明るい面として描く印（<see cref="VoxelVolume"/> の alpha 0.5: 照明の陰でも白目が灰色に沈まない。見た目だけ）。</summary>
     private const float BrightWhite = 0.5f;
 
@@ -255,6 +262,11 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         var livid = (int)MathF.Round(Math.Clamp(lividity, 0f, 1f) * CyanosisSteps); // 全身の皮膚（頭に限らない）
         var step = cyan + ((CyanosisSteps + 1) * (pale + ((CyanosisSteps + 1) * ((bruise is null ? 0 : _cache.BruiseVersion * 64) + ageStep))));
         step = livid == 0 ? step : HashCode.Combine(step, livid);
+        if (CellColors is not null)
+        {
+            step = HashCode.Combine(step, 1); // 色の付いたセル（服の柄）は、顔色・あざの無い段 0 でも塗る
+        }
+
         if (eyeOn)
         {
             step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
@@ -279,7 +291,7 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             {
                 if (cellColors?.At(grid.Index(x, y, z), m) is { } own)
                 {
-                    color = own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
+                    color = cellColors.OwnBrightness ? own : own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
                 }
 
                 if (eyeOn && m is BoxerAnatomy.Eye or BoxerAnatomy.Pupil)
@@ -542,7 +554,7 @@ public sealed partial class BoxerBody
             outfit = null;
         }
 
-        if (style.OwnPartGrid(kind, half, look, ref lookPalette) is { } own)
+        if (style.OwnPartGrid(kind, half, tuning.Build.Shape, ref lookPalette) is { } own)
         {
             return BoxerAnatomy.Conditioned(own, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま）
         }
@@ -568,13 +580,13 @@ public sealed partial class BoxerBody
             });
         }
 
-        if (look is not null)
+        if (look is not null && style.WearsOutfit)
         {
             lookPalette ??= look.Palette(grid.Palette);
             grid = look.Restyle(kind, grid, lookPalette);
         }
 
-        grid = style.Finish(kind, grid, lookPalette, mirrorX);
+        grid = style.Finish(kind, grid, tuning.Build.Shape, lookPalette, mirrorX);
 
         BoxerSpine.Place(kind, grid); // 頸椎・脊髄は外見のセルに触れず、中の材質だけ（顔の彫り直しの後に置いて位置を保つ）
         return BoxerAnatomy.Conditioned(grid, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま。係数を材質へ入れるのは BoxerAnatomy.Conditioned だけ）
@@ -619,8 +631,9 @@ public sealed partial class BoxerBody
     /// <param name="face">顔の層の形（<see cref="FaceSpec"/>: 部位ごとの部品と値）。null なら <paramref name="look"/> から（<see cref="FaceSpec.FromLook"/>）、それも無ければ既定の顔。</param>
     /// <param name="limbBendStrength">腕・脚の骨の曲げ破断応力に掛ける倍率。</param>
     /// <param name="armor">防具（外側の 1 層の材質を替える。<see cref="Armor"/>）。null なら着けない。</param>
+    /// <param name="clothes">服の色と小物（<see cref="Clothes"/>、会場の人）。null なら材質の色のまま。見た目だけ。</param>
     public BoxerBody(Fighter fighter, PhysicsWorld world, FighterTuning tuning, LowPoly.BoxerModel? shapes = null, Outfit? outfit = null, BoxerVoxelOverrides? overrides = null, FaceLook? look = null,
-        FaceSpec? face = null, float limbBendStrength = 1f, Armor? armor = null)
+        FaceSpec? face = null, float limbBendStrength = 1f, Armor? armor = null, Clothes? clothes = null)
     {
         ArgumentNullException.ThrowIfNull(fighter);
         ArgumentNullException.ThrowIfNull(world);
@@ -638,7 +651,7 @@ public sealed partial class BoxerBody
         }
 
         var p = fighter.Parts;
-        VoxelPalette? lookPalette = null;
+        VoxelPalette? lookPalette = clothes is not null && look is not null ? clothes.Dye(look.Palette(BoxerAnatomy.Palette)) : null;
         LowPoly.BoxerModel? standardShapes = null;
         VoxelGrid? wholeTorso = null;
         foreach (var id in fighter.AllParts)
@@ -704,6 +717,7 @@ public sealed partial class BoxerBody
                 // 変わったときに残ったセルへ合わせ直す（UpdateMass）。
                 var faceBody = body.AddCompanion(faceGrid, body.GridCenterLocal, refit: false);
                 faceBody.PreferField = true; // 顔はいつも打たれる側（粗いグローブ・すね・棍棒に対しても、面の下が潰れるのは顔）
+                faceColors = clothes?.Paint(faceGrid, faceColors!) ?? faceColors;
                 _face = new VoxelPart(kind, faceBody, VoxelVolume.For(faceGrid), null, false) { CellColors = faceColors };
                 _originals[_face] = Original.Of(faceGrid);
                 _layers.Add(_face);
@@ -712,7 +726,12 @@ public sealed partial class BoxerBody
             body.FitMassToCells();
             StepProfile.End(StepProfile.Slot.BodyRigid, rigidStart);
             var partsStart = StepProfile.Begin();
-            var part = new VoxelPart(kind, body, VoxelVolume.For(grid), axis, distalHigh);
+            var copper = tuning.Build.Shape.CopperBlood;
+            var part = new VoxelPart(kind, body, VoxelVolume.For(grid, copper > 0f ? new Vector4(BloodLook.Metal(new Vector3(0.30f, 0.01f, 0.02f), copper), 1f) : null), axis, distalHigh)
+            {
+                CellColors = clothes?.Paint(kind, grid, distalHigh) ?? tuning.Build.Plan.Anatomy.Paint(kind, grid, tuning.Build.Shape, fighter.OnPlusXSide(id)),
+                BloodCopper = copper,
+            };
             _parts.Add(part);
             _layers.Add(part);
             _byBody[id] = part;
@@ -1184,7 +1203,7 @@ public sealed partial class BoxerBody
         if (piece is not null)
         {
             piece.BeamAxis = part.SeverAxis;
-            fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), part.SeverAxis, part.DistalHigh, bodyId);
+            fragment = part.Piece(piece, part.SeverAxis, bodyId);
             _fragments.Add(fragment);
         }
 
@@ -1986,7 +2005,7 @@ public sealed partial class BoxerBody
         if (piece is not null)
         {
             piece.BeamAxis = axis; // 破片も骨で曲げを受ける梁（武器のように Snap で飛ばない。破片はそれ以上は分けない）
-            fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), axis, part.DistalHigh, body.BodyId);
+            fragment = part.Piece(piece, axis, body.BodyId);
             _fragments.Add(fragment);
             _brokenFrom[fragment] = (part, axis, part.DistalHigh ? slice + 1 : 0);
             NeckBroken |= part.Kind == BodyPartKind.Head; // 首は 1 度だけ折れる（つながりで分かれた頭の欠片は数えない: SplitDisconnected）
