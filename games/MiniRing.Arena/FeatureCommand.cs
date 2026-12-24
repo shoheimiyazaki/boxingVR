@@ -117,7 +117,7 @@ internal static class FeatureCommand
             "weapons" => RingLayout.Weapons,
             "cage" => RingLayout.Cage,
             "weaponscage" => RingLayout.WeaponsCage,
-            "floor" => new RingLayout(9f, 2.817f, ArenaShape.OpenFloor), // ロープも金網も無い板の間（剣の真剣勝負。刃を遮る物が無い）
+            "floor" => new RingLayout(10.1f, 2.817f, ArenaShape.OpenFloor) { Court = 7.5f }, // ロープも金網も無い板の間（剣の真剣勝負。刃を遮る物が無い）
             _ => throw new ArgumentException($"ring '{card.Ring}' は boxing|weapons|cage|weaponscage|floor のどれか。"),
         };
         corners = ring is null ? corners : corners with { Ring = ring.AtCorners() };

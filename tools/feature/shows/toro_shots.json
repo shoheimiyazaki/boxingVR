@@ -1,0 +1,269 @@
+{
+ "common": {},
+ "fights": {
+  "main": {
+   "card": "main",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A1",
+     "from": 0.0,
+     "to": 50.6,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "A2",
+     "from": 60.2,
+     "to": 111.0,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "A3",
+     "from": 120.5,
+     "to": 171.4,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "A4",
+     "from": 180.9,
+     "to": 232.0,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "A5",
+     "from": 241.2,
+     "to": 292.0,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "A6",
+     "from": 301.6,
+     "to": 327.5,
+     "on": "pair",
+     "zoom": 0.92
+    },
+    {
+     "name": "L1",
+     "from": 0.0,
+     "to": 50.6,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    },
+    {
+     "name": "L2",
+     "from": 60.2,
+     "to": 111.0,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    },
+    {
+     "name": "L3",
+     "from": 120.5,
+     "to": 171.4,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    },
+    {
+     "name": "L4",
+     "from": 180.9,
+     "to": 232.0,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    },
+    {
+     "name": "L5",
+     "from": 241.2,
+     "to": 292.0,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    },
+    {
+     "name": "L6",
+     "from": 301.6,
+     "to": 327.5,
+     "on": "pair",
+     "el": 5,
+     "zoom": 0.78
+    }
+   ]
+  },
+  "slow": {
+   "card": "main",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "pr",
+     "from": 0.3,
+     "to": 2.5,
+     "speed": 0.4,
+     "on": "redHead",
+     "az": 8,
+     "el": 3,
+     "dist": 1.15,
+     "distTo": 0.95
+    },
+    {
+     "name": "pb",
+     "from": 0.3,
+     "to": 2.5,
+     "speed": 0.4,
+     "on": "blueHead",
+     "az": -8,
+     "el": 0,
+     "dist": 1.15,
+     "distTo": 0.95
+    },
+    {
+     "name": "both",
+     "from": 0.2,
+     "to": 3.0,
+     "speed": 0.4,
+     "on": "red",
+     "az": 160,
+     "el": 6,
+     "dist": 2.6
+    },
+    {
+     "name": "a1",
+     "from": 10.3,
+     "to": 11.1,
+     "speed": 0.125,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "b1",
+     "from": 72.75,
+     "to": 73.65,
+     "speed": 0.125,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "b1c",
+     "from": 73.0,
+     "to": 73.45,
+     "speed": 0.125,
+     "on": "redHead",
+     "az": 95,
+     "el": 4,
+     "dist": 1.2
+    },
+    {
+     "name": "b2",
+     "from": 79.6,
+     "to": 80.5,
+     "speed": 0.125,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "c2",
+     "from": 144.5,
+     "to": 145.65,
+     "speed": 0.125,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "kr",
+     "from": 145.4,
+     "to": 163.0,
+     "on": "redHead",
+     "az": 25,
+     "el": 16,
+     "dist": 1.9
+    },
+    {
+     "name": "krw",
+     "from": 153.0,
+     "to": 163.0,
+     "on": "red",
+     "az": 200,
+     "el": 8,
+     "dist": 2.6
+    },
+    {
+     "name": "d2",
+     "from": 213.1,
+     "to": 216.8,
+     "speed": 0.25,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1,
+     "az": 180
+    },
+    {
+     "name": "e3",
+     "from": 268.3,
+     "to": 269.5,
+     "speed": 0.25,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "e6",
+     "from": 285.0,
+     "to": 286.5,
+     "speed": 0.25,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "f1",
+     "from": 310.0,
+     "to": 311.0,
+     "speed": 0.125,
+     "on": "pair",
+     "el": 6,
+     "dist": 2.1
+    },
+    {
+     "name": "f1c",
+     "from": 310.2,
+     "to": 310.65,
+     "speed": 0.125,
+     "on": "redHead",
+     "az": 90,
+     "el": 4,
+     "dist": 1.25
+    },
+    {
+     "name": "kf",
+     "from": 310.9,
+     "to": 327.5,
+     "on": "redHead",
+     "az": 25,
+     "el": 16,
+     "dist": 1.9
+    },
+    {
+     "name": "wb",
+     "from": 318.0,
+     "to": 327.5,
+     "speed": 0.7,
+     "on": "blueHead",
+     "az": 15,
+     "el": 2,
+     "dist": 1.4
+    }
+   ]
+  }
+ }
+}
