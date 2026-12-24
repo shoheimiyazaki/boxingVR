@@ -262,6 +262,45 @@ internal sealed class ClothCover
             front = next;
         }
 
+        // 布は体の小さなくぼみをまたいで張る: 六方のうち四方以上が体か布で囲まれた空きを埋める（埋めないと、くぼみの陰が点々と穴に見える）。
+        for (var pass = 0; pass < 2 && _thick > 0; pass++)
+        {
+            var filled = new List<(int Texel, int Support)>();
+            for (var z = 1; z < _size.Z - 1; z++)
+            {
+                for (var y = 1; y < _size.Y - 1; y++)
+                {
+                    for (var x = 1; x < _size.X - 1; x++)
+                    {
+                        if (support[Texel(x, y, z)] >= 0 || Solid(x, y, z))
+                        {
+                            continue;
+                        }
+
+                        var (walls, from) = (0, -1);
+                        for (var k = 0; k < 6; k++)
+                        {
+                            var (px, py, pz) = (x + Around[k].X, y + Around[k].Y, z + Around[k].Z);
+                            var cloth = support[Texel(px, py, pz)];
+                            from = Math.Max(from, cloth);
+                            walls += cloth >= 0 || Solid(px, py, pz) ? 1 : 0;
+                        }
+
+                        if (walls >= 4 && from >= 0)
+                        {
+                            filled.Add((Texel(x, y, z), from));
+                        }
+                    }
+                }
+            }
+
+            foreach (var cell in filled)
+            {
+                support[cell.Texel] = cell.Support;
+                shell.Add(cell);
+            }
+        }
+
         if (brim > 0 && shell.Count > 0)
         {
             AddBrim(support, shell, brim);
@@ -312,6 +351,7 @@ internal sealed class ClothCover
     private static readonly (int X, int Y, int Z)[] Around = [
         (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1),
         (1, 1, 0), (1, -1, 0), (-1, 1, 0), (-1, -1, 0), (1, 0, 1), (1, 0, -1), (-1, 0, 1), (-1, 0, -1), (0, 1, 1), (0, 1, -1), (0, -1, 1), (0, -1, -1), // 辺でつながる角もふさぐ
+        (1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1), (-1, 1, 1), (-1, 1, -1), (-1, -1, 1), (-1, -1, -1), // 頂点でつながる角も（二方向に丸い腿で、点々と穴が空いて見えた）
     ];
 
     private static Vector3? HatColor(Hat hat, Vector3 n) => n.Y > hat.Back + ((hat.Front - hat.Back) * 0.5f * (n.Z + 1f)) ? Clothes.Rgb(hat.Color) : null;
