@@ -511,6 +511,62 @@ public sealed class VoxelContactTests
         Assert.IsGreaterThanOrEqualTo(carried.Spent, carriedMore.Spent);
     }
 
+    [TestMethod]
+    public void NearMissesAndGrazes_AreTheSameOnTheKernelAndTheReferencePath()
+    {
+        // 箱どうしは重なるが、埋まったセルどうしは触れない組が多い形（中のえぐれた塊と、曲がった棒）を、いろいろな向き・速さ・回りで通す。
+        // 触れない組を先に落とす近道（VoxelContact の NeverTouches）が、触れる組を落とさず、触れない組の答えも変えないこと。
+        var (touched, missed) = (0, 0);
+        for (var seed = 0; seed < 120; seed++)
+        {
+            var expected = Passing(seed, reference: true);
+            Assert.AreEqual(expected, Passing(seed, reference: false), $"seed {seed}");
+            _ = expected.Touches > 0 ? touched++ : missed++;
+        }
+
+        Assert.IsGreaterThan(20, touched, "some of the passes touch");
+        Assert.IsGreaterThan(20, missed, "some of them only come near");
+    }
+
+    /// <summary>曲がった棒が、中のえぐれた塊のそばを（または中を）回りながら通る 12 歩。触れた歩数・壊れた数・使ったエネルギーと、2 つの位置・速度。</summary>
+    private static (int Touches, int Removed, float Spent, Vector3, Vector3, Vector3, Vector3) Passing(int seed, bool reference)
+    {
+        var saved = VoxelContact.ReferencePath;
+        VoxelContact.ReferencePath = reference;
+        try
+        {
+            var random = new Random(seed);
+            float Next(float reach) => ((float)random.NextDouble() - 0.5f) * 2f * reach;
+            using var world = World();
+            var bowl = new VoxelGrid(Palette, new Vector3(0.05f), 0.005f, (p, _) => (p - new Vector3(0f, 0.05f, 0f)).Length() < 0.055f ? (byte)0 : Gel);
+            var hook = new VoxelGrid(Palette, new Vector3(0.05f, 0.05f, 0.006f), 0.003f, (p, _) => p.X < -0.04f || p.Y < -0.04f ? Steel : (byte)0);
+            var turn = Quaternion.Normalize(new Quaternion(Next(1f), Next(1f), Next(1f), 0.1f + (float)random.NextDouble()));
+            var from = new Vector3(Next(0.08f), 0.1f + Next(0.03f), Next(0.08f));
+            var a = new VoxelBody(world, world.AddDynamicBox(from, turn, new Vector3(0.05f, 0.05f, 0.006f), 0.4f), hook);
+            var b = new VoxelBody(world, world.AddDynamicBox(Vector3.Zero, Quaternion.Identity, new Vector3(0.05f), 1f), bowl);
+            world.SetPairCollisionEnabled(a.BodyId, b.BodyId, false);
+            world.SetLinearVelocity(a.BodyId, new Vector3(Next(1f), -0.5f + Next(1f), Next(1f)));
+            world.SetAngularVelocity(a.BodyId, new Vector3(Next(8f), Next(8f), Next(8f)));
+            var (touches, removed, spent) = (0, 0, 0f);
+            for (var i = 0; i < 12; i++)
+            {
+                var (sa, sb) = (world.GetState(a.BodyId), world.GetState(b.BodyId));
+                world.Step(1f / 240f);
+                var r = VoxelContact.Resolve(a, sa, b, sb);
+                touches += r.Touched ? 1 : 0;
+                removed += r.RemovedA.Count + r.RemovedB.Count;
+                spent += r.EnergySpent;
+            }
+
+            var (ea, eb) = (world.GetState(a.BodyId), world.GetState(b.BodyId));
+            return (touches, removed, spent, ea.Position, ea.LinearVelocity, eb.Position, eb.LinearVelocity);
+        }
+        finally
+        {
+            VoxelContact.ReferencePath = saved;
+        }
+    }
+
     /// <summary>回転の運動エネルギー [J]。</summary>
     private static float Spin(PhysicsWorld world, VoxelBody body)
     {

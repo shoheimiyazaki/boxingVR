@@ -26,10 +26,16 @@ public static class VoxelDistance
     {
         ArgumentNullException.ThrowIfNull(grid);
         var box = Fields.GetValue(grid, static _ => new StrongBox<Field?>(null));
+        // 接触の組 1 つごとに聞かれるので、合っている間は lock を取らない（Field は作った後に変わらない。作り直すときだけ lock の中で確かめ直す）。
+        if (Volatile.Read(ref box.Value) is { } ready && Fits(ready, grid))
+        {
+            return ready.Distance;
+        }
+
         lock (box)
         {
             var filled = grid.FilledCount;
-            if (box.Value is { } field && field.Growth == grid.GrowthVersion && filled * 10 >= field.Filled * 9)
+            if (box.Value is { } field && Fits(field, grid))
             {
                 return field.Distance;
             }
@@ -37,11 +43,14 @@ public static class VoxelDistance
             StepProfile.Count(StepProfile.Counter.DistanceRebuildCells, grid.CellCount);
             var cacheStart = StepProfile.Begin();
             var built = new Field(grid.GrowthVersion, filled, Build(grid));
-            box.Value = built;
+            Volatile.Write(ref box.Value, built);
             StepProfile.End(StepProfile.Slot.CacheDistance, cacheStart);
             return built.Distance;
         }
     }
+
+    /// <summary>Whether the field is still a safe and tight enough bound for the grid (nothing filled since, at most a tenth of the cells gone).</summary>
+    private static bool Fits(Field field, VoxelGrid grid) => field.Growth == grid.GrowthVersion && grid.FilledCount * 10 >= field.Filled * 9;
 
     /// <summary>
     /// A lower bound [m] on how far the point <paramref name="local"/> (grid-local) is from every filled cell's box, from the field

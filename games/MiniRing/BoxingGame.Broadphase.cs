@@ -1,5 +1,6 @@
 using System.Numerics;
 using Aigis.Physics;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing;
@@ -22,7 +23,7 @@ public sealed partial class BoxingGame
     /// <summary>丸めの余裕 [m]（球の大きさ・位置の float の丸めよりずっと大きく、セルよりずっと小さい）。</summary>
     private const float EnvelopeSlack = 1e-3f;
 
-    /// <summary>この振り分けを使うか（既定は入。結果はどちらでも同じ: 試験が、入と切で試合がビット単位で同じことを比べる）。</summary>
+    /// <summary>この振り分けと、拳の後ろの質量の使い回し（<see cref="MassBehind"/>）を使うか（既定は入。結果はどちらでも同じ: 試験が、入と切で試合がビット単位で同じことを比べる）。</summary>
     internal bool SkipsPeopleOutOfReach { get; set; } = true;
 
     /// <summary>
@@ -46,32 +47,56 @@ public sealed partial class BoxingGame
         }
 
         var now = _world.GetState(weapon.Body.BodyId).Position;
+        return Vector3.Distance(now, envelope.Center) <= envelope.Radius + ReachOf(weapon) + (2f * Vector3.Distance(weaponBefore.Position, now)) + MayTouchSlack + EnvelopeSlack;
+    }
+
+    /// <summary>
+    /// 物 <paramref name="a"/> のどれかの格子が、物 <paramref name="b"/> のどれかの格子と <see cref="MayTouch"/> になりうるか（体の側と同じ式。結果は変わらない）。
+    /// 会場の物 40 個の組は 1 フレームに約 2,000 組で、近いのは 20 組ほど: 持ち主・押す力を調べる前にここで落とす。
+    /// </summary>
+    private bool MayReach(Weapon a, BodyState aBefore, Weapon b, BodyState bBefore)
+    {
+        var (aNow, bNow) = (_world.GetState(a.Body.BodyId).Position, _world.GetState(b.Body.BodyId).Position);
+        var moved = Vector3.Distance(aBefore.Position, aNow) + Vector3.Distance(bBefore.Position, bNow);
+        return !SkipsPeopleOutOfReach || Vector3.Distance(aNow, bNow) <= ReachOf(a) + ReachOf(b) + (2f * moved) + MayTouchSlack + EnvelopeSlack;
+    }
+
+    /// <summary>物の位置から見た、剛体に乗った全ての格子を囲む球の半径。</summary>
+    private static float ReachOf(Weapon weapon)
+    {
         var reach = 0f;
         for (var i = 0; i < weapon.Grids.Count; i++)
         {
             reach = MathF.Max(reach, SphereOf(weapon.Grids[i]));
         }
 
-        return Vector3.Distance(now, envelope.Center) <= envelope.Radius + reach + (2f * Vector3.Distance(weaponBefore.Position, now)) + MayTouchSlack + EnvelopeSlack;
+        return reach;
     }
 
     private Envelope EnvelopeOf(Fighter fighter, Dictionary<int, BodyState> partsBefore)
     {
         var center = _world.GetState(fighter.Parts.Pelvis).Position;
         var radius = float.NegativeInfinity;
-        var parts = _partScratch;
-        parts.Clear();
-        fighter.Voxels?.AddContactParts(parts);
-        foreach (var part in parts)
+        if (fighter.Voxels is { } body)
         {
-            if (partsBefore.TryGetValue(part.Body.BodyId, out var before))
-            {
-                var now = _world.GetState(part.Body.BodyId).Position;
-                radius = MathF.Max(radius, Vector3.Distance(center, now) + SphereOf(part.Body) + (2f * Vector3.Distance(before.Position, now)));
-            }
+            Widen(body.Layers);
+            Widen(body.Fragments);
         }
 
         return new Envelope(center, radius, _contactStamp, partsBefore);
+
+        void Widen(IReadOnlyList<VoxelPart> parts)
+        {
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                if (partsBefore.TryGetValue(part.Body.BodyId, out var before))
+                {
+                    var now = _world.GetState(part.Body.BodyId).Position;
+                    radius = MathF.Max(radius, Vector3.Distance(center, now) + SphereOf(part.Body) + (2f * Vector3.Distance(before.Position, now)));
+                }
+            }
+        }
     }
 
     /// <summary>剛体の位置から見た、格子を囲む球の半径（<see cref="Aigis.Physics.Voxels.VoxelContact.MayTouch"/> と同じ量）。</summary>

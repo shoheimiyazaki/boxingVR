@@ -147,10 +147,8 @@ public static class StepProfile
         RenderFragments,
         /// <summary>描画の詰め: 関節のつなぎ（<c>JointBridge.View</c>）。</summary>
         RenderBridges,
-        /// <summary>RunCut のうち（カーネルの道）、候補セルとその塊の作り（<c>PairKernel.Prepare</c>）と口の用意。</summary>
+        /// <summary>RunCut のうち（カーネルの道）、標本ごとの姿勢の表・触れない組の近道・候補セルとその塊の作り（<c>PairKernel.Prepare</c>）と口の用意。</summary>
         KernelPrepare,
-        /// <summary>RunCut のうち（カーネルの道）、標本ごとの姿勢の表（sin・cos）。</summary>
-        KernelPose,
         /// <summary>RunCut のうち（カーネルの道）、掃きの全部（走査・面・高さ場・押し引き・削り: <c>RunKernel.Blow</c>）。</summary>
         KernelBlow,
         /// <summary>カーネルの後の CPU 側の後始末のうち、格子の帳簿の再生と衝撃・移動の書き込み（<c>Replay</c>・<c>WriteImpulses</c>・<c>WriteMoves</c>）。</summary>

@@ -19,6 +19,32 @@ internal sealed class HandMotion
     /// <summary>いまの関節の姿勢。</summary>
     public HandPose Pose => new(_angle);
 
+    /// <summary>いまの姿勢と <paramref name="other"/> の、関節ごとの角度の差の最大（rad。<see cref="HandPose.MaxDifference"/> と同じ値を、姿勢の写しを作らずに）。</summary>
+    public float MaxDifference(HandPose other)
+    {
+        var worst = 0f;
+        for (var i = 0; i < _angle.Length; i++)
+        {
+            worst = MathF.Max(worst, MathF.Abs(_angle[i] - other[i]));
+        }
+
+        return worst;
+    }
+
+    // 前の歩の目標と、範囲に収めた角度（目標は手形が変わるまで同じ物）。
+    private HandPose? _goalOf;
+    private float[] _goal = [];
+
+    private float[] GoalOf(HandPose target)
+    {
+        if (!ReferenceEquals(_goalOf, target))
+        {
+            (_goalOf, _goal) = (target, Clamped(target));
+        }
+
+        return _goal;
+    }
+
     /// <summary>目標の角度を、関節の動く範囲（<see cref="HandSkeleton.Range"/>）に収める。</summary>
     private static float[] Clamped(HandPose pose)
     {
@@ -45,7 +71,7 @@ internal sealed class HandMotion
     /// <returns>全部の関節がつり合いの角度に落ち着いたか（目標のずれ・角速度がともに十分小さい関節は、つり合いの角度にぴったり置く）。</returns>
     public bool Step(HandPose target, float dt, IReadOnlyList<float> strength)
     {
-        var goal = Clamped(target);
+        var goal = GoalOf(target);
         var settled = true;
         for (var j = 0; j < _angle.Length; j++)
         {

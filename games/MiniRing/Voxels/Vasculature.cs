@@ -28,6 +28,11 @@ public sealed class Vasculature
         public Tube[] Tubes { get; } = tubes;
         public int Version { get; set; } = -1;
         public float[] Open { get; } = new float[tubes.Length];
+
+        /// <summary>管ごとの流れの割合と開き（<see cref="Openings"/> が渡す物。毎歩読まれるので、開きを数え直したときだけ書き直す）。</summary>
+        public (float Share, float Open)[] Openings { get; } = new (float, float)[tubes.Length];
+
+        public float TotalWeight { get; } = tubes.Sum(t => t.Weight);
     }
 
     private sealed record Tube(int[][] Slices, float Weight)
@@ -108,20 +113,16 @@ public sealed class Vasculature
     /// 部位 <paramref name="part"/> の動脈の管ごとの、流れに占める割合（Murray の法則: 断面^1.5 の比）と開き（0..1: いちばん多く失った薄切りの、失った割合）。
     /// 動脈の無い部位は空。格子が変わったときだけ数え直す。
     /// </summary>
-    public IEnumerable<(float Share, float Open)> Openings(VoxelPart part)
+    public ReadOnlySpan<(float Share, float Open)> Openings(VoxelPart part)
     {
         ArgumentNullException.ThrowIfNull(part);
         if (!_arteries.TryGetValue(part, out var artery))
         {
-            yield break;
+            return [];
         }
 
         Refresh(part, artery);
-        var total = artery.Tubes.Sum(t => t.Weight);
-        for (var i = 0; i < artery.Tubes.Length; i++)
-        {
-            yield return (artery.Tubes[i].Weight / total, artery.Open[i]);
-        }
+        return artery.Openings;
     }
 
     /// <summary>
@@ -163,6 +164,7 @@ public sealed class Vasculature
             }
 
             artery.Open[i] = worst;
+            artery.Openings[i] = (artery.Tubes[i].Weight / artery.TotalWeight, worst);
         }
 
         artery.Version = grid.Version;

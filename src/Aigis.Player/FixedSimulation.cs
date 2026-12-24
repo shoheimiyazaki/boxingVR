@@ -21,7 +21,7 @@ public sealed class FixedSimulation<TInput, TSnapshot> : IDisposable where TSnap
 
     public FixedSimulation(TSnapshot initial, TInput initialInput,
         Func<TInput, TInput, TInput> mergePending, Func<TInput, TInput> heldInput,
-        Func<long, TInput, float, TSnapshot> advance, float stepSeconds = 1f / 240f)
+        Func<long, TInput, float, TSnapshot> advance, float stepSeconds = 1f / 240f, SimulationProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(initial);
         ArgumentNullException.ThrowIfNull(mergePending);
@@ -57,7 +57,9 @@ public sealed class FixedSimulation<TInput, TSnapshot> : IDisposable where TSnap
                 Volatile.Write(ref _latest, snapshot);
                 input = heldInput(input);
                 var period = (long)(Stopwatch.Frequency * (double)stepSeconds / scale);
-                due = Math.Max(due + period, Stopwatch.GetTimestamp());
+                var finished = Stopwatch.GetTimestamp();
+                profile?.AddStep(elapsed, Math.Max(0L, finished - (due + period)) * 1000d / Stopwatch.Frequency);
+                due = Math.Max(due + period, finished);
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }

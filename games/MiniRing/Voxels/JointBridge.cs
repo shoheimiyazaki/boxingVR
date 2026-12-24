@@ -328,18 +328,7 @@ internal sealed class JointBridge
     /// <remarks>親の側の答えは、つなぎのセル <c>cell</c> ごとに、親の層の番号 <c>parentEpoch</c>（<see cref="ParentEpoch"/>）が変わるまで覚えておく。</remarks>
     private (byte Material, (int Layer, int Cell) Parent, (int Layer, int Cell) Child) Join(Vector3 center, Vector3[] parentOffsets, Matrix4x4[] toChildLayers, float reach, int cell, int parentEpoch)
     {
-        // The parent's layers ride on the bridge's own rigid body (a fixed offset), so their answers depend only on their cells:
-        // kept per cell until those change (the same calls as before, made once).
-        var parentSide = _parentEpoch ??= new int[Body.Grid.CellCount];
-        var parentMemo = _parentMemo ??= new (bool, (int, int))[Body.Grid.CellCount];
-        if (parentSide[cell] != parentEpoch)
-        {
-            var filled = FilledIn(ParentLayers, center, parentOffsets, null);
-            parentMemo[cell] = (filled, filled ? (-1, -1) : Nearest(ParentLayers, center, parentOffsets, null, reach));
-            parentSide[cell] = parentEpoch;
-        }
-
-        var (parentFilled, sp) = parentMemo[cell];
+        var (parentFilled, sp) = ParentAnswer(center, parentOffsets, reach, cell, parentEpoch);
         if (!parentFilled && sp.Cell < 0)
         {
             // 親のセルが届かない: 組織にならない（材質 0）。子の側は見なくても答えは同じ（材質 0 のセルのつないだ先は、壊すとき・描くときに読まない:
@@ -365,6 +354,23 @@ internal sealed class JointBridge
         var material = HaloMaterial(ParentLayers[0].Body.Grid, center + parentOffsets[0]) is var halo and not 0 ? halo
             : StrengthOf(gridA, a) >= StrengthOf(gridB, b) ? a : b;
         return (material, sp, sc);
+    }
+
+    /// <summary>つなぎのセルの、親の側の答え（親に埋まっているか・届く親の近いセル）。</summary>
+    private (bool Filled, (int Layer, int Cell) Nearest) ParentAnswer(Vector3 center, Vector3[] parentOffsets, float reach, int cell, int parentEpoch)
+    {
+        // The parent's layers ride on the bridge's own rigid body (a fixed offset), so their answers depend only on their cells:
+        // kept per cell until those change (the same calls as before, made once).
+        var parentSide = _parentEpoch ??= new int[Body.Grid.CellCount];
+        var parentMemo = _parentMemo ??= new (bool, (int, int))[Body.Grid.CellCount];
+        if (parentSide[cell] != parentEpoch)
+        {
+            var filled = FilledIn(ParentLayers, center, parentOffsets, null);
+            parentMemo[cell] = (filled, filled ? (-1, -1) : Nearest(ParentLayers, center, parentOffsets, null, reach));
+            parentSide[cell] = parentEpoch;
+        }
+
+        return parentMemo[cell];
     }
 
     private VoxelPart? _view;
@@ -417,16 +423,22 @@ internal sealed class JointBridge
         var parentEpoch = ParentEpoch(parentOffsets);
         var worn = ParentLayers.Any(l => l.Cover is not null);
         _clothCells = worn ? _clothCells ?? new Vector4[view.CellCount] : null;
-        for (var i = 0; i < view.CellCount; i++)
+        if (_clothCells is not null)
         {
+            Array.Clear(_clothCells);
+        }
+
+        foreach (var (i, source) in NearParent(view, parentOffsets, reach, parentEpoch))
+        {
+            // Same cells as Join: empty on both sides, with a parent cell and any child cell in reach (which child cell does not matter to the drawing).
             var (x, y, z) = view.Coordinates(i);
             var center = view.CellCenter(x, y, z);
-            var join = _cut[i] ? default : Join(center, parentOffsets, toChildLayers, reach, i, parentEpoch);
+            var joined = !_cut[i] && !FilledIn(ChildLayers, center, null, toChildLayers) && AnyWithin(ChildLayers, center, toChildLayers, reach);
             // 色は親の近いセルの材質（親の皮膚・服がそのまま関節を包んで見える）。当たりに使うつなぎの材質（強い方）は骨・筋肉が多く、関節が赤い輪に見えた。
-            var material = join.Material == 0 || join.Parent.Cell < 0 ? (byte)0 : ParentLayers[join.Parent.Layer].Body.Grid.MaterialAt(join.Parent.Cell);
-            if (_clothCells is not null)
+            var material = joined ? ParentLayers[source.Layer].Body.Grid.MaterialAt(source.Cell) : (byte)0;
+            if (_clothCells is not null && material != 0 && ParentLayers[source.Layer].Cover?.At(source.Cell) is { Shell: true } cloth)
             {
-                _clothCells[i] = material == 0 ? default : ParentLayers[join.Parent.Layer].Cover?.At(join.Parent.Cell) is { Shell: true } cloth ? cloth.Color : default;
+                _clothCells[i] = cloth.Color;
             }
 
             if (view.MaterialAt(i) != material)
@@ -437,6 +449,40 @@ internal sealed class JointBridge
 
         WrapCloth(view);
         return _view;
+    }
+
+    private (int Cell, (int Layer, int Cell) Source)[] _nearParent = [];
+    private int _nearParentEpoch;
+
+    /// <summary>
+    /// 描くつなぎになりうるセル（親に埋まっておらず、親のセルが届く）と、その親の近いセル。親の層の形だけで決まるので、それが変わるまで覚えておく
+    /// （<see cref="ParentEpoch"/>）。作り直すとき、外れたセルは描く格子から消す。箱の大半のセルはここに入らず、毎回は見ない。
+    /// </summary>
+    private (int Cell, (int Layer, int Cell) Source)[] NearParent(VoxelGrid view, Vector3[] parentOffsets, float reach, int parentEpoch)
+    {
+        if (_nearParentEpoch == parentEpoch)
+        {
+            return _nearParent;
+        }
+
+        var near = new List<(int, (int, int))>();
+        for (var i = 0; i < view.CellCount; i++)
+        {
+            var (x, y, z) = view.Coordinates(i);
+            var (filled, source) = ParentAnswer(view.CellCenter(x, y, z), parentOffsets, reach, i, parentEpoch);
+            if (!filled && source.Cell >= 0)
+            {
+                near.Add((i, source));
+            }
+            else if (view.MaterialAt(i) != 0)
+            {
+                view.SetCellState(i, (0, 0f, false, 0f));
+            }
+        }
+
+        _nearParent = [.. near];
+        _nearParentEpoch = parentEpoch;
+        return _nearParent;
     }
 
     private Vector4[]? _clothCells;
@@ -582,6 +628,20 @@ internal sealed class JointBridge
         for (var l = 0; l < layers.Count; l++)
         {
             if (layers[l].Body.Grid.FilledCellAt(LocalIn(l, center, offsets, transforms)) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>層のどれかの格子で、点から <paramref name="reach"/> 以内に埋まったセルがあるか（<see cref="Nearest"/> が見つけるか、と同じ）。</summary>
+    private static bool AnyWithin(IReadOnlyList<VoxelPart> layers, Vector3 center, Matrix4x4[] transforms, float reach)
+    {
+        for (var l = 0; l < layers.Count; l++)
+        {
+            if (NearestIn(layers[l].Body.Grid, LocalIn(l, center, null, transforms), reach).Cell >= 0)
             {
                 return true;
             }

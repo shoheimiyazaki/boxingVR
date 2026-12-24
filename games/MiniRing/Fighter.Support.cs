@@ -163,10 +163,11 @@ public sealed partial class Fighter
         }
 
         GatherSeat(dt);
+        var (limbsSame, feetSame, handsFeetSame) = (_limbs.SamePoints(_support), _feet.SamePoints(_support), _handsFeet.SamePoints(_support));
         _support.Build();
-        _limbs.Build();
-        _feet.Build();
-        _handsFeet.Build();
+        _limbs.BuildAs(_support, limbsSame);
+        _feet.BuildAs(_support, feetSame);
+        _handsFeet.BuildAs(_support, handsFeetSame);
     }
 
     /// <summary>この足（足・つま先の部位）を足の運びが振り出していない（床に着けば体重を受ける。蹴る脚の足でも、床に着いていれば踏んでいる）。</summary>
