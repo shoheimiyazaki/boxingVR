@@ -93,6 +93,7 @@ internal sealed class BloodFilm
     private readonly byte[] _pixels = new byte[TileSize * TileSize * 4];
     private Vector2 _origin;
     private float _cell = 0.007f;
+    private bool _anyCopper; // 銅の血が 1 滴でも落ちたか（人だけの試合は色を運ぶ計算をしない）
     private float _accumulator;
     private readonly float[] _copper; // セルの血の銅の割合（色だけ。流れの計算には入らない）
     private float _now;
@@ -314,12 +315,6 @@ internal sealed class BloodFilm
                 var q = rho / edge;
                 if (q >= 1f)
                 {
-                    var beside = (y * _n) + x;
-                    if (_h[beside] <= 0f)
-                    {
-                        _copper[beside] = copper; // 膜はこの後ここへ広がってくる
-                    }
-
                     continue;
                 }
 
@@ -459,6 +454,11 @@ internal sealed class BloodFilm
 
             var x0 = (t % _tiles) * TileSize;
             var y0 = (t / _tiles) * TileSize;
+            if (_anyCopper)
+            {
+                CarryCopper(x0, y0);
+            }
+
             for (var y = y0; y < y0 + TileSize; y++)
             {
                 Commit((y * _n) + x0, now);
@@ -598,6 +598,40 @@ internal sealed class BloodFilm
     }
 
     /// <summary>1 タイルの横 1 列に、計算した厚さを入れる。増えたセルは濡れ直す（流れ込んだ所は乾くまでの時計が戻る）。</summary>
+    /// <summary>タイルの中で厚くなるセルへ、厚い側の隣の血の色（銅の割合）を、流れ込む量だけ混ぜる（<see cref="Commit"/> の前。色だけで、流れは変えない）。</summary>
+    private void CarryCopper(int x0, int y0)
+    {
+        for (var y = y0; y < y0 + TileSize; y++)
+        {
+            for (var x = x0; x < x0 + TileSize; x++)
+            {
+                var i = (y * _n) + x;
+                var gain = _next[i] - _h[i];
+                if (gain <= 0f)
+                {
+                    continue;
+                }
+
+                var (sum, weight) = (0f, 0f);
+                foreach (var (dx, dy, _) in Neighbours)
+                {
+                    var (xx, yy) = (x + dx, y + dy);
+                    var over = At(xx, yy) - _h[i];
+                    if (over > 0f)
+                    {
+                        sum += over * _copper[(yy * _n) + xx];
+                        weight += over;
+                    }
+                }
+
+                if (weight > 0f)
+                {
+                    Dye(i, gain, sum / weight);
+                }
+            }
+        }
+    }
+
     private void Commit(int start, float now)
     {
         ref var h0 = ref MemoryMarshal.GetArrayDataReference(_h);
@@ -720,6 +754,7 @@ internal sealed class BloodFilm
     /// <summary>厚さ <paramref name="added"/> の血（銅の割合 <paramref name="copper"/>）がセルに混ざる（足す前に呼ぶ）。</summary>
     private void Dye(int i, float added, float copper)
     {
+        _anyCopper |= copper > 0f;
         if (_copper[i] != copper)
         {
             _copper[i] = ((_copper[i] * _h[i]) + (copper * added)) / MathF.Max(1e-12f, _h[i] + added);
@@ -735,15 +770,6 @@ internal sealed class BloodFilm
         }
 
         var i = (cy * _n) + cx;
-        for (var y = Math.Max(0, cy - 2); y <= Math.Min(_n - 1, cy + 2); y++)
-        {
-            for (var x = Math.Max(0, cx - 2); x <= Math.Min(_n - 1, cx + 2); x++)
-            {
-                var beside = (y * _n) + x;
-                _copper[beside] = _h[beside] <= 0f ? copper : _copper[beside]; // 膜はこの後ここへ広がってくる
-            }
-        }
-
         Dye(i, volume / (_cell * _cell), copper);
         _h[i] += volume / (_cell * _cell);
         _fed[i] = now;

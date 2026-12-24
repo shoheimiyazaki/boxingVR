@@ -136,8 +136,13 @@
       "values": "ClawWindup 0.75 → 1.5・ClawLoad 0.27 → 0.42・ClawOverlap 0.45 → 0",
       "selection": "種 61001〜61002・64001〜64002、相手 marcus,narong,ramon,jin,konrad,sean、8 案",
       "holdout": [
-        "HOLD"
+        "albert,dmitri,akira,daichi,edgar,joao:73001〜73003"
       ],
+      "wins": "18/18 → 17/18（負け 0 のまま、1 試合は時間切れ。差は区間の中）",
+      "decisionSeconds": "16.1 → 22.6（遅くなった、差 +0.2〜+13.2）",
+      "strikeSpeed": "11.4 → 15.5 m/s（差 +3.2〜+5.0）",
+      "strokesPerMinute": "95 → 51",
+      "removed": "1807 → 1453（差は区間の中）",
       "adopted": true,
       "note": "docs/XENOBIOLOGY.md"
     }

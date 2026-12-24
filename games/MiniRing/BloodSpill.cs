@@ -191,7 +191,7 @@ public sealed class BloodSpill
 
         foreach (var hit in hits)
         {
-            CastOff(hit, hit.Victim.Build.Shape.CopperBlood);
+            CastOff(hit, hit.Victim?.Build.Shape.CopperBlood ?? 0f);
         }
 
         StepFootTrails(fighters, dt);
@@ -517,8 +517,10 @@ public sealed class BloodSpill
                         _film.Deposit(at, put, _time, at - state.At, 2f, Look, state.Copper);
                     }
 
-                    var copper = _film.CopperAt(at);
-                    carry = MathF.Min(FootCarryMax, carry + _film.Take(at, FootRadius, MathF.Min(0.5f, FootPickUp * dt), _time));
+                    var under = _film.CopperAt(at);
+                    var picked = _film.Take(at, FootRadius, MathF.Min(0.5f, FootPickUp * dt), _time);
+                    var copper = picked > 0f ? ((state.Copper * carry) + (under * picked)) / (carry + picked) : state.Copper; // 拾った分だけ混ざる
+                    carry = MathF.Min(FootCarryMax, carry + picked);
                     _feet[key] = new FootBlood(at, carry, true, copper);
                 }
                 else

@@ -669,7 +669,7 @@ public static class CharacterRoster
         {
             try
             {
-                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs) { Form = Form?.Deserialize<MiniRing.Body.Morphology>(MiniRing.Body.Morphology.FileOptions) }.Validate();
+                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs) { Form = MiniRing.Body.Morphology.Read(Form) }.Validate();
             }
             catch (Exception ex) when (ex is ArgumentOutOfRangeException or JsonException)
             {

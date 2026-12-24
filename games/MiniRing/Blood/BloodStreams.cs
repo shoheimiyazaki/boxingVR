@@ -154,7 +154,7 @@ internal sealed class BloodStreams
 
         var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);
         stream.SegVolume += volume;
-        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part.BloodCopper));
+        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part?.BloodCopper ?? 0f));
         _count++;
         return surface;
     }

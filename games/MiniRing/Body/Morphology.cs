@@ -154,6 +154,9 @@ public sealed record Morphology
         }
     }
 
+    /// <summary>キャラクターのファイルの <c>form</c>（無ければ null）。知らない欄・形の違う値は <see cref="JsonException"/>。</summary>
+    public static Morphology? Read(System.Text.Json.Nodes.JsonObject? node) => node?.Deserialize<Morphology>(FileOptions);
+
     /// <summary>キャラクターのファイルの読み書きの決まり（知らない欄は断る: 綴りの間違いを黙って既定値にしない）。</summary>
     internal static JsonSerializerOptions FileOptions { get; } = new()
     {

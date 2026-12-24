@@ -15,7 +15,8 @@ public sealed partial class BoxingGame
 
     /// <summary>欠片が出た体の材質の色と血の色（多足の体は自分の殻・肉・血の色。人・物は今までの表）。</summary>
     private (VoxelPalette Palette, float Copper) DebrisLook(VoxelBody? from) =>
-        from is not null && from.Grid.Palette.Count > BoxerAnatomy.Palette.Count && Fighters.FirstOrDefault(f => f.Build.Form is not null && f.Voxels?.PartOf(from.BodyId) is not null) is { } owner
+        from is not null && from.Grid.Palette.Count > BoxerAnatomy.Palette.Count
+            && Fighters.FirstOrDefault(f => f.Build.Form is not null && f.Voxels is { } v && (v.PartOf(from.BodyId) is not null || v.Fragments.Any(p => p.Body == from))) is { } owner
             ? (from.Grid.Palette, owner.Build.Shape.CopperBlood)
             : (DebrisPalette, 0f);
 

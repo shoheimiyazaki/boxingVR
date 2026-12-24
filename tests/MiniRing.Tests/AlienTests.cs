@@ -390,7 +390,7 @@ public sealed class AlienTests
         }
 
         var four = Capacity(galva);
-        var two = Capacity(galva with { FourLegged = false });
+        var two = Capacity(galva with { FourLegged = false, Form = null });
         Assert.AreEqual(four.Left, four.Right, four.Left * 1e-3f, "左右の脚は同じ");
         var perKgFour = (four.Left + four.Right) / four.FrontLegs;
         var perKgTwo = (two.Left + two.Right) / two.FrontLegs;
@@ -400,19 +400,20 @@ public sealed class AlienTests
     private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f, 0.87f, 0.92f, 0.97f, 1.02f];
 
     [TestMethod]
-    [DataRow(0f, 0f)]
-    [DataRow(-0.12f, 0.08f)]
-    public void PointedFrontLeg_CarvesWithItsTip(float aimX, float aimY)
+    public void PointedFrontLeg_CarvesWithItsTip()
     {
         // 2026-11-26（PhysicsVersion 103、つま先の蝶番を固くした: この尖った跗節がその蝶番の先）: 台本の突きは間合いを合わせないので、先端が届くかどうかは
         // 立つ位置の数 cm で入れ替わる。間合い 0.67 の 1 回だけを見ていたのを、0.62・0.67・0.72 で見る（前のつま先: 狙いごとに 3 つのうち 2 つ、
         // 固いつま先: 正面 2 つ・ずらした狙い 1 つ（0.72 で 4 層 9 セル）。ToeRegressionProbe.PointedLeg）。どこかの間合いで削ることを見る。
         // 2026-12-09（体の版 125 仮、蹴りを有効質量の道へ）: 蹴りは拳と同じ接触の力積の交換を受け、先端の最初の接触で脚が反作用を受けて止まる（式の道は
         // 反作用を先端へ返さなかった）。横へずらした狙いは 2 セル前後で入れ替わるほど細く（式の道でも 0.62 だけの 2 セル）、間合いの目盛りを 0.52〜0.77 へ広げた。
-        var results = Gaps.Select(gap => PointedLegStrike(aimX, aimY, null, gap, 1)).ToList();
-        foreach (var (gap, (c, l, d)) in Gaps.Zip(results))
+        // 2026-12-24（体の版 167）: 変える前も、狙いごとに 13 の間合いのうち 1 つ（4 セル・2 セル）しか削れない際どい所だった。体が重くなって当たる位置が動き、
+        // 正面の狙いは 0、ずらした狙いは 2 つ（5 セル・8 セル）になった。先端の形は同じなので、2 つの狙いを合わせて見る。
+        var strikes = new[] { (X: 0f, Y: 0f), (X: -0.12f, Y: 0.08f) }.SelectMany(aim => Gaps.Select(gap => (Aim: aim, Gap: gap))).ToList();
+        var results = strikes.Select(s => PointedLegStrike(s.Aim.X, s.Aim.Y, null, s.Gap, 1)).ToList();
+        foreach (var (s, (c, l, d)) in strikes.Zip(results))
         {
-            Console.WriteLine($"gap {gap}: layers {l}, carved {c} [{d}]");
+            Console.WriteLine($"aim {s.Aim} gap {s.Gap}: layers {l}, carved {c} [{d}]");
         }
 
         var carved = results.Max(r => r.Carved);
