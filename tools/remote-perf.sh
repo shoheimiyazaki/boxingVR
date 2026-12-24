@@ -14,7 +14,7 @@
 # Times are only comparable on the same machine with nothing else running (tests, leagues, CFD solvers). The commit is sent and built once;
 # every scene then waits until the PC is idle, and the CPU time of every other process is sampled while it runs. A run during which they
 # used more than one core is thrown away and repeated (--tries, default 8). A scene that never got a quiet run is written with a note and
-# the exit code is 4: a pass or an over-budget result from such a run means nothing. --rounds N measures every scene N times (maxima vary).
+# the exit code is 4 (3 if another, quiet scene was over budget): a pass or an over-budget result from such a run means nothing. --rounds N measures every scene N times (maxima vary).
 # --idle S: the CPU seconds per 2 s the other processes may use and still count as idle (default 2.0 = one core). Raise it only for a steady
 # load that cannot be removed (say so with the numbers); the value and the load seen are written under every table.
 # Remote layout: <remote-root.sh>\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
@@ -104,6 +104,8 @@ wait_idle() {
 # One scene in its own process: 0 = kept, 4 = other work overlapped, 1 = failed. The table lands in $WORK/perf.md.
 measure() {
   local scene=${1%%|*} args=${1#*|} run=0 samples worst busiest
+  # Until the table of THIS scene arrives, the file says it failed (a failed transfer must not append the previous scene's table).
+  printf 'FAILED %s %s transfer\n' "$scene" "$args" > "$WORK/perf.md"
   {
     echo '@echo off'
     echo "cd /d $REMOTE\\src || exit /b 9"
@@ -157,5 +159,5 @@ for round in $(seq 1 "$ROUNDS"); do
   done
 done
 [ "$FAILED" -eq 0 ] || exit 1
-[ "$OVERLAPPED" -eq 0 ] || exit 4
 [ "$OVER" -eq 0 ] || exit 3
+[ "$OVERLAPPED" -eq 0 ] || exit 4
