@@ -363,7 +363,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>刃を円弧の角速度に合わせる（肩のまわりの回転: 剛体の原点の速さ = ω ×（原点 − 肩））。</summary>
-    internal static void Impose(Stage s)
+    private static void Impose(Stage s)
     {
         var id = s.Weapon.Body.BodyId;
         var state = s.Game.World.GetState(id);
@@ -817,7 +817,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>1 振りを、当たる所の横から <paramref name="slow"/> 倍のスローで撮る（音なし）。</summary>
-    public static Row Film(Case c, string outPath, float slow, int width = 960, int height = 540, int fps = 30)
+    public static Row Film(Case c, string outPath, float slow, bool close = false, int width = 960, int height = 540, int fps = 30)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
@@ -845,7 +845,10 @@ internal static class BladeCutLab
             var n = Vector3.Normalize(stage.Omega);
             var side = MathF.Abs(n.Y) < 0.7f ? n : Vector3.Normalize(-aim.Heading - (0.6f * aim.Across));
             var focus = aim.Point;
-            var eye = focus + (side * 1.4f) + new Vector3(0f, 0.35f, 0f);
+            // close: 傷口が見えるように、斬られた所のすぐ上・手前から寄る（部位は動くので、的の部位に付いて行く）。
+            var part = game.World.GetState(aim.PartBody);
+            focus = close ? part.Position + Vector3.Transform(aim.LocalPoint, part.Orientation) : focus;
+            var eye = focus + (close ? (side * 0.10f) - (aim.Heading * 0.34f) : (side * 1.4f) + new Vector3(0f, 0.35f, 0f));
             BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
             var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, focus, Vector3.UnitY, 40f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
             var caption = new ScreenTextDraw[]

@@ -16,6 +16,7 @@ public sealed class VoxelContactTests
     private const byte Steel = 1;
     private const byte Wood = 2;
     private const byte Gel = 3;
+    private const byte Strands = 4; // ゲルと同じで、刃にだけ弱い（髪）
 
     private static readonly VoxelPalette Palette = new(
     [
@@ -23,6 +24,7 @@ public sealed class VoxelContactTests
         new VoxelMaterial("steel", VoxelTissue.Solid, 50f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f)),
         new VoxelMaterial("wood", VoxelTissue.Solid, 5f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(650f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f)),
         new VoxelMaterial("gel", VoxelTissue.Flesh, 1f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(1000f, 0.3e6f, 0.004f)),
+        new VoxelMaterial("strands", VoxelTissue.Flesh, 1f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(1000f, 0.3e6f, 0.004f, Cut: 0.03e6f)),
     ]);
 
     private const float Dt = 1f / 60f;
@@ -404,10 +406,11 @@ public sealed class VoxelContactTests
     }
 
     /// <summary>板の縁（厚さ 2.5 mm の板の薄い縁）から当てて、ゲルから斬り取ったセルの数と、使ったエネルギーの合計。<paramref name="edge"/> は縁の楔（無ければ whole cell の縁）。</summary>
-    private static (int Removed, float Spent) Struck(float speed, bool edgeOn, EdgeSection? edge, float behind = 0f, float blowBehind = 0f, int steps = 30)
+    private static (int Removed, float Spent) Struck(float speed, bool edgeOn, EdgeSection? edge, float behind = 0f, float blowBehind = 0f, int steps = 30, byte block = Gel, float slant = 0f)
     {
         using var world = World();
-        var gel = GelBlock(world);
+        // slant: 塊を板の長さの向き（X）のまわりに回し、打つ向きに対して面を傾ける（角でなく面に当たるよう、横へずらす）。
+        var gel = Box(world, block, new Vector3(0.03f), 0.005f, new Vector3(0f, 0f, slant == 0f ? 0f : -0.012f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, slant));
         var plate = Plate(world, edgeOn, speed);
         plate.Edge = edge;
         world.SetPairCollisionEnabled(plate.BodyId, gel.BodyId, false);
@@ -506,5 +509,88 @@ public sealed class VoxelContactTests
         Assert.AreEqual(alone.Spent, carriedNothing.Spent, "no mass behind adds nothing");
         Assert.IsGreaterThan(alone.Spent, carried.Spent, "the arm behind the blade cuts more than the blade alone");
         Assert.IsGreaterThanOrEqualTo(carried.Spent, carriedMore.Spent);
+    }
+
+    /// <summary>向きの分かっている刃: 板の幅（Y）の、打つ側（−Y）だけが刃。</summary>
+    private static readonly EdgeSection Facing = Wedge with { CutAxis = 1, CutSign = -1 };
+
+    private const float Slant = MathF.PI / 5f;
+
+    [TestMethod]
+    public void AMaterialWeakOnlyToAnEdge_IsCutMoreByTheEdge_AndIsTheSameToAFaceWithoutOne()
+    {
+        // 髪: 毛の束の間を刃は分けて入るが、拳や棒には皮膚と同じに支える。
+        var (skin, hair) = (Struck(1f, edgeOn: true, edge: Facing), Struck(1f, edgeOn: true, edge: Facing, block: Strands));
+        Assert.IsGreaterThan(skin.Removed, hair.Removed, "the edge parts the strands");
+        foreach (var edgeOn in new[] { true, false })
+        {
+            Assert.AreEqual(Struck(4f, edgeOn, edge: null), Struck(4f, edgeOn, edge: null, block: Strands), "a body without an edge feels no difference");
+        }
+    }
+
+    [TestMethod]
+    public void AnEdgeLedIntoASlantedFace_CutsMoreThanTheFaceWouldLetItIn_ButItsBackAndItsFlatDoNot()
+    {
+        var plain = Struck(4f, edgeOn: true, edge: Wedge, slant: Slant);
+        var led = Struck(4f, edgeOn: true, edge: Facing, slant: Slant);
+        var back = Struck(4f, edgeOn: true, edge: Wedge with { CutAxis = 1, CutSign = 1 }, slant: Slant);
+        Assert.IsGreaterThan(plain.Removed, led.Removed, "the slant of the face does not turn a true edge aside");
+        Assert.AreEqual(plain, back, "the back of the blade is a face like any other");
+        Assert.AreEqual(Struck(8f, edgeOn: false, edge: null, slant: Slant).Removed, Struck(8f, edgeOn: false, edge: Facing, slant: Slant).Removed, "nor does the flat cut");
+    }
+
+    [TestMethod]
+    public void ACut_NeverSpendsOrLeavesMoreEnergyThanTheBladeBrought()
+    {
+        foreach (var (speed, slant) in new[] { (4f, 0f), (4f, Slant), (8f, Slant), (12f, -Slant) })
+        {
+            using var world = World();
+            var gel = Box(world, Gel, new Vector3(0.03f), 0.005f, new Vector3(0f, 0f, slant == 0f ? 0f : -0.012f * MathF.Sign(slant)), Quaternion.CreateFromAxisAngle(Vector3.UnitX, slant));
+            var plate = Plate(world, edgeOn: true, speed);
+            plate.Edge = Facing;
+            var brought = 0.5f * world.GetState(plate.BodyId).LinearVelocity.LengthSquared() * world.GetMass(plate.BodyId);
+            var (_, removed, results) = Run(world, plate, gel);
+            Assert.IsGreaterThan(0, removed);
+            var left = 0.5f * ((world.GetState(plate.BodyId).LinearVelocity.LengthSquared() * world.GetMass(plate.BodyId)) + (world.GetState(gel.BodyId).LinearVelocity.LengthSquared() * world.GetMass(gel.BodyId)));
+            Assert.IsLessThanOrEqualTo(brought * 1.02f, left + results.Sum(r => r.EnergySpent), $"{speed} m/s, slant {slant}: brought {brought} J, left {left} J");
+        }
+
+    }
+
+    [TestMethod]
+    public void ALedEdge_GivesTheSameAnswerOnTheKernelAndTheReferencePath()
+    {
+        (int, float) Once(bool reference, float slant, byte block)
+        {
+            var saved = VoxelContact.ReferencePath;
+            VoxelContact.ReferencePath = reference;
+            try
+            {
+                return Struck(4f, edgeOn: true, edge: Facing, slant: slant, block: block);
+            }
+            finally
+            {
+                VoxelContact.ReferencePath = saved;
+            }
+        }
+
+        foreach (var slant in new[] { 0f, Slant, -Slant })
+        {
+            Assert.AreEqual(Once(true, slant, Gel), Once(false, slant, Gel));
+            Assert.AreEqual(Once(true, slant, Strands), Once(false, slant, Strands));
+        }
+    }
+
+    [TestMethod]
+    public void WhatAnEdgeLeads_IsOneWhenItComesInTrue_AndNothingForTheFlatOrTheBack()
+    {
+        Assert.AreEqual(1f, EdgeSection.Lead(-1f, -1));
+        Assert.AreEqual(0f, EdgeSection.Lead(1f, -1), "the back of a single-edged blade");
+        Assert.AreEqual(1f, EdgeSection.Lead(1f, 0), "either side of a double-edged one");
+        Assert.AreEqual(0f, EdgeSection.Lead(0f, 0), "across the flat, or along the blade");
+        var (into, face, way) = EdgeSection.Resisted(1f, approach: 5f, edgeSpeed: 10f, alignment: 0.5f);
+        Assert.AreEqual((10f, 0f, 1f), (into, face, way), "a true edge meets the whole speed, however the face slants");
+        (into, face, way) = EdgeSection.Resisted(0f, approach: 5f, edgeSpeed: 0f, alignment: 0.5f);
+        Assert.AreEqual((5f, 1f, 0f), (into, face, way), "the flat meets the ordinary face");
     }
 }
