@@ -42,6 +42,38 @@ public sealed class BloodLookTests
         Assert.IsTrue(Jets(look, 0.5f, mouth: 6e-3f) > Jets(look, 0.5f, mouth: 1e-3f), "口が太いほど低い圧でも噴く");
     }
 
+    /// <summary>縮まない口（頸動脈）は噴く力が落ちずに噴き続け、縮む口（手足）は同じ太さ・同じ圧でも数秒で流れと滴りになる。</summary>
+    [TestMethod]
+    public void AMouthThatStaysOpen_KeepsJetting_WhileAShrinkingOneTurnsToADrip()
+    {
+        (float Early, float Late) Airborne(float release)
+        {
+            var streams = new BloodStreams(new BloodNoise());
+            const float h = 1f / 240f;
+            var early = 0f;
+            var late = 0f;
+            var flow = 0f;
+            for (var i = 0; i < 240 * 8; i++)
+            {
+                var phase = i * h * 1.2f;
+                var before = streams.AirborneVolume();
+                streams.Emit("k", Outlet(1f, phase) with { Release = release }, phase, h, BloodLook.Default);
+                var added = streams.AirborneVolume() - before;
+                early += i < 240 ? added : 0f;
+                late += i >= 240 * 7 ? added : 0f;
+                streams.Step(h, -50f, [], null, BloodLook.Default);
+                flow += 5e-6f * h;
+            }
+
+            return (early / (flow / 8f), late / (flow / 8f));
+        }
+
+        var neck = Airborne(2.5f);
+        var limb = Airborne(1f);
+        Assert.IsTrue(neck.Late > 0.8f, $"縮まない口は 7 秒後も大半が空中へ噴く（{neck.Late:P0}）");
+        Assert.IsTrue(limb.Early > 0.5f && limb.Late < 0.3f, $"縮む口は初めだけ噴く（{limb.Early:P0} → {limb.Late:P0}）");
+    }
+
     [TestMethod]
     public void DramaticLook_JetsMoreThanRestrained()
     {

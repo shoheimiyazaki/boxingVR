@@ -18,6 +18,8 @@ public sealed class BleedingProbe
     [DataRow("femoral", 400f)]
     [DataRow("carotid-one", 300f)]
     [DataRow("carotid-both", 120f)]
+    [DataRow("neck-open-one", 400f)]
+    [DataRow("neck-open-both", 120f)]
     [DataRow("aorta", 120f)]
     [DataRow("heart44", 300f)]
     [DataRow("none", 30f)]
@@ -104,6 +106,13 @@ internal static class BleedWound
         var p = f.Parts;
         switch (wound)
         {
+            case "neck-open-one": // 首の片側が外へ開いた切り傷
+                OpenCarotid(f, 0);
+                break;
+            case "neck-open-both":
+                OpenCarotid(f, 0);
+                OpenCarotid(f, 1);
+                break;
             case "brachial":
                 CutArtery(f, p.LeftUpperArm, 1f);
                 break;
@@ -121,6 +130,9 @@ internal static class BleedWound
                 break;
             case "aorta":
                 CutArtery(f, p.Chest, 1f);
+                break;
+            case "aorta-quarter":
+                CutArtery(f, p.Chest, 0.25f);
                 break;
             case "heart44":
                 RemoveOrgan(f, BoxerAnatomy.Heart, 0.44f);
@@ -166,6 +178,58 @@ internal static class BleedWound
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// 頸動脈の <paramref name="tube"/> 番目（左右のどちらか）を断ち、首の軸から外の横へ、頭の格子と重ねた顔の層を同じ太さで空にする（外へ開いた切り傷。頸椎と反対側は残す）。
+    /// </summary>
+    public static void OpenCarotid(Fighter f, int tube)
+    {
+        var body = f.Voxels!;
+        var head = body.PartOf(f.Parts.Head)!;
+        var grid = head.Body.Grid;
+        var wall = Vasculature.Of(body).CellsOf(head, tube)[0];
+        var (cx, cy, cz) = grid.Coordinates(wall);
+        var left = grid.CellCenter(cx, cy, cz).X < 0f;
+        Clear(grid, 1);
+        if (body.Face is { } face)
+        {
+            Clear(face.Body.Grid, FaceLayer.Subdivision);
+        }
+
+        void Clear(Aigis.Foundation.Voxels.VoxelGrid g, int sub)
+        {
+            for (var i = 0; i < g.CellCount; i++)
+            {
+                var (x, y, z) = g.Coordinates(i);
+                var (hx, hy, hz) = (x / sub, y / sub, z / sub);
+                if ((left ? hx <= cx : hx >= cx) && Math.Abs(hy - cy) <= 1 && Math.Abs(hz - cz) <= 1 && g.AtIndex(i) != 0)
+                {
+                    g.SetCellState(i, (0, 0f, false, 0f));
+                }
+            }
+        }
+    }
+
+    /// <summary>首をはねる: 頸動脈のある段を頭の格子と顔の層で全部空にし、刃と同じ後始末（<see cref="BoxerBody.BreakIfSevered"/> → BreakBone）をする。</summary>
+    public static void Behead(BoxingGame game, Fighter f)
+    {
+        var body = f.Voxels!;
+        var head = body.PartOf(f.Parts.Head)!;
+        var row = head.Body.Grid.Coordinates(Vasculature.Of(body).CellsOf(head, 0)[0]).Y;
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        foreach (var (grid, sub) in body.Face is { } face ? new[] { (head.Body.Grid, 1), (face.Body.Grid, FaceLayer.Subdivision) } : [(head.Body.Grid, 1)])
+        {
+            for (var i = 0; i < grid.CellCount; i++)
+            {
+                if (grid.Coordinates(i).Y / sub == row && grid.AtIndex(i) != 0)
+                {
+                    grid.Break(i, removed);
+                }
+            }
+        }
+
+        game.BreakBone(f, body.BreakIfSevered(f.Parts.Head)!, 1f, "blade");
     }
 
     /// <summary>刀で断つ代わり: 部位 <paramref name="part"/> の格子の、軸 <paramref name="axis"/> の真ん中の 2 枚の薄切りを全部空にする（つながりが切れて先が分かれる）。</summary>
