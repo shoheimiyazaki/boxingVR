@@ -19,7 +19,7 @@ using MiniRing.Vr;
 //   --two-hand <right|both>  両手持ちの武器の左手（既定 right = ① 右のコントローラが両手を動かす。左はグリップを押しているだけ）
 //   --first-person      ② 一人称: カメラは HMD の姿勢のまま（VR の空間 → ワールドの変換を身長の合わせで固定）、体の頭を HMD の位置へ。自分の頭は描かない
 //   --first-person-selftest  HMD なしで一人称の目の描画を 1 枚の PNG にして終了（.visualcheck/vr_first_person.png）
-//   --profile-headless [--profile-katana]  HMD なしで両目を12秒計測（各640x360・VSyncなし）
+//   --profile-headless [--profile-katana] [--venue <会場>] [--eye-size 2064x2208]  HMD なしで両目を12秒計測（既定は各640x360・VSyncなし）
 //   --weapon <staff|katana|longsword|ironsword|woodenclub>  自分が武器を持つ（目の前に浮いている武器をグリップで取る: 離すと放し、床で止まるとまた浮く。柄の近くでグリップを握ると拾う・もう一方の手を添える）
 //   --cpu-weapon <kind|none>  相手の武器（既定は自分と同じ。none で素手）  --cpu <style>  相手のスタイル（既定 champion）
 //   --record-motion      起動から終了まで VR の動きを motions/<日時>_<武器>.vrmotion に記録（B/Y ボタンでも開始・停止。docs/VR_MOTION.md）
@@ -37,7 +37,16 @@ if (args.Contains("--first-person-selftest"))
 
 if (args.Contains("--profile-headless"))
 {
-    return SelfTest.Profile(args.Contains("--profile-katana"), Path.Combine(Environment.CurrentDirectory, ".visualcheck"));
+    string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
+    var eyeSize = (After("--eye-size") ?? "640x360").Split('x');
+    if (eyeSize.Length != 2 || !uint.TryParse(eyeSize[0], out var eyeWidth) || !uint.TryParse(eyeSize[1], out var eyeHeight) || eyeWidth == 0 || eyeHeight == 0)
+    {
+        Console.Error.WriteLine("--eye-size は 2064x2208 の形で書いてください。");
+        return 1;
+    }
+
+    return SelfTest.Profile(args.Contains("--profile-katana"), Path.Combine(Environment.CurrentDirectory, ".visualcheck"), eyeWidth, eyeHeight,
+        After("--venue") is { } venue ? MiniRing.Venues.VenueCatalog.Load(venue) : null);
 }
 
 if (!HitSoundOption.TryParse(args, out var hitSounds, out var hitError))

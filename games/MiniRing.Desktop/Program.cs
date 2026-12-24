@@ -20,6 +20,8 @@ if (args.Contains("--control") && Option("--control") is not ("classic" or "inte
 //   （引数なし）            ゲームセレクトを開く（--quick で直接シングルプレイ）
 //   --replay <file.mrrep>   記録した試合を実時間で再生する（VR の記録も可）
 //   --verify <file.mrrep>   ウィンドウを開かず最速で再生し、記録どおりに再現できるかを照合して終了
+//   --profile <fist|katana|vfc2|royale|...> [--venue <会場>] [--seed 1] [--profile-seconds 40]  Arena の perf と同じ場面を観戦で開き、
+//                           画面の間隔・描画の段ごとの時間（CPU・GPU）・試合のスレッドの時間と遅れを出して閉じる（docs/PERFORMANCE.md §17）
 //   --break-sound <glass|crumble|crunch|circuit|metal>  ボクセルが砕ける音の方式（既定 glass）
 //   --hit-sound <on|off>  パンチが当たる音（既定 on。ダメージを知らせる音）
 //   --tv                    テレビ中継風: 30 秒 × 5 ラウンド・休み 10 秒（休みに体が治る）、得点表と時計、会場の歓声
@@ -69,9 +71,24 @@ if (Option("--verify") is { } verifyPath)
     return result.Reproduced ? 0 : 2;
 }
 
+var profileScene = Option("--profile");
+if (args.Contains("--profile"))
+{
+    if (profileScene is null)
+    {
+        Console.Error.WriteLine("--profile needs a scene (fist, katana, vfc2, royale, ...).");
+        return 1;
+    }
+
+    // GameHost の計測（FrameProfiler・RenderPhaseProfiler）は環境変数を最初に使われるときに 1 度だけ読むので、その前に入れる。
+    Environment.SetEnvironmentVariable("AIGIS_PROFILE_FRAMES", Option("--profile-seconds") ?? "40");
+    Environment.SetEnvironmentVariable("AIGIS_PROFILE_RENDER", "1");
+}
+
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
-GameWarmup.Start(); // 背景のスレッドで別の試合を数秒回し、初めて通るコードの JIT をメニューの間に済ませる（本番の試合には響かない）
+if (profileScene is not null) { GameWarmup.Run(); } // 測るときは、暖機と重ならないよう終わるまで待つ
+else { GameWarmup.Start(); } // 背景のスレッドで別の試合を数秒回し、初めて通るコードの JIT をメニューの間に済ませる（本番の試合には響かない）
 
 // 自分のファイターの真後ろ・少し上（リング手前に立って見下ろす大人の目線）から見る。
 var camera = new OrbitCamera(initialDistance: 0.9f) { Target = DisplaySpace.Standard.Point(BoxingGame.RingCenter with { Y = BoxingGame.RingSurfaceHeight + 0.563f }) }; // カメラは表示の空間（部屋）にある
@@ -155,6 +172,24 @@ if (Option("--replay") is { } replayPath)
     directSession = session;
     GameHost.Run(profiler, options with { DynamicViews = faceViews(session.Presentation), HelpText = ReplayHelpText() }, session.Host,
         (input, _, size) => session.Read(input, size));
+}
+else if (profileScene is not null)
+{
+    var venue = Option("--venue") is { } venueName ? MiniRing.Venues.VenueCatalog.Load(venueName) : null;
+    var seed = int.Parse(Option("--seed") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
+    var simulation = new SimulationProfile();
+    var game = MiniRing.Arena.PerfCommand.CreateScene(profileScene, seed, venue);
+    game.FaceCam = faceCam;
+    game.Speed = speed;
+    game.Dressed = true;
+    using (var session = HostMatch(game, BoxingCorners.Default, MatchMode.Spectate, crowd: false, record: false, simulation))
+    {
+        GameHost.Run(profiler, options with { DynamicViews = faceViews(session.Presentation) }, session.Host,
+            (input, _, size) => session.Read(input, size));
+    }
+
+    Console.WriteLine($"scene {profileScene}, venue {venue?.Name ?? "-"}, seed {seed}, speed {speed.Value:0.##}");
+    Console.WriteLine(simulation.Report());
 }
 else if (args.Contains("--profile-katana"))
 {
@@ -249,6 +284,12 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
         : args.Contains("--dynamic-punch") ? FighterTuning.DynamicPunch
         : args.Contains("--compact-punch") ? FighterTuning.CompactPunch : FighterTuning.Default;
     var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords, Occasion = Option("--attire"), Dressed = true }; // 試合はコーナーから
+    return HostMatch(game, corners, mode, crowd, record: !args.Contains("--no-record"), profile: null);
+}
+
+// 作った試合に、カメラ・操作・記録・音・画面への写しをつなぐ。試合の持ち主になる（作れなければここで破棄する）。
+MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, bool crowd, bool record, SimulationProfile? profile)
+{
     ReplayRecorder? recorder = null;
     try
     {
@@ -261,7 +302,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
             corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"));
         var local = new LocalVersusControl(corners);
         var followCamera = new FollowCameraRig(camera, BoxingGame.RingSurfaceHeight + 0.563f);
-        if (!args.Contains("--no-record"))
+        if (record)
         {
             recorder = ReplayRecorder.TryStartFile(replayDirectory, game, "desktop", out var message);
             Console.WriteLine(message);
@@ -276,7 +317,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
             { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game),
                 CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
-        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value);
+        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile);
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>
         {

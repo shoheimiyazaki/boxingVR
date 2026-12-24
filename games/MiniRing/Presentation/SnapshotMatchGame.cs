@@ -27,7 +27,7 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
     private OverlayRequest _overlay = new(Matrix4x4.Identity, new Vector2(1280, 720));
     private Scene _frame;
 
-    public SnapshotMatchGame(BoxingGame game, IGame<BoxingInput> source, Func<float>? speed = null)
+    public SnapshotMatchGame(BoxingGame game, IGame<BoxingInput> source, Func<float>? speed = null, SimulationProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(source);
@@ -62,10 +62,11 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
                 if (now >= nextCapture)
                 {
                     published = Capture(step);
+                    profile?.AddCapture(Stopwatch.GetElapsedTime(now).TotalMilliseconds);
                     nextCapture = now + Stopwatch.Frequency / 90;
                 }
                 return published;
-            });
+            }, profile: profile);
     }
 
     public Scene Latest => _simulation.Latest;

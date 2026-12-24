@@ -19,7 +19,7 @@ internal static unsafe class SelfTest
     private const uint Height = 360;
 
     /// <summary>Measure the real two-eye external-device render path without an OpenXR runtime or VSync.</summary>
-    public static int Profile(bool katana, string outputDirectory)
+    public static int Profile(bool katana, string outputDirectory, uint width = Width, uint height = Height, MiniRing.Venues.Venue? venue = null)
     {
         var corners = katana ? BoxingCorners.Default with
         {
@@ -30,7 +30,7 @@ internal static unsafe class SelfTest
             CpuTwoHanded = true,
             UseWeaponBots = true,
         } : BoxingCorners.Default;
-        using var game = new BoxingGame(seed: 3, corners: corners);
+        using var game = new BoxingGame(seed: 3, corners: corners with { Venue = venue });
         var capture = new VrSceneCapture();
         var scene = capture.Capture(game);
         using var context = VulkanContext.CreateInstance([]);
@@ -41,20 +41,22 @@ internal static unsafe class SelfTest
         var devices = new PhysicalDevice[count];
         fixed (PhysicalDevice* p = devices) { CheckProfile(vk.EnumeratePhysicalDevices(context.Instance, ref count, p)); }
         context.CreateDevice(devices[0], []);
-        using var leftTarget = new SrgbTarget(vk, context);
-        using var rightTarget = new SrgbTarget(vk, context);
-        using var renderer = new HeadlessRenderer(Width, Height, context.External);
+        using var leftTarget = new SrgbTarget(vk, context, width, height);
+        using var rightTarget = new SrgbTarget(vk, context, width, height);
+        using var renderer = new HeadlessRenderer(width, height, context.External);
+        var worker = new Aigis.Player.SimulationProfile();
         using var simulation = new VrSimulation(scene, (_, dt) =>
         {
             game.Step(default, dt);
             return capture.Capture(game);
-        });
+        }, worker);
         var consumer = new VoxelSnapshotConsumer();
         var eyes = new[] { new Vector3(-0.032f, 1.55f, 0.05f), new Vector3(0.032f, 1.55f, 0.05f) };
         var targets = new[] { leftTarget, rightTarget };
+        var tall = 0.34f * (height / (float)width) / (Height / (float)Width); // 画素の形を正方形に保つ
         var aim = game.Display.Point(game.Layout.Center with { Y = BoxingGame.RingSurfaceHeight + 0.423f }); // 目は表示の空間（部屋）
         var views = eyes.Select(eye => Camera.OffCenterViewProjection(Matrix4x4.CreateLookAt(eye, aim, Vector3.UnitY),
-            new FrustumWindow(-0.6f, 0.6f, -0.34f, 0.34f), 0.02f, 50f)).ToArray();
+            new FrustumWindow(-0.6f, 0.6f, -tall, tall), 0.02f, 50f)).ToArray();
         var work = new List<double>();
         var timer = Stopwatch.StartNew();
         var frame = 0;
@@ -75,18 +77,19 @@ internal static unsafe class SelfTest
             var milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (frame++ >= 30) { work.Add(milliseconds); }
         }
+        simulation.Dispose(); // 試合のスレッドが止まってから、その計測を読む
         work.Sort();
         double Percentile(double fraction) => work[Math.Clamp((int)Math.Ceiling(work.Count * fraction) - 1, 0, work.Count - 1)];
-        var report = $"[vr headless profile] {(katana ? "katana" : "normal")}, two eyes {Width}x{Height}, no VSync, "
+        var report = $"[vr headless profile] {(katana ? "katana" : "normal")}, venue {venue?.Name ?? "-"}, two eyes {width}x{height}, no VSync, "
             + $"frames {work.Count}, fps {1000d / work.Average():F1}, render p95 {Percentile(0.95):F2} ms, "
-            + $"p99 {Percentile(0.99):F2} ms, max {work[^1]:F2} ms, physics max {simulation.MaximumStepMilliseconds:F2} ms, steps {simulation.CompletedSteps}";
+            + $"p99 {Percentile(0.99):F2} ms, max {work[^1]:F2} ms, physics max {simulation.MaximumStepMilliseconds:F2} ms, steps {simulation.CompletedSteps}\n{worker.Report()}";
         Console.WriteLine(report);
         Directory.CreateDirectory(outputDirectory);
         File.WriteAllText(Path.Combine(outputDirectory, katana ? "vr_profile_katana.txt" : "vr_profile_normal.txt"), report);
         for (var eye = 0; eye < 2; eye++)
         {
             PngWriter.WriteRgba(Path.Combine(outputDirectory, $"vr_profile_{(katana ? "katana" : "normal")}_eye{eye}.png"),
-                (int)Width, (int)Height, targets[eye].ReadBack());
+                (int)width, (int)height, targets[eye].ReadBack());
         }
         return 0;
     }
@@ -270,18 +273,21 @@ internal static unsafe class SelfTest
         private readonly DeviceMemory _bufferMemory;
         private readonly CommandPool _pool;
         private readonly Queue _queue;
+        private readonly uint _width;
+        private readonly uint _height;
 
-        public SrgbTarget(Vk vk, VulkanContext context)
+        public SrgbTarget(Vk vk, VulkanContext context, uint width = Width, uint height = Height)
         {
             _vk = vk;
             _context = context;
+            (_width, _height) = (width, height);
             var device = context.Device;
             var info = new ImageCreateInfo
             {
                 SType = StructureType.ImageCreateInfo,
                 ImageType = ImageType.Type2D,
                 Format = Format.R8G8B8A8Srgb,
-                Extent = new Extent3D(Width, Height, 1),
+                Extent = new Extent3D(_width, _height, 1),
                 MipLevels = 1,
                 ArrayLayers = 1,
                 Samples = SampleCountFlags.Count1Bit,
@@ -295,7 +301,7 @@ internal static unsafe class SelfTest
             _memory = Allocate(requirements, MemoryPropertyFlags.DeviceLocalBit);
             Check(vk.BindImageMemory(device, image, _memory, 0));
 
-            var bufferInfo = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = Width * Height * 4, Usage = BufferUsageFlags.TransferDstBit };
+            var bufferInfo = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = _width * _height * 4, Usage = BufferUsageFlags.TransferDstBit };
             Check(vk.CreateBuffer(device, in bufferInfo, null, out _buffer));
             vk.GetBufferMemoryRequirements(device, _buffer, out var bufferRequirements);
             _bufferMemory = Allocate(bufferRequirements, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit);
@@ -319,13 +325,13 @@ internal static unsafe class SelfTest
                 var region = new BufferImageCopy
                 {
                     ImageSubresource = new ImageSubresourceLayers(ImageAspectFlags.ColorBit, 0, 0, 1),
-                    ImageExtent = new Extent3D(Width, Height, 1),
+                    ImageExtent = new Extent3D(_width, _height, 1),
                 };
                 _vk.CmdCopyImageToBuffer(cmd, Image, ImageLayout.TransferSrcOptimal, _buffer, 1, in region);
             });
             void* mapped = null;
-            Check(_vk.MapMemory(_context.Device, _bufferMemory, 0, Width * Height * 4, 0, ref mapped));
-            var pixels = new Span<byte>(mapped, (int)(Width * Height * 4)).ToArray();
+            Check(_vk.MapMemory(_context.Device, _bufferMemory, 0, _width * _height * 4, 0, ref mapped));
+            var pixels = new Span<byte>(mapped, (int)(_width * _height * 4)).ToArray();
             _vk.UnmapMemory(_context.Device, _bufferMemory);
             return pixels;
         }

@@ -331,32 +331,33 @@ internal static class PerfCommand
 
     internal static BoxingGame Create(string scene, int seed)
     {
-        var game = CreateScene(scene, seed);
+        var game = CreateScene(scene, seed, _venue);
         game.WeaponsHitHolder = _hitHolder;
         return game;
     }
 
-    private static BoxingGame CreateScene(string scene, int seed) => scene switch
+    /// <summary>場面の名前から試合を作る。デスクトップの計測（<c>miniring-desktop --profile</c>）も同じ場面を使う。</summary>
+    internal static BoxingGame CreateScene(string scene, int seed, MiniRing.Venues.Venue? venue) => scene switch
     {
-        "fist" => Fist(seed, FighterTuning.Default),
+        "fist" => Fist(seed, FighterTuning.Default, venue),
         // 対の道の標準の比べ（2026-12-04）: fist と同じ組・同じ種で、体の物理だけ SupportPairFight（足の裏から床を押す力を体から出す）。
-        "fistpair" => Fist(seed, PairTuning()),
+        "fistpair" => Fist(seed, PairTuning(), venue),
         // 立っているだけの 2 人（StandGuard、均衡の舞台、間 1.1 m）。立つ層の費用だけを同じ場面で比べる（倒れる・打ち合う違いが混ざらない）。
         "standpair" => new BoxingGame(PairTuning(), seed, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } }),
         "katana" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
         {
             Player = SwordBot.Basic, Cpu = SwordBot.Basic,
             PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
-            PlayerTwoHanded = true, CpuTwoHanded = true, Venue = _venue,
+            PlayerTwoHanded = true, CpuTwoHanded = true, Venue = venue,
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
         _ => throw new ArgumentException($"--scene は fist・fistpair・standpair・katana・vfc2・royale のどれか（{scene}）"),
     };
 
-    private static BoxingGame Fist(int seed, FighterTuning tuning) => new(tuning, seed, BoxingCorners.Default with
+    private static BoxingGame Fist(int seed, FighterTuning tuning, MiniRing.Venues.Venue? venue) => new(tuning, seed, BoxingCorners.Default with
     {
-        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = _venue,
+        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = venue,
     });
 
     /// <summary>`--venue` の会場（無ければ null = 今までの部屋とリング）。</summary>

@@ -95,6 +95,10 @@ public sealed class RenderPhaseProfiler
     private readonly double[] _worstMs = new double[PhaseNames.Length];
     private readonly double[] _gpuTotalMs = new double[GpuPhaseNames.Length];
     private readonly double[] _gpuWorstMs = new double[GpuPhaseNames.Length];
+    private readonly List<double> _cpuWork = [];
+    private readonly List<double> _gpuWork = [];
+    private double _cpuFrame;
+    private double _gpuFrame;
     private int _gpuFrames;
     private long _mark;
 
@@ -122,6 +126,11 @@ public sealed class RenderPhaseProfiler
         var ms = (now - _mark) * 1000d / Stopwatch.Frequency;
         _mark = now;
         _totalMs[(int)phase] += ms;
+        if (phase != Phase.WaitAndAcquire)
+        {
+            _cpuFrame += ms; // the wait is the GPU and the display, not work of this thread
+        }
+
         if (ms > _worstMs[(int)phase])
         {
             _worstMs[(int)phase] = ms;
@@ -134,6 +143,8 @@ public sealed class RenderPhaseProfiler
         if (Enabled)
         {
             Frames++;
+            _cpuWork.Add(_cpuFrame);
+            _cpuFrame = 0d;
         }
     }
 
@@ -141,6 +152,7 @@ public sealed class RenderPhaseProfiler
     public void MarkGpu(GpuPhase phase, double milliseconds)
     {
         _gpuTotalMs[(int)phase] += milliseconds;
+        _gpuFrame += milliseconds;
         if (milliseconds > _gpuWorstMs[(int)phase])
         {
             _gpuWorstMs[(int)phase] = milliseconds;
@@ -148,7 +160,19 @@ public sealed class RenderPhaseProfiler
     }
 
     /// <summary>Counts one frame whose GPU timestamps were read back.</summary>
-    public void EndGpuFrame() => _gpuFrames++;
+    public void EndGpuFrame()
+    {
+        _gpuFrames++;
+        _gpuWork.Add(_gpuFrame);
+        _gpuFrame = 0d;
+    }
+
+    private static string Distribution(string name, List<double> values)
+    {
+        var sorted = values.Order().ToList();
+        double At(double fraction) => sorted[Math.Clamp((int)Math.Ceiling(fraction * sorted.Count) - 1, 0, sorted.Count - 1)];
+        return string.Create(CultureInfo.InvariantCulture, $"  {name,-16} p50={At(0.5),6:F2}  p99={At(0.99),6:F2}  max={sorted[^1],6:F2} ms");
+    }
 
     /// <summary>Forgets everything recorded so far — the host calls this once the steady state has
     /// been reached, so first-frame pipeline compiles are not averaged into the report.</summary>
@@ -158,6 +182,9 @@ public sealed class RenderPhaseProfiler
         Array.Clear(_worstMs);
         Array.Clear(_gpuTotalMs);
         Array.Clear(_gpuWorstMs);
+        _cpuWork.Clear();
+        _gpuWork.Clear();
+        _cpuFrame = _gpuFrame = 0d;
         Frames = 0;
         _gpuFrames = 0;
     }
@@ -182,6 +209,7 @@ public sealed class RenderPhaseProfiler
 
         report.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  {"TOTAL",-16} mean={total,7:F2} ms over {Frames} frames"));
+        report.AppendLine(Distribution("WITHOUT WAIT", _cpuWork));
 
         if (_gpuFrames == 0)
         {
@@ -200,8 +228,9 @@ public sealed class RenderPhaseProfiler
                 $"  {GpuPhaseNames[i],-16} mean={_gpuTotalMs[i] / _gpuFrames,7:F2} ms  worst={_gpuWorstMs[i],7:F2} ms"));
         }
 
-        report.Append(string.Create(CultureInfo.InvariantCulture,
+        report.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"  {"GPU TOTAL",-16} mean={gpuTotal,7:F2} ms over {_gpuFrames} frames"));
+        report.Append(Distribution("GPU TOTAL", _gpuWork));
         return report.ToString();
     }
 }
