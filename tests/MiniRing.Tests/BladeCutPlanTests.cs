@@ -108,8 +108,12 @@ public sealed class BladeCutPlanTests
     // 刀の最小は構えた瞬間の値で、切りの間は見ていない（DEBT「刀の切りの計画が目標へ届かない」）。
     public void PlaysThroughThePhysicalGame(WeaponKind kind, float gap)
     {
-        var closest = Enumerable.Range(-4, 9).Select(i => Play(kind, gap + (0.01f * i))).Order().ToList();
-        Assert.IsLessThan(0.30f, closest[4], $"{kind}: the blade point typically comes within 0.30 m of the target ({string.Join(' ', closest.Select(d => d.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))})");
+        // 2026-12-24（体の版 171・材料 9、刃が面の傾きで逸らされない）: 長剣は 0.84〜0.92 m で、目標の手前の体に深く入って止まることが増えた（5 mm ごとの 33 の距離で
+        // 0.30 m を越えるのは 5 → 11、そのうち 0.92 m より遠い 17 では 1 → 2。中央値は 0.217 → 0.227 m）。±4 cm の 9 つは近い側に偏って揺れが残るので、±8 cm の 17 にした。
+        var closest = new float[17];
+        Parallel.For(0, closest.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => closest[i] = Play(kind, gap + (0.01f * (i - 8))));
+        Array.Sort(closest);
+        Assert.IsLessThan(0.30f, closest[8], $"{kind}: the blade point typically comes within 0.30 m of the target ({string.Join(' ', closest.Select(d => d.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))})");
     }
 
     /// <summary>
@@ -172,6 +176,11 @@ public sealed class BladeCutPlanTests
         while (playback.Elapsed <= plan.Duration)
         {
             var sense = game.PlayerSense;
+            if (GroundStrike.Applies(sense))
+            {
+                break; // 斬られた相手が倒れた: 操作は、仕様どおり計画を捨てて倒れた相手への攻めに移る（2026-12-24、体 171。刃が深く入り、振り抜く前に倒れる距離が出た）
+            }
+
             var basis = Basis(sense);
             Assert.IsTrue(playback.TryRead(sense, basis, dt, out var expected));
             var command = control.Read(new FighterIntent(Vector2.Zero, Heavy: true), sense, dt);
