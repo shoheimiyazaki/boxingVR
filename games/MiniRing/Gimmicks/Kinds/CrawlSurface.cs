@@ -13,7 +13,7 @@ internal readonly record struct Foothold(VoxelPart? Part, Vector3 Local, Vector3
 internal sealed class CrawlSurface(IGimmickHost host)
 {
     private readonly List<Patch> _patches = [];
-    private readonly Dictionary<int, int> _byBody = [];
+    private readonly Dictionary<Aigis.Physics.Voxels.VoxelBody, int> _byBody = []; // 頭は 2 つの格子（頭蓋骨と顔の層）が 1 つの剛体に乗る
 
     internal readonly record struct Patch(Fighter Owner, VoxelPart Part, Vector3 Center, Quaternion Turn, Quaternion Inverse, float Reach, Vector3 Velocity, Vector3 Spin, Vector3 Position);
 
@@ -28,18 +28,19 @@ internal sealed class CrawlSurface(IGimmickHost host)
         _byBody.Clear();
         foreach (var fighter in host.Fighters)
         {
-            foreach (var part in fighter.Voxels?.Parts ?? [])
+            var body = fighter.Voxels;
+            foreach (var part in body is null ? [] : body.Face is { } face ? body.Parts.Append(face) : body.Parts)
             {
                 var state = host.World.GetState(part.Body.BodyId);
                 var center = state.Position + Vector3.Transform(part.Body.GridCenterLocal, state.Orientation);
-                _byBody[part.Body.BodyId] = _patches.Count;
+                _byBody[part.Body] = _patches.Count;
                 _patches.Add(new Patch(fighter, part, center, state.Orientation, Quaternion.Conjugate(state.Orientation), part.Body.Grid.HalfExtents.Length(),
                     state.LinearVelocity, state.AngularVelocity, state.Position));
             }
         }
     }
 
-    public Patch? PatchOf(VoxelPart? part) => part is not null && _byBody.TryGetValue(part.Body.BodyId, out var i) ? _patches[i] : null;
+    public Patch? PatchOf(VoxelPart? part) => part is not null && _byBody.TryGetValue(part.Body, out var i) ? _patches[i] : null;
 
     /// <summary>爪の点の今の位置と面の向き。部位が無くなっていれば（ちぎれた・消えた）null。</summary>
     public (Vector3 Point, Vector3 Normal)? World(in Foothold hold)

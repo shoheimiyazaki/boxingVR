@@ -14,6 +14,9 @@ public sealed partial class BoxingGame
     /// <summary>気づくまで [s]・1 回叩く長さ [s]・次に叩くまで [s]。</summary>
     private const float ItchNotice = 0.35f, SwatSeconds = 0.5f, SwatEvery = 0.95f;
 
+    /// <summary>自分の体を叩ける手: 武器を握らず、はめた物に刃が無い。</summary>
+    private bool CanSwat(Fighter self, Hand hand) => GloveOf(self, hand) is { } worn && MiniRing.Weapons.Weapon.IsBlunt(worn.Kind);
+
     private FighterCommand Swat(Fighter self, in FighterCommand command, float dt)
     {
         Vector3? pest = null;
@@ -40,10 +43,10 @@ public sealed partial class BoxingGame
         var local = frame.WorldToLocal(at);
         var right = Vector3.Dot(frame.Rotate(local), frame.Right) < 0f;
         var hand = right ? Hand.Right : Hand.Left;
-        if (GloveOf(self, hand) is null)
+        if (!CanSwat(self, hand))
         {
             hand = hand == Hand.Left ? Hand.Right : Hand.Left;
-            if (GloveOf(self, hand) is null)
+            if (!CanSwat(self, hand))
             {
                 return command; // 両手とも武器を握っている
             }
@@ -54,7 +57,7 @@ public sealed partial class BoxingGame
         out_ = out_.LengthSquared() > 1e-4f ? Vector3.Normalize(out_) : Vector3.UnitZ;
         var u = beat / SwatSeconds;
         var target = local + (out_ * (u < 0.35f ? 0.28f : -0.06f)) + (Vector3.UnitY * (u < 0.35f ? 0.10f : 0f));
-        var swat = command.For(hand) with { TargetLocal = target, Grip = false };
+        var swat = command.For(hand) with { TargetLocal = target, Grip = false, Orientation = null, Tuck = 0f, ElbowTarget = null };
         return hand == Hand.Left ? command with { Left = swat } : command with { Right = swat };
     }
 }

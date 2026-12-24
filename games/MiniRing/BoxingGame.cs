@@ -1445,12 +1445,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         var from = body.PartOf(victimBody)?.Body;
-        if (!swallowed) // 噛み取られた肉は飲み込まれる: 欠片も、打撃の光も出ない
+        if (swallowed)
+        {
+            // 実際に削れたセルの体積だけを数える（骨が断たれて落ちた先は、食べた肉ではない）。顔の層（7 mm）も同じ数え方。
+            _swallowed = _chips.Sum(c => c.Size.X * c.Size.Y * c.Size.Z) + _chunks.Sum(c => c.Cells.Count * c.CellSize.X * c.CellSize.Y * c.CellSize.Z);
+        }
+        else // 噛み取られた肉は飲み込まれる: 欠片も、打撃の光も出ない
         {
             SpawnDebris(_chips, point, direction, strength, attacker, recoil, from);
         }
 
-        SpawnChunks(_chunks, recoil, from);
+        if (!swallowed)
+        {
+            SpawnChunks(_chunks, recoil, from);
+        }
+
         if (result?.Break is { } broken)
         {
             BreakBone(victim, broken, strength, "carve");

@@ -39,6 +39,9 @@ public sealed partial class BoxingGame
     /// <summary>ギミックの今の様子と見た目（描画・灯り・カメラ用。置いた順）。</summary>
     public IEnumerable<(GimmickView View, GimmickLook Look)> GimmickViews => _gimmicks.Select(g => (g.View, Venue!.LookOf(g.Name)));
 
+    /// <summary>直前の <see cref="Strike"/> で飲み込まれた肉 [m³]。</summary>
+    private float _swallowed;
+
     /// <summary>自分で形を描くギミック（描画用）。</summary>
     public IEnumerable<IGimmickFigure> GimmickFigures => _gimmicks.OfType<IGimmickFigure>();
 
@@ -147,6 +150,9 @@ public sealed partial class BoxingGame
     private Vector3? FootingOf(Weapon weapon) =>
         _fixtures.TryGetValue(weapon, out var fixture) && fixture.Footed ? new Vector3(0f, -weapon.Body.Grid.HalfExtents.Y, 0f) : null;
 
+    /// <summary>仕掛けの口（試験用）。</summary>
+    internal IGimmickHost GimmickHostForTests => new GimmickHost(this);
+
     private sealed class GimmickHost(BoxingGame game) : IGimmickHost
     {
         public PhysicsWorld World => game._world;
@@ -193,12 +199,15 @@ public sealed partial class BoxingGame
 
         public float Bite(Fighter victim, VoxelPart part, Vector3 at, Vector3 way, float volume)
         {
-            var before = part.Body.Grid.FilledCount;
+            game._swallowed = 0f;
             var cell = victim.Tuning.VoxelSize;
             game.Strike(victim, part.Body.BodyId, at, way, damage: 2f, carve: volume / (cell * cell * cell) / game.CarveCellRatio(victim), swallowed: true);
-            part.Body.UpdateMass();
-            var took = MathF.Max(0, before - part.Body.Grid.FilledCount) * part.Body.Grid.CellVolume;
-            victim.Drain(took); // 肉と同じだけの血を飲む
+            var took = game._swallowed;
+            if (victim.Owns(part.Body.BodyId))
+            {
+                victim.Drain(took); // 肉と同じだけの血を飲む（切り落とされた先は、もう持ち主の血でない）
+            }
+
             game._blood.Splash(at - (way * 0.01f), (way * -1.3f) + (Vector3.UnitY * 0.5f), (0.2f * took) + 4e-7f, part.BloodCopper);
             return took;
         }

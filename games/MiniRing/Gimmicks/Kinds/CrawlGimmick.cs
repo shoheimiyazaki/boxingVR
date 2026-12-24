@@ -97,9 +97,9 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
         var beat = (int)(_time / Drip) != (int)((_time - dt) / Drip);
         foreach (var hole in _holes)
         {
-            if (hole.Owner.IsDead)
+            if (hole.Owner.IsDead || !hole.Owner.Owns(hole.At.Part!.Body.BodyId))
             {
-                continue; // 心臓が止まれば押し出す圧が無い
+                continue; // 心臓が止まれば、切り落とされた先なら、押し出す圧が無い
             }
 
             var rate = _animal.Weep * 1e-6f * MathF.Exp(-(_time - hole.Since) / CrawlAnimal.WeepSeconds);
@@ -139,7 +139,9 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
                 continue;
             }
 
+            // 触れている物のうち、いちばん効く 1 つ（取り付いた腕のグローブに触れたままでも、ほかの打撃を受ける）。
             var carrier = Carrier(animal);
+            (int Node, float Work, bool Edge, Vector3 Velocity)? best = null;
             for (var node = animal.First; node <= animal.Last; node++)
             {
                 if (animal.Mood == CrawlMood.Feed && node < animal.Pinned)
@@ -147,20 +149,23 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
                     continue; // 肉の中
                 }
 
-                if (Hit(animal, node, carrier) is not { } hit)
+                foreach (var (work, edge, velocity) in Hits(animal, node, carrier))
                 {
-                    continue;
+                    if (best is not { } b || Effect(work, edge) > Effect(b.Work, b.Edge))
+                    {
+                        best = (node, work, edge, velocity);
+                    }
                 }
+            }
 
-                if (animal.Struck(node, hit.Work, hit.Edge, hit.Velocity) is { } rear)
-                {
-                    _animals.Add(rear);
-                }
-
-                break;
+            if (best is { } hit && animal.Struck(hit.Node, hit.Work, hit.Edge, hit.Velocity) is { } rear)
+            {
+                _animals.Add(rear);
             }
         }
     }
+
+    private static float Effect(float work, bool edge) => edge ? work / Crawler.EdgeShare : work;
 
     private readonly record struct Striker(Aigis.Physics.Voxels.VoxelBody Body, bool Edge, Vector3 Position, Quaternion Inverse, Vector3 Velocity, Vector3 Spin, float Reach);
 
@@ -186,7 +191,7 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
         return found;
     }
 
-    private (float Work, bool Edge, Vector3 Velocity)? Hit(Crawler animal, int node, CrawlSurface.Patch? carrier)
+    private IEnumerable<(float Work, bool Edge, Vector3 Velocity)> Hits(Crawler animal, int node, CrawlSurface.Patch? carrier)
     {
         var at = animal.At[node];
         var ground = carrier is { } c ? CrawlSurface.VelocityAt(c, at) : Vector3.Zero;
@@ -204,7 +209,7 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
             }
 
             var velocity = linear + Vector3.Cross(spin, at - position);
-            return (Work(velocity - ground, _host.World.GetMass(body.BodyId), animal), edge, velocity);
+            yield return (Work(velocity - ground, _host.World.GetMass(body.BodyId), animal), edge, velocity);
         }
 
         foreach (var patch in _surface.Patches)
@@ -217,10 +222,11 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
 
             var velocity = CrawlSurface.VelocityAt(patch, at);
             var work = Work(velocity, _host.World.GetMass(patch.Part.Body.BodyId) * 3f, animal); // 足には脚の重さも乗る
-            return work > 0.5f ? (work, false, velocity) : null;
+            if (work > 0.5f)
+            {
+                yield return (work, false, velocity);
+            }
         }
-
-        return null;
     }
 
     private float Work(Vector3 relative, float mass, Crawler animal)
@@ -247,7 +253,7 @@ internal sealed class CrawlGimmick : IGimmick, IGimmickState<CrawlCensus>, IGimm
     {
         foreach (var animal in _animals)
         {
-            if (animal.Rides == fighter)
+            if (animal.Rides == fighter && animal.OnLivingBody)
             {
                 return animal.At[Math.Min(animal.First + 4, animal.Last)];
             }

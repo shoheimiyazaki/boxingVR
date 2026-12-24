@@ -41,6 +41,9 @@ internal sealed class Crawler
     /// <summary>通り道の点の間隔 [m]。</summary>
     private const float Pace = 0.01f;
 
+    /// <summary>刃が切り分ける仕事の、潰す仕事に対する割合（刃は狭い所に集まる）。</summary>
+    public const float EdgeShare = 0.12f;
+
     private readonly CrawlAnimal _animal;
     private readonly CrawlSurface _surface;
     private readonly IGimmickHost _host;
@@ -240,6 +243,9 @@ internal sealed class Crawler
         _want = u < 0.4f ? BodyPartKind.Head : u < 0.65f ? BodyPartKind.Chest : u < 0.85f ? BodyPartKind.Pelvis : BodyPartKind.Thigh;
     }
 
+    /// <summary>頭が取り付いている部位が、まだ体につながっているか（切り落とされた手足の上なら偽）。</summary>
+    public bool OnLivingBody => Rides is { } owner && owner.Owns(_trail[0].Part!.Body.BodyId);
+
     private Vector3? Goal()
     {
         if (_prey?.Voxels is null)
@@ -279,6 +285,12 @@ internal sealed class Crawler
         var angle = Draw() * MathF.Tau;
         _heading = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle));
         var floor = _surface.FloorBelow(_at[0]);
+        if (float.IsNegativeInfinity(floor))
+        {
+            Fall(Vector3.Zero); // 下に床の無い巣
+            return;
+        }
+
         _trail.Add(new Foothold(null, _at[0] with { Y = floor }, Vector3.UnitY));
         for (var i = 0; i < Nodes; i++)
         {
@@ -744,7 +756,7 @@ internal sealed class Crawler
             return null;
         }
 
-        if (edge && work > 0.12f * _animal.Crush && node > First + 1 && node < Last - 1)
+        if (edge && work > EdgeShare * _animal.Crush && node > First + 1 && node < Last - 1)
         {
             // 刃: 2 つに切れる。前は這い続け、後ろはのたうつ。
             var rear = new Crawler(this, node);
