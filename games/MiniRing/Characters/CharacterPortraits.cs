@@ -9,9 +9,10 @@ namespace MiniRing.Characters;
 /// <summary>
 /// 肖像の 1 枚（四角の並び = ドット絵）。試合の体のボクセルを正面（+Z 側）から見て、いちばん手前のセルの材質を写したもの。
 /// 絵を描き起こさない（見えている体 = 試合の体、CLAUDE.md §1.7）。明るさは、手前のセルの奥行きの段差（隣との差）から出した
-/// 光の当たり方（左上から）だけで、顔の起伏（鼻・あご・頬骨）が見える。色は材質の表（<see cref="Palette"/>）から引く。
+/// 光の当たり方（左上から）だけで、顔の起伏（鼻・あご・頬骨）が見える。色は、顔の層のセルなら試合と同じセルごとの色
+/// （<see cref="FaceCellColors"/>: 唇・眉・瞳・刈り上げ…）、ほかは材質の表（<see cref="Palette"/>）から引く。
 /// </summary>
-public sealed class PortraitImage(int width, int height, byte[] materials, float[] shade, VoxelPalette palette, float pixelMeters)
+public sealed class PortraitImage(int width, int height, byte[] materials, float[] shade, VoxelPalette palette, float pixelMeters, Vector4[]? own = null)
 {
     public int Width { get; } = width;
     public int Height { get; } = height;
@@ -49,7 +50,7 @@ public sealed class PortraitImage(int width, int height, byte[] materials, float
             material = BoxerAnatomy.BlueTrunks;
         }
 
-        var color = Palette[material].SurfaceColor;
+        var color = own is not null && own[x + (y * Width)] is { W: > 0f } painted ? painted : Palette[material].SurfaceColor;
         var s = shade[x + (y * Width)];
         return new Vector4(Math.Clamp(color.X * s, 0f, 1f), Math.Clamp(color.Y * s, 0f, 1f), Math.Clamp(color.Z * s, 0f, 1f), 1f);
     }
@@ -118,10 +119,10 @@ public static class CharacterPortraits
                     continue;
                 }
 
-                // 頭は試合の体と同じく、頭蓋骨の中（14 mm）と顔の層（7 mm、キャラの顔: FaceLayer）の 2 つの格子。
-                var (inner, faceLayer) = FaceLayer.Split(grid, character.Face);
+                // 頭は試合の体と同じく、頭蓋骨の中（14 mm）と顔の層（約 5 mm、キャラの顔: FaceLayer）の 2 つの格子。
+                var (inner, faceLayer, colors) = FaceLayer.Build(grid, character.Face);
                 head.Add(new Placed(inner, position, orientation, half));
-                head.Add(new Placed(faceLayer, position, orientation, half));
+                head.Add(new Placed(faceLayer, position, orientation, half, colors));
                 parts.AddRange(head);
                 continue;
             }
@@ -131,7 +132,7 @@ public static class CharacterPortraits
 
         if (palette is null) { throw new InvalidOperationException("体の部位が 1 つも作られませんでした。"); }
         var body = Render(parts, palette, BodyPixelMeters, out var height, out var width);
-        var face = Render(head, palette, tuning.VoxelSize / FaceLayer.Subdivision, out _, out _); // 顔は顔の層の細かさ（1 ピクセル = 約 7 mm）
+        var face = Render(head, palette, tuning.VoxelSize / FaceLayer.Subdivision, out _, out _); // 顔は顔の層の細かさ（1 ピクセル = 顔の層のセル 1 つ）
         return new CharacterPortrait(face, body, height, width);
     }
 
@@ -156,11 +157,11 @@ public static class CharacterPortraits
             mirrorX: fighter.OnPlusXSide(id));
         if (palette is null) { throw new InvalidOperationException("頭の格子が作られませんでした。"); }
         var state = world.GetState(id);
-        VoxelGrid[] layers = [grid];
+        (VoxelGrid Grid, FaceCellColors? Colors)[] layers = [(grid, null)];
         if (character.Build.Plan.Anatomy.HasFaceLayer)
         {
-            var (inner, faceLayer) = FaceLayer.Split(grid, character.Face);
-            layers = [inner, faceLayer];
+            var (inner, faceLayer, colors) = FaceLayer.Build(grid, character.Face);
+            layers = [(inner, null), (faceLayer, colors)];
         }
 
         var views = new List<PortraitImage>();
@@ -168,13 +169,13 @@ public static class CharacterPortraits
         {
             var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * MathF.PI / 180f);
             var orientation = Quaternion.Concatenate(state.Orientation, turn);
-            views.Add(Render([.. layers.Select(g => new Placed(g, state.Position, orientation, half))], palette, tuning.VoxelSize / FaceLayer.Subdivision / (yaw == 0f ? 1f : 2f), out _, out _, depthStep: 0.0012f)); // 斜めは細かく写す（セルと同じ大きさの画素では、向きを変えた格子の縁がちらつく）
+            views.Add(Render([.. layers.Select(g => new Placed(g.Grid, state.Position, orientation, half, g.Colors))], palette, tuning.VoxelSize / FaceLayer.Subdivision / (yaw == 0f ? 1f : 2f), out _, out _, depthStep: 0.0012f)); // 斜めは細かく写す（セルと同じ大きさの画素では、向きを変えた格子の縁がちらつく）
         }
 
         return views;
     }
 
-    private readonly record struct Placed(VoxelGrid Grid, Vector3 Position, Quaternion Orientation, Vector3 Half)
+    private readonly record struct Placed(VoxelGrid Grid, Vector3 Position, Quaternion Orientation, Vector3 Half, FaceCellColors? Colors = null)
     {
         public float Radius => Half.Length();
         public Quaternion Inverse => Quaternion.Conjugate(Orientation);
@@ -198,8 +199,9 @@ public static class CharacterPortraits
         var columns = (int)MathF.Ceiling(halfWidth / pixel) * 2;
         var rows = (int)MathF.Ceiling((max.Y - min.Y) / pixel);
         var materials = new byte[columns * rows];
+        var own = new Vector4[columns * rows];
         var depth = new float[columns * rows];
-        var cell = depthStep; // 奥行きの刻み: 既定は顔の層のセル（約 7 mm）の半分（斜めに向けた頭は薄い皮の層を飛ばさないよう細かくする）
+        var cell = depthStep; // 奥行きの刻み: 既定は顔の層のセル（約 5 mm）の半分（斜めに向けた頭は薄い皮の層を飛ばさないよう細かくする）
         for (var row = 0; row < rows; row++)
         {
             var y = max.Y - ((row + 0.5f) * pixel);
@@ -208,6 +210,7 @@ public static class CharacterPortraits
                 var x = axisX + (((column + 0.5f) - (columns * 0.5f)) * pixel);
                 var best = float.MinValue;
                 byte bestMaterial = 0;
+                var bestColor = Vector4.Zero;
                 foreach (var p in parts)
                 {
                     var dx = x - p.Position.X;
@@ -229,25 +232,28 @@ public static class CharacterPortraits
                             continue;
                         }
 
-                        var m = p.Grid.At((int)(c.X * dims.X), (int)(c.Y * dims.Y), (int)(c.Z * dims.Z));
+                        var (gx, gy, gz) = ((int)(c.X * dims.X), (int)(c.Y * dims.Y), (int)(c.Z * dims.Z));
+                        var m = p.Grid.At(gx, gy, gz);
                         if (m != 0)
                         {
                             best = z;
                             bestMaterial = m;
+                            bestColor = p.Colors?.At(p.Grid.Index(gx, gy, gz), m) ?? Vector4.Zero;
                             break;
                         }
                     }
                 }
 
                 materials[column + (row * columns)] = bestMaterial;
+                own[column + (row * columns)] = bestColor;
                 depth[column + (row * columns)] = best;
             }
         }
 
-        return Crop(materials, depth, columns, rows, palette, pixel, out heightMeters, out widthMeters);
+        return Crop(materials, own, depth, columns, rows, palette, pixel, out heightMeters, out widthMeters);
     }
 
-    private static PortraitImage Crop(byte[] materials, float[] depth, int columns, int rows, VoxelPalette palette, float pixel,
+    private static PortraitImage Crop(byte[] materials, Vector4[] own, float[] depth, int columns, int rows, VoxelPalette palette, float pixel,
         out float heightMeters, out float widthMeters)
     {
         int top = rows, bottom = -1, left = columns, right = -1;
@@ -276,6 +282,7 @@ public static class CharacterPortraits
         var width = right - left + 1;
         var height = bottom - top + 1;
         var cropped = new byte[width * height];
+        var colors = new Vector4[width * height];
         var shade = new float[width * height];
         float Z(int column, int row, float fallback) => column < left || column > right || row < top || row > bottom
             || materials[column + (row * columns)] == 0 ? fallback : depth[column + (row * columns)];
@@ -286,6 +293,7 @@ public static class CharacterPortraits
                 var i = column + (row * columns);
                 var (cx, cy) = (column - left, row - top);
                 cropped[cx + (cy * width)] = materials[i];
+                colors[cx + (cy * width)] = own[i];
                 if (materials[i] == 0)
                 {
                     continue;
@@ -304,6 +312,6 @@ public static class CharacterPortraits
 
         heightMeters = height * pixel;
         widthMeters = width * pixel;
-        return new PortraitImage(width, height, cropped, shade, palette, pixel);
+        return new PortraitImage(width, height, cropped, shade, palette, pixel, colors);
     }
 }

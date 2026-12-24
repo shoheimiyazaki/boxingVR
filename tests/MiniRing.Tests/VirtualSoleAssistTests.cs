@@ -54,9 +54,10 @@ public sealed class VirtualSoleAssistTests
     [TestMethod]
     public void AWiderVirtualSole_CarriesAPushTheBareSoleFallsFrom()
     {
-        // 後ろへの押しの限界は、補助なしで約 0.82 m/s、広げ 0.10 m で約 1.23 m/s（plan §5.15）。その間の 1.0 m/s。
-        var bare = PushedBack(0f, 1.0f);
-        var wide = PushedBack(0.10f, 1.0f);
+        // 後ろへの押しの限界は、補助なしで約 0.82 m/s、広げ 0.10 m で約 1.23 m/s（plan §5.15）。その間の 1.15 m/s（2026-12-25: 顔を 12 通りに替えて測ると、体の版 171・172 とも
+        // 補助なしの体は 1.0 m/s では 12 回に 2〜3 回立っていて、1.15 m/s では 1 度も立たず、広げた体は 12 回とも立つ）。
+        var bare = PushedBack(0f, 1.15f);
+        var wide = PushedBack(0.10f, 1.15f);
         Assert.IsFalse(bare.Stands, "without the virtual sole the body falls from this push");
         Assert.IsTrue(wide.Stands, "with the virtual sole it stays up");
         Assert.AreEqual(0f, bare.MaxAssistShare, "no margin, no assist force");

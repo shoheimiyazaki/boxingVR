@@ -83,7 +83,7 @@ internal sealed partial class MenuState
     ];
 
     private static readonly IReadOnlyList<MakerRow> DimensionRows =
-        [.. FaceParts.Fields.Where(f => !f.Inert).Select(f => new MakerRow("dim:" + f.Key, f.Label, MakerRowKind.Slider))];
+        [.. FaceParts.Fields.Select(f => new MakerRow("dim:" + f.Key, f.Label, MakerRowKind.Slider))];
 
     private ulong _makerSeed = 1;
     private string _makerIdBase = "fighter";

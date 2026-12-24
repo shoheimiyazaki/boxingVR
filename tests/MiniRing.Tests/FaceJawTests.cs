@@ -7,12 +7,12 @@ using MiniRing.Voxels;
 
 namespace MiniRing.Tests;
 
-/// <summary>2026-12-20: あご（エラ）の左右の凸凹。首の段の皮膚のセル（14 mm）が顔（あご）より左右へ出て、包む皮膚と合わせて 3 セルずつ張り出していた。</summary>
+/// <summary>あご・首のまわりの凸凹（2026-12-20・12-25）: 粗い頭の格子に残したセルが細かい顔の外へ出て、それを包む皮膚が段になっていた。</summary>
 [TestClass]
 public sealed class FaceJawTests
 {
     [TestMethod]
-    public void NeckSkinKeptInTheCoarseGrid_NeverSticksOutBesideTheJawAtTheJawHeight()
+    public void CellsKeptInTheCoarseGrid_NeverStickOutOfTheFace()
     {
         var taken = CharacterRoster.All.Select(c => c.Id).ToList();
         for (ulong seed = 1; seed <= 40; seed++)
@@ -30,32 +30,16 @@ public sealed class FaceJawTests
             var (inner, face) = FaceLayer.Split(grid, character.Face);
             var (nx, ny, nz) = face.Dimensions;
             var composed = FaceComposer.Compose(character.Face, nx, ny, nz);
-            for (var y = 0; y < ny; y++)
+            // 粗い格子に残るセル（脳・脊髄を除く）は、組み立てた顔の中にすっかり入っている: 外の形は細かい顔の層だけが決める。
+            for (var z = 0; z < nz; z++)
             {
-                // 14 mm の 1 段（細かい 2 行）の顔の左右の端。
-                int lo = int.MaxValue, hi = -1;
-                for (var fy = y / FaceLayer.Subdivision * FaceLayer.Subdivision; fy < (y / FaceLayer.Subdivision * FaceLayer.Subdivision) + FaceLayer.Subdivision; fy++)
-                {
-                    for (var z = 0; z < nz; z++)
-                    {
-                        for (var x = 0; x < nx; x++)
-                        {
-                            if (composed.At(x, fy, z) is not (FaceMaterial.Empty or FaceMaterial.Nostril))
-                            {
-                                (lo, hi) = (Math.Min(lo, x), Math.Max(hi, x));
-                            }
-                        }
-                    }
-                }
-
-                if (hi < 0) { continue; } // その高さに顔が無い（あごより下の首）
-                for (var z = 0; z < nz; z++)
+                for (var y = 0; y < ny; y++)
                 {
                     for (var x = 0; x < nx; x++)
                     {
-                        if (inner.At(x / FaceLayer.Subdivision, y / FaceLayer.Subdivision, z / FaceLayer.Subdivision) == BoxerAnatomy.Skin)
+                        if (inner.At(x / FaceLayer.Subdivision, y / FaceLayer.Subdivision, z / FaceLayer.Subdivision) is not (0 or BoxerAnatomy.Brain or BoxerAnatomy.Cord))
                         {
-                            Assert.IsTrue((x / FaceLayer.Subdivision * FaceLayer.Subdivision) + 1 >= lo && x / FaceLayer.Subdivision * FaceLayer.Subdivision <= hi, $"seed {seed} row {y}: a coarse skin cell at fine x {x} lies outside the face's {lo}..{hi}");
+                            Assert.AreNotEqual(FaceMaterial.Empty, composed.At(x, y, z), $"seed {seed}: a coarse cell at fine ({x}, {y}, {z}) sticks out of the face");
                         }
                     }
                 }

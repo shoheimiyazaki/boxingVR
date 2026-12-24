@@ -9,52 +9,22 @@ public sealed record FaceVolume(int Nx, int Ny, int Nz, FaceMaterial[] Cells)
 }
 
 /// <summary>
-/// 顔の組み立て（見た目と接触の形。強さは変えない）: 土台の頭の輪郭（あごの型 × 基準の上からの輪郭の 3 方向の視体積）に、髪・ひげ・眉・目・唇を表面へ塗り、
-/// 鼻と耳を足す。部品どうしは重み付きの和を閾値（0.5）で切って混ぜる（0/1 で元の部品、0.5 ずつで中間）。部位の位置・寸法・傾きは
-/// <see cref="FaceParts"/> の値（基準の顔に対する相対値）。出力の解像度は引数で決まる（計算は参考図の格子 20 x 28 x 20 = 頭の箱の座標で、
-/// セルの中心を標本化する）。同じ入力から同じ出力（乱数は座標のハッシュだけ）。
+/// 顔の組み立て（見た目と接触の形。強さは変えない）: <see cref="FaceDesign"/>（実寸の設計値）から、任意の解像度のセルの格子を作る。
+/// <list type="number">
+/// <item>頭と首（<see cref="HeadShape"/>）を詰め、前の面の 1 セルだけの出っ張り・へこみをならす（<c>Level</c>。セルより小さい起伏は、丸めるとボコボコに見える）。</item>
+/// <item>鼻を足す（頭の面からの高さとして滑らかな式で）。</item>
+/// <item>髪とひげ（<see cref="HairShape"/>）、その上に耳。</item>
+/// <item>目・眉・唇を前の面に塗る。左右は必ず鏡写し、目はセルの格子へそろえる。</item>
+/// </list>
+/// 計算は頭の箱の実寸で、解像度は引数だけ。同じ入力から同じ出力（乱数は座標のハッシュだけ）。
 /// </summary>
 public static class FaceComposer
 {
-    private const float HalfHeight = FacePartLibrary.RefHeight / 2f;
-    private const float Mid = FacePartLibrary.RefWidth / 2f;
+    /// <summary>目の白目の奥行き [cm]（潰れる体積 = 見える度合いの材料を持たせる）。</summary>
+    private const float EyeDepth = 1.5f;
 
-    /// <summary>部位の材質を表面から何セル（参考図の格子で）の深さまで塗るか。目は白目の体積を持たせるため 2、眉・唇・そばかすは 1。</summary>
-    private const float EyeBand = 2f;
-    private const float PaintBand = 1f;
-
-    /// <summary>
-    /// 眉・唇・目・影を塗る閾値（形の和の割合）。1 セルの細い線（唇・眉・まぶたの影）が、格子の目と合わない位置・細くした寸法で双一次の標本化に薄められて
-    /// 消えないよう、輪郭の閾値（0.5）より低くする（2 つの部品を半々に混ぜたとき、片方にだけある細い線は残り、重み 0.3 以下の線は残らない）。
-    /// </summary>
-    private const float PaintThreshold = 0.4f;
-
-    /// <summary>眉を塗る閾値。眉は 1 つの部品で描く（混ぜない）ので、双一次の標本化で太らない 0.5（0.4 だと太い眉が 3 行になった）。</summary>
-    private const float BrowThreshold = 0.5f;
-
-    private static float Smooth(float v, float a, float b)
-    {
-        var t = Math.Clamp((v - a) / (b - a), 0f, 1f);
-        return t * t * (3f - (2f * t));
-    }
-
-    /// <summary>生え際のずらしが頭頂（<see cref="FaceShape.CrownRow"/>）から何行で全部になるか（額の生え際は 8〜10 行目）。</summary>
-    private const float HairlineTaperRows = 5f;
-
-    /// <summary>ひげの厚み（顔の表面から何セル（参考図）の深さまで）。</summary>
-    private const float BeardDepth = 3f;
-
-    /// <summary>座標だけから決まる 0..1 の値（乱数を使わない: 同じ入力は同じ顔）。</summary>
-    private static float CellNoise(int x, int y, int z)
-    {
-        var h = unchecked((uint)((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)));
-        h = unchecked(h * 2654435761u);
-        h ^= h >> 15;
-        h = unchecked(h * 2246822519u);
-        return ((h >> 8) & 0xFFFF) / 65536f;
-    }
-
-    private static float Bump(float v, float center, float sigma) => MathF.Exp(-((v - center) * (v - center)) / (2f * sigma * sigma));
+    /// <summary>これより小さい、まわりより 1 セルだけ高い（低い）平らな所は、起伏ではなく丸めの跡としてならす [cm²]。</summary>
+    private const float SmallestPlateau = 3.2f;
 
     /// <summary>顔 <paramref name="spec"/> を nx × ny × nz のセルで組み立てる。</summary>
     public static FaceVolume Compose(FaceSpec spec, int nx, int ny, int nz, FacePartLibrary? library = null)
@@ -65,617 +35,544 @@ public static class FaceComposer
             throw new ArgumentOutOfRangeException(nameof(nx), "格子の大きさは 1 以上にしてください。");
         }
 
-        library ??= FacePartLibrary.Default;
-        spec.Validate(library);
-        var p = spec.Values;
-        var layout = library.Layout;
-        var jaws = spec.Weighted("jaw", library);
-        var hairs = spec.Weighted("hair", library);
-        var beards = spec.Weighted("beard", library);
-        var eyes = spec.Weighted("eyes", library);
-        var brows = spec.Weighted("brows", library);
-        var mouths = spec.Weighted("mouth", library);
-        var noses = spec.Weighted("nose", library);
-        var ears = spec.Weighted("ears", library);
-        float sx = FacePartLibrary.RefWidth / (float)nx, sy = FacePartLibrary.RefHeight / (float)ny, sz = FacePartLibrary.RefDepth / (float)nz;
-        int Index(int x, int y, int z) => x + (nx * (y + (ny * z)));
-        float RefX(int x) => (x + 0.5f) * sx;
-        float RefY(int y) => (ny - 1 - y + 0.5f) * sy; // 上から数えた行（下向きが正）
-        float RefZ(int z) => (z + 0.5f) * sz;           // 後ろから数えた奥行き
+        return new Builder(new FaceDesign(spec, library), nx, ny, nz).Build();
+    }
 
-        // 顔の幅の値（FaceWidth・あごの幅・頬骨）で頭の輪郭を引き伸ばす写し（頭の座標 → 基準の顔の座標）。髪・ひげは頭に合わせて同じ写しで標本化する。
-        float WidthX(float rx, float ry)
-        {
-            var lower = Smooth(ry, 13f, 21f);
-            var cheek = Bump(ry, 15.5f, 2.5f);
-            return Mid + ((rx - Mid) / ((1f + ((p.JawWidth - 1f) * lower)) * (1f + ((p.Cheekbones - 1f) * 0.08f * cheek)) * p.FaceWidth));
-        }
+    private sealed class Builder(FaceDesign d, int nx, int ny, int nz)
+    {
+        private readonly float _sx = 2f * FaceDesign.HalfWidth / nx;
+        private readonly float _sy = 2f * FaceDesign.HalfHeight / ny;
+        private readonly float _sz = 2f * FaceDesign.HalfDepth / nz;
+        private readonly HeadShape _head = new(d);
+        private readonly FaceMaterial[] _cells = new FaceMaterial[nx * ny * nz];
 
-        static float Blend(IReadOnlyList<(FacePart Part, float Weight)> list, Func<FacePart, float> value)
+        /// <summary>皮膚の前の面（柱ごとのいちばん前の詰まったセル。無ければ −1）。鼻・耳・髪・ひげの前。</summary>
+        private readonly int[] _front = new int[nx * ny];
+
+        /// <summary>毛を生やす前の頭（皮膚の詰まった所）。</summary>
+        private bool[] _bare = [];
+
+        private int Index(int x, int y, int z) => x + (nx * (y + (ny * z)));
+
+        private float X(int x) => ((x + 0.5f) * _sx) - FaceDesign.HalfWidth;
+
+        private float Y(int y) => ((y + 0.5f) * _sy) - FaceDesign.HalfHeight;
+
+        private float Z(int z) => ((z + 0.5f) * _sz) - FaceDesign.HalfDepth;
+
+        public FaceVolume Build()
         {
-            var sum = 0f;
-            foreach (var (part, weight) in list)
+            var skull = new float[_cells.Length]; // 頭と首の土台の面（顔の起伏の無い）からの距離: 髪・ひげの厚みを測る
+            Fill((x, y, z, i) =>
             {
-                sum += weight * value(part);
-            }
-
-            return sum;
+                skull[i] = _head.Base(X(x), Y(y), Z(z));
+                _cells[i] = _head.Distance(X(x), Y(y), Z(z)) <= 0f ? FaceMaterial.Skin : FaceMaterial.Empty;
+            });
+            Level();
+            Nose();
+            Hair(skull);
+            TidyHair();
+            Ears();
+            Features();
+            return new FaceVolume(nx, ny, nz, _cells);
         }
 
-        // 1. 頭の輪郭（少ない制御値の式: FaceShape）と髪。
-        var shape = FaceShape.From(p, jaws);
-        var head = new bool[nx * ny * nz];
-        var hairCand = new bool[nx * ny * nz];
-        var cells = new FaceMaterial[nx * ny * nz];
-        for (var z = 0; z < nz; z++)
+        private void Fill(Action<int, int, int, int> cell)
         {
-            var rz = RefZ(z);
-            for (var y = 0; y < ny; y++)
-            {
-                var ry = RefY(y);
-                // 生え際の値は額の生え際の所だけ絵をずらし、頭頂（CrownRow）へ向かってずらしを 0 にする（頭頂は自分の行の絵のまま。2026-11-24:
-                // 前は絵全体をずらしたので、髪を下げると頭頂の前の方が絵の外になって地肌の点が出た）。生え際 0 では前と同じ。
-                var hairRow = ry - (p.Hairline * HalfHeight * Smooth(ry, FaceShape.CrownRow, FaceShape.CrownRow + HairlineTaperRows));
-                for (var x = 0; x < nx; x++)
-                {
-                    var rx = RefX(x);
-                    var inside = shape.Inside(rx, ry, rz);
-                    var hx = Mid + ((rx - Mid) / p.FaceWidth);
-                    // 頭の上の丸み（CrownRow より上）は髪の部品の絵の頭より広いので、頭の中ならその下の行（CrownRow）の髪の絵を使う（頭頂に地肌の点が出ない）。
-                    var hairRy = inside && ry < FaceShape.CrownRow ? FaceShape.CrownRow + 0.5f : hairRow;
-                    // 頭の上の髪は頭蓋骨に沿う: 髪の部品の輪郭が頭より 1 セル細くても、頭の中のセルは隣の 1 セルまでの髪を借りる（頭の角に地肌が出ない）。
-                    var pad = inside ? 1f : 0f;
-                    var hf = Blend(hairs, h => MathF.Max(h.Front.Coverage(hx, hairRy, FaceMaterial.Hair), MathF.Max(h.Front.Coverage(hx - pad, hairRy, FaceMaterial.Hair), h.Front.Coverage(hx + pad, hairRy, FaceMaterial.Hair))));
-                    var hs = Blend(hairs, h => MathF.Max(h.Side!.Coverage(rz, hairRy, FaceMaterial.Hair), MathF.Max(h.Side.Coverage(rz - pad, hairRy, FaceMaterial.Hair), h.Side.Coverage(rz + pad, hairRy, FaceMaterial.Hair))));
-                    head[Index(x, y, z)] = inside;
-                    hairCand[Index(x, y, z)] = hf >= 0.5f && hs >= 0.5f;
-                }
-            }
-        }
-
-        // 髪は頭の中（皮膚の上を覆う）と、頭の輪郭の外の reach セルまで（髪の部品が持つ量。普通の髪は 1〜2 セル、アフロ・ポニーテール・長髪だけ大きい）。
-        var reach = hairs.Count == 0 ? 0f : Blend(hairs, h => h.Reach);
-        var near = Dilate(head, nx, ny, nz, (int)MathF.Ceiling(reach / sx), (int)MathF.Ceiling(reach / sy), (int)MathF.Ceiling(reach / sz));
-
-        // 髪質（Frizz）: 頭の上の髪から 1 セル（縮れるほど 2 セル）の範囲に、座標のハッシュでこの割合の毛先を足す（輪郭のざらつき。まっすぐな髪は 0）。
-        var frizz = hairs.Count == 0 ? 0f : Blend(hairs, h => h.Frizz);
-        var onHead = new bool[cells.Length];
-        for (var i = 0; i < cells.Length; i++)
-        {
-            onHead[i] = head[i] && hairCand[i];
-        }
-
-        var halo = frizz <= 0f ? onHead : Dilate(onHead, nx, ny, nz, (int)MathF.Ceiling(1f / sx), (int)MathF.Ceiling(1f / sy), (int)MathF.Ceiling(1f / sz));
-        for (var y = 0; y < ny; y++)
-        {
-            for (var x = 0; x < nx; x++)
-            {
-                // 顔の前（その柱の頭の前の面より前）には毛先を足さない（額・目にかぶせない）。
-                var headFront = -1;
-                for (var z = nz - 1; z >= 0 && headFront < 0; z--)
-                {
-                    headFront = head[Index(x, y, z)] ? z : -1;
-                }
-
-                for (var z = 0; z < nz; z++)
-                {
-                    var i = Index(x, y, z);
-                    if (head[i])
-                    {
-                        cells[i] = hairCand[i] ? FaceMaterial.Hair : FaceMaterial.Skin;
-                    }
-                    else if (near[i] && (hairCand[i] || (halo[i] && (headFront < 0 || z <= headFront) && CellNoise(x, y, z) < frizz * 0.7f)))
-                    {
-                        cells[i] = FaceMaterial.Hair;
-                    }
-                }
-            }
-        }
-
-        // ひげ（頭の内側で、正面の図がひげの所の、顔の表面から 3 セル以内の殻。あごの形（横の輪郭）が変わっても顎・頬に沿う）。
-        // 密度（Density）が 0.5 未満の部品は無精ひげ: 散らばった髪のセルではなく、ひげの範囲の皮膚の色を髪へ寄せる材質（Stubble）にする。
-        if (beards.Count > 0)
-        {
-            var headTop = new int[nx * ny];
-            for (var y = 0; y < ny; y++)
-            {
-                for (var x = 0; x < nx; x++)
-                {
-                    headTop[x + (nx * y)] = -1;
-                    for (var z = nz - 1; z >= 0; z--)
-                    {
-                        if (head[Index(x, y, z)])
-                        {
-                            headTop[x + (nx * y)] = z;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            var beardMaterial = Blend(beards, b => b.Density) >= 0.5f ? FaceMaterial.Hair : FaceMaterial.Stubble;
             for (var z = 0; z < nz; z++)
             {
                 for (var y = 0; y < ny; y++)
                 {
                     for (var x = 0; x < nx; x++)
                     {
-                        var i = Index(x, y, z);
-                        if (head[i] && cells[i] == FaceMaterial.Skin
-                            && Blend(beards, b => b.Front.Coverage(WidthX(RefX(x), RefY(y)), RefY(y), FaceMaterial.Hair)) >= 0.5f
-                            && (headTop[x + (nx * y)] - z) * sz < BeardDepth
-                            && !BetweenLips(mouths, p, RefX(x), RefY(y), layout))
-                        {
-                            cells[i] = beardMaterial;
-                        }
+                        cell(x, y, z, Index(x, y, z));
                     }
                 }
             }
         }
 
-        // 2. 表面（柱ごとの、いちばん前の詰まったセル）。目・眉・唇・そばかすは表面から塗る。
-        var top = new int[nx * ny];
-        for (var y = 0; y < ny; y++)
+        private int Top(int x, int y)
         {
-            for (var x = 0; x < nx; x++)
+            for (var z = nz - 1; z >= 0; z--)
             {
-                top[x + (nx * y)] = -1;
-                for (var z = nz - 1; z >= 0; z--)
+                if (_cells[Index(x, y, z)] != FaceMaterial.Empty)
                 {
-                    if (cells[Index(x, y, z)] != FaceMaterial.Empty)
-                    {
-                        top[x + (nx * y)] = z;
-                        break;
-                    }
+                    return z;
                 }
             }
+
+            return -1;
         }
 
-        var hairFront = new bool[nx * ny];
-        for (var i = 0; i < hairFront.Length; i++)
+        /// <summary>
+        /// 前の面を「柱ごとの高さ」の地図として見て、まわりのすべてより高い（低い）、<see cref="SmallestPlateau"/> より小さい平らな島を、いちばん近い隣の高さへそろえる。
+        /// 残る起伏は、どれも面として読める大きさだけになる。
+        /// </summary>
+        private void Level()
         {
-            hairFront[i] = top[i] >= 0 && cells[i + (nx * ny * top[i])] == FaceMaterial.Hair;
-        }
-
-        var browMask = BrowMask(brows, eyes, p, layout, nx, ny, RefX, RefY, hairFront);
-        var paint = new FaceMaterial[cells.Length];
-        for (var y = 0; y < ny; y++)
-        {
-            var ry = RefY(y);
-            for (var x = 0; x < nx; x++)
+            for (var y = 0; y < ny; y++)
             {
-                var zTop = top[x + (nx * y)];
-                if (zTop < 0)
+                for (var x = 0; x < nx; x++)
                 {
-                    continue;
+                    _front[x + (nx * y)] = Top(x, y);
                 }
+            }
 
-                var rx = RefX(x);
-                for (var z = zTop; z >= 0; z--)
+            var small = Math.Max(1, (int)MathF.Round(SmallestPlateau / (_sx * _sy)));
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var seen = new bool[nx * ny];
+                var island = new List<int>();
+                for (var start = 0; start < seen.Length; start++)
                 {
-                    var depth = (zTop - z) * sz; // 表面から（参考図のセル）
-                    if (depth >= EyeBand)
-                    {
-                        break;
-                    }
-
-                    var i = Index(x, y, z);
-                    if (cells[i] == FaceMaterial.Hair && depth >= PaintBand)
+                    if (seen[start] || _front[start] < 0)
                     {
                         continue;
                     }
 
-                    FaceMaterial? m = null;
-                    if (depth < PaintBand)
+                    island.Clear();
+                    island.Add(start);
+                    seen[start] = true;
+                    var height = _front[start];
+                    int above = int.MaxValue, below = -1;
+                    var edge = false;
+                    for (var k = 0; k < island.Count; k++)
                     {
-                        m = (browMask[x + (nx * y)] ? FaceMaterial.Brow : (FaceMaterial?)null) ?? Lip(mouths, p, rx, ry, layout) ?? Freckle(p, x, y, rx, ry, cells[i]);
-                    }
-
-                    if (Eye(eyes, p, rx, ry, layout, depth) is { } eye)
-                    {
-                        m = eye;
-                    }
-
-                    if (m is { } painted)
-                    {
-                        paint[i] = painted;
-                    }
-                }
-            }
-        }
-
-        for (var i = 0; i < cells.Length; i++)
-        {
-            if (paint[i] != FaceMaterial.Empty)
-            {
-                cells[i] = paint[i];
-            }
-        }
-
-        // 3. 鼻（単純な形: NoseShape）と耳（頭の横の外の 2 セルに、横 × 正面の厚み）を足す。
-        var extra = new FaceMaterial[cells.Length];
-        if (noses.Count > 0)
-        {
-            var nose = NoseShape.From(noses, p, layout);
-            foreach (var (x, y, depth, material) in nose.Cells(nx, ny, RefX, RefY))
-            {
-                var surface = top[x + (nx * y)];
-                var z = surface + depth;
-                if (surface >= 0 && z < nz)
-                {
-                    extra[Index(x, y, z)] = material;
-                }
-            }
-        }
-
-        if (ears.Count > 0)
-        {
-            var earY = layout.EarSide.Y - (p.EarHeight * HalfHeight);
-            for (var z = 0; z < nz; z++)
-            {
-                var rz = RefZ(z);
-                for (var y = 0; y < ny; y++)
-                {
-                    var ry = RefY(y);
-                    // 頭の横の端（この行・この奥行きでいちばん外の詰まったセルの外縁）。
-                    var edge = new float[2];
-                    for (var s = 0; s < 2; s++)
-                    {
-                        edge[s] = -1f;
-                        for (var k = 0; k < nx; k++)
+                        var (cx, cy) = (island[k] % nx, island[k] / nx);
+                        foreach (var (ax, ay) in new[] { (cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1) })
                         {
-                            var x = s == 1 ? nx - 1 - k : k;
-                            if (head[Index(x, y, z)])
+                            var j = ax + (nx * ay);
+                            if (ax < 0 || ay < 0 || ax >= nx || ay >= ny || _front[j] < 0)
                             {
-                                edge[s] = s == 1 ? (x + 1) * sx : x * sx;
-                                break;
+                                edge = true; // 顔の縁
+                            }
+                            else if (_front[j] == height)
+                            {
+                                if (!seen[j])
+                                {
+                                    seen[j] = true;
+                                    island.Add(j);
+                                }
+                            }
+                            else if (_front[j] > height)
+                            {
+                                above = Math.Min(above, _front[j]);
+                            }
+                            else
+                            {
+                                below = Math.Max(below, _front[j]);
                             }
                         }
                     }
 
-                    for (var x = 0; x < nx; x++)
+                    var bump = above == int.MaxValue && below >= 0;
+                    var pit = below < 0 && above != int.MaxValue && !edge;
+                    if (island.Count > small || (!bump && !pit))
                     {
-                        var s = x * 2 >= nx ? 1 : 0;
-                        var rx = RefX(x);
-                        if (edge[s] < 0f || cells[Index(x, y, z)] != FaceMaterial.Empty)
+                        continue;
+                    }
+
+                    var level = bump ? below : above;
+                    foreach (var j in island)
+                    {
+                        for (var z = Math.Min(level, height) + 1; z <= Math.Max(level, height); z++)
                         {
-                            continue;
+                            _cells[j + (nx * ny * z)] = z <= level ? FaceMaterial.Skin : FaceMaterial.Empty;
                         }
 
-                        var outward = s == 1 ? rx - edge[s] : edge[s] - rx;
-                        if (outward < 0f)
-                        {
-                            continue;
-                        }
-
-                        var inside = Blend(ears, e => e.Side!.Solid(e.Anchor.X + ((rz - layout.EarSide.X) / p.EarSize), e.Anchor.Y + ((ry - earY) / p.EarSize))) >= 0.5f
-                            && Blend(ears, e => e.Front.Solid(outward / p.EarSize, e.Anchor.Y + ((ry - earY) / p.EarSize))) >= 0.5f;
-                        if (inside)
-                        {
-                            var shadow = Blend(ears, e => e.Side!.Coverage(e.Anchor.X + ((rz - layout.EarSide.X) / p.EarSize), e.Anchor.Y + ((ry - earY) / p.EarSize), FaceMaterial.Shadow)) >= 0.5f;
-                            extra[Index(x, y, z)] = shadow ? FaceMaterial.Shadow : FaceMaterial.Skin;
-                        }
+                        _front[j] = level;
                     }
                 }
             }
         }
 
-        for (var i = 0; i < cells.Length; i++)
+        /// <summary>
+        /// 鼻: 鼻筋（付け根から鼻先へ高くなるくさび）・鼻先・小鼻を、顔の面からの高さの滑らかな最大で作る。下の端の行に、鼻柱をはさんで 2 つの穴。
+        /// </summary>
+        private void Nose()
         {
-            if (extra[i] != FaceMaterial.Empty)
+            var root = d.EyeY + 0.7f;
+            var tip = d.NoseBase + 0.95f - (0.5f * d.NoseTipDrop);
+            float Height(float x, float y)
             {
-                cells[i] = extra[i];
+                if (y > root + 1.2f || y < d.NoseBase - (0.35f * MathF.Max(0f, d.NoseTipDrop) * (1f - HeadShape.Smooth(MathF.Abs(x), 0.4f, 1f))))
+                {
+                    return 0f;
+                }
+
+                var t = Math.Clamp((root - y) / (root - tip), 0f, 1f);
+                var bend = d.NoseCrook * HeadShape.Bump(t, 0.5f, 0.25f);
+                var ax = MathF.Abs(x - bend);
+                var spine = d.NoseRoot + (((d.NoseHeight * 0.92f) - d.NoseRoot) * MathF.Pow(t, 1.1f)) + (d.NoseHump * HeadShape.Bump(t, 0.42f, 0.2f));
+                spine *= 1f - HeadShape.Smooth(y, root, root + 1.2f);
+                var half = d.NoseBridge + ((d.NoseTip - d.NoseBridge) * t * t);
+                var ridge = spine * (1f - HeadShape.Smooth(ax, half * 0.75f, (half * 1.25f) + 0.55f));
+                var (bx, by) = (ax / (d.NoseTip * 1.25f), (y - tip) / 1.35f);
+                var ball = d.NoseHeight * MathF.Sqrt(MathF.Max(0f, 1f - (bx * bx) - (by * by)));
+                var (wx, wy) = ((MathF.Abs(x) - (d.NoseWing - 0.8f)) / 0.85f, (y - d.NoseBase - 0.6f) / 1.1f);
+                var wing = d.NoseHeight * 0.62f * MathF.Sqrt(MathF.Max(0f, 1f - (wx * wx) - (wy * wy)));
+                var skirt = d.NoseHeight * 0.62f * (MathF.Abs(x) < d.NoseWing - 0.8f && y < d.NoseBase + 1.2f ? 1f : 0f);
+                return MathF.Max(MathF.Max(ridge, ball), MathF.Max(wing, skirt));
+            }
+
+            var bottom = new int[nx];
+            Array.Fill(bottom, -1);
+            for (var y = 0; y < ny; y++)
+            {
+                for (var x = 0; x < nx; x++)
+                {
+                    var surface = _front[x + (nx * y)];
+                    var cells = surface < 0 ? 0 : (int)MathF.Round(Height(X(x), Y(y)) / _sz);
+                    for (var z = surface + 1; z <= Math.Min(nz - 1, surface + cells); z++)
+                    {
+                        _cells[Index(x, y, z)] = FaceMaterial.Skin;
+                    }
+
+                    if (cells > 0 && bottom[x] < 0)
+                    {
+                        bottom[x] = y;
+                    }
+                }
+            }
+
+            // 鼻の穴: 下の端の行の前の面。真ん中（鼻柱）は必ず皮膚。
+            for (var x = 0; x < nx; x++)
+            {
+                var ax = MathF.Abs(X(x));
+                if (bottom[x] >= 0 && ax > 0.45f && MathF.Abs(ax - (d.NoseWing * 0.5f)) <= MathF.Max(0.5f * _sx, 0.38f))
+                {
+                    var z = Top(x, bottom[x]);
+                    _cells[Index(x, bottom[x], z)] = FaceMaterial.Nostril;
+                }
             }
         }
 
-        return new FaceVolume(nx, ny, nz, cells);
-    }
-
-    /// <summary>箱の膨張（チェビシェフ距離。軸ごとの半径はセル数。分離できるので 3 回の 1 次元）。</summary>
-    private static bool[] Dilate(bool[] source, int nx, int ny, int nz, int rx, int ry, int rz)
-    {
-        var current = (bool[])source.Clone();
-        (int Axis, int Radius)[] passes = [(0, rx), (1, ry), (2, rz)];
-        foreach (var (axis, radius) in passes)
+        /// <summary>耳: 頭の横の面から外へ出る、だ円の板。後ろの縁ほど外へ開き、真ん中のくぼみは影の色。</summary>
+        private void Ears()
         {
-            if (radius <= 0)
-            {
-                continue;
-            }
-
-            var next = new bool[current.Length];
+            const float middle = -2.6f; // 耳の前後の中心（あごの角の上）
             for (var z = 0; z < nz; z++)
             {
                 for (var y = 0; y < ny; y++)
                 {
-                    for (var x = 0; x < nx; x++)
+                    var (ez, ey) = ((Z(z) - middle) / d.EarDepth, (Y(y) - d.EarY) / d.EarHeight);
+                    // 上が広く、耳たぶへ細る卵形。耳たぶ・とがりは下・上の端の形。
+                    var narrow = 1f - (0.32f * HeadShape.Smooth(-ey, 0f, 1f) * (1f - d.EarLobe)) - (0.45f * d.EarPoint * HeadShape.Smooth(ey, 0.1f, 1f));
+                    var lean = ez + (0.25f * ey); // 上が後ろへ傾く
+                    var r = MathF.Sqrt((lean * lean / (narrow * narrow)) + (ey * ey));
+                    if (r > 1f)
                     {
-                        var (n, c) = axis == 0 ? (nx, x) : axis == 1 ? (ny, y) : (nz, z);
-                        var here = x + (nx * (y + (ny * z)));
-                        for (var k = Math.Max(0, c - radius); k <= Math.Min(n - 1, c + radius) && !next[here]; k++)
+                        continue;
+                    }
+
+                    var open = d.EarOut * (0.55f + (0.45f * HeadShape.Smooth(-lean, -0.6f, 0.7f)));
+                    var cup = r < 0.55f && lean > -0.45f; // くぼみ
+                    var height = open * (cup ? 0.45f + (0.55f * d.EarSwell) : 1f);
+                    foreach (var side in new[] { 1, -1 })
+                    {
+                        var edge = side > 0 ? nx - 1 : 0;
+                        while (edge >= 0 && edge < nx && !_bare[Index(edge, y, z)])
                         {
-                            var (px, py, pz) = axis == 0 ? (k, y, z) : axis == 1 ? (x, k, z) : (x, y, k);
-                            next[here] = current[px + (nx * (py + (ny * pz)))];
+                            if (r < 0.95f && _cells[Index(edge, y, z)] != FaceMaterial.Empty)
+                            {
+                                _cells[Index(edge, y, z)] = FaceMaterial.Empty; // 耳の上に被さる毛は、耳の後ろへ流す
+                            }
+
+                            edge -= side;
+                        }
+
+                        if (edge < 0 || edge >= nx)
+                        {
+                            continue;
+                        }
+
+                        var cells = Math.Max(1, (int)MathF.Round(height / _sx));
+                        for (var k = 1; k <= cells && edge + (k * side) >= 0 && edge + (k * side) < nx; k++)
+                        {
+                            _cells[Index(edge + (k * side), y, z)] = cup && k == cells && d.EarSwell < 0.5f ? FaceMaterial.Shadow : FaceMaterial.Skin;
                         }
                     }
                 }
             }
-
-            current = next;
         }
 
-        return current;
-    }
-
-    /// <summary>唇の左右に唇がある行・位置（= 口の隙間）。ひげはここを埋めない（唇が見えるように）。</summary>
-    private static bool BetweenLips(IReadOnlyList<(FacePart Part, float Weight)> mouths, FaceParts p, float rx, float ry, FaceLayout layout)
-    {
-        if (mouths.Count == 0)
+        /// <summary>頭から離れて浮いたセル（とげを取った跡の毛の先）を消す: 頭の中心から面でつながるセルだけを残す。</summary>
+        private void DropLoose()
         {
-            return false;
-        }
-
-        var left = false;
-        var right = false;
-        for (var d = 0f; d <= 4f; d += 1f)
-        {
-            left |= Lip(mouths, p, rx - d, ry, layout) is not null;
-            right |= Lip(mouths, p, rx + d, ry, layout) is not null;
-        }
-
-        return left && right;
-    }
-
-    /// <summary>
-    /// 眉を置く正面の印（x + nx * y）。部品の形を写したあと、(1) 斜めにだけ接する所を埋めて 4 近傍でつなぎ、左右それぞれ最大のつながりだけを残す
-    /// （途切れた眉は低い解像度で汚れに見える）。(2) 目（白目・黒目）と 1 マス以上離れるまで、その側の眉を上へずらす（眉の高さの値や目の大きさで
-    /// 眉が目に触れると、まぶたの影のように見えた）。髪（前髪・生え際）からも 1 マス離す（髪と同じ暗い色に埋もれる）。両方から離しきれないときは、
-    /// 触れる行を削る。ユーザーの指示（2026-11-20）。
-    /// </summary>
-    private static bool[] BrowMask(IReadOnlyList<(FacePart Part, float Weight)> brows, IReadOnlyList<(FacePart Part, float Weight)> eyes, FaceParts p,
-        FaceLayout layout, int nx, int ny, Func<int, float> refX, Func<int, float> refY, bool[] hairFront)
-    {
-        var mask = new bool[nx * ny];
-        var eye = new bool[nx * ny];
-        for (var y = 0; y < ny; y++)
-        {
-            for (var x = 0; x < nx; x++)
+            var held = new bool[_cells.Length];
+            var queue = new Queue<int>();
+            void Visit(int i)
             {
-                mask[x + (nx * y)] = Feature(brows, p, refX(x), refY(y), layout, brow: true) is not null;
-                eye[x + (nx * y)] = Eye(eyes, p, refX(x), refY(y), layout, 0f) is FaceMaterial.White or FaceMaterial.Iris;
+                if (!held[i] && _cells[i] != FaceMaterial.Empty)
+                {
+                    held[i] = true;
+                    queue.Enqueue(i);
+                }
+            }
+
+            Visit(Index(nx / 2, ny / 2, nz / 2));
+            while (queue.TryDequeue(out var i))
+            {
+                var (x, y, z) = (i % nx, i / nx % ny, i / (nx * ny));
+                if (x > 0)
+                {
+                    Visit(i - 1);
+                }
+
+                if (x < nx - 1)
+                {
+                    Visit(i + 1);
+                }
+
+                if (y > 0)
+                {
+                    Visit(i - nx);
+                }
+
+                if (y < ny - 1)
+                {
+                    Visit(i + nx);
+                }
+
+                if (z > 0)
+                {
+                    Visit(i - (nx * ny));
+                }
+
+                if (z < nz - 1)
+                {
+                    Visit(i + (nx * ny));
+                }
+            }
+
+            for (var i = 0; i < _cells.Length; i++)
+            {
+                _cells[i] = held[i] ? _cells[i] : FaceMaterial.Empty;
             }
         }
 
-        bool At(bool[] m, int x, int y) => x >= 0 && y >= 0 && x < nx && y < ny && m[x + (nx * y)];
-        var result = new bool[nx * ny];
-        foreach (var (from, to) in new[] { (0, nx / 2), (nx / 2, nx) })
+        /// <summary>
+        /// 毛の 1 セルだけのとげを取る（縮れの揺らぎが丸めで残した跡）: まわりの毛に 1 面しか付いていない殻のセルと、額の生え際から 1 列だけ下へ垂れた毛。
+        /// </summary>
+        private void TidyHair()
         {
-            var side = new bool[nx * ny];
+            bool Shell(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && IsHair(_cells[Index(x, y, z)]) && !_bare[Index(x, y, z)];
+            var spurs = new List<int>();
+            Fill((x, y, z, i) =>
+            {
+                if (Shell(x, y, z) && (Shell(x + 1, y, z) ? 1 : 0) + (Shell(x - 1, y, z) ? 1 : 0) + (Shell(x, y + 1, z) ? 1 : 0) + (Shell(x, y - 1, z) ? 1 : 0)
+                    + (Shell(x, y, z + 1) ? 1 : 0) + (Shell(x, y, z - 1) ? 1 : 0) <= 1)
+                {
+                    spurs.Add(i);
+                }
+            });
+            foreach (var i in spurs)
+            {
+                _cells[i] = FaceMaterial.Empty;
+            }
+
+            DropLoose();
+            bool HairInFront(int x, int y) => x >= 0 && x < nx && Top(x, y) is >= 0 and var z && IsHair(_cells[Index(x, y, z)]);
+            for (var y = (int)((d.BrowY + FaceDesign.HalfHeight) / _sy); y < ny; y++)
+            {
+                for (var x = 0; x < nx; x++)
+                {
+                    if (MathF.Abs(X(x)) > 3.5f || !HairInFront(x, y) || HairInFront(x - 1, y) || HairInFront(x + 1, y) || Top(x, y) < nz / 2)
+                    {
+                        continue;
+                    }
+
+                    for (var z = Top(x, y); z >= nz / 2 && IsHair(_cells[Index(x, y, z)]); z--)
+                    {
+                        _cells[Index(x, y, z)] = _bare[Index(x, y, z)] ? FaceMaterial.Skin : FaceMaterial.Empty;
+                    }
+                }
+            }
+        }
+
+        private static bool IsHair(FaceMaterial m) => m is FaceMaterial.Hair or FaceMaterial.HairDark or FaceMaterial.HairLight;
+
+        private void Hair(float[] skull)
+        {
+            var hair = new HairShape(d, _head);
+            var skin = (FaceMaterial[])_cells.Clone();
+            _bare = [.. skin.Select(c => c != FaceMaterial.Empty)];
+            var deep = 1.5f * MathF.Max(_sx, MathF.Max(_sy, _sz));
+            var shortBeard = d.Beard("density") < 0.5f;
+            Fill((x, y, z, i) =>
+            {
+                var (px, py, pz, s) = (X(x), Y(y), Z(z), skull[i]);
+                var empty = skin[i] == FaceMaterial.Empty;
+                if (!empty && (skin[i] != FaceMaterial.Skin || s < -deep))
+                {
+                    return; // 鼻の穴・頭の奥は毛に替えない
+                }
+
+                if (hair.Covers(px, py, pz, s))
+                {
+                    var strand = hair.Strand(px, py, pz);
+                    var below = d.Hair("fade") > 0.5f ? hair.FadeRow - py : -1f; // 刈り上げの境目からの深さ
+                    var clipped = hair.Density < 0.5f || below > 0f;
+                    if (!empty || !clipped || s <= 0.3f)
+                    {
+                        _cells[i] = clipped ? (hair.Density >= 0.5f && below < 1.7f ? FaceMaterial.Clipped : FaceMaterial.Stubble) : strand < 0.36f ? FaceMaterial.HairDark : strand > 0.66f ? FaceMaterial.HairLight : FaceMaterial.Hair;
+                    }
+                }
+                else if (!empty && hair.Shaved(px, py, pz))
+                {
+                    _cells[i] = FaceMaterial.Stubble;
+                }
+                else if (hair.Beard(px, py, pz, MathF.Max(0f, MathF.Min(s, _head.Distance(px, py, pz)))) && (!empty || !shortBeard))
+                {
+                    _cells[i] = shortBeard ? FaceMaterial.Stubble : hair.Strand(px, py, pz) < 0.36f ? FaceMaterial.HairDark : FaceMaterial.Hair;
+                }
+            });
+        }
+
+        /// <summary>目・眉・唇・そばかす（前の面）。片側（x が小さい側）で決めて、反対側へ鏡に写す。</summary>
+        private void Features()
+        {
+            // 目の中心をセルの格子へそろえる（左右・上下で同じ形に見える）。
+            var eyeCell = MathF.Round(((FaceDesign.HalfWidth - d.EyeX) / _sx) - 0.5f);
+            var eyeX = -X((int)eyeCell);
+            var eyeY = Y((int)MathF.Round(((FaceDesign.HalfHeight + d.EyeY) / _sy) - 0.5f));
             for (var y = 0; y < ny; y++)
             {
-                for (var x = from; x < to; x++)
+                for (var x = 0; x < (nx + 1) / 2; x++)
                 {
-                    side[x + (nx * y)] = mask[x + (nx * y)];
-                }
-            }
-
-            // (1) 斜めだけで接する 2 つのセルの間を、横の 1 セルで埋める。
-            for (var y = 0; y + 1 < ny; y++)
-            {
-                for (var x = from; x + 1 < to; x++)
-                {
-                    if (At(side, x, y) && At(side, x + 1, y + 1) && !At(side, x + 1, y) && !At(side, x, y + 1))
+                    var (px, py) = (-X(x), Y(y)); // 真ん中からの幅
+                    var paint = Eye(px - eyeX, py - eyeY) ?? Brow(px, py) ?? Lips(px, py);
+                    foreach (var side in new[] { x, nx - 1 - x })
                     {
-                        side[x + 1 + (nx * y)] = true;
-                    }
-
-                    if (At(side, x + 1, y) && At(side, x, y + 1) && !At(side, x, y) && !At(side, x + 1, y + 1))
-                    {
-                        side[x + (nx * y)] = true;
-                    }
-                }
-            }
-
-            var keep = Largest(side, nx, ny);
-
-            // (2) 目と髪から 1 マス以上（8 近傍で）離す: 上へ 0〜4 マスずらした中で、目か髪に触れて削るセルがいちばん少ない位置（同じなら低い方）を選び、
-            // 触れるセルを削って最大のつながりだけを残す。
-            bool Near(bool[] m, int x, int y)
-            {
-                for (var dy = -1; dy <= 1; dy++)
-                {
-                    for (var dx = -1; dx <= 1; dx++)
-                    {
-                        if (At(m, x + dx, y + dy))
+                        var freckle = paint is null && Freckle(side, y, px, py);
+                        if (paint is { } material)
                         {
-                            return true;
+                            Paint(side, y, material);
+                        }
+                        else if (freckle)
+                        {
+                            Paint(side, y, FaceMaterial.Freckle);
                         }
                     }
                 }
+            }
+        }
 
+        private void Paint(int x, int y, FaceMaterial material)
+        {
+            var surface = _front[x + (nx * y)];
+            if (surface < 0 || (surface + 1 < nz && _cells[Index(x, y, surface + 1)] is var above && above != FaceMaterial.Empty && !IsHair(above)))
+            {
+                return; // 鼻の下
+            }
+
+            var eye = material is FaceMaterial.White or FaceMaterial.Iris or FaceMaterial.Pupil;
+            var covered = surface + 1 < nz && _cells[Index(x, y, surface + 1)] != FaceMaterial.Empty;
+            if (covered && !eye && material is not (FaceMaterial.Lip or FaceMaterial.MouthLine))
+            {
+                return; // 前髪の下の眉
+            }
+
+            for (var z = surface + 1; z < nz && covered; z++)
+            {
+                _cells[Index(x, y, z)] = FaceMaterial.Empty; // 目・唇の前の毛は除く
+            }
+
+            _cells[Index(x, y, surface)] = material;
+
+            // 横の列との段差で見える側面も同じ色にする（斜めから見て、眉・唇に肌の筋が入らない）。
+            var outer = x + (X(x) < 0f ? -1 : 1);
+            var step = outer >= 0 && outer < nx ? surface - Math.Max(0, _front[outer + (nx * y)]) : 0;
+            var depth = eye ? Math.Max(2, (int)MathF.Round(EyeDepth / _sz)) : Math.Clamp(step, 1, 2);
+            for (var k = 1; k < depth && surface - k >= 0; k++)
+            {
+                _cells[Index(x, y, surface - k)] = eye ? FaceMaterial.White : material;
+            }
+        }
+
+        /// <summary>目（目の中心からのずれ [cm]。<paramref name="u"/> は外が正）。上下のまぶたの線に挟まれた所が眼球、その上の 1 行がまつげの線、さらに上が折れ目。</summary>
+        private FaceMaterial? Eye(float u, float v)
+        {
+            var t = u / d.EyeWidth;
+            if (MathF.Abs(t) > 1.12f)
+            {
+                return null;
+            }
+
+            var axis = MathF.Tan(d.EyeTilt) * u;
+            var round = MathF.Sqrt(MathF.Max(0f, 1f - (t * t)));
+            var inner = d.EyeFold * 0.45f * HeadShape.Smooth(-t, 0.35f, 1f); // 蒙古ひだ: 目頭の上を覆う
+            var upper = axis + (d.EyeOpen * MathF.Pow(round, 0.8f)) - inner;
+            var lower = axis - (d.EyeLower * MathF.Pow(round, 0.6f));
+            // どんなに細い目でも、真ん中に 1 行は開く。
+            var open = MathF.Abs(t) <= 1f && ((v <= upper && v >= lower) || (MathF.Abs(v - axis) <= 0.5f * _sy && MathF.Abs(t) < 0.85f));
+            if (open)
+            {
+                var (iu, iv) = (u + 0.05f, v - (0.1f * d.EyeOpen));
+                var r = MathF.Sqrt((iu * iu) + (iv * iv));
+                return r <= 0.5f * MathF.Min(_sx, _sy) || r <= FaceDesign.PupilRadius ? FaceMaterial.Pupil : r <= FaceDesign.IrisRadius ? FaceMaterial.Iris : FaceMaterial.White;
+            }
+
+            var top = MathF.Max(upper, axis + (0.5f * _sy * (MathF.Abs(t) < 0.85f ? 1f : 0f)));
+            if (v > top && v <= top + _sy && MathF.Abs(t) <= 1.1f)
+            {
+                return FaceMaterial.Lash;
+            }
+
+            return d.EyeCrease > 0.45f && v > top + _sy && v <= top + (2f * _sy) && MathF.Abs(t) < 0.9f ? FaceMaterial.Shadow : null;
+        }
+
+        private FaceMaterial? Brow(float x, float y)
+        {
+            if (!d.HasBrows)
+            {
+                return null;
+            }
+
+            var center = MathF.Max(d.EyeX + 0.15f, 1f + d.BrowLength);
+            var t = (x - center) / d.BrowLength;
+            if (MathF.Abs(t) > 1f || x > 0.86f * _head.Width(d.BrowY))
+            {
+                return null;
+            }
+
+            // 目（まつげと折れ目まで）から 1 行は離す。
+            var floor = d.EyeY + d.EyeOpen + (2.6f * _sy);
+            var thick = MathF.Max(_sy * 0.95f, d.BrowThick * (1f - (d.BrowTaper * 0.7f * HeadShape.Smooth(t, 0.1f, 1f))));
+            var line = MathF.Max(d.BrowY, floor + (0.5f * d.BrowThick) - _sy) + (MathF.Tan(d.BrowTilt) * t * d.BrowLength) + (d.BrowArch * HeadShape.Bump(t, 0.35f, 0.4f));
+            return MathF.Abs(y - line) <= 0.5f * thick ? FaceMaterial.Brow : null;
+        }
+
+        private FaceMaterial? Lips(float x, float y)
+        {
+            var t = x / d.MouthWidth;
+            if (t > 1f)
+            {
+                return null;
+            }
+
+            var line = d.MouthY + (d.MouthCorner * t * t);
+            if (MathF.Abs(y - line) <= 0.5f * _sy)
+            {
+                return FaceMaterial.MouthLine;
+            }
+
+            // 上唇の縁は平らに近い弓（セルより細い山は、唇の上の点に見える）。
+            var upper = line + (0.5f * _sy) + (d.LipUpper * MathF.Pow(1f - (t * t), 0.4f));
+            var lower = line - (0.5f * _sy) - (d.LipLower * MathF.Pow(1f - (t * t), 0.7f) * (1f - (0.35f * t)));
+            return y <= upper && y >= lower ? FaceMaterial.Lip : null;
+        }
+
+        /// <summary>そばかす: 頬と鼻の上の皮膚に、座標のハッシュで点を散らす。</summary>
+        private bool Freckle(int x, int y, float px, float py)
+        {
+            if (d.Freckles <= 0f || _front[x + (nx * y)] is var z && (z < 0 || _cells[Index(x, y, z)] != FaceMaterial.Skin))
+            {
                 return false;
             }
 
-            bool[] Trimmed(int s)
-            {
-                var t = (bool[])keep.Clone();
-                for (var i = 0; i < t.Length; i++)
-                {
-                    var (x, y) = (i % nx, (i / nx) + s);
-                    t[i] = t[i] && y < ny && !Near(eye, x, y) && !Near(hairFront, x, y);
-                }
-
-                return t;
-            }
-
-            var (shift, lost) = (0, int.MaxValue);
-            for (var s = 0; s <= 4; s++)
-            {
-                var n = keep.Count(c => c) - Trimmed(s).Count(c => c);
-                if (n < lost)
-                {
-                    (shift, lost) = (s, n);
-                }
-            }
-
-            keep = Largest(Trimmed(shift), nx, ny);
-
-            for (var i = 0; i < keep.Length; i++)
-            {
-                var y = (i / nx) + shift;
-                if (keep[i] && y < ny)
-                {
-                    result[(i % nx) + (nx * y)] = true;
-                }
-            }
+            var zone = HeadShape.Bump(py, -1.4f, 1.6f) * (1f - HeadShape.Smooth(px, 4.4f, 6f));
+            return HairShape.Hash(x, y, 7) < d.Freckles * 0.22f * zone;
         }
-
-        return result;
-    }
-
-    /// <summary>正面の印のうち、4 近傍でつながった最大のかたまりだけ。</summary>
-    private static bool[] Largest(bool[] mask, int nx, int ny)
-    {
-        var label = new int[mask.Length];
-        var best = (Label: 0, Size: 0);
-        var next = 0;
-        var stack = new Stack<int>();
-        for (var i = 0; i < mask.Length; i++)
-        {
-            if (!mask[i] || label[i] != 0)
-            {
-                continue;
-            }
-
-            next++;
-            var size = 0;
-            label[i] = next;
-            stack.Push(i);
-            while (stack.Count > 0)
-            {
-                var c = stack.Pop();
-                size++;
-                var (x, y) = (c % nx, c / nx);
-                foreach (var (ax, ay) in new[] { (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1) })
-                {
-                    var j = ax + (nx * ay);
-                    if (ax >= 0 && ay >= 0 && ax < nx && ay < ny && mask[j] && label[j] == 0)
-                    {
-                        label[j] = next;
-                        stack.Push(j);
-                    }
-                }
-            }
-
-            best = size > best.Size ? (next, size) : best;
-        }
-
-        var result = new bool[mask.Length];
-        for (var i = 0; i < mask.Length; i++)
-        {
-            result[i] = best.Label != 0 && label[i] == best.Label;
-        }
-
-        return result;
-    }
-
-    /// <summary>眉・影などの色の部位: (rx, ry) の眉の材質（無ければ null）。</summary>
-    private static FaceMaterial? Feature(IReadOnlyList<(FacePart Part, float Weight)> brows, FaceParts p, float rx, float ry, FaceLayout layout, bool brow)
-    {
-        if (brows.Count == 0)
-        {
-            return null;
-        }
-
-        if (MathF.Abs(rx - Mid) < 1f)
-        {
-            return null; // 眉と眉の間（眉間）は空ける
-        }
-
-        var side = rx >= Mid ? 1f : -1f;
-        var image = side > 0 ? layout.BrowRightImage : layout.BrowLeftImage;
-        var cx = Mid + (side * MathF.Abs(image.X - Mid) * p.EyeSpacing);
-        var cy = image.Y - ((p.BrowHeight + p.EyeHeight) * HalfHeight);
-        var (o, up) = (side * (rx - cx), -(ry - cy));
-        var (cos, sin) = (MathF.Cos(p.BrowTilt), MathF.Sin(p.BrowTilt));
-        var a = ((o * cos) + (up * sin)) / p.EyeSize;
-        var b = ((-o * sin) + (up * cos)) / p.BrowThickness;
-        var coverage = 0f;
-        foreach (var (part, weight) in brows)
-        {
-            coverage += weight * part.Front.Coverage(part.Anchor.X - a, part.Anchor.Y - b, FaceMaterial.Brow);
-        }
-
-        return coverage >= BrowThreshold ? FaceMaterial.Brow : null;
-    }
-
-    private static FaceMaterial? Lip(IReadOnlyList<(FacePart Part, float Weight)> mouths, FaceParts p, float rx, float ry, FaceLayout layout)
-    {
-        var cy = layout.Mouth.Y - (p.MouthHeight * HalfHeight);
-        var a = (rx - layout.Mouth.X) / p.MouthWidth;
-        var b = -(ry - cy) / p.Lips;
-        var coverage = 0f;
-        foreach (var (part, weight) in mouths)
-        {
-            coverage += weight * part.Front.Coverage(part.Anchor.X + a, part.Anchor.Y - b, FaceMaterial.Lip);
-        }
-
-        return coverage >= PaintThreshold ? FaceMaterial.Lip : null;
-    }
-
-    /// <summary>目（白目・黒目・影）。<paramref name="depth"/> が 1 未満の表面は部品のとおり、その奥の 1 セルは黒目を白目にする（白目の体積を持たせる）。</summary>
-    private static FaceMaterial? Eye(IReadOnlyList<(FacePart Part, float Weight)> eyes, FaceParts p, float rx, float ry, FaceLayout layout, float depth)
-    {
-        if (eyes.Count == 0)
-        {
-            return null;
-        }
-
-        // 目は部品の絵のセルをそのまま写す（白目 3x2・3x3、黒目 2x2・1x1: ユーザーの指示、2026-11-20）。大きさ（EyeSize）・傾き（EyeTilt）で
-        // 引き伸ばすと 3x2 が 3x3・4 幅に崩れるので掛けず、目の中心は部品の留める点の端数に合わせてセルの格子へそろえる（左右は鏡写し）。
-        var side = rx >= Mid ? 1f : -1f;
-        var anchor = eyes[0].Part.Anchor;
-        static float Snap(float v, float frac) => MathF.Round(v - frac) + frac;
-        var (fx, fy) = (anchor.X - MathF.Floor(anchor.X), anchor.Y - MathF.Floor(anchor.Y));
-        var left = Snap(Mid - (MathF.Abs(layout.EyeLeftImage.X - Mid) * p.EyeSpacing), fx);
-        var cx = side > 0 ? (2f * Mid) - left : left;
-        var cy = Snap(layout.EyeLeftImage.Y - (p.EyeHeight * HalfHeight), fy);
-        var (a, b) = (side * (rx - cx), -(ry - cy));
-        Span<float> cover = stackalloc float[4];
-        foreach (var (part, weight) in eyes)
-        {
-            var (px, py) = (part.Anchor.X - a, part.Anchor.Y - b);
-            cover[0] += weight * part.Front.Coverage(px, py, FaceMaterial.White);
-            cover[1] += weight * part.Front.Coverage(px, py, FaceMaterial.Iris);
-            cover[2] += weight * part.Front.Coverage(px, py, FaceMaterial.Shadow);
-        }
-
-        var eye = cover[0] + cover[1];
-        if (depth >= PaintBand)
-        {
-            return eye >= PaintThreshold ? FaceMaterial.White : null;
-        }
-
-        if (cover[2] >= PaintThreshold && eye < PaintThreshold)
-        {
-            return FaceMaterial.Shadow;
-        }
-
-        return eye < PaintThreshold ? null : cover[1] >= cover[0] ? FaceMaterial.Iris : FaceMaterial.White;
-    }
-
-    /// <summary>そばかす: 頬と鼻の上の皮膚の表面に、座標のハッシュで点を散らす（密度 = <see cref="FaceParts.Freckles"/>）。</summary>
-    private static FaceMaterial? Freckle(FaceParts p, int x, int y, float rx, float ry, FaceMaterial current)
-    {
-        if (p.Freckles <= 0f || current != FaceMaterial.Skin)
-        {
-            return null;
-        }
-
-        var zone = Bump(ry, 15f, 2.6f) * Smooth(MathF.Abs(rx - Mid), 0f, 1f) * (1f - Smooth(MathF.Abs(rx - Mid), 7f, 9f));
-        var h = unchecked((uint)((x * 73856093) ^ (y * 19349663)));
-        h = unchecked(h * 2654435761u);
-        var u = ((h >> 8) & 0xFFFF) / 65535f;
-        return u < p.Freckles * 0.18f * zone ? FaceMaterial.Freckle : null;
     }
 }

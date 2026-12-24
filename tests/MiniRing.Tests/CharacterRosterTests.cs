@@ -276,9 +276,10 @@ public sealed class CharacterRosterTests
         Assert.IsGreaterThan(standard.Body.Height, marcus.Body.Height);
         Assert.IsLessThan(standard.Body.Height, ramon.Body.Height);
         Assert.IsGreaterThan(standard.Body.Width, marcus.Body.Width, "a thicker (muscle 1.15, arms 1.1) body is wider");
-        // 顔: 頭の顔の層（FaceLayer: 20 × 28 セル、約 2.5 mm）の正面。肌の色のセルが顔の大半。
-        Assert.IsInRange(16, 28, marcus.Face.Width);
-        Assert.IsInRange(24, 36, marcus.Face.Height);
+        // 顔: 頭の顔の層（FaceLayer）の正面: 1 画素 = 顔の層のセルなので、頭の箱の 7 割より広く、箱に収まる。肌の色のセルが顔の大半。
+        var (columns, rows) = (11 * FaceLayer.Subdivision, 16 * FaceLayer.Subdivision); // 頭の格子 11 × 16 セル（基準の体格）
+        Assert.IsInRange(columns * 7 / 10, (columns * 5 / 4) + 2, marcus.Face.Width);
+        Assert.IsInRange(rows * 7 / 10, (rows * 5 / 4) + 2, marcus.Face.Height);
         var skin = CharacterRoster.Get("marcus").Face.Skin ?? CharacterRoster.Get("marcus").Look.Skin; // 名簿の顔の肌の色（FaceLayer.LookWith）
         var skinCells = 0;
         for (var y = 0; y < marcus.Face.Height; y++)

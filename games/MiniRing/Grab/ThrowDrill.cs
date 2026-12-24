@@ -43,11 +43,12 @@ public static class ThrowDrill
     /// 同じ種なら同じ投げ、違う種なら違う投げになる（立っているだけの相手の場面は物理に乱数が無く、場面を種で変えないと練習の種と比べ直しの種が
     /// 同じ投げになったため）。
     /// </summary>
-    public static Result Run(WeaponKind kind, float distance, int seed, GrabTuning? grab = null, Action<BoxingGame, Phase, float, string?>? afterStep = null)
+    public static Result Run(WeaponKind kind, float distance, int seed, GrabTuning? grab = null, Action<BoxingGame, Phase, float, string?>? afterStep = null,
+        Voxels.FaceSpec? throwerFace = null, Voxels.FaceSpec? targetFace = null)
     {
         var script = new GroundGrabDrill.ScriptControl();
         var corners = new BoxingCorners("still", _ => new StandGuard(), _ => script, Referee: false, Ring: RingLayout.BalanceStage,
-            PlayerWear: HandWear.None, CpuWear: HandWear.None, BreakActions: false);
+            PlayerWear: HandWear.None, CpuWear: HandWear.None, BreakActions: false, PlayerFaceSpec: throwerFace, CpuFaceSpec: targetFace);
         using var game = new BoxingGame(seed: seed, corners: corners);
         var me = game.Player;
         var foe = game.Cpu;

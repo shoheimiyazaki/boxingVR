@@ -30,6 +30,28 @@ public sealed class FaceLayerTests
             BoxerVoxelOverrides.Shipped, c.Look, ref palette);
     }
 
+    /// <summary>首の中身は顔に依らない: 折れうる一番下の段の、胸側に残る肉と、左右の頸動脈が全員にある（無いと、首が折れただけで頭が落ち、片側を斬っても出血しない）。</summary>
+    [TestMethod]
+    public void TheNeckKeepsItsFleshAndBothCarotids()
+    {
+        foreach (var id in Ids)
+        {
+            var c = CharacterRoster.Get(id);
+            var (inner, _) = FaceLayer.Split(FullHead(c), c.Face);
+            var cells = new byte[inner.CellCount];
+            var stump = 0;
+            for (var i = 0; i < cells.Length; i++)
+            {
+                cells[i] = inner.AtIndex(i);
+                stump += cells[i] is BoxerAnatomy.Muscle or BoxerAnatomy.Skin && inner.Coordinates(i).Y < BoxerSpine.NeckSlices.Low ? 1 : 0;
+            }
+
+            Assert.IsGreaterThan(8, stump, $"{id}: flesh below the lowest slice where the neck can break");
+            var carotids = BoxerSpine.CarotidCells(inner, cells).GroupBy(i => inner.Coordinates(i).X).ToDictionary(g => g.Key, g => g.Count());
+            Assert.HasCount(2, carotids, $"{id}: one carotid on each side");
+        }
+    }
+
     [TestMethod]
     public void TheSkullKeepsEveryBrainCell_AndNothingIsHeldTwice()
     {
@@ -68,12 +90,12 @@ public sealed class FaceLayerTests
                 Assert.AreEqual(0, inner.MaterialAt(inner.CellAt(face.CellCenter(x, y, z))), $"{id}: face cell {x},{y},{z} overlaps the skull grid");
             }
 
-            // 体積は、5 mm の頭から抜いた外側の体積と同じ程度（顔の層のセルは 1/8 の体積）。F3 の組み立て（髪が頭の輪郭の外へ出る Reach・広いあご）では
-            // 名簿の 18 人で 1.0〜1.6 倍（2026-11-19 の測定）。頭の質量は体格から決まり、2 つの格子の体積で分けるので、体積が増えても頭は重くならない（docs/DEBT.md「顔の層」）。
+            // 体積は、5 mm の頭から抜いた外側の体積と同じ程度（顔の層のセルは 1/8 の体積）。F3 の組み立てでは
+            // 名簿の 18 人で 0.7〜1.2 倍（2026-12-25 の作り直し）。頭の質量は体格から決まり、2 つの格子の体積で分けるので、体積が増えても頭は重くならない（docs/DEBT.md「顔の層」）。
             var removed = full.FilledCount - inner.FilledCount;
             var faceVolume = face.FilledCount * FaceLayer.CellVolumeRatio;
             Console.WriteLine($"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (5 mm cells), ratio {faceVolume / removed:F2}");
-            Assert.IsInRange(0.8f, 1.7f, faceVolume / removed, $"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (14 mm cells)");
+            Assert.IsInRange(0.6f, 1.4f, faceVolume / removed, $"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (14 mm cells)");
             Assert.IsGreaterThan(0, face.Remaining(BoxerAnatomy.Eye) + face.Remaining(BoxerAnatomy.Pupil), $"{id}: the eyes are in the face layer");
         }
     }

@@ -41,6 +41,29 @@ public sealed class EyeLookTests
         return EyeGaze.Scan(head.Body.Grid, inv, Vector3.Transform(localTarget, toWorld), closure);
     }
 
+    /// <summary>視線・まばたきは目のセルだけを塗り直す（頭全体を書き直すと、細かい顔では 1 フレームに数 ms かかる）。結果は、全部を書き直したときと同じ。</summary>
+    [TestMethod]
+    public void MovingTheEyes_RepaintsOnlyTheEyes_AndLooksTheSameAsAFullRewrite()
+    {
+        var (game, head) = Make();
+        using var _ = game;
+        var toWorld = head.Body.GridToWorld();
+        EyePose Looking(float x, float closure) => new(closure, Vector3.Transform(new Vector3(x, 0f, 2.817f), toWorld));
+        head.Draw(0f, Looking(5.634f, 0f));
+        foreach (var pose in new[] { Looking(-5.634f, 0f), Looking(-5.634f, 0.5f), Looking(0f, 1f), Looking(5.634f, 0f) })
+        {
+            var before = head.Volume.Revision;
+            head.Draw(0f, pose);
+            Assert.AreEqual(before + 1, head.Volume.Revision, "the look changed once");
+            var changed = head.Volume.GetUploadBounds(before);
+            Assert.IsLessThan(head.Volume.Depth / 2, changed.Depth, "only the front of the face is uploaded");
+            var moved = head.Volume.Rgba.ToArray();
+            head.Volume.Paint(head.Body.Grid, Vector4.One, Vector4.One); // 次の描画で全部を書き直させる
+            head.Draw(0f, pose);
+            CollectionAssert.AreEqual(head.Volume.Rgba, moved);
+        }
+    }
+
     [TestMethod]
     public void ThePupilStaysInsideWhatIsLeftOfTheWhite()
     {
@@ -64,10 +87,10 @@ public sealed class EyeLookTests
 
     /// <summary>
     /// 回帰: 顔の層では、もとの瞳のセルが顔の色の表の瞳の色のまま残り、視線で動かした黒目と合わせて 1 つの目に黒目が 2 つ見えた
-    /// （2026-11-23、ユーザー）。どこを見ていても、目ごとに暗い（瞳の）セルは 1 つだけ。
+    /// （2026-11-23、ユーザー）。どこを見ていても、目ごとに黒目はひとかたまり（虹彩の円の中）。
     /// </summary>
     [TestMethod]
-    public void EachEyeShowsExactlyOnePupilWhereverItLooks()
+    public void EachEyeShowsExactlyOneIrisWhereverItLooks()
     {
         var (game, head) = Make();
         using var _ = game;
@@ -79,7 +102,7 @@ public sealed class EyeLookTests
             var draw = head.Draw(0f, new EyePose(0f, Vector3.Transform(target, toWorld)));
             var rgba = draw.Volume.Rgba;
             var (w, h, _d) = grid.Dimensions;
-            var counts = new int[2];
+            var dark = new List<(int X, int Y)>[] { [], [] };
             for (var i = 0; i < grid.CellCount; i++)
             {
                 if (grid.MaterialAt(i) is not (BoxerAnatomy.Eye or BoxerAnatomy.Pupil))
@@ -91,12 +114,16 @@ public sealed class EyeLookTests
                 var t = 4 * (x + (w * (y + (h * z))));
                 if (((rgba[t] + rgba[t + 1] + rgba[t + 2]) / (3f * 255f)) < 0.5f) // 白目は明るく、瞳は暗い（既定の色）
                 {
-                    counts[x >= half ? 0 : 1]++;
+                    dark[x >= half ? 0 : 1].Add((x, y));
                 }
             }
 
-            Assert.AreEqual(1, counts[0], $"+X eye looking at {target}");
-            Assert.AreEqual(1, counts[1], $"-X eye looking at {target}");
+            foreach (var eye in dark)
+            {
+                Assert.IsNotEmpty(eye, $"an eye looking at {target} shows its iris");
+                var across = eye.Max(a => eye.Max(b => new Vector2((a.X - b.X) * grid.CellSize.X, (a.Y - b.Y) * grid.CellSize.Y).Length()));
+                Assert.IsLessThanOrEqualTo(2f * FaceDesign.IrisRadius * 0.01f + 1e-4f, across, $"one iris, not two, looking at {target}");
+            }
         }
     }
 

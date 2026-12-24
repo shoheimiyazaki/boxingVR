@@ -94,6 +94,9 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         public int Step { get; set; }
 
+        /// <summary>いま塗ってある視線とまぶた（<see cref="Step"/> に含めない: 変わっても目のセルだけを塗り直す）。</summary>
+        public EyeScan Scan { get; set; } = EyeScan.None;
+
         public Attire.ClothCover? Cover { get; set; }
 
         public (bool[] Cells, int Revision)? Shelter { get; set; }
@@ -105,6 +108,9 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         /// <summary>そのセルのあざがいちばん新しく増えた時刻 [体の時計の s]（赤く腫れた色から、時間がたつと青紫へ）。</summary>
         public float[]? BruiseSince { get; set; }
+
+        /// <summary>目のセル（<see cref="EyeGaze.Cells"/>）。格子の版が変わったら数え直す。</summary>
+        public EyeCells? Eyes { get; set; }
 
         /// <summary>あざが増えるたびに上がる番号（テクスチャの書き直しの鍵）。</summary>
         public int BruiseVersion { get; set; }
@@ -274,7 +280,12 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         var eyeOn = Kind == BodyPartKind.Head && eyes is not null;
         if (eyeOn && Matrix4x4.Invert(Body.GridToWorld(), out var worldToGrid))
         {
-            eyeScan = EyeGaze.Scan(Body.Grid, worldToGrid, eyes!.Value.Target, eyes.Value.Closure);
+            if (_cache.Eyes is not { } cells || cells.Version != Body.Grid.Version)
+            {
+                _cache.Eyes = cells = EyeGaze.Cells(Body.Grid);
+            }
+
+            eyeScan = EyeGaze.Scan(Body.Grid, cells, worldToGrid, eyes!.Value.Target, eyes.Value.Closure);
         }
         else
         {
@@ -309,10 +320,12 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         if (eyeOn)
         {
-            step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
+            step = HashCode.Combine(step, 3);
         }
 
-        if (step != _cache.Step)
+        // 視線・まばたきは試合中ほぼいつも動くので、頭全体（約 7 万セル）を書き直さず、目のセルだけを塗り直す。
+        var eyesMoved = step == _cache.Step && eyeScan != _cache.Scan;
+        if (step != _cache.Step || eyesMoved)
         {
             // 塗り直しの関数は段が変わったときだけ作る（毎フレーム作ると描画の道でごみが出る。VR で効く）。
             var height = MathF.Max(1f, Body.Grid.Dimensions.Y - 1);
@@ -347,17 +360,19 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                     {
                         // まぶた: 目のセルを顔の皮膚の色にする（あざ・チアノーゼはその上に重なる）。
                         var lid = palette[BoxerAnatomy.Skin];
-                        return recolor!(BoxerAnatomy.Skin, surface ? lid.SurfaceColor : lid.Color, x, y, z);
+                        return recolor!(BoxerAnatomy.Skin, (surface ? lid.SurfaceColor : lid.Color) with { W = cellColors is null ? lid.Color.W : FaceSkinBright }, x, y, z);
                     }
 
-                    var isPupil = grid.Index(x, y, z) == (first ? scan.Pupil0 : scan.Pupil1);
+                    var zone = EyeScan.ZoneOf(grid, first ? scan.Pupil0 : scan.Pupil1, x, y);
+                    var isPupil = zone != EyeZone.White;
                     var material = palette[isPupil ? BoxerAnatomy.Pupil : BoxerAnatomy.Eye];
                     if (!isPupil && cellColors is not null && m == BoxerAnatomy.Eye)
                     {
                         return color with { W = m == BoxerAnatomy.Eye ? BrightWhite : 1f }; // 白目・瞳の色（顔の色の表）。白目は明るい面として描く
                     }
 
-                    return (surface ? material.SurfaceColor : material.Color) with { W = isPupil ? 1f : BrightWhite };
+                    var shade = zone == EyeZone.Pupil ? FacePalette.PupilShade : 1f;
+                    return ((surface ? material.SurfaceColor : material.Color) * shade) with { W = isPupil ? 1f : BrightWhite };
                 }
 
                 if (m != BoxerAnatomy.Skin)
@@ -395,9 +410,15 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
             _cache.Recolor = recolor;
             _cache.Step = step;
+            _cache.Scan = eyeScan;
         }
 
         Volume.Sync(Body.Grid, step, _cache.Recolor);
+        if (eyesMoved)
+        {
+            Volume.Repaint(Body.Grid, _cache.Eyes!.All, _cache.Recolor);
+        }
+
         return new VoxelVolumeDraw(Volume, VoxelVolume.CellToWorld(Body.Grid, Body.GridToWorld()));
     }
 }
@@ -553,7 +574,7 @@ public sealed partial class BoxerBody
     /// <summary>全ての部位の格子: 各部位の前に、その部位に重ねた層（頭なら顔の層）。描画・あざ・再生・接触はこの順（固定）で回す。</summary>
     private readonly List<VoxelPart> _layers = [];
 
-    /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>: 頭蓋骨の外の頭皮・顔・目・髪。7 mm の格子）。</summary>
+    /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>: 頭蓋骨の外の頭皮・顔・目・髪。約 5 mm の格子）。</summary>
     private readonly VoxelPart? _face;
 
     /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>）。頭蓋骨の外（頭皮・顔の肉・目・鼻・唇・耳・髪・ひげ）はこの格子だけにある。</summary>
@@ -746,7 +767,7 @@ public sealed partial class BoxerBody
             var faceStart = StepProfile.Begin();
             if (kind == BodyPartKind.Head && tuning.Build.Plan.Anatomy.HasFaceLayer)
             {
-                // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（7 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
+                // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（約 5 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
                 var spec = face ?? (look is not null ? FaceSpec.FromLook(look, "face") : FaceSpec.For("standard"));
                 (grid, faceGrid, faceColors) = FaceLayer.Build(grid, spec);
                 BoxerAnatomy.DropStrayCells(grid); // 顔の層へ出した後に、頭の格子へ 1〜2 セルだけ離れて残った骨・肉は、最初の歩で黙って破片になるので作る時に除く
@@ -1880,7 +1901,7 @@ public sealed partial class BoxerBody
         var carved = 0;
         if (part.Kind == BodyPartKind.Head && part.FragmentOf is null && _face is { } faceLayer)
         {
-            // 顔の層を先に削り、使い切らなかった分で頭蓋骨を削る。削る量は 14 mm のセル 1 個 = 1 の物差しなので、体積が 1/8 の顔のセルには 8 倍で渡す。
+            // 顔の層を先に削り、使い切らなかった分で頭蓋骨を削る。削る量は 14 mm のセル 1 個 = 1 の物差しなので、体積が 1/27 の顔のセルには 27 倍で渡す。
             var (faceCarved, faceSpent) = faceLayer.Body.ImpactSpending(point, direction, energy / FaceLayer.CellVolumeRatio, chipSpeed, jitter, chips, spread, chunks, cutFaces: cutFaces);
             carved += faceCarved;
             energy -= faceSpent * FaceLayer.CellVolumeRatio;

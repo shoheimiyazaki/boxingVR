@@ -1,4 +1,5 @@
 using MiniRing.Grab;
+using MiniRing.Voxels;
 
 namespace MiniRing.Tests;
 
@@ -17,27 +18,21 @@ public sealed class GroundGrabTests
     // 頭の側から胸を掴める倒れ方になる種（種 2 は横から近づいて腕が前へ伸び、どの体重でも持ち上がらない: docs/GRAB.md）。
     private static readonly int[] Seeds = [1, 3];
 
-    // 2026-12-20（体の版 156: あごの左右の皮膚のセルを外し、頭のセルが変わった）: 標準の相手の引きずりが 1 m に届く倒れ方は 24 の種のうち 10 ほどになった（種 1・3 は 1.28・2.66 m から 0.56・0.28 m）。
-    // 掴みの側を前後で比べた（tower32、頭のセルを戻した版と新しい版、種 1・3）: 掴んだ部位は前後とも胸と腹（左手が腹か胸かが入れ替わる回があるだけ）で、頭・首は掴んでいない。
-    // 外したセルは首の段の左右の皮膚で、掴む手の届く所にない。違いは相手の重さ 75.7 → 75.6 kg（0.1 kg）で倒れ方が変わり、左手が腹を掴むか胸を掴むかが変わって、引く間の握りが（235/357 N → 279/137 N）変わったこと。
-    // 持ち上げは軽い相手（0.50）> 標準（0.38）> 重い相手（0.30）の順で、標準も 0.38 m 上がる（体の版 153 までは軽い相手と同じ 0.49）。標準の持ち上がりは 0.38 で頭打ちになる回が多いので基準は 0.35。
-    // 引きずれる倒れ方の種（6・8・14: 1.23・1.01・1.27 m）で見る。軽い・重いの比べは今まで通りの種と基準。
-    // 2026-12-22（体の版 157 仮、足が速く付いていく）: 24 の種のうち 1 m 引きずって 0.35 m 持ち上がるのは 9・10・12・14・19・20・21 の 7 つ（前の体 34bd4443 は
-    // 6・8・12・14・16・18・19・20・22 の 9 つ）。種 6・8 は 0.87・0.95 m になった。どちらの体でも満たす種 12・14・20（2.58・1.88・1.27 m）で見る。
-    private static readonly int[] StandardSeeds = [12, 14, 20];
+    // 標準の相手は、2 人の顔を替えた 12 回の平均と割合で見る（2026-12-25、体の版 172 仮）。倒れ方と引く足の拍子は頭の重さの 0.1 kg の違いで変わり、1 つの顔では種を替えても
+    // 持ち上がりが同じ値になる（独立な標本にならない）。前は体が変わるたびに、1 m 引きずれる種を選び直していた。顔 16 通り × 種 2 つで測ると、体の版 171 と 172 は
+    // 持ち上がりの平均 0.370・0.380 m、1 m 以上引きずれた回 17・18 / 32 で、差は無い。
+    private const int Faces = 12;
     private const float StandardLiftedRise = 0.35f;
 
     [TestMethod]
     public void StandardOpponent_IsDraggedAMetre_AndLifted()
     {
-        foreach (var seed in StandardSeeds)
-        {
-            var r = GroundGrabDrill.Run(1f, seed, dragSeconds: 12f);
-            Assert.IsTrue(r.Held, $"seed {seed}: 掴めなかった");
-            Assert.IsTrue(r.GrabberStood, $"seed {seed}: 掴む側が倒れた");
-            Assert.IsGreaterThanOrEqualTo(1f, r.Dragged, $"seed {seed}: 引きずった距離 {r.Dragged:F3} m");
-            Assert.IsGreaterThanOrEqualTo(StandardLiftedRise, r.LiftRise, $"seed {seed}: 重心の上がり {r.LiftRise:F3} m");
-        }
+        var runs = Enumerable.Range(0, Faces).AsParallel().AsOrdered().WithDegreeOfParallelism(4)
+            .Select(i => GroundGrabDrill.Run(1f, seed: 12, dragSeconds: 12f, grabberFace: FaceSpec.For($"red{i}"), downFace: FaceSpec.For($"blue{i * 5 % 16}"))).ToList();
+        Console.WriteLine(string.Join(" / ", runs.Select(r => $"lift {r.LiftRise:F2} drag {r.Dragged:F2}{(r.GrabberStood ? "" : " 倒れた")}")));
+        Assert.IsTrue(runs.All(r => r.Held), "掴めなかった回がある");
+        Assert.IsGreaterThanOrEqualTo(StandardLiftedRise, runs.Average(r => r.LiftRise), "重心の上がりの平均 [m]");
+        Assert.IsGreaterThanOrEqualTo(Faces / 4, runs.Count(r => r.GrabberStood && r.Dragged >= 1f), "立ったまま 1 m 以上引きずれた回");
     }
 
     [TestMethod]

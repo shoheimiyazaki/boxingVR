@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace MiniRing.Voxels;
 
-/// <summary>顔の格子のセルの材質（組み立ての出力。ゲームの材質の表への写しは顔の層が決める）。</summary>
+/// <summary>顔の格子のセルの材質（組み立ての出力。ゲームの材質の表への写しは顔の層 <see cref="FaceLayer.MaterialOf"/> が決め、色は <see cref="FacePalette"/>）。</summary>
 public enum FaceMaterial : byte
 {
     Empty = 0,
@@ -14,382 +14,292 @@ public enum FaceMaterial : byte
     Iris,
     Lip,
 
-    /// <summary>影になった皮膚（耳の内側・まぶたの影・深い窪み）。</summary>
+    /// <summary>影になった皮膚（耳の内側・まぶたの折れ目）。</summary>
     Shadow,
     Nostril,
 
     /// <summary>そばかす（皮膚の上の小さな点）。</summary>
     Freckle,
 
-    /// <summary>無精ひげ（ひげの範囲の皮膚が、髪の色へ少し寄った色。散らばった髪のセルではなく、一様な色）。</summary>
+    /// <summary>短く刈った毛（無精ひげ・刈り上げ・坊主）。皮膚の色が髪の色へ寄った、一様な色。</summary>
     Stubble,
+
+    /// <summary>刈り上げの途中の、地肌が少し透ける毛。</summary>
+    Clipped,
+
+    /// <summary>瞳孔（虹彩の真ん中の暗い所）。</summary>
+    Pupil,
+
+    /// <summary>上のまぶたの縁（まつげの線）。</summary>
+    Lash,
+
+    /// <summary>唇の合わせ目。</summary>
+    MouthLine,
+
+    /// <summary>髪の束の暗い側・明るい側（形は同じ髪。色だけ）。</summary>
+    HairDark,
+    HairLight,
+}
+
+/// <summary>部品の値の 1 つ: 名前・基準の値・許す幅・意味。長さは [cm]（基準の体格の頭の実寸）、角度は [rad]。</summary>
+public sealed record FacePartValue(string Key, float Default, float Min, float Max, string Meaning);
+
+/// <summary>部品 1 つ: 部位の形を決める値の束（<see cref="FacePartLibrary.Schema"/> のうち、書かれていない値は基準）。絵は持たない。</summary>
+public sealed class FacePart(string id, string name, IReadOnlyDictionary<string, float> values)
+{
+    public string Id { get; } = id;
+
+    public string Name { get; } = name;
+
+    /// <summary>部位のすべての値（書かれていない値は基準で埋めてある）。</summary>
+    public IReadOnlyDictionary<string, float> Values { get; } = values;
 }
 
 /// <summary>
-/// 部品の 1 つの見え方（正面・横・上のどれか）の文字の格子を材質にしたもの。大きさは参考図の格子（1 セル = 7 mm、頭の箱 20 x 28 x 20）で、
-/// 座標は左上が原点（ピクセルの縁の座標: 0..Width, 0..Height）。標本化は双一次で、格子の解像度に依らない。
-/// </summary>
-public sealed class FaceRaster
-{
-    public FaceRaster(int width, int height, FaceMaterial[] cells)
-    {
-        if (width <= 0 || height <= 0 || cells.Length != width * height)
-        {
-            throw new InvalidDataException($"格子の大きさ {width}x{height} とセルの数 {cells.Length} が合いません。");
-        }
-
-        Width = width;
-        Height = height;
-        Cells = cells;
-    }
-
-    public int Width { get; }
-
-    public int Height { get; }
-
-    public FaceMaterial[] Cells { get; }
-
-    /// <summary>(px, py) での、材質 <paramref name="material"/> の割合（0..1、双一次。外は 0）。</summary>
-    public float Coverage(float px, float py, FaceMaterial material) => Sample(px, py, (int)material, 1);
-
-    /// <summary>(px, py) での、空でないセルの割合。</summary>
-    public float Solid(float px, float py) => Sample(px, py, 0, -1);
-
-    // mode 1: 材質 == match、mode -1: 材質 != match（割り当てなしにするため、関数を渡さず 2 つの形だけ持つ）。
-    private float Sample(float px, float py, int match, int mode)
-    {
-        var fx = px - 0.5f;
-        var fy = py - 0.5f;
-        var x0 = (int)MathF.Floor(fx);
-        var y0 = (int)MathF.Floor(fy);
-        var tx = fx - x0;
-        var ty = fy - y0;
-        float At(int x, int y) => x < 0 || y < 0 || x >= Width || y >= Height ? 0f : ((Cells[x + (Width * y)] == (FaceMaterial)match) == (mode > 0)) ? 1f : 0f;
-        var top = (At(x0, y0) * (1f - tx)) + (At(x0 + 1, y0) * tx);
-        var bottom = (At(x0, y0 + 1) * (1f - tx)) + (At(x0 + 1, y0 + 1) * tx);
-        return (top * (1f - ty)) + (bottom * ty);
-    }
-}
-
-/// <summary>部品 1 つ: 正面・横・上の格子と、留める点（正面の格子の座標。耳だけ横の格子の座標。目・眉・口は材質の重心、鼻は鼻筋の上の端、耳は横の格子の重心）。</summary>
-public sealed class FacePart
-{
-    public FacePart(string id, string name, (float X, float Y) anchor, FaceRaster front, FaceRaster? side, FaceRaster? top, float reach = 0f, float frizz = 0f, float density = 1f)
-    {
-        Density = density;
-        Reach = reach;
-        Frizz = frizz;
-        Id = id;
-        Name = name;
-        Anchor = anchor;
-        Front = front;
-        Side = side;
-        Top = top;
-    }
-
-    public string Id { get; }
-
-    public string Name { get; }
-
-    /// <summary>髪だけ: 頭の輪郭の外へ髪を足してよいセル数（参考図のセル。普通の髪は 1〜2、アフロ・ポニーテール・長髪のように量のある髪だけ大きい）。</summary>
-    public float Reach { get; }
-
-    /// <summary>ひげだけ: 生えている密度 0..1（1 = 詰まったひげ、小さいほど無精ひげのようにまばら。座標のハッシュで間引く）。</summary>
-    public float Density { get; }
-
-    /// <summary>髪だけ: 髪質のばらつき 0..1（0 = まっすぐな髪、1 = 縮れた髪）。頭の輪郭の外へ、座標のハッシュでこの割合の毛先を足す（髪質の違いが輪郭のざらつきになる）。</summary>
-    public float Frizz { get; }
-
-    public (float X, float Y) Anchor { get; }
-
-    public FaceRaster Front { get; }
-
-    public FaceRaster? Side { get; }
-
-    public FaceRaster? Top { get; }
-}
-
-/// <summary>基準の顔の目印（参考図の格子の座標。右・下がプラス）。</summary>
-public sealed record FaceLayout(
-    (float X, float Y) EyeLeftImage, (float X, float Y) EyeRightImage, (float X, float Y) BrowLeftImage, (float X, float Y) BrowRightImage,
-    (float X, float Y) Mouth, (float X, float Y) EarSide, float NoseTopRow, int NoseRowFrom, int NoseRowTo, int ProfileCap, int NoseSurface,
-    (float X, float Y) BridgeAnchor);
-
-/// <summary>
-/// 顔の部品の表（<c>games/MiniRing/Voxels/FaceParts/*.json</c>、組み込み資源）。部位ごとに部品の一覧を持つ。ファイルは Codex の参考図から
-/// <c>tools/face-parts/build_face_parts.py</c> で作る。読み込みは検証し、壊れていれば <see cref="InvalidDataException"/> で止まる（黙って続けない）。
+/// 顔の部品の表（<c>Voxels/FaceParts/*.json</c>、部位ごと）。部品は<b>値の束</b>で、混ぜる = 値の重み付きの平均（<see cref="FaceDesign"/>）。
+/// 形は値から <see cref="HeadShape"/>・<see cref="HairShape"/>・<see cref="FaceComposer"/> が実寸で作るので、解像度に依らず、どの組み合わせ・どの混ぜ方でも
+/// 途切れた形・穴・段差にならない（2026-12-25 までは 7 mm の文字の絵を閾値で切って混ぜていた: docs/CHARACTERS.md §2.0）。
+/// 読み込みは検証し、知らない値・幅の外の値があれば止まる。
 /// </summary>
 public sealed class FacePartLibrary
 {
-    /// <summary>部位の名前。</summary>
+    /// <summary>必須の部位の表（並びは名前から顔を決めるときの引く順: 変えると同じ名前の顔が変わる）。</summary>
     public static readonly IReadOnlyList<string> Categories = ["jaw", "hair", "beard", "eyes", "brows", "mouth", "nose", "ears"];
 
-    /// <summary>
-    /// 後から足せる部位（データだけで足す: <c>FaceParts/&lt;名前&gt;.json</c> を置くと読み込まれる）。眉の張り出しと鼻筋の高さ（横の輪郭だけの部品）。
-    /// まぶた（目）・髪質（髪）・唇の厚み（口）・顔の形（あご）は、それぞれの部位の部品として足してある（重み付きの和で混ぜる）。
-    /// </summary>
+    /// <summary>無くてもよい部位の表。</summary>
     public static readonly IReadOnlyList<string> Extra = ["browridge"];
 
-    /// <summary>顔の格子の大きさ（参考図、セル）。</summary>
-    public const int RefWidth = 20;
-
-    public const int RefHeight = 28;
-
-    public const int RefDepth = 20;
-
-    private static readonly Lazy<FacePartLibrary> Shipped = new(() => LoadEmbedded());
+    /// <summary>部位ごとの値の定義（名前・基準・幅の出どころはここ 1 か所）。</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<FacePartValue>> Schema { get; } = new Dictionary<string, IReadOnlyList<FacePartValue>>
+    {
+        ["jaw"] =
+        [
+            new("cranium", 7.5f, 6f, 7.9f, "頭の半分の幅（こめかみの上）"),
+            new("cheek", 7.05f, 5.4f, 7.7f, "頬骨の高さの半分の幅"),
+            new("jawWidth", 5.7f, 4f, 7f, "あごの角の半分の幅"),
+            new("jawRow", -6.1f, -7.4f, -5f, "あごの角の高さ（頭の箱の中心から）"),
+            new("chinWidth", 2.7f, 1.4f, 4.4f, "あご先の半分の幅"),
+            new("chinRow", -10.1f, -10.45f, -9.2f, "あご先の下の端の高さ"),
+            new("chinForward", 0f, -0.9f, 1.1f, "あご先の前後"),
+            new("lowerFace", 0f, -0.5f, 1f, "口から下の前後（下顎の出）"),
+            new("hollow", 0f, 0f, 0.8f, "頬のこけ"),
+            new("fullness", 0f, 0f, 0.8f, "頬の肉づき"),
+        ],
+        ["hair"] =
+        [
+            new("top", 0.5f, 0f, 1.6f, "頭頂の髪の厚み"),
+            new("side", 0.35f, 0f, 1.6f, "横の髪の厚み"),
+            new("back", 0.45f, 0f, 1.6f, "後ろの髪の厚み"),
+            new("front", 0.4f, 0f, 1.6f, "生え際の上の髪の厚み"),
+            new("quiff", 0f, 0f, 1.4f, "前髪の立ち上がり（額の上だけ厚くする分）"),
+            new("hairline", 6.6f, 4.8f, 9.5f, "額の生え際の高さ"),
+            new("recess", 0.7f, 0f, 3f, "生え際の角（そり込み）の後退"),
+            new("fringe", 0f, 0f, 4.4f, "額へ下ろす前髪の長さ"),
+            new("sideburn", -0.8f, -4f, 3f, "もみあげの下の端の高さ"),
+            new("nape", -5.6f, -8f, 2f, "襟足の高さ"),
+            new("fade", 0f, 0f, 1f, "刈り上げ（下ほど薄くする割合）"),
+            new("fadeRow", 3.4f, -4f, 8f, "刈り上げが終わる高さ（これより下は短い毛の色）"),
+            new("length", 3f, -11.5f, 3f, "後ろへ垂らす髪の下の端の高さ（3 = 垂らさない）"),
+            new("tail", 0f, 0f, 1.9f, "後ろで結んだ髪の束の太さ（0 = 無し）"),
+            new("bun", 0f, 0f, 2.4f, "頭の後ろの団子の半径（0 = 無し）"),
+            new("strip", 9f, 1.2f, 9f, "髪を残す真ん中の帯の半分の幅（9 = 全体、小さいほどモヒカン）"),
+            new("flat", 0f, 0f, 1f, "頭頂を平らに切りそろえる割合"),
+            new("curl", 0f, 0f, 1f, "縮れ（表面のうねりの大きさ）"),
+            new("density", 1f, 0f, 1f, "毛の量（0.5 未満は地肌の見える短い毛、0.1 未満は無し）"),
+        ],
+        ["beard"] =
+        [
+            new("mustache", 0f, 0f, 3.6f, "口ひげの半分の幅（0 = 無し）"),
+            new("mustacheThick", 0.35f, 0f, 1f, "口ひげの厚み"),
+            new("droop", 0f, -1.2f, 3f, "口ひげの端の下がり（負 = 上がる）"),
+            new("chin", 0f, 0f, 4.4f, "あごひげの半分の幅（0 = 無し）"),
+            new("around", 0f, 0f, 1f, "口の横のつながり"),
+            new("strap", 0f, 0f, 3f, "あごの線に沿う帯の高さ（0 = 無し）"),
+            new("cheek", 0f, 0f, 1f, "頬まで覆う割合"),
+            new("thickness", 0.3f, 0f, 1.4f, "あごひげの厚み"),
+            new("drop", 0f, 0f, 1.6f, "あご先より下へ伸ばす長さ"),
+            new("density", 1f, 0f, 1f, "毛の量（0.5 未満は無精ひげの色）"),
+        ],
+        ["eyes"] =
+        [
+            new("width", 1.62f, 1.2f, 2.1f, "目の半分の幅"),
+            new("open", 0.85f, 0.3f, 1.3f, "上のまぶたの高さ（目の中心から）"),
+            new("lower", 0.5f, 0.2f, 0.9f, "下のまぶたの深さ（目の中心から）"),
+            new("tilt", 0.05f, -0.3f, 0.4f, "目尻の上がり"),
+            new("fold", 0f, 0f, 1f, "目頭を覆うひだ（蒙古ひだ）"),
+            new("crease", 0.6f, 0f, 1f, "まぶたの折れ目（二重）の濃さ"),
+            new("socket", 0.35f, 0f, 1.1f, "目のくぼみの深さ"),
+        ],
+        ["brows"] =
+        [
+            new("length", 1.85f, 1.2f, 2.5f, "眉の半分の長さ"),
+            new("thick", 0.8f, 0.4f, 1.6f, "眉の太さ"),
+            new("arch", 0.25f, -0.4f, 1f, "眉山の高さ"),
+            new("tilt", 0.05f, -0.35f, 0.4f, "眉尻の上がり"),
+            new("taper", 0.5f, 0f, 1f, "眉尻の細り"),
+            new("drop", 0f, -0.5f, 0.8f, "眉の下がり（目との近さ）"),
+        ],
+        ["mouth"] =
+        [
+            new("width", 2.4f, 1.5f, 3.3f, "口の半分の幅"),
+            new("upper", 0.5f, 0.1f, 1.2f, "上唇の厚さ"),
+            new("lower", 0.75f, 0.2f, 1.5f, "下唇の厚さ"),
+            new("corner", 0f, -0.6f, 0.6f, "口角の上がり"),
+            new("philtrum", 0f, -0.6f, 0.6f, "人中の長さ（口の下がり）"),
+        ],
+        ["nose"] =
+        [
+            new("wing", 1.75f, 1.1f, 2.7f, "小鼻の半分の幅"),
+            new("tip", 0.95f, 0.6f, 1.6f, "鼻先の半分の幅"),
+            new("bridge", 0.6f, 0.4f, 1.2f, "鼻筋の半分の幅"),
+            new("height", 1.9f, 1f, 2.5f, "鼻先の高さ"),
+            new("length", 0f, -1f, 1f, "鼻の長さ（下の端のずれ）"),
+            new("hump", 0f, -0.4f, 0.7f, "鼻筋の盛り上がり（鷲鼻、負はへこみ）"),
+            new("crook", 0f, -0.8f, 0.8f, "鼻筋の横への曲がり"),
+            new("tipDrop", 0f, -0.5f, 0.7f, "鼻先の下がり"),
+        ],
+        ["ears"] =
+        [
+            new("height", 2.7f, 1.8f, 3.6f, "耳の半分の高さ"),
+            new("depth", 1.6f, 1.1f, 2.2f, "耳の半分の前後の幅"),
+            new("out", 0.9f, 0.5f, 1.7f, "頭の横からの出っ張り"),
+            new("lobe", 0.3f, 0f, 1f, "耳たぶの大きさ"),
+            new("point", 0f, 0f, 1f, "耳の上のとがり"),
+            new("swell", 0f, 0f, 1f, "つぶれて腫れた耳（中のくぼみが埋まる）"),
+        ],
+        ["browridge"] =
+        [
+            new("ridge", 0.3f, 0f, 1.1f, "眉の骨の張り出し"),
+            new("root", 0.45f, 0f, 1.2f, "鼻の付け根の高さ"),
+        ],
+    };
 
     private readonly Dictionary<string, IReadOnlyList<FacePart>> _byCategory;
+    private readonly Dictionary<string, FacePart> _byId;
 
-    private FacePartLibrary(Dictionary<string, IReadOnlyList<FacePart>> byCategory, FaceRaster baseFront, FaceRaster baseSide, FaceRaster baseTop, FaceLayout layout)
+    private FacePartLibrary(Dictionary<string, IReadOnlyList<FacePart>> byCategory)
     {
         _byCategory = byCategory;
-        BaseFront = baseFront;
-        BaseSide = baseSide;
-        BaseTop = baseTop;
-        Layout = layout;
+        _byId = byCategory.Values.SelectMany(p => p).ToDictionary(p => p.Id);
     }
 
-    /// <summary>組み込みの表。</summary>
+    private static readonly Lazy<FacePartLibrary> Shipped = new(LoadEmbedded);
+
+    /// <summary>組み込みの表（1 度だけ読む）。</summary>
     public static FacePartLibrary Default => Shipped.Value;
 
-    public FaceRaster BaseFront { get; }
-
-    public FaceRaster BaseSide { get; }
-
-    /// <summary>基準の頭を上から見た輪郭（上の端が顔の前。参考図の「鼻が上」）。</summary>
-    public FaceRaster BaseTop { get; }
-
-    public FaceLayout Layout { get; }
-
-    /// <summary>この表にある全ての部位（必須 + 読み込んだ後から足せる部位）。</summary>
+    /// <summary>この表にある部位（必須の部位 ＋ あれば <see cref="Extra"/>）。</summary>
     public IEnumerable<string> AllCategories => _byCategory.Keys;
 
+    /// <summary>部位の部品（ファイルの並び）。</summary>
     public IReadOnlyList<FacePart> Parts(string category)
-        => _byCategory.TryGetValue(category, out var parts) ? parts : throw new KeyNotFoundException($"顔の部位 '{category}' は知りません。");
+        => _byCategory.TryGetValue(category, out var parts) ? parts : throw new KeyNotFoundException($"顔の部位 '{category}' はありません（{string.Join(", ", AllCategories)}）。");
 
-    public FacePart Get(string id)
-    {
-        var dot = id.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 0 && _byCategory.TryGetValue(id[..dot], out var parts) && parts.FirstOrDefault(p => p.Id == id) is { } part)
-        {
-            return part;
-        }
+    public FacePart Get(string id) => _byId.TryGetValue(id, out var part) ? part : throw new KeyNotFoundException($"顔の部品 '{id}' はありません。");
 
-        throw new KeyNotFoundException($"顔の部品 '{id}' は表にありません。");
-    }
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
-    /// <summary>組み込みの JSON から表を作る。</summary>
+    /// <summary>組み込みの JSON（<c>MiniRing.Voxels.FaceParts.&lt;部位&gt;.json</c>）から読む。</summary>
     public static FacePartLibrary LoadEmbedded()
     {
-        string Text(string name)
+        var assembly = typeof(FacePartLibrary).Assembly;
+        var names = assembly.GetManifestResourceNames();
+        string Read(string category)
         {
-            using var stream = typeof(FacePartLibrary).Assembly.GetManifestResourceStream($"MiniRing.Voxels.FaceParts.{name}.json")
-                ?? throw new InvalidDataException($"顔の部品の表 '{name}.json' が組み込まれていません。");
+            using var stream = assembly.GetManifestResourceStream(ResourceOf(category)) ?? throw new InvalidDataException($"組み込みの顔の部品 {category}.json がありません。");
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }
 
-        var names = typeof(FacePartLibrary).Assembly.GetManifestResourceNames();
-        var present = Categories.Concat(Extra.Where(c => names.Contains($"MiniRing.Voxels.FaceParts.{c}.json")));
-        return Load(Text("base"), present.ToDictionary(c => c, Text));
+        return Load(Categories.Concat(Extra.Where(c => names.Contains(ResourceOf(c)))).ToDictionary(c => c, Read));
     }
 
-    /// <summary>JSON の文字列から表を作る（テスト用に公開）。壊れていれば <see cref="InvalidDataException"/>。</summary>
-    public static FacePartLibrary Load(string baseJson, IReadOnlyDictionary<string, string> categoryJson)
+    private static string ResourceOf(string category) => $"MiniRing.Voxels.FaceParts.{category}.json";
+
+    /// <summary>部位ごとの JSON から読む。壊れていれば <see cref="InvalidDataException"/>。</summary>
+    public static FacePartLibrary Load(IReadOnlyDictionary<string, string> categoryJson)
     {
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+        ArgumentNullException.ThrowIfNull(categoryJson);
+        var result = new Dictionary<string, IReadOnlyList<FacePart>>();
+        foreach (var category in Categories.Concat(Extra.Where(categoryJson.ContainsKey)))
+        {
+            if (!categoryJson.TryGetValue(category, out var json))
+            {
+                throw new InvalidDataException($"顔の部位 '{category}' のファイルがありません。");
+            }
+
+            result[category] = ReadCategory(category, json);
+        }
+
+        return new FacePartLibrary(result);
+    }
+
+    private static List<FacePart> ReadCategory(string category, string json)
+    {
+        CategoryDto dto;
         try
         {
-            var baseDto = JsonSerializer.Deserialize<BaseDto>(baseJson, options) ?? throw new InvalidDataException("base.json が空です。");
-            var legend = Legend(baseDto.Legend);
-            FaceRaster View(string name, int width, int height)
-            {
-                var view = baseDto.Views?.GetValueOrDefault(name) ?? throw new InvalidDataException($"base.json に {name} がありません。");
-                var raster = Raster(view, legend, $"base.{name}");
-                return raster.Width == width && raster.Height == height ? raster : throw new InvalidDataException($"base.{name} は {width}x{height} にしてください。");
-            }
-
-            var layout = baseDto.Layout ?? throw new InvalidDataException("base.json に layout がありません。");
-            if (layout.NoseRows is not { Length: 2 } || layout.NoseRows[0] >= layout.NoseRows[1] || layout.ProfileCap is < 1 or > RefDepth || layout.NoseSurface is < 0 or >= RefDepth || !float.IsFinite(layout.NoseTopRow))
-            {
-                throw new InvalidDataException("base.json の layout（noseRows・profileCap・noseSurface・noseTopRow）が不正です。");
-            }
-
-            var byCategory = new Dictionary<string, IReadOnlyList<FacePart>>();
-            foreach (var category in Categories.Concat(Extra.Where(categoryJson.ContainsKey)))
-            {
-                var json = categoryJson.GetValueOrDefault(category) ?? throw new InvalidDataException($"部位 '{category}' の JSON がありません。");
-                var dto = JsonSerializer.Deserialize<CategoryDto>(json, options) ?? throw new InvalidDataException($"{category}.json が空です。");
-                if (dto.Category != category)
-                {
-                    throw new InvalidDataException($"{category}.json の category が '{dto.Category}' です。");
-                }
-
-                var cats = Legend(dto.Legend);
-                var parts = new List<FacePart>();
-                foreach (var p in dto.Parts ?? [])
-                {
-                    var id = p.Id ?? throw new InvalidDataException($"{category}.json に id の無い部品があります。");
-                    if (!id.StartsWith(category + ".", StringComparison.Ordinal) || parts.Any(q => q.Id == id))
-                    {
-                        throw new InvalidDataException($"部品 id '{id}' が不正か重複です。");
-                    }
-
-                    FaceRaster? Find(string view) => p.Views is { } v && v.TryGetValue(view, out var d) ? Raster(d, cats, $"{id}.{view}") : null;
-                    var front = Find("front") ?? (category == "browridge" ? Find("side") : null) ?? throw new InvalidDataException($"{id} に front がありません。");
-                    var anchor = Pair(p.Anchor, $"{id}.anchor");
-                    var anchored = category == "ears" ? Find("side") ?? front : front; // 耳の留める点は横の格子の座標
-                    if (anchor.X < 0 || anchor.Y < 0 || anchor.X > anchored.Width || anchor.Y > anchored.Height)
-                    {
-                        throw new InvalidDataException($"{id} の留める点 ({anchor.X}, {anchor.Y}) が格子の外です。");
-                    }
-
-                    if (p.Density is { } density && (!float.IsFinite(density) || density is <= 0f or > 1f))
-                    {
-                        throw new InvalidDataException($"{id}.density {density} は 0 より大きく 1 以下にしてください。");
-                    }
-
-                    if (!float.IsFinite(p.Frizz) || p.Frizz is < 0f or > 1f)
-                    {
-                        throw new InvalidDataException($"{id}.frizz {p.Frizz} は 0〜1 にしてください。");
-                    }
-
-                    if (!float.IsFinite(p.Reach) || p.Reach < 0f || p.Reach > 8f)
-                    {
-                        throw new InvalidDataException($"{id}.reach {p.Reach} は 0〜8 のセル数にしてください。");
-                    }
-
-                    parts.Add(new FacePart(id, p.Name ?? id, anchor, front, Find("side"), Find("top"), p.Reach, p.Frizz, p.Density ?? 1f));
-                }
-
-                if (parts.Count == 0)
-                {
-                    throw new InvalidDataException($"部位 '{category}' に部品がありません。");
-                }
-
-                byCategory[category] = parts;
-            }
-
-            // 部位ごとに要る見え方: 輪郭・髪・ひげ・鼻・耳は横も要る。髪は上も使う。輪郭・髪・ひげは頭全体の格子。
-            foreach (var (category, parts) in byCategory)
-            {
-                var needsSide = category is "jaw" or "hair" or "beard" or "nose" or "ears" or "browridge";
-                foreach (var part in parts)
-                {
-                    if (needsSide && part.Side is null)
-                    {
-                        throw new InvalidDataException($"{part.Id} に side がありません。");
-                    }
-
-                    if (part.Top is { } top && (top.Width != RefWidth || top.Height != RefDepth))
-                    {
-                        throw new InvalidDataException($"{part.Id} の top は {RefWidth}x{RefDepth} にしてください。");
-                    }
-
-                    if (category is "jaw" or "hair" or "beard" && (part.Front.Width != RefWidth || part.Front.Height != RefHeight || part.Side!.Width != RefDepth || part.Side.Height != RefHeight))
-                    {
-                        throw new InvalidDataException($"{part.Id} は頭全体の格子（{RefWidth}x{RefHeight}）にしてください。");
-                    }
-                }
-            }
-
-            var result = new FaceLayout(
-                Pair(layout.EyeLeftImage, "eyeLeftImage"), Pair(layout.EyeRightImage, "eyeRightImage"),
-                Pair(layout.BrowLeftImage, "browLeftImage"), Pair(layout.BrowRightImage, "browRightImage"),
-                Pair(layout.Mouth, "mouth"), Pair(layout.EarSide, "earSide"), layout.NoseTopRow, layout.NoseRows[0], layout.NoseRows[1], layout.ProfileCap, layout.NoseSurface,
-                layout.BridgeAnchor is null ? (15f, 13f) : Pair(layout.BridgeAnchor, "bridgeAnchor"));
-            return new FacePartLibrary(byCategory, View("front", RefWidth, RefHeight), View("side", RefDepth, RefHeight), View("top", RefWidth, RefDepth), result);
+            dto = JsonSerializer.Deserialize<CategoryDto>(json, JsonOptions) ?? throw new InvalidDataException($"{category}.json が null です。");
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"顔の部品の JSON が読めません: {ex.Message}", ex);
+            throw new InvalidDataException($"{category}.json が読めません: {ex.Message}", ex);
         }
-    }
 
-    private static (float X, float Y) Pair(float[]? value, string field)
-        => value is { Length: 2 } && float.IsFinite(value[0]) && float.IsFinite(value[1]) ? (value[0], value[1]) : throw new InvalidDataException($"{field} は 2 つの有限値にしてください。");
-
-    private static Dictionary<char, FaceMaterial> Legend(Dictionary<string, string>? legend)
-    {
-        var result = new Dictionary<char, FaceMaterial>();
-        foreach (var (symbol, name) in legend ?? throw new InvalidDataException("legend がありません。"))
+        if (dto.Category != category)
         {
-            if (symbol.Length != 1 || !Enum.TryParse<FaceMaterial>(name, ignoreCase: true, out var material) || !Enum.IsDefined(material))
+            throw new InvalidDataException($"{category}.json の category が '{dto.Category}' です。");
+        }
+
+        if (dto.Parts is not { Count: > 0 } parts)
+        {
+            throw new InvalidDataException($"{category}.json に部品がありません。");
+        }
+
+        var schema = Schema[category];
+        var seen = new HashSet<string>();
+        var result = new List<FacePart>();
+        foreach (var part in parts)
+        {
+            if (part.Id is null || !part.Id.StartsWith(category + ".", StringComparison.Ordinal) || !seen.Add(part.Id))
             {
-                throw new InvalidDataException($"legend の '{symbol}' → '{name}' が不正です。");
+                throw new InvalidDataException($"{category}.json: 部品の id '{part.Id}' は '{category}.' で始まる、重ならない名前にしてください。");
             }
 
-            result[symbol[0]] = material;
+            var given = part.Values ?? [];
+            if (given.Keys.FirstOrDefault(k => schema.All(s => s.Key != k)) is { } unknown)
+            {
+                throw new InvalidDataException($"{part.Id}: 値 '{unknown}' は知りません（{string.Join(", ", schema.Select(s => s.Key))}）。");
+            }
+
+            var values = new Dictionary<string, float>();
+            foreach (var s in schema)
+            {
+                var v = given.TryGetValue(s.Key, out var g) ? g : s.Default;
+                if (!float.IsFinite(v) || v < s.Min || v > s.Max)
+                {
+                    throw new InvalidDataException($"{part.Id}.{s.Key}: {v} は {s.Min}〜{s.Max} にしてください（{s.Meaning}）。");
+                }
+
+                values[s.Key] = v;
+            }
+
+            result.Add(new FacePart(part.Id, part.Name ?? part.Id, values));
         }
 
         return result;
-    }
-
-    private static FaceRaster Raster(ViewDto view, Dictionary<char, FaceMaterial> legend, string what)
-    {
-        var rows = view.Rows ?? throw new InvalidDataException($"{what} に rows がありません。");
-        if (rows.Length != view.Height || view.Width <= 0 || rows.Any(r => r.Length != view.Width))
-        {
-            throw new InvalidDataException($"{what} の rows が width {view.Width} x height {view.Height} と合いません。");
-        }
-
-        var cells = new FaceMaterial[view.Width * view.Height];
-        for (var y = 0; y < rows.Length; y++)
-        {
-            for (var x = 0; x < view.Width; x++)
-            {
-                cells[x + (view.Width * y)] = legend.TryGetValue(rows[y][x], out var m) ? m : throw new InvalidDataException($"{what} の文字 '{rows[y][x]}' が legend にありません。");
-            }
-        }
-
-        return new FaceRaster(view.Width, view.Height, cells);
-    }
-
-    private sealed class ViewDto
-    {
-        public int Width { get; init; }
-        public int Height { get; init; }
-        public string[]? Rows { get; init; }
     }
 
     private sealed class PartDto
     {
         public string? Id { get; init; }
         public string? Name { get; init; }
-        public float[]? Anchor { get; init; }
-        public float Reach { get; init; }
-        public float Frizz { get; init; }
-        public float? Density { get; init; }
-        public Dictionary<string, ViewDto>? Views { get; init; }
+        public Dictionary<string, float>? Values { get; init; }
     }
 
     private sealed class CategoryDto
     {
         public string? Category { get; init; }
-        public Dictionary<string, string>? Legend { get; init; }
         public List<PartDto>? Parts { get; init; }
-    }
-
-    private sealed class LayoutDto
-    {
-        public float[]? EyeLeftImage { get; init; }
-        public float[]? EyeRightImage { get; init; }
-        public float[]? BrowLeftImage { get; init; }
-        public float[]? BrowRightImage { get; init; }
-        public float[]? Mouth { get; init; }
-        public float[]? EarSide { get; init; }
-        public float NoseTopRow { get; init; }
-        public int[]? NoseRows { get; init; }
-        public int ProfileCap { get; init; }
-        public int NoseSurface { get; init; }
-        public float[]? BridgeAnchor { get; init; }
-    }
-
-    private sealed class BaseDto
-    {
-        public LayoutDto? Layout { get; init; }
-        public Dictionary<string, string>? Legend { get; init; }
-        public Dictionary<string, ViewDto>? Views { get; init; }
     }
 }

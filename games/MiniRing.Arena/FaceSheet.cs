@@ -1,7 +1,7 @@
 using System.Numerics;
 using Aigis.Foundation;
-using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
+using MiniRing.Voxels;
 
 namespace MiniRing.Arena;
 
@@ -31,6 +31,16 @@ internal static class FaceSheet
             CpuBody: c.Build, CpuFace: c.Look.Parts, CpuLook: c.Look, CpuFaceSpec: c.Face))))).ToList());
 
     /// <summary>
+    /// 顔の部品の一覧: 部位 <paramref name="category"/> の部品を 1 つずつ、<paramref name="basis"/> の顔に付けて 1 行ずつ描く（部品を足す・直すときに見比べる）。
+    /// </summary>
+    public static int RunParts(string path, MiniRing.Characters.FighterCharacter basis, string category)
+        => RunRoster(path, [.. FacePartLibrary.Default.Parts(category).Select(part => basis with
+        {
+            Id = part.Id,
+            Face = basis.Face with { Parts = basis.Face.Parts.ToDictionary(p => p.Key, p => p.Value).Append(new(category, new Dictionary<string, float> { [part.Id] = 1f })).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Last().Value) },
+        })]);
+
+    /// <summary>
     /// 1 人の試合の頭を、向き <paramref name="views"/>（0 = 正面・1 = 横・2 = 上・3 = 斜め 40 度）で横に並べた RGBA（1 枚 <see cref="Tile"/> 四方）。
     /// キャラメイクの画面のプレビュー（<see cref="Maker.MakerServer"/>）が使う。
     /// </summary>
@@ -41,12 +51,12 @@ internal static class FaceSheet
         var rgba = new byte[width * Tile * 4];
         using var game = new BoxingGame(seed: 1, corners: new BoxingCorners(character.Id, s => BotCatalog.Create("champion", s),
             CpuBody: character.Build, CpuFace: character.Look.Parts, CpuLook: character.Look, CpuFaceSpec: character.Face));
-        var head = game.Cpu.Voxels!.PartOf(game.Cpu.Parts.Head)!.Body.Grid;
-        var face = game.Cpu.Voxels!.Face?.Body.Grid;
-        VoxelGrid[] grids = face is null ? [head] : [head, face];
+        var head = game.Cpu.Voxels!.PartOf(game.Cpu.Parts.Head)!;
+        var face = game.Cpu.Voxels!.Face;
+        VoxelPart[] layers = face is null ? [head] : [head, face];
         for (var v = 0; v < views.Count; v++)
         {
-            Render(rgba, width, v * Tile, 0, grids, Views[views[v]]);
+            Render(rgba, width, v * Tile, 0, layers, Views[views[v]]);
         }
 
         return (width, Tile, rgba);
@@ -72,15 +82,15 @@ internal static class FaceSheet
         {
             var c = contenders[i];
             using var game = c.Create();
-            var head = game.Cpu.Voxels!.PartOf(game.Cpu.Parts.Head)!.Body.Grid;
-            var face = game.Cpu.Voxels!.Face?.Body.Grid;
-            VoxelGrid[] grids = face is null ? [head] : [head, face];
+            var head = game.Cpu.Voxels!.PartOf(game.Cpu.Parts.Head)!;
+            var face = game.Cpu.Voxels!.Face;
+            VoxelPart[] layers = face is null ? [head] : [head, face];
             for (var v = 0; v < Views.Length; v++)
             {
-                Render(rgba, width, v * Tile, i * Tile, grids, Views[v]);
+                Render(rgba, width, v * Tile, i * Tile, layers, Views[v]);
             }
 
-            Console.WriteLine($"{i + 1}: {c.Name} (head cells {head.Dimensions}, face layer {face?.Dimensions.ToString() ?? "none"})");
+            Console.WriteLine($"{i + 1}: {c.Name} (head cells {head.Body.Grid.Dimensions}, face layer {face?.Body.Grid.Dimensions.ToString() ?? "none"})");
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
@@ -90,13 +100,14 @@ internal static class FaceSheet
     }
 
     /// <summary>格子（同じ箱の中心に置いた、細かさの違う格子）を、向き <paramref name="view"/> で正射影に描く（奥行きの近い方が勝つ）。</summary>
-    private static void Render(byte[] rgba, int imageWidth, int originX, int originY, IReadOnlyList<VoxelGrid> grids, Matrix4x4 view)
+    private static void Render(byte[] rgba, int imageWidth, int originX, int originY, IReadOnlyList<VoxelPart> layers, Matrix4x4 view)
     {
         var depth = new float[Tile * Tile];
         Array.Fill(depth, float.NegativeInfinity);
         var light = Vector3.Normalize(new Vector3(-0.4f, 0.7f, 0.9f));
-        foreach (var grid in grids)
+        foreach (var layer in layers)
         {
+            var grid = layer.Body.Grid;
             var (nx, ny, nz) = grid.Dimensions;
             var size = (int)MathF.Ceiling(grid.CellSize.X * PixelsPerMeter * 1.45f);
             for (var z = 0; z < nz; z++)
@@ -124,7 +135,7 @@ internal static class FaceSheet
 
                         normal = normal == Vector3.Zero ? Vector3.UnitZ : Vector3.Normalize(Vector3.TransformNormal(normal, view));
                         var p = Vector3.Transform(grid.CellCenter(x, y, z), view) * PixelsPerMeter;
-                        var color = grid.IsOriginalSurface(x, y, z) ? grid.Palette[material].SurfaceColor : grid.Palette[material].Color;
+                        var color = layer.CellColors?.At(grid.Index(x, y, z), material) is { } own ? own : grid.IsOriginalSurface(x, y, z) ? grid.Palette[material].SurfaceColor : grid.Palette[material].Color;
                         var shade = 0.45f + (0.6f * MathF.Max(0f, Vector3.Dot(normal, light)));
                         var rgb = new Vector3(color.X, color.Y, color.Z) * shade;
                         var (px, py) = ((int)((Tile / 2f) + p.X) - (size / 2), (int)((Tile / 2f) - p.Y) - (size / 2));

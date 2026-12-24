@@ -45,7 +45,7 @@
     <!-- 1 人 1 フォルダのパッケージ（roster/<id>/fighter.json と予約のフォルダ。自動の絵 card/ は組み込まない）。CharacterRoster・FighterPackage。 -->
     <EmbeddedResource Include="Characters\roster\**\*" Exclude="Characters\roster\*\card\**" LogicalName="MiniRing.Characters.roster.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\conditions\*.json" LogicalName="MiniRing.Characters.conditions.%(Filename)%(Extension)" />
-    <!-- 顔の部品の表（Codex の参考図から tools/face-parts/build_face_parts.py で作る。docs/CHARACTERS.md §2）。 -->
+    <!-- 顔の部品の表（部品 = 値の束。docs/CHARACTERS.md §2.0）。 -->
     <EmbeddedResource Include="Voxels\FaceParts\*.json" LogicalName="MiniRing.Voxels.FaceParts.%(Filename)%(Extension)" />
     <!-- 部屋の素材（CC0。Assets/CREDITS.md）: 家具の OBJ/MTL（Kenney）と色のテクスチャ（ambientCG）。 -->
     <EmbeddedResource Include="Assets\Furniture\*.obj;Assets\Furniture\*.mtl" LogicalName="MiniRing.Assets.Furniture.%(Filename)%(Extension)" />
