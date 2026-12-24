@@ -3143,16 +3143,16 @@ public sealed partial class BoxingGame
             materials.AddRange(hit.RemovedB.Select(v => v.Material));
             if (_chips.Count > 0)
             {
-                SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero);
+                SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero, from: b);
             }
         }
         else
         {
             AddChips(b, hit.RemovedB, outOfB, hit.Direction, chipSpeed);
-            SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero);
+            SpawnDebris(_chips, hit.Point, hit.Direction, strength, attacker: null, recoil: Vector3.Zero, from: b);
         }
 
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnChunks(_chunks, Vector3.Zero, b);
         NoteCrumble(hit.Point, a, hit.RemovedA);
         NoteCrumble(hit.Point, b, hit.RemovedB);
         materials.AddRange(_chips.Select(c => c.Material));

@@ -18,6 +18,13 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
     /// <summary>セルごとの見た目の色（顔の層: <see cref="FaceLayer"/>。影・眉・唇・白目・無精ひげの色）。null なら材質の色だけ。見た目だけ。</summary>
     public FaceCellColors? CellColors { get; init; }
 
+    /// <summary>この部位の血の銅の割合（0 = 鉄の赤い血、1 = 銅の青い血。色だけ、<see cref="MiniRing.Body.Morphology.CopperBlood"/>）。</summary>
+    public float BloodCopper { get; init; }
+
+    /// <summary>この部位から分かれた破片: 体色と血の色を受け継ぐ（描画だけ）。</summary>
+    internal VoxelPart Piece(VoxelBody piece, int? severAxis, int fragmentOf) =>
+        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper };
+
     /// <summary>白目を明るい面として描く印（<see cref="VoxelVolume"/> の alpha 0.5: 照明の陰でも白目が灰色に沈まない。見た目だけ）。</summary>
     private const float BrightWhite = 0.5f;
 
@@ -284,7 +291,7 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             {
                 if (cellColors?.At(grid.Index(x, y, z), m) is { } own)
                 {
-                    color = own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
+                    color = cellColors.OwnBrightness ? own : own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
                 }
 
                 if (eyeOn && m is BoxerAnatomy.Eye or BoxerAnatomy.Pupil)
@@ -547,7 +554,7 @@ public sealed partial class BoxerBody
             outfit = null;
         }
 
-        if (style.OwnPartGrid(kind, half, look, ref lookPalette) is { } own)
+        if (style.OwnPartGrid(kind, half, tuning.Build.Shape, ref lookPalette) is { } own)
         {
             return BoxerAnatomy.Conditioned(own, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま）
         }
@@ -573,13 +580,13 @@ public sealed partial class BoxerBody
             });
         }
 
-        if (look is not null)
+        if (look is not null && style.WearsOutfit)
         {
             lookPalette ??= look.Palette(grid.Palette);
             grid = look.Restyle(kind, grid, lookPalette);
         }
 
-        grid = style.Finish(kind, grid, lookPalette, mirrorX);
+        grid = style.Finish(kind, grid, tuning.Build.Shape, lookPalette, mirrorX);
 
         BoxerSpine.Place(kind, grid); // 頸椎・脊髄は外見のセルに触れず、中の材質だけ（顔の彫り直しの後に置いて位置を保つ）
         return BoxerAnatomy.Conditioned(grid, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま。係数を材質へ入れるのは BoxerAnatomy.Conditioned だけ）
@@ -712,7 +719,12 @@ public sealed partial class BoxerBody
             body.FitMassToCells();
             StepProfile.End(StepProfile.Slot.BodyRigid, rigidStart);
             var partsStart = StepProfile.Begin();
-            var part = new VoxelPart(kind, body, VoxelVolume.For(grid), axis, distalHigh) { CellColors = clothes?.Paint(kind, grid, distalHigh) };
+            var copper = tuning.Build.Shape.CopperBlood;
+            var part = new VoxelPart(kind, body, VoxelVolume.For(grid, copper > 0f ? new Vector4(BloodLook.Metal(new Vector3(0.30f, 0.01f, 0.02f), copper), 1f) : null), axis, distalHigh)
+            {
+                CellColors = clothes?.Paint(kind, grid, distalHigh) ?? tuning.Build.Plan.Anatomy.Paint(kind, grid, tuning.Build.Shape, fighter.OnPlusXSide(id)),
+                BloodCopper = copper,
+            };
             _parts.Add(part);
             _layers.Add(part);
             _byBody[id] = part;
@@ -1184,7 +1196,7 @@ public sealed partial class BoxerBody
         if (piece is not null)
         {
             piece.BeamAxis = part.SeverAxis;
-            fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), part.SeverAxis, part.DistalHigh, bodyId);
+            fragment = part.Piece(piece, part.SeverAxis, bodyId);
             _fragments.Add(fragment);
         }
 
@@ -1981,7 +1993,7 @@ public sealed partial class BoxerBody
         if (piece is not null)
         {
             piece.BeamAxis = axis; // 破片も骨で曲げを受ける梁（武器のように Snap で飛ばない。破片はそれ以上は分けない）
-            fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), axis, part.DistalHigh, body.BodyId);
+            fragment = part.Piece(piece, axis, body.BodyId);
             _fragments.Add(fragment);
             _brokenFrom[fragment] = (part, axis, part.DistalHigh ? slice + 1 : 0);
             NeckBroken |= part.Kind == BodyPartKind.Head; // 首は 1 度だけ折れる（つながりで分かれた頭の欠片は数えない: SplitDisconnected）

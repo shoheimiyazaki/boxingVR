@@ -153,6 +153,13 @@ public sealed record BloodLook
     /// <summary>厚さ <paramref name="film"/> [m] の濡れた血の色（薄い色 → 厚い色）。</summary>
     public Vector3 WetColor(float film) => Vector3.Lerp(ThinColor, ThickColor, Math.Clamp(film / ThickFilm, 0f, 1f));
 
+    /// <summary>
+    /// 酸素を運ぶ金属が銅の割合 <paramref name="copper"/>（0 = 鉄の赤い血、1 = 銅の青い血、<see cref="MiniRing.Body.Morphology.CopperBlood"/>）の色。
+    /// 赤の明るさをそのまま青へ移すので、厚さ・乾きで変わる明暗は人の血と同じ。混ざった血は間の紫になる。
+    /// </summary>
+    public static Vector3 Metal(Vector3 iron, float copper) => copper <= 0f ? iron
+        : Vector3.Lerp(iron, new Vector3((0.08f * iron.X) + (0.3f * iron.Y), (0.50f * iron.X) + (0.5f * iron.Y), (1.15f * iron.X) + iron.Z), copper);
+
     /// <summary>乾き具合 <paramref name="dry"/>（0 = 濡れ、1 = 乾いた）を混ぜた色。</summary>
     public Vector3 Aged(Vector3 wet, float dry) => Vector3.Lerp(wet, DryColor, Math.Clamp(dry, 0f, 1f));
 

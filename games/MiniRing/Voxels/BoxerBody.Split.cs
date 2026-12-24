@@ -1,7 +1,6 @@
 using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
-using Aigis.Render.Voxels;
 
 namespace MiniRing.Voxels;
 
@@ -406,7 +405,7 @@ public sealed partial class BoxerBody
                 }
             }
 
-            var fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), null, part.DistalHigh, origin);
+            var fragment = part.Piece(piece, null, origin);
             _fragments.Add(fragment);
             _splitPieces.Add(fragment);
             made.Add(fragment);

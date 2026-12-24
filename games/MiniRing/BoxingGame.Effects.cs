@@ -10,8 +10,15 @@ namespace MiniRing;
 /// <summary>砕け散る欠片・血・火花・閃光の見た目の効果（viewer。決定的な物理の外の乱数 _fx を使う。BoxingGame.cs から移しただけで挙動は変えない）。</summary>
 public sealed partial class BoxingGame
 {
-    /// <summary>欠片の色を引く材質の表: ガルヴァの表（<see cref="AlienAnatomy.Palette"/>）は人の表と同じ番号の材質に牙を足した上位の集合なので、人・ガルヴァどちらの欠片も引ける（色は見た目だけ）。</summary>
-    private static VoxelPalette DebrisPalette => AlienAnatomy.Palette;
+    /// <summary>欠片の色を引く材質の表（人の表に、異星人の牙を足した上位の集合。持ち主の分からない欠片に使う）。</summary>
+    private static VoxelPalette DebrisPalette => AlienAnatomy.DebrisPalette;
+
+    /// <summary>欠片が出た体の材質の色と血の色（多足の体は自分の殻・肉・血の色。人・物は今までの表）。</summary>
+    private (VoxelPalette Palette, float Copper) DebrisLook(VoxelBody? from) =>
+        from is not null && from.Grid.Palette.Count > BoxerAnatomy.Palette.Count
+            && Fighters.FirstOrDefault(f => f.Build.Form is not null && f.Voxels is { } v && (v.PartOf(from.BodyId) is not null || v.Fragments.Any(p => p.Body == from))) is { } owner
+            ? (from.Grid.Palette, owner.Build.Shape.CopperBlood)
+            : (DebrisPalette, 0f);
 
     /// <summary>
     /// 削れたボクセルを砕け散らせる。散り方で「どの向きに・どれだけ強く」当たったかが読めるように、どの破片も
@@ -19,7 +26,7 @@ public sealed partial class BoxingGame
     /// 1 個ごとに、その材質の色の欠片と細かい破片 2 つ。骨からは白い粉と光る火花、肉と臓器からは血しぶき、臓器からはさらに
     /// 光る赤い飛沫。当たった所には打った側の色の閃光（<see cref="ImpactFlash"/>）。
     /// </summary>
-    private void SpawnDebris(List<VoxelChip> chips, Vector3 point, Vector3 direction, float strength, Fighter? attacker, Vector3 recoil)
+    private void SpawnDebris(List<VoxelChip> chips, Vector3 point, Vector3 direction, float strength, Fighter? attacker, Vector3 recoil, VoxelBody? from = null)
     {
         ImpactFlash(point, direction, strength, attacker);
         if (chips.Count == 0)
@@ -27,7 +34,7 @@ public sealed partial class BoxingGame
             return;
         }
 
-        var palette = DebrisPalette; // 人とガルヴァの材質を両方引ける表（見た目だけ）
+        var (palette, copper) = DebrisLook(from);
         foreach (var chip in chips)
         {
             var material = palette[chip.Material];
@@ -46,7 +53,7 @@ public sealed partial class BoxingGame
                     _debris.Spawn(chip.Position, Fly(2f, 0.3f), chip.Orientation, chip.Size * 0.3f, Spin(29.79f), OrganSpark, life: 0.7553f, glow: true, tag: VoxelBreakSound.SparkTag, heat: ChipHeat * 0.7f, trail: 1f, ownColor: true);
                 }
 
-                Blood(chip, Fly, Spin);
+                Blood(chip, Fly, Spin, copper);
                 continue;
             }
 
@@ -72,7 +79,7 @@ public sealed partial class BoxingGame
                     _debris.Spawn(chip.Position, Fly(1.4f, 0.4f), chip.Orientation, chip.Size * 0.4f, Spin(47.67f), material.Color, life: 2.35f, tag: VoxelBreakSound.DustTag);
                     break;
                 case VoxelTissue.Flesh:
-                    Blood(chip, Fly, Spin);
+                    Blood(chip, Fly, Spin, copper);
                     break;
             }
         }
@@ -82,11 +89,11 @@ public sealed partial class BoxingGame
     /// 肉の欠片から血しぶき: 見えるのは血の滴（<see cref="BloodSpill.Splash"/>: 大きさも速さもばらつく液体）。
     /// 落ちたときの血の音（<see cref="VoxelBreakSound.BloodTag"/> の破片）のために、描かない粒を 1 つだけ残す（単一ボクセルの赤い粒は床に同じ大きさの点を散らすので描かない）。
     /// </summary>
-    private void Blood(VoxelChip chip, Func<float, float, Vector3> fly, Func<float, Vector3> spin)
+    private void Blood(VoxelChip chip, Func<float, float, Vector3> fly, Func<float, Vector3> spin, float copper)
     {
         var velocity = fly(2.1f, 0.3f);
         _debris.Spawn(chip.Position, velocity, chip.Orientation, chip.Size * 0.15f, spin(35.75f), BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag, trail: 0f, hidden: true);
-        _blood.Splash(chip.Position, velocity, chip.Size.X * chip.Size.Y * chip.Size.Z * BloodPerFleshVolume);
+        _blood.Splash(chip.Position, velocity, chip.Size.X * chip.Size.Y * chip.Size.Z * BloodPerFleshVolume, copper);
     }
 
     /// <summary>肉の体積のうち、血として飛ぶ割合（肉の血の含み。残りは肉片）。</summary>
@@ -113,9 +120,9 @@ public sealed partial class BoxingGame
     /// 塊のまま剥がれたボクセルを飛ばす: 1 つの塊として回りながら飛び、はがれた断面だけが一瞬光る（外側だった面は光らない）。
     /// 肉の混じった塊からは、断面から血が少し飛ぶ。
     /// </summary>
-    private void SpawnChunks(List<VoxelChunk> chunks, Vector3 recoil)
+    private void SpawnChunks(List<VoxelChunk> chunks, Vector3 recoil, VoxelBody? from = null)
     {
-        var palette = DebrisPalette;
+        var (palette, _) = DebrisLook(from);
         foreach (var chunk in chunks)
         {
             var cells = new DebrisCell[chunk.Cells.Count];

@@ -39,6 +39,12 @@ public sealed partial class BoxingGame
     /// <summary>ギミックの今の様子と見た目（描画・灯り・カメラ用。置いた順）。</summary>
     public IEnumerable<(GimmickView View, GimmickLook Look)> GimmickViews => _gimmicks.Select(g => (g.View, Venue!.LookOf(g.Name)));
 
+    /// <summary>直前の <see cref="Strike"/> で飲み込まれた肉 [m³]。</summary>
+    private float _swallowed;
+
+    /// <summary>自分で形を描くギミック（描画用）。</summary>
+    public IEnumerable<IGimmickFigure> GimmickFigures => _gimmicks.OfType<IGimmickFigure>();
+
     /// <summary>様子 <typeparamref name="T"/> を出すギミックの、今の様子（置いた順）。</summary>
     internal IReadOnlyList<T> GimmickStates<T>() => [.. _gimmicks.OfType<IGimmickState<T>>().Select(g => g.State)];
 
@@ -51,6 +57,7 @@ public sealed partial class BoxingGame
         _siteBlows.Clear();
         _siteStruck.Clear();
         _dust.Clear();
+        _itch.Clear();
         _hazards = null;
         ResetStructureSounds();
         BuildGimmicks(beforeFighters: true);
@@ -143,6 +150,9 @@ public sealed partial class BoxingGame
     private Vector3? FootingOf(Weapon weapon) =>
         _fixtures.TryGetValue(weapon, out var fixture) && fixture.Footed ? new Vector3(0f, -weapon.Body.Grid.HalfExtents.Y, 0f) : null;
 
+    /// <summary>仕掛けの口（試験用）。</summary>
+    internal IGimmickHost GimmickHostForTests => new GimmickHost(this);
+
     private sealed class GimmickHost(BoxingGame game) : IGimmickHost
     {
         public PhysicsWorld World => game._world;
@@ -187,6 +197,25 @@ public sealed partial class BoxingGame
             return game.CrushCells(crushed);
         }
 
+        public float Bite(Fighter victim, VoxelPart part, Vector3 at, Vector3 way, float volume)
+        {
+            game._swallowed = 0f;
+            var cell = victim.Tuning.VoxelSize;
+            game.Strike(victim, part.Body.BodyId, at, way, damage: 2f, carve: volume / (cell * cell * cell) / game.CarveCellRatio(victim), swallowed: true);
+            var took = game._swallowed;
+            if (victim.Owns(part.Body.BodyId))
+            {
+                victim.Drain(took); // 肉と同じだけの血を飲む（切り落とされた先は、もう持ち主の血でない）
+            }
+
+            game._blood.Splash(at - (way * 0.01f), (way * -1.3f) + (Vector3.UnitY * 0.5f), (0.2f * took) + 4e-7f, part.BloodCopper);
+            return took;
+        }
+
+        public void Spill(Vector3 at, Vector3 velocity, float volume, float copper) => game._blood.Splash(at, velocity, volume, copper);
+
+        public IEnumerable<(Aigis.Physics.Voxels.VoxelBody Body, bool Edge)> Strikers => game._weapons.Where(w => !Weapon.IsFixture(w.Kind)).Select(w => (w.Body, !Weapon.IsBlunt(w.Kind)));
+
         public void Cue(in GimmickCue cue) => game.GimmickWarned?.Invoke(cue);
 
         public void Sound(StructureSoundKind kind, Weapon body, float energy, float seconds = 0f) => game._structureSounds.Add(game.SoundOf(kind, body, energy) with { Seconds = seconds });
@@ -218,8 +247,8 @@ public sealed partial class BoxingGame
         _chunks.Clear();
         var strength = Math.Clamp(crushed.Cells.Count / 80f, 0.15f, 1f);
         AddChips(body, crushed.Cells, outward, Vector3.Zero, _tuning.ChipSpeed * (0.5f + (1.3f * strength)));
-        SpawnDebris(_chips, state.Position, outward, strength, attacker: null, recoil: Vector3.Zero);
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnDebris(_chips, state.Position, outward, strength, attacker: null, recoil: Vector3.Zero, from: body);
+        SpawnChunks(_chunks, Vector3.Zero, body);
         var fatal = false;
         if (crushed.Victim.Voxels is { } voxels)
         {

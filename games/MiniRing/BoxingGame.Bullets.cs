@@ -717,8 +717,8 @@ public sealed partial class BoxingGame
         _chips.Clear();
         _chunks.Clear();
         AddChips(target.Body, wound.Removed, -wound.Direction, wound.Direction, _tuning.ChipSpeed * (0.6f + strength));
-        SpawnDebris(_chips, wound.Point, wound.Direction, strength, attacker: null, recoil: Vector3.Zero);
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnDebris(_chips, wound.Point, wound.Direction, strength, attacker: null, recoil: Vector3.Zero, from: target.Body);
+        SpawnChunks(_chunks, Vector3.Zero, target.Body);
         var grains = new ShatterGrain[wound.Removed.Count];
         for (var i = 0; i < grains.Length; i++)
         {

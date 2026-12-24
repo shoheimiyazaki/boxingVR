@@ -89,6 +89,9 @@ public static class CharacterGenerator
     /// <summary>部品の日本語名（作成画面の選び）。表に無ければ id。</summary>
     public static string PartLabel(string partId) => Loaded.Value.PartLabels.TryGetValue(partId, out var label) ? label : partId;
 
+    /// <summary>人の選手を作るときに選べる国（名前の表がある国。国の表の順。異星人の出身は入らない）。</summary>
+    public static IReadOnlyList<string> CountryIds => [.. CharacterRoster.Countries.Keys.Where(id => Regions.Any(r => r.Countries.Contains(id)))];
+
     /// <summary>国から名前の地域（その国の名前の表）。</summary>
     public static NameRegion RegionOf(string countryId)
         => Regions.FirstOrDefault(r => r.Countries.Contains(countryId)) ?? throw new ArgumentException($"国 '{countryId}' の名前の表がありません。", nameof(countryId));

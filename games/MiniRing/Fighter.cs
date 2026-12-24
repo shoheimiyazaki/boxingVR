@@ -308,7 +308,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 166; // 166: 多足の足の運びを昆虫の歩き方へ（張り出した脚・固い股と膝・担ぐ上体を起こす力・走りの速さの捕捉点）。人だけの試合は同じ。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 167; // 167: 多足の体の形をファイルの値から彫る（`Morphology`、ガルヴァ・オルグドの箱・殻・頭の形と質量）。人だけの試合は変わらない。166: 多足の足の運びを昆虫の歩き方へ（張り出した脚・固い股と膝・担ぐ上体を起こす力・走りの速さの捕捉点）。人だけの試合は同じ。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

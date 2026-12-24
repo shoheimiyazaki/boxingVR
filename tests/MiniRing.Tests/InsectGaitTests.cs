@@ -88,7 +88,7 @@ public sealed class InsectGaitTests
         using var game = CreateGame(id);
         var f = game.Player;
         Run(game, Vector3.Zero, 1f);
-        game.World.ApplyAngularImpulse(f.Parts.Pelvis, Vector3.UnitZ * (f.TotalMass * f.LegLength * f.LegLength * 4f));
+        game.World.ApplyAngularImpulse(f.Parts.Pelvis, Vector3.UnitZ * (f.TotalMass * f.LegLength * f.LegLength * 6f)); // 4 では、脚の間隔の広い体（体 167）は踏みとどまる
         var fell = false;
         var up = -1f;
         for (var i = 0; i < 240 * 12 && up < 0f; i++)

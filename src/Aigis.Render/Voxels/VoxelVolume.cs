@@ -105,10 +105,12 @@ public sealed class VoxelVolume
     public Vector4 StainColor { get; init; } = new(0.30f, 0.01f, 0.02f, 1f);
 
     /// <summary>A volume the size of <paramref name="grid"/>, filled from it.</summary>
-    public static VoxelVolume For(VoxelGrid grid)
+    public static VoxelVolume For(VoxelGrid grid, Vector4? stainColor = null)
     {
         ArgumentNullException.ThrowIfNull(grid);
-        var volume = new VoxelVolume(grid.Dimensions.X, grid.Dimensions.Y, grid.Dimensions.Z);
+        var volume = stainColor is { } stain
+            ? new VoxelVolume(grid.Dimensions.X, grid.Dimensions.Y, grid.Dimensions.Z) { StainColor = stain }
+            : new VoxelVolume(grid.Dimensions.X, grid.Dimensions.Y, grid.Dimensions.Z);
         volume.Sync(grid);
         return volume;
     }

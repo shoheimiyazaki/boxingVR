@@ -446,9 +446,15 @@ public sealed class Weapon
     /// この武器の全ての格子（物 → 手の順）を描く指示を <paramref name="draws"/> へ足す。<paramref name="skinColor"/> は持ち主の体の肌の色
     /// （<see cref="BoxerBody.SkinColor"/>）。あれば、手の皮膚をその色で描く（顔・首・体と手の肌をそろえる。見た目だけ）。
     /// </summary>
-    public void AddDraws(List<VoxelVolumeDraw> draws, Vector4? skinColor = null)
+    public void AddDraws(List<VoxelVolumeDraw> draws, Vector4? skinColor = null, MiniRing.Body.Morphology? form = null)
     {
         ArgumentNullException.ThrowIfNull(draws);
+        if (Kind == WeaponKind.SickleClaw && form is not null)
+        {
+            draws.Add(Draw(_clawTint ??= new HandSkinTint(form))); // 体から生えた鎌: 持ち主は替わらない
+            return;
+        }
+
         if (skinColor is { } color && (_skinTint is null || _skinTintColor != color))
         {
             (_skinTint, _skinTintColor) = (new HandSkinTint(color), color);
@@ -475,6 +481,7 @@ public sealed class Weapon
         }
     }
 
+    private HandSkinTint? _clawTint;
     private int[][]? _mouthSlices;
     private int _mouthVersion = -1;
     private bool _mouthIntact = true;

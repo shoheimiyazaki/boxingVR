@@ -622,9 +622,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var readStart = StepProfile.Begin();
             // バトルロイヤルで脱落した人（死んだ体）は入力元を読まず、その場で構える指令（体は物理のまま）。2 人の試合は今までどおり読む。
             var cpuCommand = IsRoyale && !InPlay(Cpu) ? HoldCommand(Cpu, TargetOf(Cpu))
-                : _corners.ExternalBlue ? blue.GetValueOrDefault() : _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt);
+                : _corners.ExternalBlue ? blue.GetValueOrDefault() : Swat(Cpu, _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt), dt);
             var playerRead = IsRoyale && !InPlay(Player) ? HoldCommand(Player, TargetOf(Player))
-                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) ?? playerCommand;
+                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) is { } playerBot ? Swat(Player, playerBot, dt) : playerCommand;
             if (_otherCommands.Length != _others.Length)
             {
                 _otherCommands = new FighterCommand[_others.Length];
@@ -634,7 +634,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 var other = _others[k];
                 _otherCommands[k] = InPlay(other) && _otherControls[k] is { } control
-                    ? control.Read(ArmedSense(other, TargetOf(other)), dt)
+                    ? Swat(other, control.Read(ArmedSense(other, TargetOf(other)), dt), dt)
                     : HoldCommand(other, TargetOf(other));
             }
 
@@ -1422,7 +1422,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <param name="attacker">打った側（火花をその側のグローブの色にする）。分からなければ null。</param>
     /// <param name="recoil">打たれた体がこれから受ける押し込みの速度（破片はこれに乗って、のけぞる向きへ流れる）。</param>
     /// <param name="carve">削る量（肉 1 ボクセル = 1）。null ならダメージ × <see cref="FighterTuning.CarvePerDamage"/>。</param>
-    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null)
+    /// <param name="swallowed">削れた肉は飲み込まれる（取り付いた生き物のあご）: 欠片も打撃の光も出さない。</param>
+    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null, bool swallowed = false)
     {
         if (victim.Voxels is not { } body)
         {
@@ -1438,13 +1439,27 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _cutFaces.Clear();
         var budget = (carve ?? (damage * _tuning.CarvePerDamage)) * CarveCellRatio(victim);
         var result = body.Impact(victimBody, point, direction, budget, chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
-        if (result is { Part: var struck } && _cutFaces.Count > 0)
+        if (!swallowed && result is { Part: var struck } && _cutFaces.Count > 0)
         {
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく
         }
 
-        SpawnDebris(_chips, point, direction, strength, attacker, recoil);
-        SpawnChunks(_chunks, recoil);
+        var from = body.PartOf(victimBody)?.Body;
+        if (swallowed)
+        {
+            // 実際に削れたセルの体積だけを数える（骨が断たれて落ちた先は、食べた肉ではない）。顔の層（7 mm）も同じ数え方。
+            _swallowed = _chips.Sum(c => c.Size.X * c.Size.Y * c.Size.Z) + _chunks.Sum(c => c.Cells.Count * c.CellSize.X * c.CellSize.Y * c.CellSize.Z);
+        }
+        else // 噛み取られた肉は飲み込まれる: 欠片も、打撃の光も出ない
+        {
+            SpawnDebris(_chips, point, direction, strength, attacker, recoil, from);
+        }
+
+        if (!swallowed)
+        {
+            SpawnChunks(_chunks, recoil, from);
+        }
+
         if (result?.Break is { } broken)
         {
             BreakBone(victim, broken, strength, "carve");
@@ -2688,6 +2703,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             sink.Add(StateGroup.Bullet, i, 0, _bullets[i].Position.X);
             sink.Add(StateGroup.Bullet, i, 1, _bullets[i].Position.Y);
             sink.Add(StateGroup.Bullet, i, 2, _bullets[i].Position.Z);
+        }
+
+        // 這う生き物。いなければ何も足さない。
+        var crawler = 0;
+        foreach (var nest in GimmickStates<IReadOnlyList<Gimmicks.Kinds.CrawlSighting>>())
+        {
+            foreach (var animal in nest)
+            {
+                sink.Add(StateGroup.Crawler, crawler, 0, animal.Head.X);
+                sink.Add(StateGroup.Crawler, crawler, 1, animal.Head.Y);
+                sink.Add(StateGroup.Crawler, crawler, 2, animal.Head.Z);
+                sink.Add(StateGroup.Crawler, crawler, 3, animal.Eaten);
+                sink.Add(StateGroup.Crawler, crawler, 4, (float)animal.Mood);
+                crawler++;
+            }
         }
 
         sink.Add(StateGroup.Match, 0, 0, PlayerWins);

@@ -145,7 +145,7 @@ internal sealed class BodyBlood
             var released = reservoir.Volume * (1f - MathF.Exp(-dt / MathF.Max(0.1f, look.FragmentDrainSeconds)));
             foreach (var cell in cutCells)
             {
-                Deposit(part, cell, released / cutCells.Length);
+                Deposit(part, cell, released / cutCells.Length, part.BloodCopper);
             }
 
             _reservoirs[part] = new Reservoir(reservoir.Volume - released, grid.Version, cutCells);
@@ -185,7 +185,7 @@ internal sealed class BodyBlood
     /// 空中の血の塊（位置 <paramref name="position"/>、体積 <paramref name="volume"/>）が体のボクセルに当たっていれば、
     /// 当たったセルの膜に足して true を返す（塊は消える）。
     /// </summary>
-    public bool Catch(Vector3 position, float volume)
+    public bool Catch(Vector3 position, float volume, float copper = 0f)
     {
         foreach (var b in _bounds)
         {
@@ -206,7 +206,7 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            Deposit(b.Part, grid.Index(x, y, z), volume * VolumeScale);
+            Deposit(b.Part, grid.Index(x, y, z), volume * VolumeScale, copper);
             return true;
         }
 
@@ -226,11 +226,11 @@ internal sealed class BodyBlood
 
         if (found.Cell >= 0)
         {
-            Deposit(part, found.Cell, volume * VolumeScale);
+            Deposit(part, found.Cell, volume * VolumeScale, part.BloodCopper);
         }
     }
 
-    private void Deposit(VoxelPart part, int cell, float volume)
+    private void Deposit(VoxelPart part, int cell, float volume, float copper)
     {
         if (!_wet.TryGetValue(part, out var cells))
         {
@@ -240,11 +240,11 @@ internal sealed class BodyBlood
 
         if (cells.TryGetValue(cell, out var c))
         {
-            cells[cell] = c with { Volume = c.Volume + volume, Fed = _flowClockNow };
+            cells[cell] = c with { Volume = c.Volume + volume, Fed = _flowClockNow, Copper = Mix(c.Copper, c.Volume, copper, volume) };
         }
         else if (_total < Capacity)
         {
-            cells[cell] = new WetCell(volume, _flowClockNow);
+            cells[cell] = new WetCell(volume, _flowClockNow, copper);
             _total++;
         }
     }
@@ -259,7 +259,7 @@ internal sealed class BodyBlood
     /// 血を流す: 重力の向きの斜面を下り、行き止まりで溜まれば滴が離れる（<paramref name="drip"/> に位置と体積を入れる）。
     /// 壊れたセル・露出しなくなったセルは捨てる。
     /// </summary>
-    public void Step(float dt, float now, Action<Vector3, float> drip, BloodLook look)
+    public void Step(float dt, float now, Action<Vector3, float, float> drip, BloodLook look)
     {
         _look = look;
         _flowClockNow = now;
@@ -283,7 +283,7 @@ internal sealed class BodyBlood
         }
     }
 
-    private void Flow(VoxelPart part, Dictionary<int, WetCell> cells, float dt, Action<Vector3, float> drip)
+    private void Flow(VoxelPart part, Dictionary<int, WetCell> cells, float dt, Action<Vector3, float, float> drip)
     {
         var grid = part.Body.Grid;
         var toWorld = part.Body.GridToWorld();
@@ -349,7 +349,7 @@ internal sealed class BodyBlood
                 var at = Vector3.Transform(grid.CellCenter(x, y, z) + (down * size.X * 0.5f), toWorld);
                 for (var i = 0; i < drops; i++)
                 {
-                    drip(at, dripVolume);
+                    drip(at, dripVolume, cell.Copper);
                 }
 
                 _moves.Add(new Move(index, -1, drops * dripVolume));
@@ -363,8 +363,8 @@ internal sealed class BodyBlood
             if (move.To >= 0)
             {
                 cells[move.To] = cells.TryGetValue(move.To, out var to)
-                    ? to with { Volume = to.Volume + move.Volume, Fed = _flowClockNow }
-                    : AddCell(move.Volume);
+                    ? to with { Volume = to.Volume + move.Volume, Fed = _flowClockNow, Copper = Mix(to.Copper, to.Volume, source.Copper, move.Volume) }
+                    : AddCell(move.Volume, source.Copper);
             }
         }
 
@@ -377,10 +377,13 @@ internal sealed class BodyBlood
         }
     }
 
-    private WetCell AddCell(float volume)
+    /// <summary>混ざった血の銅の割合（体積の重み）。</summary>
+    private static float Mix(float a, float volumeA, float b, float volumeB) => a == b ? a : ((a * volumeA) + (b * volumeB)) / MathF.Max(1e-18f, volumeA + volumeB);
+
+    private WetCell AddCell(float volume, float copper)
     {
         _total++;
-        return new WetCell(volume, _flowClockNow);
+        return new WetCell(volume, _flowClockNow, copper);
     }
 
     /// <summary>濡れたセルを、少し大きな光沢のある立方体で描く（物理の空間）。</summary>
@@ -406,7 +409,7 @@ internal sealed class BodyBlood
                 var tissue = grid.Palette[grid.AtIndex(index)].Color;
                 var tissueColor = new Vector3(tissue.X, tissue.Y, tissue.Z);
                 var opacity = look.BloodFilmOpacity * (1f - MathF.Exp(-thickness / OpaqueDepth));
-                var blood = look.Aged(look.WetColor(thickness * 8f), dry);
+                var blood = BloodLook.Metal(look.Aged(look.WetColor(thickness * 8f), dry), cell.Copper);
                 var color = new Vector4(Vector3.Lerp(tissueColor, blood, opacity), 1f);
                 var grow = 1.04f + (0.3f * Math.Clamp(thickness / 6e-4f, 0f, 1f)); // 厚い膜ほど盛り上がる
                 var model = Matrix4x4.CreateScale(size * grow) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
@@ -504,7 +507,7 @@ internal sealed class BodyBlood
 
     private readonly record struct Reservoir(float Volume, int Version, int[] CutCells);
 
-    private readonly record struct WetCell(float Volume, float Fed);
+    private readonly record struct WetCell(float Volume, float Fed, float Copper);
 
     private readonly record struct Move(int From, int To, float Volume);
 
