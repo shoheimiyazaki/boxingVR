@@ -26,7 +26,7 @@
     "reading": { "$ref": "#/$defs/text", "description": "読み。Reading." },
     "hudName": { "$ref": "#/$defs/text", "description": "画面の短い名前。Short HUD name." },
     "origin": { "$ref": "#/$defs/text", "description": "出身の表示。Origin label." },
-    "country": { "enum": ["argentina", "australia", "brazil", "cuba", "france", "germany", "india", "ireland", "japan", "kazakhstan", "korea", "mexico", "philippines", "russia", "southafrica", "thailand", "uk", "ukraine", "usa", "uzbekistan"], "description": "国の id（旗）。Country id." },
+    "country": { "enum": ["argentina", "australia", "brazil", "cuba", "france", "germany", "india", "ireland", "japan", "kazakhstan", "korea", "mexico", "philippines", "russia", "southafrica", "thailand", "turga", "uk", "ukraine", "usa", "uzbekistan"], "description": "国の id（旗）。Country id." },
     "tagline": { "$ref": "#/$defs/text", "description": "一行の紹介。One-line tagline." },
     "profile": { "$ref": "#/$defs/profile" },
     "look": {
