@@ -158,6 +158,11 @@ public sealed partial class BoxingGame
 
         if (_resumeHold > 0f)
         {
+            if (RoundLeft <= 0f)
+            {
+                return; // 数えている間に時計が切れていた: 戻って始めずに、同じ歩の TimeUpOnPoints が決める
+            }
+
             BeginReset("YAME", "HAJIME"); // ダウンから立ち直った: 一本の後と同じく、両者を開始線へ戻してから始める
             return;
         }
@@ -251,7 +256,7 @@ public sealed partial class BoxingGame
     /// <summary>時間切れ: 本数の多い方の勝ち。同数で延長が残っていれば延長へ。決まらなければ false（判定へ）。相打ちの間を待っている打ちは先に決める。</summary>
     private bool TimeUpOnPoints(MatchRules rules)
     {
-        if (_pendingPoint is not null)
+        if (_pendingPoint is not null || Counting) // 倒れている側を、時計が救わない: 数え終えてから（10 カウントなら負け、立てば本数で）決める
         {
             RoundLeft = 0f;
             return true;

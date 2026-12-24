@@ -90,10 +90,13 @@ public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
     }
 
     /// <summary>
-    /// 「やめ」で時計の止まる時間の合計の上限 [s]: 一本ごと（両者で 2 × 本数 − 1 回まで）・一本になる前の反則・延長の始まりのたびに、長くて <see cref="ResetSeconds"/>。
+    /// 「やめ」で時計の止まる時間の合計の上限 [s]: 一本ごと（両者で 2 × 本数 − 1 回まで）・一本になる前の反則・延長の始まり・ダウンの後（1 ラウンドに <see cref="DownsPerRound"/> 回を見込む）のたびに、長くて <see cref="ResetSeconds"/>。
     /// 試合を回す側が「終わらない試合」を打ち切る時刻に足す（<see cref="MatchRules.TotalSeconds"/>）。
     /// </summary>
-    public float MaxResetSeconds(int rounds) => (((((2 * Points) - 1) * FoulLimit) + (2 * (FoulLimit - 1)) + Math.Max(0, rounds - 1)) * ResetSeconds);
+    public float MaxResetSeconds(int rounds) => (((((2 * Points) - 1) * FoulLimit) + (2 * (FoulLimit - 1)) + Math.Max(0, rounds - 1) + (DownsPerRound * rounds)) * ResetSeconds);
+
+    /// <summary>打ち切りの時刻の見積もりに使う、1 ラウンドのダウンの数。1 回に数えと「やめ」で 10 秒以上かかるので、60 秒の間にこれより多くはまず続かない。試合の決まりではない。</summary>
+    private const int DownsPerRound = 3;
 
     /// <summary>値の検査（壊れた団体のファイル・記録を断る）。</summary>
     public void Validate()

@@ -124,7 +124,7 @@ public sealed class KendoTests
         }
     }
 
-    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技・拍子）はその上に残る。</summary>
+    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技の重み・補正・拍子）はその上に残る。使ってよい一覧に無い型は、選手が重みを書いても・自分の技として持ち込んでも 0。</summary>
     [TestMethod]
     public void TheIssuedWeaponCarriesTheOrganizationsTuning()
     {
@@ -139,6 +139,31 @@ public sealed class KendoTests
         }
 
         Assert.AreNotEqual(WeaponCatalog.Textbook(kind).Forms?.GetValueOrDefault("flow-men"), tuned.Forms!["flow-men"], "団体の差分が教科書と同じ");
+
+        // 同じ種類の武器の選手が、団体の差分と違う値を教育に持つ。
+        var mine = tuned.TechniqueWeights!["flow-men"] + 5f;
+        var education = new System.Text.Json.Nodes.JsonObject
+        {
+            ["Rest"] = 0.123f,
+            ["TechniqueWeights"] = new System.Text.Json.Nodes.JsonObject { ["flow-men"] = mine, ["flow-kesa"] = 9f },
+            ["Forms"] = new System.Text.Json.Nodes.JsonObject { ["flow-men"] = new System.Text.Json.Nodes.JsonObject { ["Reach"] = 0.07f } },
+        };
+        var own = CharacterRoster.Get("jin");
+        var move = new MiniRing.Motion.MoveFile { Id = "own-cut", Kind = "weapon" };
+        own = own with
+        {
+            Weapon = kind,
+            Education = own.Education with { WeaponBot = education },
+            Moves = MiniRing.Characters.FighterMoves.None with { Flows = new Dictionary<string, MiniRing.Motion.MoveFile> { ["own-cut"] = move } },
+        };
+        var entered = OrgBouts.Equip(vkf, own);
+        var taught = entered.Education.WeaponBot!;
+        var weights = taught["TechniqueWeights"]!.AsObject();
+        Assert.AreEqual(0.123f, taught["Rest"]!.GetValue<float>());
+        Assert.AreEqual(0.07f, taught["Forms"]!["flow-men"]!["Reach"]!.GetValue<float>(), "団体の差分が選手の教育を上書きした");
+        Assert.AreEqual(mine, weights["flow-men"]!.GetValue<float>());
+        Assert.AreEqual(0f, weights["flow-kesa"]!.GetValue<float>(), "使ってよい一覧に無い型");
+        Assert.AreEqual(0f, weights["own-cut"]!.GetValue<float>(), "持ち込んだ新しい技");
     }
 
     /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>
@@ -154,6 +179,11 @@ public sealed class KendoTests
         Assert.AreEqual(Points, header.MatchSettings!.Rules!.PointRules);
         Assert.AreEqual(corners.Ring, header.Corners.Ring);
         Assert.AreEqual(corners.Armor, header.Corners.Armor);
+
+        // ダウンの扱いが変わる前（形式 32 まで）の三本勝負の記録は、黙ってずれずに断る。
+        var old = stream.ToArray();
+        BitConverter.GetBytes(32).CopyTo(old, 4); // "MRRP" の次が版
+        StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => ReplayFile.Read(new MemoryStream(old))).Message, "point-match");
     }
 
     /// <summary>胴は、脇を横へ払った打ちだけ。胸の正面と、頭を外れて脇に落ちた振り下ろしは取らない。</summary>

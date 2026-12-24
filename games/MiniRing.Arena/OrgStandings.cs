@@ -340,9 +340,9 @@ internal static class OrgBouts
 
         if (IssuedWeights(org) is { } allowed)
         {
-            // 選手の重みは、使ってよい型の分だけ取る（選手の新しい技も、名前が無ければ使わせない）。
+            // 選手の重みは、使ってよい型の分だけ取る（選手が持ち込んだ新しい技も、団体の一覧に名前が無ければ 0）。
             var weights = bot[TechniqueWeights]?.AsObject() ?? [];
-            foreach (var name in allowed.Keys.Concat(weights.Select(p => p.Key)).Distinct(StringComparer.Ordinal).ToList())
+            foreach (var name in allowed.Keys.Concat(weights.Select(p => p.Key)).Concat(character.Moves.Flows.Keys).Distinct(StringComparer.Ordinal).ToList())
             {
                 var weight = allowed.GetValueOrDefault(name);
                 weights[name] = weight > 0f && weights[name]?.GetValue<float>() is > 0f and var taught ? taught : weight;
