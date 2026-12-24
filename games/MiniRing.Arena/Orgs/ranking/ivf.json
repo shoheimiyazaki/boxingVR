@@ -17,5 +17,7 @@
   "age": { "min": 19, "max": 36 },
   // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 近い強さどうしの順位決定戦（placementRounds 回）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
   // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
-  "ranking": { "orderBase": 4000, "seats": 20, "roundRobin": 8, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4 }
+  "ranking": { "orderBase": 4000, "seats": 20, "roundRobin": 8, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4,
+    // 軽い更新（run --update yes、docs/RANKING.md §2）: 前の記録の重み・順位決定戦の回数・総当たりの人数（王者を含む）。
+    "update": { "oldWeight": 0.5, "placementRounds": 2, "roundRobin": 4 } }
 }

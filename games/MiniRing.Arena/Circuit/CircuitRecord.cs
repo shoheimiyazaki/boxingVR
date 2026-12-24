@@ -86,8 +86,8 @@ internal static class BoutLedger
     public static BoutRecord FromLine(string line)
         => JsonSerializer.Deserialize<BoutRecord>(line, Options) ?? throw new InvalidDataException("空の試合の記録です。");
 
-    /// <summary>記録を読む（無ければ空。壊れた行は何行目かを書いた例外）。id の重複も断る。</summary>
-    public static IReadOnlyList<BoutRecord> Read(string path)
+    /// <summary>記録を読む（無ければ空。壊れた行は何行目かを書いた例外）。id の重複も断る（<paramref name="sameIds"/>: 何回かのランキング戦をつないだ記録は、回ごとに同じ id を使うので断らない）。</summary>
+    public static IReadOnlyList<BoutRecord> Read(string path, bool sameIds = false)
     {
         if (!File.Exists(path))
         {
@@ -115,7 +115,7 @@ internal static class BoutLedger
                 throw new InvalidDataException($"{path} の {n} 行目が読めません: {ex.Message}", ex);
             }
 
-            if (!ids.Add(bout.Id))
+            if (!ids.Add(bout.Id) && !sameIds)
             {
                 throw new InvalidDataException($"{path} の {n} 行目: 試合 {bout.Id} が 2 度あります。");
             }

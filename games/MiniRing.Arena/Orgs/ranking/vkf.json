@@ -14,5 +14,7 @@
   // 武器の教科書の揺らぎ（技の後の間 = 手数の違い）。
   "weaponEducation": [ { "key": "Rest", "min": 0.4, "max": 1.8 } ],
   // rounds は決まり（Orgs/vkf.json の match.rounds: 本戦 + 延長 2）が決めるので、どの段も同じ 3。
-  "ranking": { "orderBase": 5000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 3, "titleRounds": 3, "placementRounds": 4 }
+  "ranking": { "orderBase": 5000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 3, "titleRounds": 3, "placementRounds": 4,
+    // 軽い更新（run --update yes、docs/RANKING.md §2）: 前の記録の重み・順位決定戦の回数・総当たりの人数（王者を含む）。
+    "update": { "oldWeight": 0.5, "placementRounds": 2, "roundRobin": 8 } }
 }

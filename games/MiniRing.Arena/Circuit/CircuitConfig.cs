@@ -137,7 +137,13 @@ internal sealed record CountryNames(float Weight, IReadOnlyDictionary<string, fl
 internal sealed record Loadout(string Label, int Count, IReadOnlyDictionary<string, float> Textbooks, string Wear, string? OneHandWear = null, IReadOnlyList<string>? Weapons = null, string? Division = null);
 
 /// <summary>ランキング戦の決まり: 選手の並びの番号の始め・階級ごとの順位の席・総当たりの人数（王者を含む）・各段のラウンド数・順位決定戦の回数（全員が 1 回ずつ戦うのを 1 回と数える）。</summary>
-internal sealed record RankingRules(int OrderBase, int Seats, int RoundRobin, int BracketRounds, int RoundRobinRounds, int TitleRounds, int PlacementRounds = 0);
+internal sealed record RankingRules(int OrderBase, int Seats, int RoundRobin, int BracketRounds, int RoundRobinRounds, int TitleRounds, int PlacementRounds = 0, UpdateRules? Update = null);
+
+/// <summary>
+/// ランキングの軽い更新（<c>rankleague run --update yes</c>）: トーナメントをせず、前の記録の成績を下敷きに順位決定戦を <paramref name="PlacementRounds"/> 回だけ足す。
+/// 前の試合の重みは、版が 1 つ古いごとに <paramref name="OldWeight"/> 倍（体・判断が変わったので、今の試合より当てにならない）。総当たりは王者を含む <paramref name="RoundRobin"/> 人。
+/// </summary>
+internal sealed record UpdateRules(double OldWeight, int PlacementRounds, int RoundRobin);
 
 internal sealed record SeasonRules(int Events, int ProspectRounds, int ChallengeRounds, float BreakSeconds);
 

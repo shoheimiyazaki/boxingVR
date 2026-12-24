@@ -59,6 +59,83 @@ public class RankingTests
         Assert.AreEqual(ids.Count, seat.Ranking.Append(seat.Champion).Distinct().Count(), "1 人は 1 つの席だけ");
     }
 
+    /// <summary>
+    /// 軽い更新: トーナメントをせず、前の成績を下敷きに順位決定戦だけを足す。前に強かった人は少ない試合でも上に残り、試合の数は全部を回すときの半分より少ない。
+    /// 前と逆の結果が続いた人は、重みの大きい今の試合の側へ動く。
+    /// </summary>
+    [TestMethod]
+    public void ALightUpdate_BuildsOnTheOldBouts_WithoutTheTournament()
+    {
+        var org = Organizations.Get("vfc");
+        var league = new CircuitLeague("unused", RankingConfig.Of("vfc"), org);
+        var start = OrgStandings.Empty(org).WithSeat(new DivisionStanding("open", "champ", []));
+        var ids = Enumerable.Range(0, 40).Select(i => $"f{i:00}").Append("champ").ToList();
+        IReadOnlyDictionary<string, IReadOnlyList<RankingEntrant>> entrants = new Dictionary<string, IReadOnlyList<RankingEntrant>> { ["open"] = [.. ids.Select(i => new RankingEntrant(i, "", ""))] };
+        (OrgStandings Seats, List<BoutRecord> Bouts) Run(Func<string, int> strength, IReadOnlyList<BoutRecord>? before)
+        {
+            var all = new List<BoutRecord>();
+            var run = new RankingRun(league, start, (specs, _) =>
+            {
+                var now = specs.Select(s => Result(s, strength(s.Red) < strength(s.Blue) ? "red" : "blue")).ToList();
+                all.AddRange(now);
+                return now;
+            }, before);
+            return (run.Run(entrants), all);
+        }
+
+        static int Usual(string id) => id == "champ" ? -1 : int.Parse(id[1..], System.Globalization.CultureInfo.InvariantCulture);
+        var full = Run(Usual, null);
+        var light = Run(Usual, full.Bouts);
+        Assert.AreEqual("placement roundrobin", string.Join(' ', light.Bouts.Select(b => b.Kind).Distinct()), "王者が 1 位なので王座戦は無い");
+        Assert.IsLessThan(full.Bouts.Count / 2, light.Bouts.Count);
+        var seats = light.Seats.Divisions[0].Ranking.ToList();
+        Assert.AreEqual(40, seats.Count);
+        Assert.AreEqual("f00", seats[0]);
+        Assert.IsTrue(seats.Take(10).Average(Usual) < 10 && seats.TakeLast(10).Average(Usual) > 29, string.Join(' ', seats));
+
+        // f35 だけが強くなった: 軽い更新でも席が上がる
+        var better = Run(id => id == "f35" ? 0 : 1 + Usual(id), full.Bouts).Seats.Divisions[0].Ranking.ToList();
+        Assert.IsLessThan(seats.IndexOf("f35"), better.IndexOf("f35"));
+    }
+
+    /// <summary>軽い更新の始めに、前の版の記録は 1 試合も失わずに下敷きへ移る。今の版の記録（途中まで回した物）には触らない。</summary>
+    [TestMethod]
+    public void TheOldRecordMovesUnderTheUpdate_AndTheCurrentOneStays()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ranking-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var league = new CircuitLeague(root, RankingConfig.Of("vfc"), Organizations.Get("vfc"));
+            BoutRecord Bout(string id, int physics) => Result(new BoutSpec(id, 1, 1, "bracket", "open", 1, 3, "a", "b", "", "", "", ""), "red") with { Physics = physics, Logic = MiniRing.Bots.BoxerBot.LogicVersion };
+            var before = Path.Combine(root, "before.jsonl");
+            BoutLedger.Append(league.LedgerPath, [Bout("r1", Fighter.PhysicsVersion - 1), Bout("r2", Fighter.PhysicsVersion - 1)]);
+            RankingCommand.SetAside(league);
+            Assert.AreEqual(0, league.Ledger().Count);
+            Assert.AreEqual(2, BoutLedger.Read(before).Count);
+
+            BoutLedger.Append(league.LedgerPath, [Bout("r1", Fighter.PhysicsVersion)]);
+            RankingCommand.SetAside(league);
+            Assert.AreEqual(1, league.Ledger().Count, "途中まで回した今の版の記録は残る");
+            Assert.AreEqual(2, BoutLedger.Read(before).Count);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>前の試合の重みは、版が古いほど小さい。</summary>
+    [TestMethod]
+    public void OlderBoutsCountForLess()
+    {
+        var bout = Result(new BoutSpec("x", 1, 1, "bracket", "open", 1, 3, "a", "b", "", "", "", ""), "red");
+        var faded = StrengthOrder.Fade([bout with { Physics = 1 }, bout with { Physics = 2 }, bout with { Physics = 2 }], 0.5);
+        Assert.IsTrue(faded.Select(f => f.Weight).SequenceEqual([0.25, 0.5, 0.5]));
+        var order = StrengthOrder.Of(["b", "a"], [(bout, 0.5), (bout with { Winner = "blue" }, 1.0)]);
+        Assert.AreEqual("b", order[0], "新しい 1 勝は、古い 1 勝の半分の重みに勝つ");
+    }
+
     /// <summary>引き分けの勝ち上がり: 多く傷つけた方、同じなら上のシード（赤）。</summary>
     [TestMethod]
     public void ADrawAdvancesTheOneWhoDealtMore()
@@ -123,7 +200,7 @@ public class RankingTests
         Assert.AreEqual("a", order[0]);
         Assert.AreEqual("d", order[^1]);
         Assert.IsLessThan(order.ToList().IndexOf("c"), order.ToList().IndexOf("b"));
-        Assert.AreEqual("x y z", string.Join(' ', StrengthOrder.Of(["x", "y", "z"], [])), "試合が無ければ元の並びのまま");
+        Assert.AreEqual("x y z", string.Join(' ', StrengthOrder.Of(["x", "y", "z"], Array.Empty<BoutRecord>())), "試合が無ければ元の並びのまま");
     }
 
     /// <summary>順位決定戦の組は、全員が 1 回まで・近い強さどうしで、まだ当たっていない相手を先に選ぶ。</summary>

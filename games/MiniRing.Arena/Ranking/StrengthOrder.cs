@@ -12,14 +12,17 @@ internal static class StrengthOrder
     private const int Iterations = 200;
 
     /// <summary>強い順の id。同じ強さなら <paramref name="ids"/> の並びのまま。</summary>
-    public static IReadOnlyList<string> Of(IReadOnlyList<string> ids, IEnumerable<BoutRecord> bouts)
+    public static IReadOnlyList<string> Of(IReadOnlyList<string> ids, IEnumerable<BoutRecord> bouts) => Of(ids, bouts.Select(b => (b, 1.0)));
+
+    /// <summary>試合ごとの重みつき（重み 0.5 の試合は、半分の試合として数える）。</summary>
+    public static IReadOnlyList<string> Of(IReadOnlyList<string> ids, IEnumerable<(BoutRecord Bout, double Weight)> bouts)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(bouts);
         var index = ids.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i, StringComparer.Ordinal);
         var points = new double[ids.Count];
-        var met = ids.Select(_ => new List<int>()).ToArray();
-        foreach (var b in bouts)
+        var met = ids.Select(_ => new List<(int Rival, double Weight)>()).ToArray();
+        foreach (var (b, weight) in bouts)
         {
             if (!index.TryGetValue(b.Red, out var red) || !index.TryGetValue(b.Blue, out var blue))
             {
@@ -27,20 +30,28 @@ internal static class StrengthOrder
             }
 
             var share = b.WinnerId is not { } winner ? 0.5 : winner == b.Red ? 1.0 : 0.0; // 引き分けは半分ずつ
-            points[red] += share;
-            points[blue] += 1.0 - share;
-            met[red].Add(blue);
-            met[blue].Add(red);
+            points[red] += weight * share;
+            points[blue] += weight * (1.0 - share);
+            met[red].Add((blue, weight));
+            met[blue].Add((red, weight));
         }
 
         var strength = Enumerable.Repeat(1.0, ids.Count).ToArray();
         for (var k = 0; k < Iterations; k++)
         {
             var now = strength;
-            strength = [.. ids.Select((_, i) => (points[i] + Prior) / (met[i].Sum(j => 1.0 / (now[i] + now[j])) + (2.0 * Prior / (now[i] + 1.0))))];
+            strength = [.. ids.Select((_, i) => (points[i] + Prior) / (met[i].Sum(m => m.Weight / (now[i] + now[m.Rival])) + (2.0 * Prior / (now[i] + 1.0))))];
         }
 
         return [.. ids.Select((id, i) => (id, i)).OrderByDescending(p => strength[p.i]).ThenBy(p => p.i).Select(p => p.id)];
+    }
+
+    /// <summary>前の記録の試合の重み: 版（体・判断の組）が 1 つ古いごとに <paramref name="oldWeight"/> 倍。<paramref name="before"/> は古い順。</summary>
+    public static IReadOnlyList<(BoutRecord Bout, double Weight)> Fade(IReadOnlyList<BoutRecord> before, double oldWeight)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        var versions = before.Select(b => (b.Physics, b.Logic)).Distinct().Reverse().ToList(); // 新しい版から
+        return [.. before.Select(b => (b, Math.Pow(oldWeight, 1 + versions.IndexOf((b.Physics, b.Logic)))))];
     }
 
     /// <summary>

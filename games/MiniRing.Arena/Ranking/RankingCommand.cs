@@ -24,7 +24,7 @@ internal static class RankingCommand
             throw new ArgumentException("rankleague の後に generate・run・publish・report・verify・climb のどれかを書いてください。");
         }
 
-        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit", "fighter", "bouts", "seed", "store", "division");
+        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit", "fighter", "bouts", "seed", "store", "division", "update");
         if (argv[0] == "generate")
         {
             return Generate();
@@ -84,7 +84,7 @@ internal static class RankingCommand
     private static int RunAll(Options o)
     {
         var workers = o.Int("workers", RankingConfig.Orgs.Count, min: RankingConfig.Orgs.Count);
-        var runs = RankingConfig.Orgs.Select(id => (Org: id, Process: Process.Start(CircuitLeague.ChildProcess(ChildArguments(id, workers / RankingConfig.Orgs.Count, o.Get("league"), o.Get("limit"))))
+        var runs = RankingConfig.Orgs.Select(id => (Org: id, Process: Process.Start(CircuitLeague.ChildProcess(ChildArguments(id, workers / RankingConfig.Orgs.Count, o.Get("league"), o.Get("limit"), o.Get("update"))))
             ?? throw new InvalidOperationException("子のプロセスを起こせません。"))).ToList();
         runs.ForEach(r => r.Process.WaitForExit());
         // 未処理の例外の終了コードは Windows では負なので、大小で比べない。
@@ -93,11 +93,12 @@ internal static class RankingCommand
         return failed.Count > 0 ? 1 : 0;
     }
 
-    internal static IReadOnlyList<string> ChildArguments(string org, int workers, string? league, string? limit) =>
+    internal static IReadOnlyList<string> ChildArguments(string org, int workers, string? league, string? limit, string? update = null) =>
     [
         "rankleague", "run", "--org", org, "--workers", workers.ToString(CultureInfo.InvariantCulture),
         .. league is null ? Array.Empty<string>() : ["--league", Path.Combine(league, org)],
         .. limit is null ? Array.Empty<string>() : ["--limit", limit],
+        .. update is null ? Array.Empty<string>() : ["--update", update],
     ];
 
     /// <summary>記録の試合が、今回そうとする試合と同じ物か（選手・ファイル・種・ラウンド数・体と判断の版・団体の決まりと武器や型のデータ）。違えば続きに使えない。</summary>
@@ -114,6 +115,29 @@ internal static class RankingCommand
         var workers = o.Int("workers", 1, min: 1);
         var limit = o.Int("limit", int.MaxValue, min: 4); // 試しに少ない人数で回すとき
         var commit = CircuitLeague.Commit();
+        var update = o.Get("update") is not null;
+        if (update)
+        {
+            SetAside(league);
+        }
+
+        var before = BoutLedger.Read(BeforePath(league), sameIds: true);
+        if (!update && before.Count > 0 && league.Ledger().Count > 0)
+        {
+            throw new InvalidDataException($"{league.Root} は軽い更新の記録です。続きは --update yes、全部を回し直すなら記録を消してください。");
+        }
+
+        if (update && before.Count == 0)
+        {
+            if (league.Ledger().Count == 0 || !File.Exists(Path.Combine(league.Root, StandingsFile)))
+            {
+                throw new InvalidDataException($"{league.Root} に下敷きにする前の記録がありません。--update なしで全部を回してください。");
+            }
+
+            Console.Error.WriteLine($"{league.Org.LogoText}: 今の版で全部を回し終えた記録があるので、そのまま使います。");
+            return Report(league, o);
+        }
+
         var start = OrgStandings.Of(league.Org);
         var startPath = Path.Combine(league.Root, "start.json");
         if (File.Exists(startPath))
@@ -154,11 +178,11 @@ internal static class RankingCommand
             Console.Error.WriteLine($"{DateTime.Now:HH:mm:ss} {tag}: {specs.Count} 試合（回した {ran.Count}・KO {ran.Count(r => r.Method == "KO")}・引き分け {ran.Count(r => r.Winner is null)}）");
             var all = done.Values.Concat(ran).ToDictionary(b => b.Id, StringComparer.Ordinal);
             return [.. specs.Select(s => all[s.Id])];
-        });
+        }, update ? before : null);
         var standings = run.Run(entrants) with
         {
             AsOf = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Basis = $"ランキング戦（docs/RANKING.md: 全順位のトーナメント → 上位の総当たり → 王座戦、{league.Ledger().Count} 試合）。physics {Fighter.PhysicsVersion}・logic {Bots.BoxerBot.LogicVersion}",
+            Basis = $"ランキング戦（docs/RANKING.md: {(update ? "軽い更新。前の成績を下敷きに近い強さどうし" : "全順位のトーナメント")} → 上位の総当たり → 王座戦、{league.Ledger().Count} 試合）。physics {Fighter.PhysicsVersion}・logic {Bots.BoxerBot.LogicVersion}",
         };
         File.WriteAllText(Path.Combine(league.Root, StandingsFile), standings.ToJson());
         if (Directory.Exists(league.WorkDir))
@@ -167,6 +191,34 @@ internal static class RankingCommand
         }
 
         return Report(league, o);
+    }
+
+    /// <summary>軽い更新の下敷き: 前までのランキング戦の全試合（古い順）。</summary>
+    private static string BeforePath(CircuitLeague league) => Path.Combine(league.Root, "before.jsonl");
+
+    /// <summary>今の版より前の記録を下敷きへ移す（始めの席も今の席から取り直す）。今の版の記録なら途中から続ける物なので触らない。</summary>
+    internal static void SetAside(CircuitLeague league)
+    {
+        var ledger = league.Ledger();
+        if (ledger.Count == 0)
+        {
+            return;
+        }
+
+        var current = ledger.Count(b => b.Physics == Fighter.PhysicsVersion && b.Logic == Bots.BoxerBot.LogicVersion);
+        if (current == ledger.Count)
+        {
+            return;
+        }
+
+        if (current > 0)
+        {
+            throw new InvalidDataException($"{league.LedgerPath} に今の版と前の版の試合が混ざっています。");
+        }
+
+        BoutLedger.Append(BeforePath(league), ledger);
+        File.Delete(league.LedgerPath); // 中身は上で下敷きへ写した
+        File.Delete(Path.Combine(league.Root, "start.json"));
     }
 
     private static OrgStandings Result(CircuitLeague league)
@@ -184,6 +236,7 @@ internal static class RankingCommand
     {
         var standings = Result(league);
         var ledger = league.Ledger();
+        var career = BoutLedger.Read(BeforePath(league), sameIds: true).Concat(ledger).ToList(); // 戦績は、下敷きにした前の試合から数える
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"# {league.Org.LogoText} ランキング（{standings.AsOf}）").AppendLine().AppendLine(standings.Basis);
         foreach (var division in league.Org.Divisions)
@@ -196,7 +249,7 @@ internal static class RankingCommand
             {
                 var f = RankedPool.Find(id)!;
                 var league16 = FighterTally.Of(id, ledger.Where(b => b.Kind == "roundrobin"), league.Org.Ranking);
-                sb.AppendLine(CultureInfo.InvariantCulture, $"| {label} | {f.Name}（{id}） | {f.Country.Name} | {CharacterProfile.HeightOf(f.Build)} cm・{CharacterProfile.WeightOf(f.Build)} kg | {f.StyleName} | {f.EquipmentName} | {FighterTally.Of(id, ledger, league.Org.Ranking).Text} | {(league16.Bouts > 0 ? league16.Text : "—")} |");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"| {label} | {f.Name}（{id}） | {f.Country.Name} | {CharacterProfile.HeightOf(f.Build)} cm・{CharacterProfile.WeightOf(f.Build)} kg | {f.StyleName} | {f.EquipmentName} | {FighterTally.Of(id, career, league.Org.Ranking).Text} | {(league16.Bouts > 0 ? league16.Text : "—")} |");
             }
         }
 
