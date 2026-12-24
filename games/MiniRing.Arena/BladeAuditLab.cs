@@ -33,7 +33,7 @@ internal static class BladeAuditLab
         public float Spent, PeakPressure, LastPressure, LastForce, LastStrength, LastApproach;
         public bool LastStopped, BoneCut, Sever;
         public string LastFace = "";
-        public int Skin, Muscle, Bone, Organ, TorsoBone;
+        public int Skin, Muscle, Bone, Organ, TorsoBone, HeadBone;
         public Vector3 D0;
     }
 
@@ -55,12 +55,12 @@ internal static class BladeAuditLab
         });
 
         var text = new StringBuilder();
-        text.AppendLine("tag,weapon,first_part,parts,t0,steps,v0,meff_sword,meff_part,mu,E0_J,tilt_deg,slide,drive_mean_N,drive_max_N,v_end_ratio,escape_first,escape_last,spent_J,peak_MPa,last_MPa,last_force_N,last_strength_MPa,last_face,last_stopped,approach,skin,muscle,bone,organ,torso_bone,bone_cut,sever,arm_mass_kg");
+        text.AppendLine("tag,weapon,first_part,parts,t0,steps,v0,meff_sword,meff_part,mu,E0_J,tilt_deg,slide,drive_mean_N,drive_max_N,v_end_ratio,escape_first,escape_last,spent_J,peak_MPa,last_MPa,last_force_N,last_strength_MPa,last_face,last_stopped,approach,skin,muscle,bone,organ,torso_bone,bone_cut,sever,arm_mass_kg,head_bone");
         foreach (var e in rows.OrderBy(r => r.Tag).ThenBy(r => r.Start))
         {
             var drive = e.Steps > 0 ? e.DriveSum / e.Steps : 0f;
             text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{e.Tag},{e.Weapon},{e.First},{string.Join('+', e.Parts)},{e.Start:0.000},{e.Steps},{e.V0:0.00},{e.MeffSword:0.000},{e.MeffPart:0.000},{e.Mu:0.000},{e.E0:0.00},{e.Tilt:0.0},{e.Slide:0.00},{drive:0},{e.DriveMax:0},{(e.V0 > 0 ? e.VEnd / e.V0 : 0):0.00},{e.EscapeFirst:0.00},{e.EscapeLast:0.00},{e.Spent:0.00},{e.PeakPressure / 1e6f:0.00},{e.LastPressure / 1e6f:0.00},{e.LastForce:0},{e.LastStrength / 1e6f:0.00},{e.LastFace},{(e.LastStopped ? 1 : 0)},{e.LastApproach:0.00},{e.Skin},{e.Muscle},{e.Bone},{e.Organ},{e.TorsoBone},{(e.BoneCut ? 1 : 0)},{(e.Sever ? 1 : 0)},{e.ArmMass:0.00}"));
+                $"{e.Tag},{e.Weapon},{e.First},{string.Join('+', e.Parts)},{e.Start:0.000},{e.Steps},{e.V0:0.00},{e.MeffSword:0.000},{e.MeffPart:0.000},{e.Mu:0.000},{e.E0:0.00},{e.Tilt:0.0},{e.Slide:0.00},{drive:0},{e.DriveMax:0},{(e.V0 > 0 ? e.VEnd / e.V0 : 0):0.00},{e.EscapeFirst:0.00},{e.EscapeLast:0.00},{e.Spent:0.00},{e.PeakPressure / 1e6f:0.00},{e.LastPressure / 1e6f:0.00},{e.LastForce:0},{e.LastStrength / 1e6f:0.00},{e.LastFace},{(e.LastStopped ? 1 : 0)},{e.LastApproach:0.00},{e.Skin},{e.Muscle},{e.Bone},{e.Organ},{e.TorsoBone},{(e.BoneCut ? 1 : 0)},{(e.Sever ? 1 : 0)},{e.ArmMass:0.00},{e.HeadBone}"));
         }
 
         return text.ToString();
@@ -248,6 +248,10 @@ internal static class BladeAuditLab
                 if (kind is "Chest" or "Pelvis")
                 {
                     e.TorsoBone++;
+                }
+                else if (kind == "Head")
+                {
+                    e.HeadBone++;
                 }
             }
             else if (m.Tissue == VoxelTissue.Organ || v.Material == BoxerAnatomy.Cord)
