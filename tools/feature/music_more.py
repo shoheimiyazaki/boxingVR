@@ -240,7 +240,31 @@ def dawn(bpm=76, bars=24):
     return s, bars * 4 * s.beat + 7, .30
 
 
-CUES = {"wild_open": wild_open, "wild_walk": wild_walk, "wild_hunt": wild_hunt, "wild_hunt2": lambda: wild_hunt(142, 40, 36, 9), "wild_elegy": wild_elegy,
+def sleuth(bpm=92, bars=32, root=38, seed=4, pulse=False):
+    """謎解き: 忍び足の弦の爪弾き・時計の刻み・ときどき問いかける鉄琴。8 小節ごとに一声ずつ増える。"""
+    s = Score(bpm, bars * 4 * 60 / bpm)
+    local = np.random.default_rng(seed)
+    steps = [(0, 2, 4, 3), (0, 4, 5, 4), (-2, 0, 2, 1), (-3, -1, 1, -1)]
+    for bar in range(bars):
+        w, layer = steps[bar % 4], bar // 8
+        for k, d in enumerate(w):
+            s.add(bar * 4 + k, pluck(hz(root, MINOR, d), .55, .22, .985), .5 if k == 0 else .34, -.12)
+            if layer >= 1 and k % 2:
+                s.add(bar * 4 + k + .5, pluck(hz(root + 12, MINOR, d + 2), .35, .35, .975), .2, .25)
+        for b in range(4):
+            s.add(bar * 4 + b, rim(), .07 if b % 2 else .11, .35)
+        if bar % 4 == 3:  # 問いかけ: 上がって、解けない
+            for i, d in enumerate((7, 9, 11, int(local.choice([10, 12])))):
+                s.add(bar * 4 + .5 + i * .75, vibes(hz(root + 12, MINOR, d), 2.6), .17, .3)
+        if bar % 2 == 0:
+            chord(s, bar * 4, root, MINOR, (w[0], w[0] + 4, w[0] + 9), 8, .07 + .02 * layer, 620)
+        if pulse or layer >= 2:
+            for b in (0, 2.5):
+                s.add(bar * 4 + b, taiko(48, .9, .3), .4)
+    return s, bars * 4 * s.beat, .26
+
+
+CUES = {"sleuth": sleuth, "sleuth2": lambda: sleuth(104, 32, 36, 11, True), "wild_open": wild_open, "wild_walk": wild_walk, "wild_hunt": wild_hunt, "wild_hunt2": lambda: wild_hunt(142, 40, 36, 9), "wild_elegy": wild_elegy,
         "noir": noir, "noir_slow": lambda: noir(70, 24, 34, True, 6), "noir_bass": lambda: noir(84, 28, 36, False, 3, True), "clock": clock,
         "march": march, "alone": alone, "dawn": dawn}
 
