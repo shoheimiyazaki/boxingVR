@@ -123,6 +123,7 @@ public static class BoxingRenderer
             AddHeavyBag(instances, bag); // 練習の場面だけ
         }
 
+        game.AddPanels(instances); // 揺れる布
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
         game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
@@ -303,6 +304,7 @@ public static class BoxingRenderer
 
                 var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
                 voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw); // 一人称: 自分の体は半透明
+                game.AddCover(part, ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f, voxels); // 着ている布
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderParts, partsStart);
@@ -310,6 +312,7 @@ public static class BoxingRenderer
             foreach (var fragment in body.Fragments)
             {
                 voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
+                game.AddCover(fragment, 1f, voxels);
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderFragments, fragmentsStart);
@@ -326,6 +329,10 @@ public static class BoxingRenderer
                     var view = bridge.View();
                     var draw = Flatten(game, fighter, view, view.Draw());
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
+                    if (!game.FlatBodies && bridge.Cloth is { } cloth)
+                    {
+                        voxels.Add(cloth with { Opacity = ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f }); // 関節を包む布
+                    }
                 }
             }
 

@@ -2,6 +2,7 @@
   // 雨の夜のプレス工場（docs/concept/press-factory.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 奥の壁・棚の床・炉は当たりの無い飾りなので、床から落ちる通り道（z 3.6 まで）の外に置く。
   "Venues": ["press-factory"],
+  "Attire": "factory",
   "Sky": "kloppenheim_07", "SkyTurn": 0, "SkySaturation": 1.2, "SkyContrast": 1.6, "SkyTint": [0.42, 0.62, 1.25], "SkyIntensity": 0.16, "SkyCell": 0.35, "SkyAmbient": 0.5, "SkyReflection": 0.3, "Ambient": [0.03, 0.028, 0.034],
   "Sun": { "Azimuth": -16, "Elevation": 32, "Color": [0.45, 0.62, 1.0], "Intensity": 2.2, "Softness": 2, "ShadowReach": 16, "CasterReach": 20 },
   "Fog": { "Density": 0.008, "HeightFalloff": 0.02, "BaseHeight": -4, "MaxOpacity": 0.8, "Tint": [1.0, 0.9, 0.85], "SunScatter": 1.6, "LightScatter": 1.5, "MaxDistance": 24 },

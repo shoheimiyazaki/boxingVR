@@ -49,6 +49,12 @@ public sealed class VoxelVolume
             ? _lastChange
             : new(0, 0, 0, Width, Height, Depth);
 
+    /// <summary>
+    /// Replaces the texels directly (RGBA, x fastest) for a volume that no grid backs — a cloth layer worn over a body. Only the box of
+    /// changed texels is uploaded; identical texels cost nothing.
+    /// </summary>
+    public void SetTexels(ReadOnlySpan<byte> rgba) => ApplySnapshot(rgba);
+
     internal void ApplySnapshot(ReadOnlySpan<byte> rgba)
     {
         if (rgba.Length != Rgba.Length)

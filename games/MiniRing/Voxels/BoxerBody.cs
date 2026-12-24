@@ -23,7 +23,14 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
     /// <summary>この部位から分かれた破片: 体色と血の色を受け継ぐ（描画だけ）。</summary>
     internal VoxelPart Piece(VoxelBody piece, int? severAxis, int fragmentOf) =>
-        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper };
+        new(Kind, piece, VoxelVolume.For(piece.Grid, Volume.StainColor), severAxis, DistalHigh, fragmentOf) { CellColors = CellColors?.Carry(Body, piece), BloodCopper = BloodCopper, Cover = Cover?.Carry(Body, piece) };
+
+    /// <summary>この部位が着ている布（<see cref="Attire.ClothCover"/>。描画だけ）。値の比較に入らない箱に置く（<see cref="_cache"/>）。</summary>
+    internal Attire.ClothCover? Cover
+    {
+        get => _cache.Cover;
+        set => _cache.Cover = value;
+    }
 
     /// <summary>白目を明るい面として描く印（<see cref="VoxelVolume"/> の alpha 0.5: 照明の陰でも白目が灰色に沈まない。見た目だけ）。</summary>
     private const float BrightWhite = 0.5f;
@@ -72,6 +79,8 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         public VoxelRecolor? Recolor { get; set; }
 
         public int Step { get; set; }
+
+        public Attire.ClothCover? Cover { get; set; }
 
         /// <summary>皮膚のあざの量（セルごと 0..1）。見た目だけ（試合の計算には使わない）。</summary>
         public float[]? Bruise { get; set; }
@@ -267,6 +276,13 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             step = HashCode.Combine(step, 1); // 色の付いたセル（服の柄）は、顔色・あざの無い段 0 でも塗る
         }
 
+        var cover = Cover;
+        cover?.Update(Body.Grid);
+        if (cover is not null)
+        {
+            step = HashCode.Combine(step, cover.Revision);
+        }
+
         if (eyeOn)
         {
             step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
@@ -287,8 +303,13 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
             var half = grid.Dimensions.X / 2;
             var cellColors = CellColors;
             VoxelRecolor? recolor = null;
-            recolor = cyan == 0 && pale == 0 && livid == 0 && bruise is null && !eyeOn && cellColors is null ? null : (m, color, x, y, z) =>
+            recolor = cyan == 0 && pale == 0 && livid == 0 && bruise is null && !eyeOn && cellColors is null && cover is null ? null : (m, color, x, y, z) =>
             {
+                if (cover?.Painted(grid.Index(x, y, z)) is { } cloth)
+                {
+                    return cloth;
+                }
+
                 if (cellColors?.At(grid.Index(x, y, z), m) is { } own)
                 {
                     color = cellColors.OwnBrightness ? own : own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };

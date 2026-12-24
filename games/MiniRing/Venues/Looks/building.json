@@ -2,6 +2,7 @@
   // 日暮れの建設中のビル（docs/concept/building.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 当たりの無い飾りは、落ちる通り道（床の外 z 4 まで）を避けて奥の棟（z 5.6 から）と下に置く。
   "Venues": ["building"],
+  "Attire": "site",
   "Sky": "belfast_sunset", "SkyTurn": 40, "SkySaturation": 2.2, "SkyContrast": 1.0, "SkyTint": [0.9, 0.9, 1.08], "SkyIntensity": 0.26, "SkyCell": 0.35, "SkyAmbient": 1.0, "SkyReflection": 0.8, "Ambient": [0.035, 0.045, 0.075],
   "Scenery": false,
   "Sun": { "Azimuth": -10, "Elevation": 13, "Color": [1.0, 0.6, 0.34], "Intensity": 2.0, "Softness": 2, "ShadowReach": 15 },

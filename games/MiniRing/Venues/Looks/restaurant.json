@@ -2,6 +2,7 @@
   // 雨の夜のレストラン（docs/concept/restaurant.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 机・椅子・皿は動く物（会場の本体）。当たりの無い飾りは壁・天井・棚の上と隅だけに置く。天井は見た目だけ高くした（物理の壁は 3.2 m）。
   "Venues": ["restaurant"],
+  "Attire": "dining",
   "Sky": "kloppenheim_07", "SkyTurn": 0, "SkySaturation": 1.2, "SkyContrast": 1.6, "SkyTint": [0.4, 0.55, 1.25], "SkyIntensity": 0.14, "SkyCell": 0.35, "SkyAmbient": 0.3, "SkyReflection": 0.1, "Ambient": [0.05, 0.034, 0.028],
   "Fog": { "Density": 0.006, "HeightFalloff": 0.0, "BaseHeight": 0, "MaxOpacity": 0.7, "Tint": [1.0, 0.9, 1.0], "SunScatter": 0, "LightScatter": 0.7, "MaxDistance": 24 },
   "Weather": { "Wetness": 0, "Puddles": 0, "Ripples": 0, "Rain": 0.8, "Wind": 0.08 },

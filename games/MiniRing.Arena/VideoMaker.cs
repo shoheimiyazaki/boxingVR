@@ -139,6 +139,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>字幕に出す「重い一撃」のダメージ（1 発でクリーンヒットと言える程度）。</summary>
     private const float BigHitDamage = 15f;
 
+    /// <summary>選手の服の場（--attire。<see cref="MiniRing.Attire.Wardrobe"/>）。null なら会場・団体の決まり、"none" なら今までのトランクス。</summary>
+    internal string? Attire { get; init; }
+
+    /// <summary>服を着せる（描画だけ）: <paramref name="attire"/> → 会場の見せ方 → 団体 の順に場を決める。</summary>
+    internal static void Dress(BoxingGame game, string? attire, Organization org)
+    {
+        game.Occasion = attire is "none" ? null : attire ?? game.Occasion ?? org.Match.Attire;
+        game.Dressed = attire is not "none" && !game.FlatBodies;
+    }
+
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f);
     private static readonly Vector4 Red = new(1f, 0.45f, 0.4f, 1f);
     private static readonly Vector4 Blue = new(0.5f, 0.68f, 1f, 1f);
@@ -212,6 +222,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         using var game = new BoxingGame(Tuning, seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
         game.StageSupersample = StageSupersample;
         game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
+        Dress(game, Attire, _org);
         setup?.Invoke(game);
         // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
         var testHud = Plain ? new TestVideoHud(width, height) : null;
@@ -236,6 +247,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         if (stage is not null)
         {
             stage.StageSupersample = StageSupersample;
+            Dress(stage, Attire, _org);
             setup?.Invoke(stage);
         }
 
@@ -508,6 +520,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             var replayCorners = Staged(WithCharacters(Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, s => blue.Create(s), s => red.Create(s), referee), redCharacter, blueCharacter));
                             replayGame = new BoxingGame(Tuning, seed: seed, corners: replayCorners, rules: _rules, mood: _org.ArenaMood);
                             replayGame.StageSupersample = StageSupersample;
+                            Dress(replayGame, Attire, _org);
                             setup?.Invoke(replayGame);
                         }
                     }

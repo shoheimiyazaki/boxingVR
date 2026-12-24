@@ -16,7 +16,7 @@ internal static class StageShot
 {
     public static readonly string[] OptionNames =
     [
-        VenueOption.OptionName, "times", "seed", "red", "blue", "out", "width", "height", "camera-scale", "eye", "target", "fov", "looks", "classic", "supersample", "bench", "red-char", "blue-char", "follow", "name",
+        VenueOption.OptionName, "times", "seed", "red", "blue", "out", "width", "height", "camera-scale", "eye", "target", "fov", "looks", "classic", "supersample", "bench", "red-char", "blue-char", "follow", "name", "occasion", "bare", "fight",
     ];
 
     public static int Run(Options o)
@@ -55,11 +55,19 @@ internal static class StageShot
                     with { Cpu = _ => new StandGuard(), PlayerWear = MiniRing.Characters.CharacterRoster.Get(redChar).Wear, CpuWear = MiniRing.Characters.CharacterRoster.Get(o.Get("blue-char") ?? "marcus").Wear };
             }
 
+            if (o.Get("fight") is not null && o.Get("red-char") is { } fighter)
+            {
+                // --fight yes: 立っているだけでなく、名簿の 2 人が自分の武器で戦う（時刻は --times）。
+                corners = MiniRing.Characters.CharacterBout.For(MiniRing.Characters.CharacterRoster.Get(fighter), MiniRing.Characters.CharacterRoster.Get(o.Get("blue-char") ?? "marcus"), o.Int("seed", 1), referee: false) with { Venue = venue };
+            }
+
             using var game = new BoxingGame(null, o.Int("seed", 1), corners)
             {
                 CinematicStage = !classic,
                 StageSupersample = o.Float("supersample", 1f, min: 0.25f),
             };
+            game.Occasion = o.Get("occasion");
+            game.Dressed = o.Get("bare") is null;
             var instances = new List<PrimitiveInstance>();
             var lines = new List<DebugLine>();
             var steps = 0;
