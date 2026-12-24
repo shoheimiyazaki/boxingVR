@@ -2053,15 +2053,10 @@ public static class VoxelContact
                     var gap = Gap(KMath.RotateAdd(q, centre, t), out _) - radius - ClearSlack;
                     if (!(gap > 0f))
                     {
-                        gap = float.MaxValue;
-                        var end = all.BrickStart[b] + all.BrickCount[b];
-                        for (var i = all.BrickStart[b]; i < end; i++)
+                        gap = LeastGap(q, t, all.BrickStart[b], all.BrickCount[b]);
+                        if (gap < 0f)
                         {
-                            gap = MathF.Min(gap, Gap(KMath.RotateAdd(q, KVec3.From(all.Center[i]), t), out var touches));
-                            if (touches)
-                            {
-                                return false;
-                            }
+                            return false;
                         }
 
                         gap -= ClearSlack;
@@ -2072,6 +2067,28 @@ public static class VoxelContact
             }
 
             return true;
+
+            // The least of the cells' gaps at the pose, or -1 when one lies in a filled field cell.
+            float LeastGap(in KQuat q, in KVec3 t, int start, int count)
+            {
+                if (SlotLanes.Supported)
+                {
+                    ref var centres = ref System.Runtime.CompilerServices.Unsafe.As<Vector3, KVec3>(ref all.Center[start]);
+                    return SlotLanes.LeastGap(q, t, field, lo, hi, _fieldMinCell, ref centres, count, ref material[0], ref distance[0]);
+                }
+
+                var least = float.MaxValue;
+                for (var i = start; i < start + count; i++)
+                {
+                    least = MathF.Min(least, Gap(KMath.RotateAdd(q, KVec3.From(all.Center[i]), t), out var touches));
+                    if (touches)
+                    {
+                        return -1f;
+                    }
+                }
+
+                return least;
+            }
 
             // How far (at least) the point is from every filled field cell, and whether it lies in one.
             float Gap(KVec3 p, out bool touches)
