@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "caleb-stroud",
+  "order": 3002,
+  "org": "vfc",
+  "name": "ケイレブ・ストラウド",
+  "reading": "ケイレブ ストラウド",
+  "hudName": "ケイレブ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "クレイモアの使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「馬の脚斬り」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.022,
+      "jaw": 0.927,
+      "noseWidth": 1.2,
+      "noseLength": 1.011,
+      "lips": 1.1,
+      "cheekbones": 1.272,
+      "faceWidth": 1.011
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.022,
+      "jaw": 0.927,
+      "noseWidth": 1.2,
+      "noseLength": 1.011,
+      "lips": 1.1,
+      "cheekbones": 1.272,
+      "faceWidth": 1.011
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0661,
+      "arms": 0.976,
+      "legs": 0.984,
+      "muscle": 1.1165
+    },
+    "wear": "glove",
+    "weapon": "catalog:claymore"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.402,
+      "Circling": 0.876,
+      "HeadMovement": 0.266,
+      "DefenseRate": 0.597,
+      "CounterRate": 0.463,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.83
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.253,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 2,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

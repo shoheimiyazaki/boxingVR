@@ -10,14 +10,14 @@ internal sealed record SchemaError(string Path, string Message, string MessageEn
 
 /// <summary>
 /// 目録のスキーマ（<c>schemas/fighter.schema.json</c>）で JSON を確かめる。JSON Schema 2020-12 のうち、このスキーマが使う語だけを読む:
-/// <c>type・properties・required・additionalProperties・items・enum・const・minimum・maximum・minItems・maxItems・minLength・pattern・$ref（#/$defs/…）</c>。
+/// <c>type・properties・required・additionalProperties・items・enum・const・minimum・maximum・minItems・maxItems・minLength・pattern・$ref（#/$defs/…）・anyOf</c>。
 /// 知らない語があれば例外で止める（黙って見逃さない）。説明の語（description・title・$schema・$id）は読まない。
 /// 値の最終的な判定はゲームの読み込み。ここは、どの欄が悪いかを場所つきで先に言うためのもの。
 /// </summary>
 internal sealed class SchemaValidator
 {
     private static readonly HashSet<string> Known = ["$schema", "$id", "title", "description", "$defs", "type", "properties", "required", "additionalProperties",
-        "items", "enum", "const", "minimum", "maximum", "minItems", "maxItems", "minLength", "pattern", "$ref"];
+        "items", "enum", "const", "minimum", "maximum", "minItems", "maxItems", "minLength", "pattern", "$ref", "anyOf"];
 
     private readonly JsonObject _root;
 
@@ -76,6 +76,26 @@ internal sealed class SchemaValidator
         if (schema["$ref"] is JsonValue reference)
         {
             Check(value, Resolve(reference.GetValue<string>()), path, errors);
+        }
+
+        if (schema["anyOf"] is JsonArray alternatives)
+        {
+            // どれか 1 つに合えばよい。どれにも合わなければ、先頭（いちばん普通の書き方）の誤りを出す。
+            List<SchemaError>? first = null;
+            foreach (var alternative in alternatives)
+            {
+                var found = new List<SchemaError>();
+                Check(value, alternative, path, found);
+                if (found.Count == 0)
+                {
+                    first = null;
+                    break;
+                }
+
+                first ??= found;
+            }
+
+            errors.AddRange(first ?? []);
         }
 
         var at = path.Length == 0 ? "(根)" : path;

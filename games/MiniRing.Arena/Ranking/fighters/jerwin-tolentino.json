@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "jerwin-tolentino",
+  "order": 4003,
+  "org": "ivf",
+  "name": "ジャーウィン・トレンティーノ",
+  "reading": "ジャーウィン トレンティーノ",
+  "hudName": "ジャーウィン",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.885,
+      "jaw": 0.934,
+      "noseWidth": 1.12,
+      "noseLength": 1.059,
+      "cheekbones": 1.353,
+      "faceWidth": 1.091
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.885,
+      "jaw": 0.934,
+      "noseWidth": 1.12,
+      "noseLength": 1.059,
+      "cheekbones": 1.353,
+      "faceWidth": 1.091
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9197,
+      "arms": 0.956,
+      "legs": 1.003,
+      "muscle": 0.9887
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.501,
+      "Circling": 0.662,
+      "HeadMovement": 0.295,
+      "DefenseRate": 0.618,
+      "CounterRate": 0.475,
+      "ExitAfterCombo": 0.92,
+      "AttackRange": 0.966,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 3,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

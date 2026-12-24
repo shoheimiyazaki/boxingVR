@@ -1,0 +1,11 @@
+{"format": 1, "name": "金砕棒", "handling": "bat", "grip": 0.36, "handle": {"from": 0, "to": 0.48}, "tip": [1.1, -0.04],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.15, 0.0, 0.0], "radius": 0.017},
+    {"shape": "rod", "material": "wood", "from": [0.4, 0.0, 0.0], "to": [1.15, 0.0, 0.0], "radius": 0.018, "endRadius": 0.04},
+    {"shape": "rod", "material": "iron", "from": [0.62, 0.0, 0.0], "to": [0.638, 0.0, 0.0], "radius": 0.034},
+    {"shape": "rod", "material": "iron", "from": [0.76, 0.0, 0.0], "to": [0.778, 0.0, 0.0], "radius": 0.038},
+    {"shape": "rod", "material": "iron", "from": [0.9, 0.0, 0.0], "to": [0.918, 0.0, 0.0], "radius": 0.041},
+    {"shape": "rod", "material": "iron", "from": [1.04, 0.0, 0.0], "to": [1.058, 0.0, 0.0], "radius": 0.044},
+    {"shape": "rod", "material": "iron", "from": [1.13, 0.0, 0.0], "to": [1.15, 0.0, 0.0], "radius": 0.041}
+  ]
+}

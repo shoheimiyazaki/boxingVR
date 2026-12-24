@@ -2,10 +2,13 @@
   // 雨の夜のレストラン（docs/concept/restaurant.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 机・椅子・皿は動く物（会場の本体）。当たりの無い飾りは壁・天井・棚の上と隅だけに置く。天井は見た目だけ高くした（物理の壁は 3.2 m）。
   "Venues": ["restaurant"],
+  "Attire": "dining",
   "Sky": "kloppenheim_07", "SkyTurn": 0, "SkySaturation": 1.2, "SkyContrast": 1.6, "SkyTint": [0.4, 0.55, 1.25], "SkyIntensity": 0.14, "SkyCell": 0.35, "SkyAmbient": 0.3, "SkyReflection": 0.1, "Ambient": [0.05, 0.034, 0.028],
   "Fog": { "Density": 0.006, "HeightFalloff": 0.0, "BaseHeight": 0, "MaxOpacity": 0.7, "Tint": [1.0, 0.9, 1.0], "SunScatter": 0, "LightScatter": 0.7, "MaxDistance": 24 },
   "Weather": { "Wetness": 0, "Puddles": 0, "Ripples": 0, "Rain": 0.8, "Wind": 0.08 },
   "Grade": { "Exposure": 1.4, "Contrast": 1.1, "Saturation": 0.94, "Temperature": 0.0, "Shadows": [0.96, 0.95, 1.06], "Highlights": [1.05, 1.0, 0.93], "Bloom": 0.1, "Vignette": 0.35 },
+  // 音の返る空間: 三方の壁と天井のある店（奥行き 10 m）。手前は開いた面（吸音 1）、ほかは板・漆喰・硝子（0.05〜0.1）と、机・椅子・カーテン・人の分。残響は約 0.9 秒
+  "Acoustics": { "Center": [0, 2.25, -1], "Size": [16, 4.5, 10], "Absorption": 0.24 },
   "Surfaces": {
     "floor": { "Color": [0.4, 0.27, 0.18], "Look": "none", "Pattern": "Herringbone", "Rough": 0.3, "Voxel": 0 },
     "wall-back": { "Hide": true },
@@ -84,7 +87,7 @@
     { "Model": "curtain", "Position": [-0.75, 1.0, 3.84], "Yaw": 180, "Scale": 1.04 },
     { "Model": "curtain", "Position": [-7.2, 1.0, 3.84], "Yaw": 0, "Scale": 1.04 },
     { "Model": "neon-diner", "Position": [-3.95, 3.05, 4.0], "Yaw": 180, "Scale": 0.62, "Glow": 4 },
-    { "Model": "grandfather-clock", "Position": [0.4, 0, 3.72], "Yaw": 180 },
+    { "Model": "grandfather-clock", "Position": [-1.45, 0, 3.72], "Yaw": 180 },
     { "Model": "plant-tall", "Position": [7.5, 0, 3.6] },
     { "Model": "wine-barrel", "Position": [-7.5, 0, 0.9] },
     { "Model": "wine-barrel", "Position": [-7.5, 0, -0.1] },

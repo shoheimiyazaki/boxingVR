@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "ramiro-mendoza",
+  "order": 3134,
+  "org": "vfc",
+  "name": "ラミロ・メンドサ",
+  "reading": "ラミロ メンドサ",
+  "hudName": "ラミロ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "ハルバードの使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「引いて突き」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.05,
+      "jaw": 0.964,
+      "noseWidth": 1.1,
+      "noseLength": 0.971,
+      "cheekbones": 1.405,
+      "faceWidth": 0.943
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.05,
+      "jaw": 0.964,
+      "noseWidth": 1.1,
+      "noseLength": 0.971,
+      "cheekbones": 1.405,
+      "faceWidth": 0.943
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9966,
+      "arms": 1.016,
+      "legs": 0.974,
+      "muscle": 1.2402
+    },
+    "wear": "glove",
+    "weapon": "catalog:halberd"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.482,
+      "Circling": 0.844,
+      "HeadMovement": 0.299,
+      "DefenseRate": 0.714,
+      "CounterRate": 0.421,
+      "ExitAfterCombo": 0.865,
+      "AttackRange": 1.121
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.111,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "polehook-hiki-tsuki": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 134,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

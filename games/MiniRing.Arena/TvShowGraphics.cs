@@ -19,9 +19,10 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
     public static TvCorner Of(MiniRing.Characters.FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(character);
+        // 生成した選手の肩書きは「使い手。癖。攻略」と続くので、最初の文だけを使う（紹介の札の 1 行に収まる）。
         // 流派の見出しはスタイル・はめる物・武器から（「グローブ」でなく「ボクシング」）。下の行は肩書きと出身。
         var discipline = Of(character.HudName, character.StyleName, character.Wear, character.Weapon).Discipline;
-        return new TvCorner(character.HudName, discipline, $"{character.Tagline}・{character.Origin}", character.Name, character.Profile, character);
+        return new TvCorner(character.HudName, discipline, $"{character.Tagline.Split('。')[0]}・{character.Origin}", character.Name, character.Profile, character);
     }
 
     /// <summary>手にはめる物・握る武器・スタイルから、紹介の見出しを作る。</summary>
@@ -31,6 +32,7 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
         {
             WeaponKind.Katana => (TvLocale.T("日本刀", "Katana"), TvLocale.T("両手持ち・刀の型", "Two-handed · katana forms")),
             WeaponKind.Lightsaber => (TvLocale.T("ライトセーバー", "Lightsaber"), TvLocale.T("両手持ち・プラズマの刃・刀の型", "Two-handed · plasma blade · katana forms")),
+            { } k when FirearmCatalog.Find(k) is { } gun => (TvLocale.T(gun.Name, gun.EnglishName), TvLocale.T(gun.Note, gun.EnglishNote)),
             WeaponKind.Longsword => (TvLocale.T("ロングソード", "Longsword"), TvLocale.T("両手持ち・西洋剣の型", "Two-handed · Western sword forms")),
             WeaponKind.Staff => (TvLocale.T("棒術", "Bojutsu"), TvLocale.T("両手持ち・六尺棒の型", "Two-handed · six-foot staff forms")),
             WeaponKind.Jo => (TvLocale.T("杖術", "Jojutsu"), TvLocale.T("両手持ち・杖（4 尺 3 寸）", "Two-handed · jo staff (128 cm)")),
@@ -38,6 +40,7 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
             WeaponKind.Bat => (TvLocale.T("バット", "Baseball Bat"), TvLocale.T("両手持ち・バットの型", "Two-handed · bat forms")),
             WeaponKind.IronSword when wear == HandWear.Shield => (TvLocale.T("剣と盾", "Sword & Shield"), TvLocale.T("右手に剣・左手に盾", "Sword in right hand · shield in left")),
             WeaponKind.IronSword => (TvLocale.T("鉄の剣", "Iron Sword"), TvLocale.T("片手持ち・", "One-handed · ") + StyleLabel(styleName)),
+            { } held when WeaponDesign.Find(held) is not null => (WeaponName(held), StyleLabel(styleName)), // 武器カタログの武器
             _ => wear switch
             {
                 HandWear.None when styleName == "karate" => (TvLocale.T("空手", "Karate"), TvLocale.T("素手・正拳と蹴り", "Bare hands · punches and kicks")),
@@ -52,6 +55,9 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
         };
         return new TvCorner(ringName, discipline, detail);
     }
+
+    /// <summary>カタログの武器の名前（英語の中継では、英語の名前を持つ種類の名前）。</summary>
+    private static string WeaponName(WeaponKind held) => TvLocale.T(Weapon.NameOf(held), WeaponMovesets.FamilyOf(held)?.En ?? Weapon.NameOf(held));
 
     private static string StyleLabel(string styleName) => styleName switch
     {
@@ -75,6 +81,12 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
 /// <param name="Belt">王座のベルトが懸かった試合か（札の <c>belt</c>）。勝者が出たとき WVC の勝敗の画面が勝者の名前の上にベルトを出す。引き分けでは出さない。</param>
 internal sealed record TvCard(string EventTitle, string Bout, TvCorner Red, TvCorner Blue, MatchRules Rules, bool Belt = false);
 
+/// <summary>有効打突の試合で、赤・青が取った一本（取った順）。</summary>
+internal sealed record PointScore(IReadOnlyList<PointCall> Red, IReadOnlyList<PointCall> Blue)
+{
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Red.Count} - {Blue.Count}");
+}
+
 /// <summary>試合の結果（勝敗画面に出すもの）。</summary>
 /// <param name="Winner">1 = 赤、−1 = 青、0 = 引き分け。</param>
 /// <param name="Finish">ゲームの決着の文（"K.O. — BRAIN DESTROYED"・"10 COUNT K.O."・"... WIN BY DECISION"・"DRAW"）。</param>
@@ -84,12 +96,26 @@ internal sealed record TvCard(string EventTitle, string Bout, TvCorner Red, TvCo
 /// <param name="BlueScores">青がラウンドごとに与えたダメージ。</param>
 internal sealed record TvResult(int Winner, string? Finish, int Round, float RoundTime, IReadOnlyList<float> RedScores, IReadOnlyList<float> BlueScores)
 {
+    /// <summary>有効打突の試合の本数と、取った的の並び（赤・青。団体の言葉にする前の審判の宣告）。それ以外の試合は null。</summary>
+    public PointScore? Score { get; init; }
+
+    /// <summary>試合の本数（<see cref="MatchRules.PointRules"/> の無い試合は null）。</summary>
+    public static PointScore? ScoreOf(BoxingGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        IReadOnlyList<PointCall> Of(Fighter fighter) => [.. game.PointCalls.Where(c => c.Point && c.Fighter == fighter)];
+        return game.Rules?.PointRules is null ? null : new PointScore(Of(game.Player), Of(game.Cpu));
+    }
+
     /// <summary>判定で決まった（K.O. でない）。</summary>
     public bool ByDecision => Finish is null || Finish.Contains("DECISION", StringComparison.Ordinal) || Finish == "DRAW";
 
     /// <summary>決まり手の大きな文字（K.O. / 判定 / 引き分け）。</summary>
     public string Method => Winner == 0 ? "引き分け" : ByDecision ? "判定" : Finish?.StartsWith("RING OUT", StringComparison.Ordinal) == true ? "リングアウト"
-        : Finish?.StartsWith("TKO", StringComparison.Ordinal) == true ? "T.K.O." : "K.O.";
+        : Finish?.StartsWith("TKO", StringComparison.Ordinal) == true ? "T.K.O." : Score is null || Finish?.StartsWith("K.O.", StringComparison.Ordinal) == true || Finish?.StartsWith("10 COUNT", StringComparison.Ordinal) == true ? "K.O." : PointsMethod;
+
+    /// <summary>有効打突の本数で決まった試合の決まり手。</summary>
+    public const string PointsMethod = "一本";
 
     /// <summary>決まり手の説明（「脳の破壊」「失神」「10 カウント」）。</summary>
     public string Cause => Finish?.Split("  ")[0] switch // ゲームの文の後ろの "  BLUE WINS" は落とす
@@ -403,7 +429,7 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
         text.Add(new ScreenTextDraw(TvLocale.T("試合終了", "FINAL"), new Vector2(w * 0.5f, h * 0.09f), 26f, Ink with { W = tagIn }, TextAnchor.Center));
 
         // 決まり手（K.O. にあたる決着の言い方は団体ごと）。
-        var methodText = result.Method == "K.O." ? _org.Text.FinishWord : TvLocale.Method(result.Method);
+        var methodText = result.Method is "K.O." or TvResult.PointsMethod ? _org.Text.FinishWord : TvLocale.Method(result.Method);
         var method = Clamp01((t - 0.4f) / 0.5f);
         // 王座のベルトを出すときは、決まり手の字を小さく上げて、勝者の帯の上にベルトの場所をあける（字と重ならないように）。
         var showBelt = card.Belt && result.Winner != 0;
@@ -449,22 +475,56 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
 
         // 決着の時刻と決まり手の説明。
         var detail = Clamp01((t - 2.1f) / 0.4f);
-        var timeText = TvLocale.IsEnglish
-            ? string.Create(CultureInfo.InvariantCulture, $"ROUND {result.Round} {(int)result.RoundTime / 60}:{(int)result.RoundTime % 60:00}")
-            : string.Create(CultureInfo.InvariantCulture, $"第{result.Round}ラウンド {(int)result.RoundTime / 60}:{(int)result.RoundTime % 60:00}");
+        // 有効打突の試合はラウンドが無い（本戦と延長）。
+        var clock = string.Create(CultureInfo.InvariantCulture, $"{(int)result.RoundTime / 60}:{(int)result.RoundTime % 60:00}");
+        var period = result.Score is null ? TvLocale.T($"第{result.Round}ラウンド", $"ROUND {result.Round}")
+            : result.Round > 1 ? TvLocale.T($"延長{result.Round - 1}回目", $"OVERTIME {result.Round - 1}") : TvLocale.T("本戦", "REGULATION");
+        var timeText = $"{period} {clock}";
         var detailText = result.ByDecision
             ? TvLocale.Singular(_org.Text.DecisionLine.Replace("{rounds}", card.Rules.Rounds.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
-            : TvLocale.T($"{timeText}　・　{methodText}（{result.Cause}）", $"{timeText}  ·  {methodText} ({TvLocale.Cause(result.Cause)})");
+            : (result.Score is { } score && result.Cause.Length == 0 ? score.ToString() : TvLocale.Cause(result.Cause)) is { Length: > 0 } cause
+                ? TvLocale.T($"{timeText}　・　{methodText}（{cause}）", $"{timeText}  ·  {methodText} ({cause})") : TvLocale.T($"{timeText}　・　{methodText}", $"{timeText}  ·  {methodText}");
         Shadowed(text, detailText, new Vector2(w * 0.5f, bandY + 82f), 28f, White with { W = detail }, TextAnchor.Center);
 
         // 採点表（ラウンドごとに与えたダメージ）。
         var table = Clamp01((t - 2.7f) / 0.5f);
         if (table > 0f)
         {
-            ScoreTable(text, shapes, card, result, new Vector2(w * 0.5f, h * 0.83f), table);
+            if (result.Score is { } points)
+            {
+                PointTable(text, shapes, card, points, new Vector2(w * 0.5f, h * 0.83f), table);
+            }
+            else
+            {
+                ScoreTable(text, shapes, card, result, new Vector2(w * 0.5f, h * 0.83f), table);
+            }
         }
 
         return (text, shapes);
+    }
+
+    /// <summary>有効打突の試合の表: 両者の取った一本を、取った順に。</summary>
+    private void PointTable(List<ScreenTextDraw> text, List<UiShapeDraw> shapes, TvCard card, PointScore score, Vector2 center, float alpha)
+    {
+        const float NameColumn = 230f;
+        const float Column = 250f;
+        const float Row = 34f;
+        var columns = Math.Max(2, Math.Max(score.Red.Count, score.Blue.Count));
+        var tableWidth = NameColumn + (Column * columns) + 24f;
+        var left = center.X - (tableWidth * 0.5f);
+        var top = center.Y - Row;
+        shapes.Add(UiShapeDraw.Rounded(center, new Vector2(tableWidth, (Row * 2f) + 14f), 8f, Ink with { W = 0.88f * alpha }));
+        foreach (var (row, corner, calls, color) in new[] { (0, card.Red, score.Red, RedBright), (1, card.Blue, score.Blue, BlueBright) })
+        {
+            var y = top + (Row * row) + 2f;
+            shapes.Add(UiShapeDraw.Rounded(new Vector2(left + 12f, y + 13f), new Vector2(8f, 24f), 2f, color with { W = alpha }));
+            text.Add(new ScreenTextDraw(corner.Name, new Vector2(left + 24f, y), 24f, White with { W = alpha }));
+            for (var i = 0; i < columns; i++)
+            {
+                var word = i < calls.Count ? PointCallHud.Word(calls[i], _org.Text.PointWords) : "—";
+                text.Add(new ScreenTextDraw(word, new Vector2(left + NameColumn + (Column * (i + 0.5f)), y), 24f, (i < calls.Count ? Gold : Grey) with { W = alpha }, TextAnchor.Center));
+            }
+        }
     }
 
     private void ScoreTable(List<ScreenTextDraw> text, List<UiShapeDraw> shapes, TvCard card, TvResult result, Vector2 center, float alpha)
@@ -530,8 +590,8 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
         var (label, clock) = practiceClock is { } elapsed
             ? ("SPARRING", Clock(elapsed))
             : game.MatchOver
-                ? ("FINAL", rounds > 0 ? $"R{game.MatchRound}" : "")
-                : game.InBreak ? ("BREAK", Clock(game.BreakLeft)) : ($"ROUND {game.MatchRound}/{rounds}", Clock(game.RoundLeft));
+                ? ("FINAL", rounds > 0 ? game.FinalLabel : "")
+                : game.InBreak ? ("BREAK", Clock(game.BreakLeft)) : (game.PeriodLabel, Clock(game.RoundLeft));
         var clockCenter = new Vector2(w * 0.5f, 46f);
         shapes.Add(UiShapeDraw.Rounded(clockCenter, new Vector2(150f, 66f), 8f, new Vector4(0.93f, 0.93f, 0.95f, 0.95f)));
         shapes.Add(UiShapeDraw.Rounded(clockCenter - new Vector2(0f, 23f), new Vector2(150f, 20f), 8f, Ink with { W = 0.92f }));

@@ -94,7 +94,7 @@ internal static class WeaponExcitementLab
         if (o.Get("only") is { } only)
         {
             var p = only.Split(':');
-            pairs.Add((WithOverlay(CharacterRoster.Get(p[0]), o.Get("overlay")), WithOverlay(CharacterRoster.Get(p[1]), o.Get("overlay"))));
+            pairs.Add((WithOverlay(Named(p[0]), o.Get("overlay")), WithOverlay(Named(p[1]), o.Get("overlay"))));
         }
         else
         {
@@ -167,6 +167,20 @@ internal static class WeaponExcitementLab
     }
 
     /// <summary>
+    /// 名簿の人。<c>id@武器</c>（<c>daichi@naginata</c>・<c>daichi@jo</c>）なら、その体のまま別の武器（種類の名前か武器カタログの id）を持たせる:
+    /// 教育は前の武器のためのものなので外し、武器の教科書のまま。名前（記録のファイル名・表）は書いた通り。
+    /// </summary>
+    internal static FighterCharacter Named(string name)
+    {
+        if (name.Split('@') is not [var id, var weapon])
+        {
+            return Ranking.RankedPool.Find(name) ?? CharacterRoster.Get(name);
+        }
+
+        return CharacterRoster.Get(id) with { Id = name, Weapon = CharacterRoster.ParseWeaponName(MiniRing.Weapons.WeaponLibrary.Ids.Contains(weapon) ? MiniRing.Weapons.WeaponLibrary.Prefix + weapon : weapon), Education = CharacterEducation.Empty };
+    }
+
+    /// <summary>
     /// <c>--overlay file.json</c>（キャラ id → <c>education.weaponBot</c> と同じ書き方の差分）を、そのキャラの教育へ重ねる（候補の教育を試す比べもの。ファイルは書き換えない）。
     /// 差分の鍵だけが、そのキャラのいまの教育を上書きする。<c>flows</c> は技ファイル（<see cref="MiniRing.Motion.MoveFile"/>、パッケージの moves/*.json と同じ中身）の並びで、同じ名前の型の経路を差し替える。
     /// </summary>
@@ -179,14 +193,31 @@ internal static class WeaponExcitementLab
 
         if (overlay["flows"] is JsonArray flows)
         {
-            var moves = new Dictionary<string, MiniRing.Motion.MoveFile>(c.FlowOverrides ?? new Dictionary<string, MiniRing.Motion.MoveFile>());
+            var moves = new Dictionary<string, MiniRing.Motion.MoveFile>(c.Moves.Flows);
             foreach (var move in flows.Select(f => MiniRing.Motion.MoveFile.Parse(f!.ToJsonString(), path)))
             {
                 moves[move.Id] = move;
             }
 
-            c = c with { FlowOverrides = moves };
+            c = c with { Moves = c.Moves with { Flows = moves } };
             overlay.Remove("flows");
+        }
+
+        // 体格の入れ替え（測りだけ: 差が体と戦い方のどちらから来るかを切り分ける。教育の案には使わない）。
+        if (overlay["build"] is JsonObject build)
+        {
+            if (build.Count == 0 || build.Select(kv => kv.Key).Any(k => k is not ("height" or "arms" or "legs" or "muscle")))
+            {
+                throw new ArgumentException($"--overlay の {c.Id}.build に書けるのは height / arms / legs / muscle です: {build.ToJsonString()}");
+            }
+
+            float Of(string key, float now) => build[key]?.GetValue<float>() ?? now;
+            c = c with { Build = c.Build with { Height = Of("height", c.Build.Height), Arms = Of("arms", c.Build.Arms), Legs = Of("legs", c.Build.Legs), Muscle = Of("muscle", c.Build.Muscle) } };
+            overlay.Remove("build");
+            if (overlay.Count == 0)
+            {
+                return c;
+            }
         }
 
         // 節の名前（fighter.json の education と同じ style / weaponBot）で書いた形。ボクサーの値（DefenseRate…）は style へ重ねる。

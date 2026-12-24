@@ -35,7 +35,7 @@ public static class CharacterBout
             CpuStyleJson: redControl is not null ? null : (blue.Create(seed) as BoxerBot)?.Style.ToJson(),
             PlayerWear: redWear, CpuWear: blueWear, PlayerName: red.Name,
             PlayerBody: red.Build, CpuBody: blue.Build, PlayerFace: red.Face, CpuFace: blue.Face,
-            CpuWeapon: blueWeapon, PlayerWeapon: redWeapon, CpuTwoHanded: FormSwordsman.Handles(blueWeapon), PlayerTwoHanded: FormSwordsman.Handles(redWeapon),
+            CpuWeapon: blueWeapon, PlayerWeapon: redWeapon, CpuTwoHanded: WeaponCatalog.TwoHanded(blueWeapon), PlayerTwoHanded: WeaponCatalog.TwoHanded(redWeapon),
             RedBotStyle: redWeapon is null && blueWeapon is null ? null : (red.Create(seed) as BoxerBot)?.Style ?? BotCatalog.Style("champion"),
             UseWeaponBots: redWeapon is not null || blueWeapon is not null, Referee: referee).StartingAtCorners(); // 試合はコーナーから（動画・テレビ中継・名簿のリーグ）
     }
@@ -45,6 +45,7 @@ public static class CharacterBout
     {
         ArgumentNullException.ThrowIfNull(corners);
         corners = red is null && blue is null ? corners : corners with { Packages = FighterPackageRef.Seats(red, blue) };
+        (red, blue) = FighterCharacter.Told(red, blue);
         corners = red is null ? corners : corners with { PlayerTwoHanded = corners.PlayerTwoHanded && !red.OneHanded, PlayerBody = red.Build, PlayerFace = red.Look.Parts, PlayerLook = red.Look, PlayerFaceSpec = red.Face, PlayerLabel = red.HudName, PlayerStyle = red.Resolve(blue?.Id), PlayerWeaponStyle = red.WeaponStyle, PlayerScript = red.MindScript, PlayerMindParams = red.MindParams };
         return blue is null ? corners : corners with { CpuTwoHanded = corners.CpuTwoHanded && !blue.OneHanded, CpuBody = blue.Build, CpuFace = blue.Look.Parts, CpuLook = blue.Look, CpuFaceSpec = blue.Face, CpuLabel = blue.HudName, CpuWeaponStyle = blue.WeaponStyle, CpuScript = blue.MindScript, CpuMindParams = blue.MindParams };
     }

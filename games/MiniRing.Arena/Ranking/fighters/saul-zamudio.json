@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "saul-zamudio",
+  "order": 3073,
+  "org": "vfc",
+  "name": "サウル・サムディオ",
+  "reading": "サウル サムディオ",
+  "hudName": "サウル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "提灯竿の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「棒の往復」",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.091,
+      "jaw": 1.008,
+      "noseWidth": 1.1,
+      "noseLength": 0.96,
+      "cheekbones": 1.351,
+      "faceWidth": 1.027
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.091,
+      "jaw": 1.008,
+      "noseWidth": 1.1,
+      "noseLength": 0.96,
+      "cheekbones": 1.351,
+      "faceWidth": 1.027
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.1143,
+      "arms": 0.989,
+      "legs": 0.983,
+      "muscle": 0.8343
+    },
+    "wear": "glove",
+    "weapon": "catalog:torch-pole"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.762,
+      "Circling": 0.235,
+      "HeadMovement": 0.899,
+      "DefenseRate": 0.536,
+      "CounterRate": 0.58,
+      "ExitAfterCombo": 0.086,
+      "AttackRange": 0.808,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.081,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "pole-oufuku": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 73,
+      "age": 32,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

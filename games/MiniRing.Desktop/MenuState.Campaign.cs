@@ -17,8 +17,8 @@ internal abstract record CampaignRequest
     public sealed record ChangeWeight(string BoxerId, int TargetKg) : CampaignRequest;
 }
 
-/// <summary>キャンペーンの試合の札: どのボクサーが、どの大会に、どの武器で出たか（試合の後に戦績へ書く）。</summary>
-internal sealed record CampaignTicket(string BoxerId, CampaignEntry Entry, WeaponKind? Weapon);
+/// <summary>キャンペーンの試合の札: どのボクサーが、どの大会に、どの武器で出たか（試合の後に戦績へ書く）。<paramref name="Climb"/> はランキング挑戦の試合（戦績の置き場が違う: <see cref="ClimbStore"/>）。</summary>
+internal sealed record CampaignTicket(string BoxerId, CampaignEntry Entry, WeaponKind? Weapon, bool Climb = false);
 
 /// <summary>
 /// キャンペーン（2026-11-26、docs/plans/CAMPAIGN_PLAN.md）のページ: ボクサーの一覧（何人でも）→ 作る（体型・身長・教科書）/ ボクサー（大会の並び・武器・目標体重・消す）。

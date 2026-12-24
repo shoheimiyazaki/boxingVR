@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "tomas-godoy",
+  "order": 2054,
+  "org": "wvc",
+  "name": "トマス・ゴドイ",
+  "reading": "トマス ゴドイ",
+  "hudName": "トマス",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「亀」固まって守る。腹と腕を削れ",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.026,
+      "jaw": 1.029,
+      "noseLength": 0.904,
+      "cheekbones": 1.351,
+      "faceWidth": 0.945
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.026,
+      "jaw": 1.029,
+      "noseLength": 0.904,
+      "cheekbones": 1.351,
+      "faceWidth": 0.945
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0224,
+      "arms": 1.002,
+      "legs": 1.008,
+      "muscle": 1.1096
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.35,
+      "Circling": 0.15,
+      "HeadMovement": 0.392,
+      "DefenseRate": 0.95,
+      "CounterRate": 0.871,
+      "ExitAfterCombo": 0.832,
+      "AttackRange": 1.199,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 54,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

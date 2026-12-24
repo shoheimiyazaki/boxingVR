@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "joaquin-olvera",
+  "order": 2024,
+  "org": "wvc",
+  "name": "ホアキン・オルベラ",
+  "reading": "ホアキン オルベラ",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.933,
+      "jaw": 0.95,
+      "noseWidth": 1.1,
+      "noseLength": 1.055,
+      "cheekbones": 1.383,
+      "faceWidth": 1.02
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.933,
+      "jaw": 0.95,
+      "noseWidth": 1.1,
+      "noseLength": 1.055,
+      "cheekbones": 1.383,
+      "faceWidth": 1.02
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0682,
+      "arms": 1.002,
+      "legs": 1.021,
+      "muscle": 0.8557
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.478,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.811,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 24,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

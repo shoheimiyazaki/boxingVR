@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "jalen-dalton",
+  "order": 3009,
+  "org": "vfc",
+  "name": "ジェイレン・ダルトン",
+  "reading": "ジェイレン ダルトン",
+  "hudName": "ジェイレン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "フランベルジュの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「八の字斬り」",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.971,
+      "jaw": 0.925,
+      "noseWidth": 1.2,
+      "noseLength": 1.038,
+      "lips": 1.1,
+      "cheekbones": 1.416,
+      "faceWidth": 0.977
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.971,
+      "jaw": 0.925,
+      "noseWidth": 1.2,
+      "noseLength": 1.038,
+      "lips": 1.1,
+      "cheekbones": 1.416,
+      "faceWidth": 0.977
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0501,
+      "arms": 0.989,
+      "legs": 1.026,
+      "muscle": 0.8883
+    },
+    "wear": "glove",
+    "weapon": "catalog:flamberge"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.466,
+      "Circling": 0.819,
+      "HeadMovement": 0.298,
+      "DefenseRate": 0.606,
+      "CounterRate": 0.435,
+      "ExitAfterCombo": 0.859,
+      "AttackRange": 0.926
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "great-hachi": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 9,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -382,7 +382,7 @@ internal sealed class JointBridge
         if (_view is null)
         {
             var empty = new VoxelGrid(grid.Palette, grid.HalfExtents, grid.Dimensions, static (_, _) => 0);
-            _view = new VoxelPart(Child.Kind, new VoxelBody(Body.World, Body.BodyId, empty, Body.GridCenterLocal) { Massless = true }, VoxelVolume.For(empty), null, false);
+            _view = new VoxelPart(Child.Kind, new VoxelBody(Body.World, Body.BodyId, empty, Body.GridCenterLocal) { Massless = true }, VoxelVolume.For(empty, Child.Volume.StainColor), null, false);
         }
 
         var view = _view.Body.Grid;
@@ -415,6 +415,8 @@ internal sealed class JointBridge
         }
 
         var parentEpoch = ParentEpoch(parentOffsets);
+        var worn = ParentLayers.Any(l => l.Cover is not null);
+        _clothCells = worn ? _clothCells ?? new Vector4[view.CellCount] : null;
         for (var i = 0; i < view.CellCount; i++)
         {
             var (x, y, z) = view.Coordinates(i);
@@ -422,14 +424,74 @@ internal sealed class JointBridge
             var join = _cut[i] ? default : Join(center, parentOffsets, toChildLayers, reach, i, parentEpoch);
             // 色は親の近いセルの材質（親の皮膚・服がそのまま関節を包んで見える）。当たりに使うつなぎの材質（強い方）は骨・筋肉が多く、関節が赤い輪に見えた。
             var material = join.Material == 0 || join.Parent.Cell < 0 ? (byte)0 : ParentLayers[join.Parent.Layer].Body.Grid.MaterialAt(join.Parent.Cell);
+            if (_clothCells is not null)
+            {
+                _clothCells[i] = material == 0 ? default : ParentLayers[join.Parent.Layer].Cover?.At(join.Parent.Cell) is { Shell: true } cloth ? cloth.Color : default;
+            }
+
             if (view.MaterialAt(i) != material)
             {
                 view.SetCellState(i, (material, material == 0 ? 0f : view.Palette[material].Toughness, false, 0f));
             }
         }
 
+        WrapCloth(view);
         return _view;
     }
+
+    private Vector4[]? _clothCells;
+    private VoxelVolume? _clothVolume;
+    private byte[] _clothTexels = [];
+
+    /// <summary>
+    /// 関節を包む布（描画だけ）: 着ている布（<see cref="Attire.ClothCover"/>）の下のつなぎのセルの、外側の空いたセル。布が無ければ null。
+    /// 先に <see cref="View"/> を呼ぶ。
+    /// </summary>
+    public VoxelVolumeDraw? Cloth => _clothVolume is { } volume && _clothCells is not null
+        ? new VoxelVolumeDraw(volume, Matrix4x4.CreateTranslation(new Vector3(-1f)) * VoxelVolume.CellToWorld(Body.Grid, Body.GridToWorld())) : null;
+
+    private void WrapCloth(VoxelGrid view)
+    {
+        if (_clothCells is null)
+        {
+            return;
+        }
+
+        var (nx, ny, nz) = view.Dimensions;
+        var (wx, wy, wz) = (nx + 2, ny + 2, nz + 2);
+        _clothVolume ??= new VoxelVolume(wx, wy, wz);
+        if (_clothTexels.Length == 0)
+        {
+            _clothTexels = new byte[4 * wx * wy * wz];
+        }
+
+        Array.Clear(_clothTexels);
+        for (var i = 0; i < _clothCells.Length; i++)
+        {
+            if (_clothCells[i].W == 0f)
+            {
+                continue;
+            }
+
+            var (x, y, z) = view.Coordinates(i);
+            foreach (var (dx, dy, dz) in Neighbours)
+            {
+                var (px, py, pz) = (x + dx, y + dy, z + dz);
+                if (px >= 0 && py >= 0 && pz >= 0 && px < nx && py < ny && pz < nz && view.At(px, py, pz) != 0)
+                {
+                    continue;
+                }
+
+                var t = 4 * (px + 1 + (wx * (py + 1 + (wy * (pz + 1)))));
+                (_clothTexels[t], _clothTexels[t + 1], _clothTexels[t + 2], _clothTexels[t + 3]) =
+                    ((byte)(255f * _clothCells[i].X), (byte)(255f * _clothCells[i].Y), (byte)(255f * _clothCells[i].Z), 255);
+            }
+        }
+
+        _clothVolume.SetTexels(_clothTexels);
+    }
+
+    private static readonly (int X, int Y, int Z)[] Neighbours = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)];
 
     private static bool WithinCell(Matrix4x4 delta, Vector3 half, float limit)
     {

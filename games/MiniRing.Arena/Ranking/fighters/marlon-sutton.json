@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "marlon-sutton",
+  "order": 2129,
+  "org": "wvc",
+  "name": "マーロン・サットン",
+  "reading": "マーロン サットン",
+  "hudName": "マーロン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「亀」固まって守る。腹と腕を削れ",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.916,
+      "jaw": 1.023,
+      "noseWidth": 1.2,
+      "noseLength": 0.968,
+      "lips": 1.1,
+      "cheekbones": 1.274,
+      "faceWidth": 0.967
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.916,
+      "jaw": 1.023,
+      "noseWidth": 1.2,
+      "noseLength": 0.968,
+      "lips": 1.1,
+      "cheekbones": 1.274,
+      "faceWidth": 0.967
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9467,
+      "arms": 1.05,
+      "legs": 1.013,
+      "muscle": 1.0741
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.35,
+      "Circling": 0.735,
+      "HeadMovement": 0.315,
+      "DefenseRate": 0.95,
+      "CounterRate": 0.421,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.899,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 129,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

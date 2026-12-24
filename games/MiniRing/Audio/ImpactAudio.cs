@@ -68,6 +68,8 @@ public sealed class ImpactAudio
                        h.Momentum / MathF.Max(h.Speed, 1e-6f), 0f, h.Damage, h.Face)) with { Injury = new Injury(CutCells: h.CutCells) }, h.Sound))]
             : [];
         Fighter[] victims = playHits ? [.. hits.Select(h => h.Victim), .. (weaponHits ?? []).Select(h => h.Victim)] : [];
+        // 壁・床の版の砕けは体の砕ける音に混ぜない（SiteAudio が砕けた質量から鳴らす）。
+        shatters = [.. shatters.Select(s => s.Grains.Any(g => SiteSound.IsStructure(g.Material)) ? s with { Grains = [.. s.Grains.Where(g => !SiteSound.IsStructure(g.Material))] } : s)];
         var cells = shatters.Select(CellsOf).ToArray();
         var owner = shatters.Select(s => NearestWithin(struck, s.Point, InjuryRadiusMeters)).ToArray();
         var wounds = playHits ? UnclaimedWounds(shatters, cells, owner) : new Injury[shatters.Count];
@@ -119,7 +121,7 @@ public sealed class ImpactAudio
 
     /// <summary>断ったときに斬る層に数える材質: 骨・臓器（傷の層が別に数える）と武器の鉄・木を除いた体（皮膚・肉・服・髪など）。</summary>
     public static bool IsCutFlesh(byte material) =>
-        material is not (BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or 0)
+        material is not (BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or BoxerAnatomy.GunSteel or BoxerAnatomy.Polymer or BoxerAnatomy.Brass or 0)
         && VoxelBreakSound.KindOf(material) is not (GrainKind.Organ or GrainKind.Brain);
 
     private static int Total((int Bone, int Organ, int Flesh) cells) => cells.Bone + cells.Organ + cells.Flesh;

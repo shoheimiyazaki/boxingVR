@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "travis-mercer",
+  "order": 3024,
+  "org": "vfc",
+  "name": "トラビス・マーサー",
+  "reading": "トラビス マーサー",
+  "hudName": "トラビス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "木刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「脛から面」",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.015,
+      "jaw": 0.989,
+      "noseWidth": 1.2,
+      "noseLength": 1.066,
+      "lips": 1.1,
+      "cheekbones": 1.273,
+      "faceWidth": 1.02
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.015,
+      "jaw": 0.989,
+      "noseWidth": 1.2,
+      "noseLength": 1.066,
+      "lips": 1.1,
+      "cheekbones": 1.273,
+      "faceWidth": 1.02
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.131,
+      "arms": 0.971,
+      "legs": 0.933,
+      "muscle": 0.959
+    },
+    "wear": "glove",
+    "weapon": "catalog:bokken"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.49,
+      "Circling": 0.46,
+      "HeadMovement": 0.366,
+      "DefenseRate": 0.504,
+      "CounterRate": 0.423,
+      "ExitAfterCombo": 0.427,
+      "AttackRange": 0.887
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "katana-sune-men": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 24,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

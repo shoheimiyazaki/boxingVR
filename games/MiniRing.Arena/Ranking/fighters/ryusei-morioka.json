@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "ryusei-morioka",
+  "order": 2195,
+  "org": "wvc",
+  "name": "森岡 龍星",
+  "reading": "モリオカ りゅうせい",
+  "hudName": "りゅうせい",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のナックムエ。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.001,
+      "jaw": 1.006,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.984,
+      "cheekbones": 1.181,
+      "faceWidth": 0.989
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.001,
+      "jaw": 1.006,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.984,
+      "cheekbones": 1.181,
+      "faceWidth": 0.989
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9574,
+      "arms": 0.996,
+      "legs": 1.001,
+      "muscle": 1.1293
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.37,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.763,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 195,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

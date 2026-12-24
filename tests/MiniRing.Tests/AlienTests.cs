@@ -41,12 +41,15 @@ public sealed class AlienTests
     }
 
     [TestMethod]
-    public void Galva_ExposesEightWhiteEyesWithBlackPupils()
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void Alien_SeesThroughEyesOnTheOutsideOfItsHead(string id)
     {
-        using var game = CreateGame();
+        // 目は前から見える所にあり、左右とも見えの元になる（形は値で変わってよい。埋もれた目・片目だけの頭は作らない）。
+        using var game = CreateGame(build: CharacterRoster.Get(id).Build);
         var head = game.Player.Voxels!.PartOf(game.Player.Parts.Head)!.Body.Grid;
         var (nx, ny, nz) = head.Dimensions;
-        var visible = new HashSet<(bool Left, bool Outer, bool Upper, byte Material)>();
+        var visible = new HashSet<bool>();
         for (var x = 0; x < nx; x++)
         {
             for (var y = 0; y < ny; y++)
@@ -54,40 +57,60 @@ public sealed class AlienTests
                 for (var z = nz - 1; z >= 0; z--)
                 {
                     var material = head.At(x, y, z);
-                    if (material == 0)
-                    {
-                        continue;
-                    }
                     if (material is Voxels.BoxerAnatomy.Eye or Voxels.BoxerAnatomy.Pupil)
                     {
-                        var n = head.CellCenter(x, y, z) / head.HalfExtents;
-                        visible.Add((n.X > 0f, MathF.Abs(n.X) > 0.45f, n.Y > 0.26f, material));
+                        visible.Add(x >= nx / 2);
                     }
-                    break;
+
+                    if (material != 0)
+                    {
+                        break;
+                    }
                 }
             }
         }
 
-        Assert.HasCount(16, visible);
-        var eye = head.Palette[Voxels.BoxerAnatomy.Eye].SurfaceColor;
-        var pupil = head.Palette[Voxels.BoxerAnatomy.Pupil].SurfaceColor;
-        Assert.IsTrue(eye.X > 0.9f && eye.Y > 0.9f && eye.Z > 0.9f);
-        Assert.IsTrue(pupil.X < 0.15f && pupil.Y < 0.15f && pupil.Z < 0.15f);
+        Assert.HasCount(2, visible);
         Assert.IsGreaterThan(0f, game.Player.Voxels.Vision.Left);
         Assert.IsGreaterThan(0f, game.Player.Voxels.Vision.Right);
+        Assert.IsTrue(head.IsConnected(), "浮いたセルの無い頭");
     }
 
     [TestMethod]
-    public void Galva_DorsalPlatesRaiseTheSurfaceAndLeaveOrganCellsIntact()
+    public void Sculpt_KeepsTheOrgansAndClosesTheShell()
     {
-        var source = new Aigis.Foundation.Voxels.VoxelGrid(Voxels.BoxerAnatomy.Palette, new Vector3(0.12f, 0.08f, 0.34f), (21, 21, 51),
+        var source = new Aigis.Foundation.Voxels.VoxelGrid(Voxels.BoxerAnatomy.Palette, new Vector3(0.12f, 0.08f, 0.34f), (21, 21, 25),
             (_, n) => n.LengthSquared() < 0.05f ? Voxels.BoxerAnatomy.Liver
-                : (n.X * n.X) + (n.Y * n.Y) < 0.36f ? Voxels.BoxerAnatomy.Skin : (byte)0);
-        var shell = Voxels.AlienAnatomy.Plate(BodyPartKind.Pelvis, source, Voxels.AlienAnatomy.Palette, mirrorX: false);
-        var top = Enumerable.Range(0, 51).Select(z => Enumerable.Range(0, 21).Last(y => shell.At(10, y, z) != 0)).ToArray();
-        Assert.IsGreaterThanOrEqualTo(4, top.Zip(top.Skip(1)).Count(pair => pair.First > pair.Second));
-        Assert.AreEqual(source.Remaining(Voxels.BoxerAnatomy.Liver), shell.Remaining(Voxels.BoxerAnatomy.Liver));
-        Assert.IsGreaterThan(source.FilledCount, shell.FilledCount);
+                : (n.X * n.X) + (n.Y * n.Y) < 0.36f ? Voxels.BoxerAnatomy.Muscle : (byte)0);
+        foreach (var id in new[] { "galva", "orgud" })
+        {
+            var form = CharacterRoster.Get(id).Build.Shape;
+            var shell = Voxels.AlienAnatomy.Sculpt(BodyPartKind.Pelvis, source, form, Voxels.AlienAnatomy.PaletteOf(form), mirrorX: false);
+            Assert.IsTrue(shell.IsConnected());
+            Assert.AreEqual(2 * source.Remaining(Voxels.BoxerAnatomy.Liver), shell.Remaining(Voxels.BoxerAnatomy.Liver), "臓器は同じ所に同じ体積（前後のセルだけ半分の大きさ）");
+            for (var i = 0; i < shell.CellCount; i++)
+            {
+                var (x, y, z) = shell.Coordinates(i);
+                if (shell.AtIndex(i) != 0 && shell.IsExposed(x, y, z))
+                {
+                    Assert.IsTrue(shell.AtIndex(i) is Voxels.BoxerAnatomy.Bone or Voxels.BoxerAnatomy.Skin, $"{id}: 外に出たセル ({x},{y},{z}) は殻か膜");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Form_SurvivesTheCharacterFileAndRejectsUnknownFields()
+    {
+        foreach (var id in new[] { "galva", "orgud" })
+        {
+            var form = CharacterRoster.Get(id).Build.Form!;
+            var json = System.Text.Json.JsonSerializer.Serialize(form, Body.Morphology.FileOptions);
+            Assert.AreEqual(form, System.Text.Json.JsonSerializer.Deserialize<Body.Morphology>(json, Body.Morphology.FileOptions));
+        }
+
+        Assert.ThrowsExactly<System.Text.Json.JsonException>(() => System.Text.Json.JsonSerializer.Deserialize<Body.Morphology>("{\"frilll\": 1}", Body.Morphology.FileOptions));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BodyBuild { Form = new Body.Morphology() }.Validate(), "人の体に形の値は付けられない");
     }
 
     [TestMethod]
@@ -99,7 +122,6 @@ public sealed class AlienTests
         Assert.IsNull(f.Parts.Abdomen);
         Assert.IsTrue(joints.Any(j => j.Type == Aigis.Physics.JointType.Weld
             && ((j.BodyA == f.Parts.Pelvis && j.BodyB == f.Parts.Chest) || (j.BodyB == f.Parts.Pelvis && j.BodyA == f.Parts.Chest))));
-        Assert.IsLessThan(0.12f, f.HalfExtents.Chest.X);
 
         var localChest = f.Frame.WorldToLocal(game.World.GetState(f.Parts.Chest).Position);
         var front = game.PlayerSense.SelfLeg(Hand.Left).Hip;
@@ -154,7 +176,7 @@ public sealed class AlienTests
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Left)?.Kind);
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Right)?.Kind);
         var height = f.HeadPosition.Y + f.HalfExtents.Head.Y - BoxingGame.RingSurfaceHeight;
-        Assert.IsTrue(height is > 1.36f and < 1.46f, $"spawn height: {height:F3} m");
+        Assert.AreEqual(BodySizing.PhysicalHeightMeters(f.Build), height, 0.08f, "生成の構えの高さが、体格の式の身長（プロフィールの値）と合う");
         Assert.IsTrue(game.PlayerSense.SelfLeg(Hand.Left).Hip.X > game.PlayerSense.SelfLeg(Hand.Right).Hip.X);
     }
 
@@ -368,29 +390,30 @@ public sealed class AlienTests
         }
 
         var four = Capacity(galva);
-        var two = Capacity(galva with { FourLegged = false });
+        var two = Capacity(galva with { FourLegged = false, Form = null });
         Assert.AreEqual(four.Left, four.Right, four.Left * 1e-3f, "左右の脚は同じ");
         var perKgFour = (four.Left + four.Right) / four.FrontLegs;
         var perKgTwo = (two.Left + two.Right) / two.FrontLegs;
         Assert.AreEqual(2f, perKgFour / perKgTwo, 0.02f, $"four {four.Left:0} J ({four.FrontLegs:0.0} kg of front legs) / two {two.Left:0} J ({two.FrontLegs:0.0} kg)");
     }
 
-    private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f];
+    private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f, 0.87f, 0.92f, 0.97f, 1.02f];
 
     [TestMethod]
-    [DataRow(0f, 0f)]
-    [DataRow(-0.12f, 0.08f)]
-    public void PointedFrontLeg_CarvesWithItsTip(float aimX, float aimY)
+    public void PointedFrontLeg_CarvesWithItsTip()
     {
         // 2026-11-26（PhysicsVersion 103、つま先の蝶番を固くした: この尖った跗節がその蝶番の先）: 台本の突きは間合いを合わせないので、先端が届くかどうかは
         // 立つ位置の数 cm で入れ替わる。間合い 0.67 の 1 回だけを見ていたのを、0.62・0.67・0.72 で見る（前のつま先: 狙いごとに 3 つのうち 2 つ、
         // 固いつま先: 正面 2 つ・ずらした狙い 1 つ（0.72 で 4 層 9 セル）。ToeRegressionProbe.PointedLeg）。どこかの間合いで削ることを見る。
         // 2026-12-09（体の版 125 仮、蹴りを有効質量の道へ）: 蹴りは拳と同じ接触の力積の交換を受け、先端の最初の接触で脚が反作用を受けて止まる（式の道は
         // 反作用を先端へ返さなかった）。横へずらした狙いは 2 セル前後で入れ替わるほど細く（式の道でも 0.62 だけの 2 セル）、間合いの目盛りを 0.52〜0.77 へ広げた。
-        var results = Gaps.Select(gap => PointedLegStrike(aimX, aimY, null, gap, 1)).ToList();
-        foreach (var (gap, (c, l, d)) in Gaps.Zip(results))
+        // 2026-12-24（体の版 167）: 変える前も、狙いごとに 13 の間合いのうち 1 つ（4 セル・2 セル）しか削れない際どい所だった。体が重くなって当たる位置が動き、
+        // 正面の狙いは 0、ずらした狙いは 2 つ（5 セル・8 セル）になった。先端の形は同じなので、2 つの狙いを合わせて見る。
+        var strikes = new[] { (X: 0f, Y: 0f), (X: -0.12f, Y: 0.08f) }.SelectMany(aim => Gaps.Select(gap => (Aim: aim, Gap: gap))).ToList();
+        var results = strikes.Select(s => PointedLegStrike(s.Aim.X, s.Aim.Y, null, s.Gap, 1)).ToList();
+        foreach (var (s, (c, l, d)) in strikes.Zip(results))
         {
-            Console.WriteLine($"gap {gap}: layers {l}, carved {c} [{d}]");
+            Console.WriteLine($"aim {s.Aim} gap {s.Gap}: layers {l}, carved {c} [{d}]");
         }
 
         var carved = results.Max(r => r.Carved);

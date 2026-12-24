@@ -159,12 +159,14 @@ public static class MagicaVox
         return at > 0 ? name[..at] : null;
     }
 
-    public static VoxScene Read(Stream stream)
+    /// <param name="stream">.vox の中身。</param>
+    /// <param name="maxCells">モデルの箱のセルの合計の上限（人から受け取ったファイル用: SIZE の欄だけの小さいファイルで大きな配列を取らせない）。null なら見ない。</param>
+    public static VoxScene Read(Stream stream, long? maxCells = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         try
         {
-            return ReadScene(stream);
+            return ReadScene(stream, maxCells);
         }
         catch (Exception e) when (e is EndOfStreamException or ArgumentOutOfRangeException or OverflowException)
         {
@@ -172,7 +174,7 @@ public static class MagicaVox
         }
     }
 
-    private static VoxScene ReadScene(Stream stream)
+    private static VoxScene ReadScene(Stream stream, long? maxCells)
     {
         using var r = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "VOX ")
@@ -188,9 +190,10 @@ public static class MagicaVox
 
         var mainContent = r.ReadInt32();
         var mainChildren = r.ReadInt32();
-        r.ReadBytes(mainContent);
+        Bytes(r, mainContent);
         var end = stream.Position + mainChildren;
 
+        var total = 0L;
         var sizes = new List<(int X, int Y, int Z)>();
         var cells = new List<byte[]>();
         var palette = DefaultPalette();
@@ -201,8 +204,8 @@ public static class MagicaVox
             var id = Encoding.ASCII.GetString(r.ReadBytes(4));
             var content = r.ReadInt32();
             var childBytes = r.ReadInt32();
-            var body = new BinaryReader(new MemoryStream(r.ReadBytes(content)), Encoding.UTF8);
-            r.ReadBytes(childBytes);
+            var body = new BinaryReader(new MemoryStream(Bytes(r, content)), Encoding.UTF8);
+            Bytes(r, childBytes);
             switch (id)
             {
                 case "SIZE":
@@ -210,6 +213,12 @@ public static class MagicaVox
                     if (size.Item1 is < 1 or > MaxSize || size.Item2 is < 1 or > MaxSize || size.Item3 is < 1 or > MaxSize)
                     {
                         throw new InvalidDataException($"Model size {size} is outside 1..{MaxSize}.");
+                    }
+
+                    total += (long)size.Item1 * size.Item2 * size.Item3;
+                    if (total > maxCells)
+                    {
+                        throw new InvalidDataException($"The models are too large (more than {maxCells} cells in total).");
                     }
 
                     sizes.Add(size);
@@ -305,6 +314,13 @@ public static class MagicaVox
         return new VoxScene(models, palette);
     }
 
+    /// <summary>残りの長さを確かめてから読む（壊れた長さの欄で大きな配列を取らない）。</summary>
+    private static byte[] Bytes(BinaryReader reader, int count)
+    {
+        var stream = reader.BaseStream;
+        return stream.CanSeek && count > stream.Length - stream.Position ? throw new EndOfStreamException($"a chunk of {count} bytes runs past the end") : reader.ReadBytes(count);
+    }
+
     /// <summary>RGBA を 1 つの値に（.vox のパレットの並び: 下位バイトから R, G, B, A）。</summary>
     public static uint Rgba(byte r, byte g, byte b, byte a = 255) => r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24);
 
@@ -370,8 +386,8 @@ public static class MagicaVox
         var dict = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < count; i++)
         {
-            var key = Encoding.UTF8.GetString(b.ReadBytes(b.ReadInt32()));
-            dict[key] = Encoding.UTF8.GetString(b.ReadBytes(b.ReadInt32()));
+            var key = Encoding.UTF8.GetString(Bytes(b, b.ReadInt32()));
+            dict[key] = Encoding.UTF8.GetString(Bytes(b, b.ReadInt32()));
         }
 
         return dict;

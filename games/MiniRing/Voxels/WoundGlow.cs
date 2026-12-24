@@ -159,7 +159,7 @@ public sealed class WoundGlow
     }
 
     /// <summary>
-    /// そのボクセルが体の上で見えている色（材質の色・血の染み込み）。冷めきったときの色。体の 3D テクスチャ（<see cref="VoxelPart.Volume"/>）は
+    /// そのボクセルが体の上で見えている色（材質の色・血の染み込み・骨の切れ込み）。冷めきったときの色。体の 3D テクスチャ（<see cref="VoxelPart.Volume"/>）は
     /// 描くときにだけ、変わったセルだけを顔色の変わる量を刻んで写すので、読むと直前に何度描いたかで色が変わる（リプレイの走査と先頭からの再生で
     /// 光の色が合わなかった）。テクスチャと同じ式で格子から出す（顔色の変化は入れない。断面は体の中の色）。
     /// </summary>
@@ -174,7 +174,7 @@ public sealed class WoundGlow
 
         var material = grid.Palette[m];
         var color = grid.IsOriginalSurface(face.X, face.Y, face.Z) ? material.SurfaceColor : material.Color;
-        return Vector4.Lerp(color, part.Volume.StainColor, 0.85f * material.Stainable * grid.Stain(face.X, face.Y, face.Z)) with { W = 1f };
+        return part.Volume.Damaged(color, material, grid, grid.Index(face.X, face.Y, face.Z), grid.Stain(face.X, face.Y, face.Z)) with { W = 1f };
     }
 
     private readonly record struct Wound(VoxelPart Part, VoxelCutFace Face, float Age, float Gain = 1f, Vector3? Tint = null);

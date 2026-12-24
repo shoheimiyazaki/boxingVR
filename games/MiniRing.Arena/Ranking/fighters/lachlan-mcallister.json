@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "lachlan-mcallister",
+  "order": 2165,
+  "org": "wvc",
+  "name": "ラクラン・マカリスター",
+  "reading": "ラクラン マカリスター",
+  "hudName": "ラクラン",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアの柔術家。癖「腹狙い」構えが低い。頭が空く",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.023,
+      "jaw": 0.962,
+      "noseLength": 1.037,
+      "cheekbones": 1.354,
+      "faceWidth": 0.971
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.023,
+      "jaw": 0.962,
+      "noseLength": 1.037,
+      "cheekbones": 1.354,
+      "faceWidth": 0.971
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0599,
+      "arms": 0.988,
+      "legs": 0.965,
+      "muscle": 1.0186
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.349,
+      "Circling": 0.355,
+      "HeadMovement": 0.389,
+      "DefenseRate": 0.706,
+      "CounterRate": 0.316,
+      "ExitAfterCombo": 0.434,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 165,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

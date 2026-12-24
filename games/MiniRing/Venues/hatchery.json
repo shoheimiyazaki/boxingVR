@@ -1,0 +1,10 @@
+{
+  // 検疫リング: 普通のリングの隅に、ジュルグの卵塊が 2 つ産み付けられている（docs/XENOBIOLOGY.md §7）。
+  "Id": "hatchery",
+  "Name": "Quarantine Ring",
+  "Pieces": [],
+  "Gimmicks": [
+    { "Name": "clutch-a", "Use": "julgu", "At": [-1.5, 0, -0.9] },
+    { "Name": "clutch-b", "Use": "julgu", "At": [1.5, 0, 0.9], "With": { "Animal": { "Count": 6, "Hatch": 2.5 } } }
+  ]
+}

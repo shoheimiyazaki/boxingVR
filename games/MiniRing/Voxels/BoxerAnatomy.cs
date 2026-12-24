@@ -47,7 +47,10 @@ public static class BoxerAnatomy
     public const byte Pupil = 15;
 
     /// <summary>身なりの材質（布と革）か。皮膚の代わりの層なので、音・見え方の扱いは皮膚に合わせる。</summary>
-    public static bool IsClothing(byte material) => material is (>= RedTrunks and <= Boot) or (>= WhiteShirt and <= GreenShirt);
+    public static bool IsClothing(byte material) => material is (>= RedTrunks and <= Boot) or (>= WhiteShirt and <= GreenShirt) or (>= Keikogi and <= ArmorShellRed);
+
+    /// <summary>防具と道着の材質か（皮膚の 1 層に替えて着せる: <see cref="Armor"/>）。</summary>
+    public static bool IsArmor(byte material) => material is >= Keikogi and <= ArmorShellRed;
 
     // 武器の材質（体と同じ表に置き、破片の色・音・染みを体と同じ仕組みで扱う）: 鉄（剣の刃・鍔・柄頭）と木（棍棒・剣の握り）。
     public const byte Iron = 16;
@@ -91,6 +94,37 @@ public static class BoxerAnatomy
 
     /// <summary>竹（試し斬りの的: docs/TAMESHIGIRI.md）。物性は <see cref="MaterialTable.Bamboo"/>。</summary>
     public const byte Bamboo = 39;
+
+    // 剣道の身なりと防具（docs/KENDO.md。体の外側の 1 層の皮膚の代わり: Armor）。
+    /// <summary>道着と袴（藍染めの木綿）。物性はトランクスと同じ布。</summary>
+    public const byte Keikogi = 40;
+
+    /// <summary>小手・垂れ・面垂れ（刺した木綿と革の布団）。物性は <see cref="MaterialTable.ArmorPad"/>。</summary>
+    public const byte ArmorPad = 41;
+
+    /// <summary>面布団（頭を包む布団と、面金の間の暗い奥）。物性は <see cref="MaterialTable.Men"/>。</summary>
+    public const byte MenPad = 42;
+
+    /// <summary>面金（面の前の金属の格子）。物性は <see cref="MaterialTable.Men"/>。</summary>
+    public const byte MenGrill = 43;
+
+    /// <summary>胴（黒い塗りの胴台）。物性は <see cref="MaterialTable.ArmorShell"/>。</summary>
+    public const byte ArmorShell = 44;
+
+    /// <summary>赤い塗りの胴台（赤コーナー。物性は <see cref="ArmorShell"/> と同じ）。</summary>
+    public const byte ArmorShellRed = 45;
+
+    /// <summary>銃の鋼（黒い表面処理をした鋼: docs/FIREARMS.md）。物性は <see cref="MaterialTable.Iron"/> と同じで、色だけ暗い。</summary>
+    public const byte GunSteel = 46;
+
+    /// <summary>銃の樹脂（握り・枠・先台）。物性は <see cref="MaterialTable.Polymer"/>。</summary>
+    public const byte Polymer = 47;
+
+    /// <summary>真鍮（薬莢）。物性は <see cref="MaterialTable.Brass"/>。</summary>
+    public const byte Brass = 48;
+
+    /// <summary>金属（鉄・銃の鋼・真鍮）か: 音・火花の扱いが同じ材質。</summary>
+    public static bool IsMetal(byte material) => material is Iron or GunSteel or Brass;
 
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
@@ -152,7 +186,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("blue trunks", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.08f, 0.2f, 0.72f), Rgb(0.08f, 0.2f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("waistband", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.95f, 0.95f, 0.9f), Rgb(0.95f, 0.95f, 0.9f), Stainable: 0.8f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("boot", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.1f, 0.1f, 0.11f), Rgb(0.1f, 0.1f, 0.11f), Stainable: 0.3f, Mechanics: MaterialTable.Leather),
-        new VoxelMaterial("hair", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.13f, 0.08f, 0.05f), Rgb(0.13f, 0.08f, 0.05f), Stainable: 0.2f, Mechanics: MaterialTable.Skin),
+        new VoxelMaterial("hair", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.13f, 0.08f, 0.05f), Rgb(0.13f, 0.08f, 0.05f), Stainable: 0.2f, Mechanics: MaterialTable.Hair),
         new VoxelMaterial("pupil", VoxelTissue.Organ, 0.8f, false, Rgb(0.02f, 0.02f, 0.03f), Rgb(0.02f, 0.02f, 0.03f), Stainable: 0f, Mechanics: MaterialTable.Brain),
         new VoxelMaterial("iron", VoxelTissue.Solid, 50f, false, Rgb(0.72f, 0.74f, 0.78f), Rgb(0.82f, 0.84f, 0.88f), Stainable: 0.6f, Mechanics: MaterialTable.Iron),
         new VoxelMaterial("wood", VoxelTissue.Solid, MaterialTable.WoodToughness, false, Rgb(0.78f, 0.6f, 0.38f), Rgb(0.5f, 0.32f, 0.16f), Stainable: 0.7f, Mechanics: MaterialTable.Wood),
@@ -178,6 +212,15 @@ public static class BoxerAnatomy
         new VoxelMaterial("mortar", VoxelTissue.Solid, MaterialTable.MortarToughness, false, Rgb(0.76f, 0.74f, 0.68f), Rgb(0.8f, 0.78f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Mortar),
         new VoxelMaterial("plasma", VoxelTissue.Solid, MaterialTable.PlasmaToughness, false, new Vector4(0.92f, 0.97f, 1f, 0.5f), new Vector4(0.45f, 0.82f, 1f, 0.5f), Stainable: 0f, Mechanics: MaterialTable.Plasma),
         new VoxelMaterial("bamboo", VoxelTissue.Solid, MaterialTable.BambooToughness, false, Rgb(0.86f, 0.8f, 0.5f), Rgb(0.33f, 0.58f, 0.2f), Stainable: 0.4f, Mechanics: MaterialTable.Bamboo),
+        new VoxelMaterial("keikogi", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.11f, 0.14f, 0.3f), Rgb(0.11f, 0.14f, 0.3f), Stainable: 0.4f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("armor pad", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.05f, 0.07f, 0.18f), Rgb(0.05f, 0.07f, 0.18f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorPad),
+        new VoxelMaterial("men pad", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.06f, 0.08f, 0.16f), Rgb(0.06f, 0.08f, 0.16f), Stainable: 0.3f, Mechanics: MaterialTable.Men),
+        new VoxelMaterial("men grill", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.68f, 0.7f, 0.74f), Rgb(0.68f, 0.7f, 0.74f), Stainable: 0.3f, Mechanics: MaterialTable.Men),
+        new VoxelMaterial("armor shell", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.04f, 0.04f, 0.05f), Rgb(0.04f, 0.04f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
+        new VoxelMaterial("armor shell red", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.55f, 0.05f, 0.05f), Rgb(0.55f, 0.05f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
+        new VoxelMaterial("gun steel", VoxelTissue.Solid, 50f, false, Rgb(0.34f, 0.35f, 0.37f), Rgb(0.13f, 0.135f, 0.15f), Stainable: 0.5f, Mechanics: MaterialTable.Iron),
+        new VoxelMaterial("polymer", VoxelTissue.Solid, MaterialTable.PolymerToughness, false, Rgb(0.2f, 0.2f, 0.19f), Rgb(0.075f, 0.078f, 0.072f), Stainable: 0.5f, Mechanics: MaterialTable.Polymer),
+        new VoxelMaterial("brass", VoxelTissue.Solid, 30f, false, Rgb(0.83f, 0.63f, 0.25f), Rgb(0.88f, 0.68f, 0.28f), Stainable: 0.4f, Mechanics: MaterialTable.Brass),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
@@ -553,6 +596,11 @@ public static class BoxerAnatomy
             return shirt; // 胴と上腕（半袖）
         }
 
+        if (outfit is { Shirt: { } sleeve, LongSleeves: true } && kind == BodyPartKind.Forearm)
+        {
+            return sleeve;
+        }
+
         if (outfit.Trousers is { } trousers && (kind is BodyPartKind.Pelvis or BodyPartKind.Thigh || (kind == BodyPartKind.Shin && n.Y >= BootTopAt)))
         {
             return trousers; // 腰から靴の上まで
@@ -740,11 +788,16 @@ public static class BoxerAnatomy
             var factors = factorsOf(condition);
             if (index < materials.Length && !factors.IsIdentity)
             {
-                materials[index] = materials[index] with { Mechanics = MaterialTable.Conditioned(human, factors) };
+                // 表が人と違う引張を持つ体（エイリアンの肉）は、人の表との比を保つ。比が 1 なら触らない。
+                var made = MaterialTable.Conditioned(human, factors);
+                var ratio = Tear(materials[index].MechanicsOrDefault) / Tear(Palette[index].MechanicsOrDefault);
+                materials[index] = materials[index] with { Mechanics = ratio == 1f ? made : made with { Rupture = Tear(made) * ratio } };
             }
         }
 
         return new VoxelPalette(materials);
+
+        static float Tear(in VoxelMechanics m) => m.Rupture ?? m.Strength;
     }
 
     /// <summary>格子 <paramref name="grid"/> を、組織の状態の材質の表（<see cref="Conditioned(VoxelPalette, TissueCondition)"/>）で作り直す（セルはそのまま。作った直後の格子に使う）。</summary>
@@ -776,8 +829,9 @@ public static class BoxerAnatomy
 /// </summary>
 public sealed record Outfit
 {
-    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null)
+    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null, bool longSleeves = false)
     {
+        LongSleeves = longSleeves;
         Trunks = trunks;
         Shirt = shirt;
         Trousers = trousers;
@@ -786,13 +840,19 @@ public sealed record Outfit
     /// <summary>シャツの材質（胴と上腕）。無ければ裸。</summary>
     public byte? Shirt { get; }
 
+    /// <summary>シャツの袖が手首まであるか。</summary>
+    public bool LongSleeves { get; }
+
     /// <summary>ズボンの材質（腰から靴の上まで）。無ければトランクス。</summary>
     public byte? Trousers { get; }
 
     /// <summary>店員: 白いシャツと黒いズボン。</summary>
     public static Outfit Waiter { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers);
 
-    /// <summary>客（野次馬）: 緑のシャツと黒いズボン。</summary>
+    /// <summary>長袖のシャツか上着の人（色は <see cref="Clothes"/> が染める）。</summary>
+    internal static Outfit WaiterLongSleeved { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, longSleeves: true);
+
+    /// <summary>客: 緑のシャツと黒いズボン。</summary>
     public static Outfit Casual { get; } = new(BoxerAnatomy.BlueTrunks, BoxerAnatomy.GreenShirt, BoxerAnatomy.DarkTrousers);
 
     /// <summary>トランクスの材質（<see cref="BoxerAnatomy.RedTrunks"/> か <see cref="BoxerAnatomy.BlueTrunks"/>）。</summary>

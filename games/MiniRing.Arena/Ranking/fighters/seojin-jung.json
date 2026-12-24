@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "seojin-jung",
+  "order": 5005,
+  "org": "vkf",
+  "name": "チョン・ソジン",
+  "reading": "チョン ソジン",
+  "hudName": "ソジン",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「胴」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.053,
+      "jaw": 0.918,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.995,
+      "cheekbones": 1.207,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.053,
+      "jaw": 0.918,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.995,
+      "cheekbones": 1.207,
+      "faceWidth": 1.019
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1075,
+      "arms": 1.001,
+      "legs": 0.976,
+      "muscle": 0.8571
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.138,
+      "HeadMovement": 0.459,
+      "DefenseRate": 0.551,
+      "CounterRate": 0.878,
+      "ExitAfterCombo": 0.723,
+      "AttackRange": 1.147
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.093,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 5,
+      "age": 39,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

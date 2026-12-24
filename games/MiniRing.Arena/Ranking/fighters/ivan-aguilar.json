@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "ivan-aguilar",
+  "order": 5081,
+  "org": "vkf",
+  "name": "イバン・アギラル",
+  "reading": "イバン アギラル",
+  "hudName": "イバン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「小手」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.049,
+      "jaw": 0.977,
+      "noseWidth": 1.1,
+      "noseLength": 0.996,
+      "cheekbones": 1.476,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.049,
+      "jaw": 0.977,
+      "noseWidth": 1.1,
+      "noseLength": 0.996,
+      "cheekbones": 1.476,
+      "faceWidth": 1.009
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.076,
+      "arms": 1.006,
+      "legs": 1.016,
+      "muscle": 0.8386
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.48,
+      "Circling": 0.442,
+      "HeadMovement": 0.464,
+      "DefenseRate": 0.658,
+      "CounterRate": 0.532,
+      "ExitAfterCombo": 0.37,
+      "AttackRange": 0.792
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.904,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 81,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

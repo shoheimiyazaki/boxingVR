@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "wuttichai-chaiyaporn",
+  "order": 4147,
+  "org": "ivf",
+  "name": "ウティチャイ・チャイヤポーン",
+  "reading": "ウティチャイ チャイヤポーン",
+  "hudName": "ウティチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.965,
+      "jaw": 0.979,
+      "noseWidth": 1.12,
+      "noseLength": 0.959,
+      "cheekbones": 1.265,
+      "faceWidth": 0.984
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.965,
+      "jaw": 0.979,
+      "noseWidth": 1.12,
+      "noseLength": 0.959,
+      "cheekbones": 1.265,
+      "faceWidth": 0.984
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1102,
+      "arms": 0.995,
+      "legs": 0.971,
+      "muscle": 0.9694
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.505,
+      "Circling": 0.474,
+      "HeadMovement": 0.422,
+      "DefenseRate": 0.644,
+      "CounterRate": 0.441,
+      "ExitAfterCombo": 0.422,
+      "AttackRange": 0.985,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 147,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

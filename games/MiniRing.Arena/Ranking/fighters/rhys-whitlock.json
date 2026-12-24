@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "rhys-whitlock",
+  "order": 2149,
+  "org": "wvc",
+  "name": "リース・ウィットロック",
+  "reading": "リース ウィットロック",
+  "hudName": "リース",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのナックムエ。癖「ノーガード」手を下げて頭で避ける。避けた先か腹を打て",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.019,
+      "jaw": 0.952,
+      "noseLength": 1.222,
+      "cheekbones": 1.322,
+      "faceWidth": 1.01
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.019,
+      "jaw": 0.952,
+      "noseLength": 1.222,
+      "cheekbones": 1.322,
+      "faceWidth": 1.01
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9219,
+      "arms": 1.034,
+      "legs": 1.01,
+      "muscle": 0.9895
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.887,
+      "Circling": 0.427,
+      "HeadMovement": 1,
+      "DefenseRate": 0.764,
+      "CounterRate": 0.848,
+      "ExitAfterCombo": 0.273,
+      "AttackRange": 1.012,
+      "GuardHeight": 0,
+      "GuardWidth": 1.3,
+      "BlockWeight": 0
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 149,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+using MiniRing.Arena;
+using MiniRing.Arena.Ranking;
+using MiniRing.Characters;
+using MiniRing.Replay;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>剣道の団体（VKF、docs/KENDO.md）: 有効打突の線、竹刀のしなり、防具を着た体の関節、試合の決まりの記録への往復。</summary>
+[TestClass]
+public sealed class KendoTests
+{
+    private static readonly Organization Vkf = Organizations.Get("vkf");
+
+    private static PointRules Points => Vkf.Match.Points!;
+
+    private static BoxingCorners Corners(int seed)
+    {
+        var fighters = RankedPool.Ids.Select(id => RankedPool.Find(id)!).Where(f => f.Org == "vkf").Take(2).ToList();
+        var (red, blue, division) = OrgBouts.Enter(Vkf, fighters[0], fighters[1]);
+        return TvShowRules.Stage(CharacterBout.For(red, blue, seed), Vkf.In(division));
+    }
+
+    /// <summary>斬る打ちは、的・打突部・速さ・刃筋がそろったときだけ一本。どれが欠けても取らない。</summary>
+    [TestMethod]
+    [DataRow(12f, 0.1f, 10f, true, DisplayName = "物打ちで、速く、刃筋よく")]
+    [DataRow(2f, 0.1f, 10f, false, DisplayName = "触れただけ")]
+    [DataRow(12f, 0.8f, 10f, false, DisplayName = "鍔元")]
+    [DataRow(12f, 0.1f, 85f, false, DisplayName = "平打ち")]
+    public void ACutScoresOnlyWithTheRightPartOfTheBladeAtSpeed(float speed, float fromTip, float edge, bool scores)
+    {
+        foreach (var target in Points.Targets.Where(t => !t.Thrust))
+        {
+            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, speed, fromTip, edge, 90f, 90f, 0f);
+            Assert.AreEqual(scores ? target : null, Points.Judge(strike), target.Name);
+        }
+    }
+
+    /// <summary>突きの的は突いたときだけ、斬る的は斬ったときだけ。</summary>
+    [TestMethod]
+    public void AThrustAndACutHaveTheirOwnTargets()
+    {
+        foreach (var target in Points.Targets)
+        {
+            var axis = target.Thrust ? 5f : 90f;
+            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, 12f, 0.05f, 5f, axis, 90f, 0f);
+            Assert.AreEqual(target, Points.Judge(strike), target.Name);
+            Assert.AreNotEqual(target, Points.Judge(strike with { AxisDegrees = 90f - axis }), $"{target.Name}: 逆の打ち方では取れない");
+        }
+    }
+
+    /// <summary>しなる武器のエネルギーは、固さの割合だけが体を潰す側へ行く。しならない武器は全部（今までと同じ）。</summary>
+    [TestMethod]
+    public void AFlexibleWeaponKeepsMostOfItsEnergy()
+    {
+        var shinai = WeaponLibrary.Get("shinai").Kind;
+        Assert.IsLessThan(0.1f, WeaponDesign.CrushShare(shinai), "竹刀のエネルギーのほとんどは、しなりに溜まって返る");
+        Assert.IsGreaterThan(0f, WeaponDesign.CrushShare(shinai));
+        Assert.IsLessThan(1f, WeaponDesign.MassThroughFlex(shinai), "後ろの腕と体は、しなりを通る分しか伝わらない");
+        foreach (var rigid in new[] { WeaponKind.Bat, WeaponKind.Katana, WeaponLibrary.Get("iron-staff").Kind })
+        {
+            Assert.AreEqual(1f, WeaponDesign.CrushShare(rigid), $"{rigid}");
+            Assert.AreEqual(float.PositiveInfinity, WeaponDesign.MassThroughFlex(rigid), $"{rigid}");
+        }
+    }
+
+    /// <summary>防具は関節を弱くしない: 着た体の肩・肘・膝の保持力は、同じ選手の裸の体と同じ。</summary>
+    [TestMethod]
+    public void ArmorDoesNotWeakenTheJoints()
+    {
+        var corners = Corners(3);
+        Assert.AreEqual(Voxels.ArmorKind.Kendo, corners.Armor, "VKF の試合は防具を着ける");
+        using var armored = new BoxingGame(seed: 3, corners: corners);
+        using var bare = new BoxingGame(seed: 3, corners: corners with { Armor = Voxels.ArmorKind.None });
+        var (a, b) = (armored.Player, bare.Player);
+        foreach (var (parent, child, name) in new[]
+        {
+            (a.Parts.Chest, a.Parts.LeftUpperArm, "肩"), (a.Parts.LeftUpperArm, a.Parts.LeftForearm, "左肘"), (a.Parts.RightUpperArm, a.Parts.RightForearm, "右肘"),
+            (a.Parts.LeftThigh, a.Parts.LeftShin, "膝"),
+        })
+        {
+            var hold = a.Voxels!.JointHoldNow(parent, child);
+            Assert.IsTrue(float.IsFinite(hold), name);
+            Assert.AreEqual(b.Voxels!.JointHoldNow(parent, child), hold, hold * 1e-4f, name);
+        }
+    }
+
+    /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>
+    [TestMethod]
+    public void TheReplayKeepsTheRulesTheCourtAndTheArmor()
+    {
+        var corners = Corners(4);
+        var rules = TvShowRules.Rules(3, 10f, Vkf);
+        using var game = new BoxingGame(seed: 4, corners: corners, rules: rules);
+        using var stream = new MemoryStream();
+        using (var recorder = new ReplayRecorder(stream, game, "test")) { }
+        var header = ReplayFile.Read(new MemoryStream(stream.ToArray())).Header;
+        Assert.AreEqual(Points, header.MatchSettings!.Rules!.PointRules);
+        Assert.AreEqual(corners.Ring, header.Corners.Ring);
+        Assert.AreEqual(corners.Armor, header.Corners.Armor);
+    }
+
+    /// <summary>胴は、脇を横へ払った打ちだけ。胸の正面と、頭を外れて脇に落ちた振り下ろしは取らない。</summary>
+    [TestMethod]
+    [DataRow(80f, 10f, true, DisplayName = "脇を横へ払う")]
+    [DataRow(10f, 10f, false, DisplayName = "胸の正面")]
+    [DataRow(80f, 70f, false, DisplayName = "脇に落ちた面")]
+    public void TheBodyScoresOnlyOnAFlankSweep(float flank, float down, bool scores)
+    {
+        var target = Points.Targets.Single(t => t.MinFlankDegrees > 0f);
+        var strike = new StrikeReading(target.Zones[0], target.Parts![0], 12f, 0.1f, 5f, 90f, flank, down);
+        Assert.AreEqual(scores ? target : null, Points.Judge(strike));
+    }
+
+    /// <summary>審判の宣告は、的の全部・反則・相打ちに団体の言葉がある（中継の画面と台本に英字の符号が出ない）。</summary>
+    [TestMethod]
+    public void EveryCallOfTheRefereeHasItsWord()
+    {
+        var words = Vkf.Text.PointWords!;
+        PointCall[] calls = [.. Points.Targets.Select(t => new PointCall(null, t.Name, true, 0f, 1)), new(null, "HANSOKU", true, 0f, 1), new(null, "OUT", false, 0f, 1), new(null, "DROP", false, 0f, 1), new(null, "AIUCHI", false, 0f, 1)];
+        foreach (var call in calls)
+        {
+            Assert.IsTrue(words.ContainsKey(call.Point ? call.Name + " ARI" : call.Name), call.Name);
+        }
+
+        Assert.AreEqual("面あり", PointCallHud.Word(calls[0], words));
+    }
+
+    /// <summary>白線の試合場では、ボットは床の縁でなく白線を境界と読む（線の際では内へ戻る）。線の無い場は縁のまま。</summary>
+    [TestMethod]
+    public void BotsReadTheLineAsTheBoundary()
+    {
+        var ring = Vkf.Match.Ring!;
+        var plain = ring with { Court = null };
+        Assert.AreEqual(plain.Half, plain.PlayHalf);
+        Assert.IsLessThan(ring.Half, ring.PlayHalf);
+        var nearLine = ring.Center + new System.Numerics.Vector3(ring.PlayHalf - 0.05f, 0f, 0f);
+        Assert.IsLessThan(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, ring).X, "線の際では内へ");
+        Assert.AreEqual(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, plain).X, "線が無ければ、まだ縁は遠い");
+    }
+
+    /// <summary>しなる武器は、ほかの武器と同じ材質のまま、止まるまでの距離だけが長い（接触の力 = エネルギー ÷ 距離が下がる）。</summary>
+    [TestMethod]
+    public void AFlexibleWeaponStopsOverALongerDistance()
+    {
+        var shinai = WeaponLibrary.Get("shinai").Build().Palette;
+        var rigid = WeaponLibrary.Get("iron-staff").Build().Palette;
+        Assert.AreEqual(rigid.Count, shinai.Count);
+        for (var m = 1; m < rigid.Count; m++)
+        {
+            var (a, b) = (rigid[(byte)m].MechanicsOrDefault, shinai[(byte)m].MechanicsOrDefault);
+            Assert.IsGreaterThan(a.Give + 0.01f, b.Give, rigid[(byte)m].Name);
+            Assert.AreEqual(a with { Give = 0f }, b with { Give = 0f }, rigid[(byte)m].Name);
+        }
+    }
+}

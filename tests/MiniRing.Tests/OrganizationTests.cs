@@ -15,8 +15,8 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class OrganizationTests
 {
-    private static readonly string[] Ids = ["ivf", "vfc", "wvc"];
-    private static readonly string[] VfcFighters = ["daichi", "edgar", "galva", "gaston", "hikaru", "jin", "joao", "konrad", "sean", "tsuyoshi", "vikram"];
+    private static readonly string[] Ids = ["ivf", "vfc", "vkf", "wvc"];
+    private static readonly string[] VfcFighters = ["daichi", "edgar", "galva", "gaston", "hikaru", "jin", "joao", "konrad", "orgud", "sean", "tsuyoshi", "vikram"];
 
     private const string KnockoutEvents = """
         {"red":"ジン","blue":"コンラート","redDiscipline":"日本刀","blueDiscipline":"ロングソード","bout":"第1試合","org":"vfc","events":[
@@ -36,7 +36,7 @@ public sealed class OrganizationTests
         => string.Join("\n", JsonDocument.Parse(TvDraft.Build(json, org)).RootElement.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()));
 
     [TestMethod]
-    public void Organizations_BothFilesLoad_AndWvcIsTheDefault()
+    public void Organizations_AllFilesLoad_AndWvcIsTheDefault()
     {
         CollectionAssert.AreEquivalent(Ids, Organizations.All.Keys.ToArray());
         Assert.AreEqual("wvc", Organization.Default.Id);

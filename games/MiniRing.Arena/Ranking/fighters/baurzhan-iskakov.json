@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "baurzhan-iskakov",
+  "order": 2078,
+  "org": "wvc",
+  "name": "バウルジャン・イスカコフ",
+  "reading": "バウルジャン イスカコフ",
+  "hudName": "バウルジャン",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.024,
+      "jaw": 0.969,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.013,
+      "cheekbones": 1.174,
+      "faceWidth": 0.996
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.024,
+      "jaw": 0.969,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.013,
+      "cheekbones": 1.174,
+      "faceWidth": 0.996
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.971,
+      "arms": 1.033,
+      "legs": 1.017,
+      "muscle": 1.0833
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.171,
+      "Circling": 0.469,
+      "HeadMovement": 0.458,
+      "DefenseRate": 0.711,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.539,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 78,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

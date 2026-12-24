@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "jerwin-dimaculangan",
+  "order": 5095,
+  "org": "vkf",
+  "name": "ジャーウィン・ディマクランガン",
+  "reading": "ジャーウィン ディマクランガン",
+  "hudName": "ジャーウィン",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「胴」",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.968,
+      "jaw": 1.013,
+      "noseWidth": 1.12,
+      "noseLength": 1.005,
+      "cheekbones": 1.295,
+      "faceWidth": 0.958
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.968,
+      "jaw": 1.013,
+      "noseWidth": 1.12,
+      "noseLength": 1.005,
+      "cheekbones": 1.295,
+      "faceWidth": 0.958
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1565,
+      "arms": 1.008,
+      "legs": 0.936,
+      "muscle": 0.877
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.835,
+      "Circling": 0.174,
+      "HeadMovement": 0.943,
+      "DefenseRate": 0.606,
+      "CounterRate": 0.616,
+      "ExitAfterCombo": 0.094,
+      "AttackRange": 0.762
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-do": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 95,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

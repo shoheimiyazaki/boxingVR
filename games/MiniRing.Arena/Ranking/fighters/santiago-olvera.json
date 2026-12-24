@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "santiago-olvera",
+  "order": 2011,
+  "org": "wvc",
+  "name": "サンティアゴ・オルベラ",
+  "reading": "サンティアゴ オルベラ",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.003,
+      "jaw": 1.062,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.457,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.003,
+      "jaw": 1.062,
+      "noseWidth": 1.1,
+      "noseLength": 0.975,
+      "cheekbones": 1.457,
+      "faceWidth": 0.98
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0507,
+      "arms": 0.973,
+      "legs": 0.983,
+      "muscle": 1.0916
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.451,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.895,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 11,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

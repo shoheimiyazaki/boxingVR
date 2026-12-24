@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "rodrigo-barrientos",
+  "order": 5042,
+  "org": "vkf",
+  "name": "ロドリゴ・バリエントス",
+  "reading": "ロドリゴ バリエントス",
+  "hudName": "ロドリゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「胴」",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.967,
+      "jaw": 0.949,
+      "noseWidth": 1.1,
+      "noseLength": 0.988,
+      "cheekbones": 1.294,
+      "faceWidth": 0.935
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.967,
+      "jaw": 0.949,
+      "noseWidth": 1.1,
+      "noseLength": 0.988,
+      "cheekbones": 1.294,
+      "faceWidth": 0.935
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0047,
+      "arms": 1.004,
+      "legs": 1.023,
+      "muscle": 1.1383
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.402,
+      "Circling": 0.375,
+      "HeadMovement": 0.476,
+      "DefenseRate": 0.516,
+      "CounterRate": 0.59,
+      "ExitAfterCombo": 0.305,
+      "AttackRange": 1.003
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.154,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 42,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{"format": 1, "name": "鉄輪の長杖", "handling": "staff", "grip": 0.03, "handle": {"from": 0.0, "to": 1.44}, "tip": [1.53, 0],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.55, 0.0, 0.0], "radius": 0.0165},
+    {"shape": "rod", "material": "iron", "from": [1.46, 0.0, 0.0], "to": [1.55, 0.0, 0.0], "radius": 0.0195},
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.09, 0.0, 0.0], "radius": 0.0195}
+  ]
+}

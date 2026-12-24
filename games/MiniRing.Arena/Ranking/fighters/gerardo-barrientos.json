@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "gerardo-barrientos",
+  "order": 2051,
+  "org": "wvc",
+  "name": "ヘラルド・バリエントス",
+  "reading": "ヘラルド バリエントス",
+  "hudName": "ヘラルド",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「ノーガード」手を下げて頭で避ける。避けた先か腹を打て",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.082,
+      "jaw": 0.993,
+      "noseWidth": 1.1,
+      "noseLength": 1.023,
+      "cheekbones": 1.465,
+      "faceWidth": 0.933
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.082,
+      "jaw": 0.993,
+      "noseWidth": 1.1,
+      "noseLength": 1.023,
+      "cheekbones": 1.465,
+      "faceWidth": 0.933
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0494,
+      "arms": 1.033,
+      "legs": 1.017,
+      "muscle": 0.9174
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.475,
+      "Circling": 0.854,
+      "HeadMovement": 1,
+      "DefenseRate": 0.739,
+      "CounterRate": 0.396,
+      "ExitAfterCombo": 0.707,
+      "AttackRange": 1.125,
+      "GuardHeight": 0,
+      "GuardWidth": 1.3,
+      "BlockWeight": 0
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 51,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

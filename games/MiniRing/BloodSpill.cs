@@ -84,7 +84,7 @@ public sealed class BloodSpill
     private readonly BloodFilm _film = new(SheetPixels);
     private readonly Dictionary<(Fighter, int), FootBlood> _feet = [];
     private readonly BodyBlood _body = new();
-    private readonly Action<Vector3, float> _drip;
+    private readonly Action<Vector3, float, float> _drip;
     private readonly List<Voxels.VoxelPart> _falling = [];
     private readonly Dictionary<Voxels.VoxelPart, FragmentTrack> _fragments = [];
     private DynamicTexture? _sheet;
@@ -97,7 +97,7 @@ public sealed class BloodSpill
     public BloodSpill()
     {
         _streams = new BloodStreams(_rng);
-        _drip = (at, volume) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.BodyDrip);
+        _drip = (at, volume, copper) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.BodyDrip, copper);
     }
 
     /// <summary>体の表面で濡れているセルの数（調べもの・テスト用）。</summary>
@@ -191,7 +191,7 @@ public sealed class BloodSpill
 
         foreach (var hit in hits)
         {
-            CastOff(hit);
+            CastOff(hit, hit.Victim?.Build.Shape.CopperBlood ?? 0f);
         }
 
         StepFootTrails(fighters, dt);
@@ -249,7 +249,7 @@ public sealed class BloodSpill
             {
                 var around = new Vector3(_rng.Signed(), 0f, _rng.Signed());
                 var v = (side * 0.3f) + (around * speed * 0.18f) + new Vector3(0f, speed * (0.12f + (0.2f * _rng.Unit())), 0f);
-                _streams.AddLoose(parcel.Position + new Vector3(0f, 0.004f, 0f), v, volume * share / pieces, BloodKind.Body);
+                _streams.AddLoose(parcel.Position + new Vector3(0f, 0.004f, 0f), v, volume * share / pieces, BloodKind.Body, parcel.Copper);
             }
 
             volume *= 1f - share;
@@ -257,7 +257,7 @@ public sealed class BloodSpill
 
         // 床に溜まる量は見た目の倍率（描画だけ）。体の表面で倍率を掛け済みの血（体から滴った分）は掛け直さない。
         var visual = parcel.Kind == BloodKind.BodyDrip ? 1f : Look.VisualBloodVolumeMultiplier;
-        Stain(parcel.Position, parcel.Velocity, volume * visual);
+        Stain(parcel.Position, parcel.Velocity, volume * visual, parcel.Copper);
     }
 
     /// <summary>
@@ -265,7 +265,7 @@ public sealed class BloodSpill
     /// 速度 <paramref name="velocity"/>（当たった向きと体の動きを含む）の向きに散らして飛ばす。大きさも速さもばらつかせる。
     /// 滴は空中で重力・空気抵抗を受け、体・床に当たれば付着・跳ね返りを通る（持続する出血と同じ <see cref="BloodStreams"/>）。
     /// </summary>
-    public void Splash(Vector3 position, Vector3 velocity, float volume)
+    public void Splash(Vector3 position, Vector3 velocity, float volume, float copper = 0f)
     {
         // 大きな滴 1 つ・中くらい 2 つ（体積の 50 %・25 %・25 %）。描く下限（BloodLook.MinDropVolume）より小さくなる分は、いちばん大きな滴に混ぜる
         // （細かな霧に砕けず、まとまった血が数個の滴になって飛ぶ）。
@@ -283,18 +283,18 @@ public sealed class BloodSpill
 
             var scatter = _rng.Jitter() * (0.35f * velocity.Length());
             var speed = (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale; // 速さのばらつき
-            _streams.AddLoose(position, (velocity * speed) + scatter, piece, BloodKind.Body);
+            _streams.AddLoose(position, (velocity * speed) + scatter, piece, BloodKind.Body, copper);
         }
 
         var main = (total * shares[0]) + carried;
         if (main >= Look.MinDropVolume)
         {
-            _streams.AddLoose(position, velocity * (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale + (_rng.Jitter() * (0.35f * velocity.Length())), main, BloodKind.Body);
+            _streams.AddLoose(position, velocity * (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale + (_rng.Jitter() * (0.35f * velocity.Length())), main, BloodKind.Body, copper);
         }
     }
 
     /// <summary>刃が肉を断った 1 回: 当たった点から、武器の速度（振りの向き）で血を飛ばす。量はセルの数、本数はダメージの点で決まる。</summary>
-    private void CastOff(WeaponHitEvent hit)
+    private void CastOff(WeaponHitEvent hit, float copper)
     {
         if (hit.Cells <= 0 || hit.Swing.LengthSquared() < 1f)
         {
@@ -322,7 +322,7 @@ public sealed class BloodSpill
             }
 
             carried = 0f;
-            _streams.AddLoose(hit.Point, v, volume, BloodKind.CastOff);
+            _streams.AddLoose(hit.Point, v, volume, BloodKind.CastOff, copper);
         }
     }
 
@@ -357,7 +357,7 @@ public sealed class BloodSpill
                 if (!sealedOnly)
                 {
                     // 断面が全部熱で塞がれた破片（ライトセーバーで断った、VoxelGrid.IsSealed）は血も組織も床に残さない。
-                    TissueMark(new Vector3(center.X, _floor, center.Z), MathF.Max(MathF.Abs(extent.X), MathF.Abs(extent.Z)), track.Falling, tissue);
+                    TissueMark(new Vector3(center.X, _floor, center.Z), MathF.Max(MathF.Abs(extent.X), MathF.Abs(extent.Z)), track.Falling, tissue, part.BloodCopper);
                 }
             }
 
@@ -422,7 +422,7 @@ public sealed class BloodSpill
     }
 
     /// <summary>破片の落ちた跡: 破片の広さの血の丸に、組織の色の小さなかけらを散らす（血と組織が混ざった跡）。落ちる速さが大きいほど広く跳ねる。</summary>
-    private void TissueMark(Vector3 at, float size, float speed, Vector3[] tissue)
+    private void TissueMark(Vector3 at, float size, float speed, Vector3[] tissue, float copper)
     {
         if (!ToPixels(at, out var center))
         {
@@ -432,11 +432,11 @@ public sealed class BloodSpill
         TissueMarks++;
         var px = MathF.Max(3f, size / _sheetSize * SheetPixels);
         var splash = 1f + MathF.Min(1.5f, speed / 4f);
-        _sheet!.StampOver(center, px * 1.1f * splash, PoolColor, 0.9f);
+        _sheet!.StampOver(center, px * 1.1f * splash, BloodLook.Metal(PoolColor, copper), 0.9f);
         for (var i = 0; i < 7; i++)
         {
             var off = new Vector2((Unit() * 2f) - 1f, (Unit() * 2f) - 1f) * px * splash;
-            _sheet.StampOver(center + off, px * (0.3f + (0.4f * Unit())), StainColor, 0.85f);
+            _sheet.StampOver(center + off, px * (0.3f + (0.4f * Unit())), BloodLook.Metal(StainColor, copper), 0.85f);
         }
 
         if (tissue.Length == 0)
@@ -447,7 +447,7 @@ public sealed class BloodSpill
         for (var i = 0; i < 12; i++)
         {
             var off = new Vector2((Unit() * 2f) - 1f, (Unit() * 2f) - 1f) * px * 0.9f;
-            var color = Vector3.Lerp(tissue[i % tissue.Length], StainColor, 0.15f + (0.35f * Unit())); // 組織に血がにじむ
+            var color = Vector3.Lerp(tissue[i % tissue.Length], BloodLook.Metal(StainColor, copper), 0.15f + (0.35f * Unit())); // 組織に血がにじむ
             _sheet.StampOver(center + off, px * (0.12f + (0.22f * Unit())), color, 0.95f);
         }
     }
@@ -475,14 +475,14 @@ public sealed class BloodSpill
     /// 床に着いた血: 滴でも刃から飛んだ筋でも、同じ溜まりのモデル（<see cref="BloodFilm"/>）に入る。床に寝て当たるほど（横の速さ / 落ちる速さ）
     /// 進む向きに細長い跡になる。濡れて光る間も、乾いて布に焼き付いた後も、同じ形・同じ色でつながる。
     /// </summary>
-    private void Stain(Vector3 at, Vector3 velocity, float volume)
+    private void Stain(Vector3 at, Vector3 velocity, float volume, float copper)
     {
         if (!ToPixels(at, out _))
         {
             return;
         }
 
-        _film.Deposit(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y, Look);
+        _film.Deposit(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y, Look, copper);
     }
 
     /// <summary>足が床の血を踏むと取り、歩く道に沿って塗り広げる: 血を帯びた足から、動いた距離に応じて血が床へ移り、細くなって消える連続した跡になる。</summary>
@@ -514,15 +514,18 @@ public sealed class BloodSpill
                     {
                         var put = carry * (1f - MathF.Exp(-moved / FootSmearLength)); // 動いた距離に応じて塗られ、血が尽きれば跡も尽きる
                         carry -= put;
-                        _film.Deposit(at, put, _time, at - state.At, 2f, Look);
+                        _film.Deposit(at, put, _time, at - state.At, 2f, Look, state.Copper);
                     }
 
-                    carry = MathF.Min(FootCarryMax, carry + _film.Take(at, FootRadius, MathF.Min(0.5f, FootPickUp * dt), _time));
-                    _feet[key] = new FootBlood(at, carry, true);
+                    var under = _film.CopperAt(at);
+                    var picked = _film.Take(at, FootRadius, MathF.Min(0.5f, FootPickUp * dt), _time);
+                    var copper = picked > 0f ? ((state.Copper * carry) + (under * picked)) / (carry + picked) : state.Copper; // 拾った分だけ混ざる
+                    carry = MathF.Min(FootCarryMax, carry + picked);
+                    _feet[key] = new FootBlood(at, carry, true, copper);
                 }
                 else
                 {
-                    _feet[key] = new FootBlood(at, state.Carry, onFloor);
+                    _feet[key] = new FootBlood(at, state.Carry, onFloor, state.Copper);
                 }
             }
         }
@@ -589,7 +592,7 @@ public sealed class BloodSpill
 
     private readonly record struct FragmentTrack(Vector3 Position, float Falling, bool Landed);
 
-    private readonly record struct FootBlood(Vector2 At, float Carry, bool Seen);
+    private readonly record struct FootBlood(Vector2 At, float Carry, bool Seen, float Copper);
 }
 
 /// <summary>床の血の跡の種類（<see cref="BloodSpill"/>）。</summary>

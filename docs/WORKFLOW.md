@@ -101,10 +101,16 @@ docs/WORKFLOW.md の作業セッションとして進めて。終わったらコ
 - `git worktree remove` は**無視されたファイルを黙って消す**。だから `--ignored` を先に見る。
 - 統合役が 1 日の終わりに 1 回。
 
+### 5.1 tower32 の使い方（2026-12-23、ユーザーの指定。どのセッションも守る）
+
+- **作業の場所は `D:\LegacyCFDWork\miyazaki` だけ**。クローン・ビルド・記録・動画・一時ファイルを、C: や `C:\Users\Miyazaki\repos` に置かない（C: が一杯になって、ほかのセッションのビルドまで止まった）。`tools/remote-*.sh`・`tools/onecut_*.sh`・`tools/swinggeom/strikes.py` は `tools/remote-root.sh` からこの場所を引く。新しい道具も同じ物を使い、道を直に書かない。
+- **終わったら一時ファイルを消す**: 結果を手元へ持ち帰ってコミットした（または `vgv-media/` へ移した）後、`bash tools/remote-clean.sh` で消える物を見て、`--yes` で消す。この作業ツリーの名前の付いた置き場だけを消し、使っている最中の物は残す。手で作った物（ばらの記録・スクリプト・`schtasks` の登録）は、作ったセッションが自分で消す。
+- ほかのセッションの物は消さない。SSH は混むと切れるので、長い物は切れても続く形で回す（`tools/remote-league.sh` を見本に）。
+
 ## 6. 並列の数と、触る場所の分け方
 
 - 書く作業は同時に **3〜4 本まで**。理由: この PC は RAM が少なく、別のワークツリーのテストが重なると止まる（AGENT_DX_PLAN 段 3）・統合は 1 本ずつで、待ち行列が長いほど枝が離れる・Remote Control で見ているユーザーの注意も資源。小さい作業は並列にせず順に流す（DELEGATION.md）。
-- 重い計算（全テスト・リーグ・動画）は tower32 へ。ワークツリーの中から本体のスクリプトを呼ぶと、そのワークツリーが送られる: `bash /e/repos/ClaudeProjects/myvrgame1/tools/remote-test.sh [all|fast|probe:<名前>|filter:<式>]`（`all` は 12 並びで約 4.6 分。相手の PC の置き場所は `rt-<作業ツリーの名前>-<1〜4>` で、回すたびに空いている枠を取るので、同時に回しても取り合わない）。raytrek（`--host raytrek`）は頼まれたときだけ。
+- 重い計算（全テスト・リーグ・動画）は tower32 へ（置き場所と後始末は §5.1）。ワークツリーの中から本体のスクリプトを呼ぶと、そのワークツリーが送られる: `bash /e/repos/ClaudeProjects/myvrgame1/tools/remote-test.sh [all|fast|probe:<名前>|filter:<式>]`（`all` は 12 並びで約 4.6 分。相手の PC の置き場所は `rt-<作業ツリーの名前>-<1〜4>` で、回すたびに空いている枠を取るので、同時に回しても取り合わない）。raytrek（`--host raytrek`）は頼まれたときだけ。
 - **共有の芯**（11-13 以降に枝が多く触った順）: `Fighter.cs`・`BoxerBot.cs`・`BoxingGame.cs`・`BoxingGame.Weapons.cs`・`Footwork.cs`・`FighterTuning.cs`・`BotStyle.cs`・`Arena/Program.cs`・`VideoMaker.cs`・`CharacterSamenessTests.cs`。2 本の枝が同時に、ここを大きく（メソッドの移動・書き直し）触らない。足すだけなら並列でよい。
 - 新しい仕組みは、芯に書き足すより新しいファイル（部分クラス `Fighter.<題>.cs`・新しいコマンドのファイル）に置く方がぶつからない。
 

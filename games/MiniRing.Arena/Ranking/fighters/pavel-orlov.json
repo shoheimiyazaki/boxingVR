@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "pavel-orlov",
+  "order": 2225,
+  "org": "wvc",
+  "name": "パーヴェル・オルロフ",
+  "reading": "パーヴェル オルロフ",
+  "hudName": "パーヴェル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのナックムエ。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.953,
+      "jaw": 1.033,
+      "noseLength": 1.056,
+      "cheekbones": 1.328,
+      "faceWidth": 0.997
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.953,
+      "jaw": 1.033,
+      "noseLength": 1.056,
+      "cheekbones": 1.328,
+      "faceWidth": 0.997
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9508,
+      "arms": 1.007,
+      "legs": 1.004,
+      "muscle": 1.0209
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.81,
+      "Circling": 0.42,
+      "HeadMovement": 0.47,
+      "DefenseRate": 0.769,
+      "CounterRate": 0.635,
+      "ExitAfterCombo": 0.301,
+      "AttackRange": 0.939,
+      "Southpaw": true,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 225,
+      "age": 23,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

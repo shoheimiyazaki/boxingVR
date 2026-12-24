@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "haruki-tsuchiya",
+  "order": 5048,
+  "org": "vkf",
+  "name": "土屋 陽樹",
+  "reading": "ツチヤ ハルキ",
+  "hudName": "ハルキ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 1.058,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.03,
+      "cheekbones": 1.174,
+      "faceWidth": 0.97
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 1.058,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.03,
+      "cheekbones": 1.174,
+      "faceWidth": 0.97
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9895,
+      "arms": 0.959,
+      "legs": 1,
+      "muscle": 1.035
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.386,
+      "Circling": 0.681,
+      "HeadMovement": 0.319,
+      "DefenseRate": 0.675,
+      "CounterRate": 0.391,
+      "ExitAfterCombo": 0.903,
+      "AttackRange": 0.952
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.003,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 48,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

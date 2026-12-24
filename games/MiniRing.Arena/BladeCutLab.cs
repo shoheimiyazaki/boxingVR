@@ -28,6 +28,9 @@ internal static class BladeCutLab
     /// <summary>肩（円弧の中心）から握りまでの長さ [m]: 伸ばした腕（肩から握った拳の中心）。成人男性の肩峰から握りの中心でおよそ 0.6〜0.65 m。</summary>
     private const float ArmLength = 0.62f;
 
+    /// <summary>突きの円弧の半径 [m]: 走る 0.5 m で 0.3° しか回らない（まっすぐとみなせる）長さ。</summary>
+    private const float ThrustRadius = 100f;
+
     /// <summary>当たる前に円弧を進める長さ [m]（部位の表面の手前、打つ点の道のりで）。</summary>
     private const float RunUp = 0.10f;
 
@@ -42,6 +45,12 @@ internal static class BladeCutLab
         Neck,
         Torso,
         Thigh,
+
+        /// <summary>頭のてっぺんへ真下に。</summary>
+        Crown,
+
+        /// <summary>頭の横へ水平に（脳の高さ）。</summary>
+        Temple,
     }
 
     /// <summary>当たった後の刃の動き。</summary>
@@ -65,10 +74,11 @@ internal static class BladeCutLab
     /// <param name="Tilt">刃筋の傾き [度]: 刃の面と打つ向きのなす角（刀身の軸のまわりに刃を回す）。0 なら刃筋が通る（刃の面が打つ向きに沿う）。</param>
     /// <param name="Slide">引き切り: 刃の面の中で刃を回した角度 [度]。打つ向きに刃の長さの向きの成分（sin）の滑りが入る。0 なら刃は打つ向きに直角。</param>
     /// <param name="Behind">刃の後ろで一緒に動く質量 [kg]（握った腕と体の連なった質量の代わり。接触のエネルギーに入る。<c>BoxingGame.FreeBehind</c>）。</param>
-    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f, float Behind = 0f)
+    /// <param name="Thrust">突き: 刃を打つ向きへまっすぐ向け、先から当てる（円弧の半径を <see cref="ThrustRadius"/> にして、ほぼ平行に動かす）。</param>
+    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f, float Behind = 0f, bool Thrust = false)
     {
         public string Label => string.Create(CultureInfo.InvariantCulture,
-            $"{WeaponName(Kind)} {TargetName(Target)} {Speed:0.#} m/s{(Drive > 0f ? $" +{Drive:0}N" : "")}{(MassScale != 1f ? $" 質量×{MassScale:0.##}" : "")}{(FromTip != 0.12f ? $" 先から{FromTip * 100f:0}cm" : "")}{(Mode == Mode.Imposed ? " 角速度保持" : "")}{(Tilt != 0f ? $" 刃筋{Tilt:0}°" : "")}{(Slide != 0f ? $" 引き{Slide:0}°" : "")}");
+            $"{WeaponName(Kind)} {TargetName(Target)} {Speed:0.#} m/s{(Drive > 0f ? $" +{Drive:0}N" : "")}{(MassScale != 1f ? $" 質量×{MassScale:0.##}" : "")}{(FromTip != 0.12f ? $" 先から{FromTip * 100f:0}cm" : "")}{(Mode == Mode.Imposed ? " 角速度保持" : "")}{(Tilt != 0f ? $" 刃筋{Tilt:0}°" : "")}{(Slide != 0f ? $" 引き{Slide:0}°" : "")}{(Thrust ? " 突き" : "")}{(Behind > 0f ? $" 後ろ{Behind:0.#}kg" : "")}");
     }
 
     /// <summary>1 回の結果。</summary>
@@ -111,6 +121,8 @@ internal static class BladeCutLab
         Target.UpperArm => "上腕",
         Target.Neck => "首",
         Target.Torso => "胴",
+        Target.Crown => "頭頂",
+        Target.Temple => "側頭",
         _ => "腿",
     };
 
@@ -143,7 +155,7 @@ internal static class BladeCutLab
     {
         Target.Forearm => f.Parts.LeftForearm,
         Target.UpperArm => f.Parts.LeftUpperArm,
-        Target.Neck => f.Parts.Head,
+        Target.Neck or Target.Crown or Target.Temple => f.Parts.Head,
         Target.Torso => f.Parts.Abdomen ?? f.Parts.Pelvis,
         _ => f.Parts.LeftThigh,
     };
@@ -154,13 +166,22 @@ internal static class BladeCutLab
         var id = PartId(victim, target);
         var part = victim.Voxels!.PartOf(id) ?? throw new InvalidOperationException($"部位 {target} のボクセルがありません。");
         var grid = part.Body.Grid;
-        var axisIndex = target is Target.Neck or Target.Torso ? 1 : part.SeverAxis ?? 1;
+        // 刃の長さの向きに直角な段を切る軸: 頭頂は左右（X）に並ぶ段、首・胴・側頭は高さ（Y）。
+        var axisIndex = target switch { Target.Crown => 0, Target.Neck or Target.Torso or Target.Temple => 1, _ => part.SeverAxis ?? 1 };
         var axisLocal = axisIndex switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
         int Coord((int X, int Y, int Z) c) => axisIndex switch { 0 => c.X, 1 => c.Y, _ => c.Z };
         var filled = Enumerable.Range(0, grid.CellCount).Where(i => grid.MaterialAt(i) != 0).ToList();
         List<int> slab;
         List<int> core;
-        if (target == Target.Neck)
+        if (target is Target.Crown or Target.Temple)
+        {
+            // 頭: 脳の真ん中の段。狙いは脳の中心。
+            core = filled.Where(i => grid.MaterialAt(i) == BoxerAnatomy.Brain).ToList();
+            var mid = (core.Min(i => Coord(grid.Coordinates(i))) + core.Max(i => Coord(grid.Coordinates(i)))) / 2;
+            core = core.Where(i => Coord(grid.Coordinates(i)) == mid).ToList();
+            slab = filled.Where(i => Coord(grid.Coordinates(i)) == mid).ToList();
+        }
+        else if (target == Target.Neck)
         {
             // 首: 頭の部位の底にある頸椎の段（脊髄の通る段）。狙いは脊髄の中心。
             core = filled.Where(i => grid.MaterialAt(i) == BoxerAnatomy.Cord).ToList();
@@ -195,9 +216,9 @@ internal static class BladeCutLab
         var forward = victim.Frame.Forward;
         var prefer = target switch
         {
-            Target.Forearm or Target.UpperArm => -Vector3.UnitY, // 広げた腕へ振り下ろす
+            Target.Forearm or Target.UpperArm or Target.Crown => -Vector3.UnitY, // 広げた腕へ振り下ろす
             Target.Torso => -forward, // 胴を前から横一文字
-            _ => -side, // 首・腿は体の外から内へ
+            _ => -side, // 首・腿・側頭は体の外から内へ
         };
         var heading = Vector3.Normalize(prefer - (axis * Vector3.Dot(prefer, axis)));
         var across = Vector3.Normalize(Vector3.Cross(heading, axis));
@@ -295,13 +316,13 @@ internal static class BladeCutLab
     {
         var game = into ?? Still(c.Target);
         var aim = Place(game, c.Target);
-        var strike = StrikeLocal(c.Kind, c.FromTip);
+        var strike = c.Thrust ? Weapon.TipOf(c.Kind) : StrikeLocal(c.Kind, c.FromTip);
         var grip = Weapon.GripOf(c.Kind).X;
-        var radius = ArmLength + (strike.X - grip);
+        var radius = c.Thrust ? ThrustRadius : ArmLength + (strike.X - grip);
         var pivot = aim.Point - (aim.Across * radius);
         var n = Vector3.Normalize(Vector3.Cross(aim.Across, aim.Heading));
         // 刃筋の傾き: 刀身の軸（across）のまわりに刃を回す（打つ点は刃の縁なので、回しても当たる所はほぼ同じ）。
-        var orientation = Quaternion.Concatenate(EdgeFacing(c.Kind, aim.Heading, aim.Across), Quaternion.CreateFromAxisAngle(aim.Across, c.Tilt * MathF.PI / 180f));
+        var orientation = Quaternion.Concatenate(c.Thrust ? EdgeFacing(c.Kind, -aim.Across, aim.Heading) : EdgeFacing(c.Kind, aim.Heading, aim.Across), Quaternion.CreateFromAxisAngle(aim.Across, c.Tilt * MathF.PI / 180f));
         // 引き切り: 刃の面の中で刃を回し、打つ向きに刃の長さの向きの成分（滑り）を持たせる（刃の面は打つ向きを含んだまま）。
         orientation = Quaternion.Concatenate(orientation, Quaternion.CreateFromAxisAngle(n, c.Slide * MathF.PI / 180f));
         var runUp = (aim.Entry + RunUp) / radius;
@@ -796,7 +817,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>1 振りを、当たる所の横から <paramref name="slow"/> 倍のスローで撮る（音なし）。</summary>
-    public static Row Film(Case c, string outPath, float slow, int width = 960, int height = 540, int fps = 30)
+    public static Row Film(Case c, string outPath, float slow, bool close = false, int width = 960, int height = 540, int fps = 30)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
@@ -824,7 +845,10 @@ internal static class BladeCutLab
             var n = Vector3.Normalize(stage.Omega);
             var side = MathF.Abs(n.Y) < 0.7f ? n : Vector3.Normalize(-aim.Heading - (0.6f * aim.Across));
             var focus = aim.Point;
-            var eye = focus + (side * 1.4f) + new Vector3(0f, 0.35f, 0f);
+            // close: 傷口が見えるように、斬られた所のすぐ上・手前から寄る（部位は動くので、的の部位に付いて行く）。
+            var part = game.World.GetState(aim.PartBody);
+            focus = close ? part.Position + Vector3.Transform(aim.LocalPoint, part.Orientation) : focus;
+            var eye = focus + (close ? (side * 0.10f) - (aim.Heading * 0.34f) : (side * 1.4f) + new Vector3(0f, 0.35f, 0f));
             BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
             var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, focus, Vector3.UnitY, 40f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
             var caption = new ScreenTextDraw[]
@@ -852,8 +876,10 @@ internal static class BladeCutLab
         "upperarm" => Target.UpperArm,
         "neck" => Target.Neck,
         "torso" => Target.Torso,
+        "crown" => Target.Crown,
+        "temple" => Target.Temple,
         "thigh" => Target.Thigh,
-        _ => throw new ArgumentException($"知らない部位: {name}（forearm, upperarm, neck, torso, thigh）"),
+        _ => throw new ArgumentException($"知らない部位: {name}（forearm, upperarm, neck, torso, thigh, crown, temple）"),
     };
 
     public static WeaponKind ParseBlade(string name) => name.ToLowerInvariant() switch
@@ -862,6 +888,6 @@ internal static class BladeCutLab
         "katana" => WeaponKind.Katana,
         "longsword" => WeaponKind.Longsword,
         "claw" or "sickleclaw" => WeaponKind.SickleClaw,
-        _ => throw new ArgumentException($"知らない刃物: {name}（sword, katana, longsword, claw）"),
+        _ => MiniRing.Characters.CharacterRoster.ParseWeaponName(name), // カタログの刃物（catalog:naginata など）
     };
 }

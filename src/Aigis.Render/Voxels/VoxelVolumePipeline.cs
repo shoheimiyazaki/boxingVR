@@ -47,6 +47,8 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         layout(location = 6) out float vOpen;
         layout(location = 7) flat out float vOpacity;
         layout(location = 8) flat out float vShade;
+        layout(location = 9) noperspective out float vSunk;
+        layout(location = 10) flat out float vWearer;
         // The translucent passes draw the same vertices twice (depth only, then blended with LessOrEqual): the depth must match exactly.
         invariant gl_Position;
 
@@ -89,6 +91,8 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             vOpen = 1.0;
             vOpacity = clamp(pc.style.x, 0.0, 1.0);
             vShade = clamp(pc.style.y, 0.0, 1.0);
+            vSunk = -1.0;
+            vWearer = pc.style.w;
             if (texel.a < 0.5 || neighbour >= 0.5) {
                 gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // hidden face: one point outside the clip volume
                 return;
@@ -98,6 +102,14 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             vec3 local = vec3(c) + corner3;
             vec4 world = vec4(cellToWorld(local), 1.0);
             gl_Position = pc.viewProjection * world;
+            // Under a cloth: the depth of the point a little farther along the line of sight. The fragment stage gives way to cloth between the two.
+            bool sheltered = texel.a > 0.98 && texel.a < 0.995;
+            if (pc.style.z > 0.0 && sheltered) {
+                vec4 far = inverse(pc.viewProjection) * vec4(0.0, 0.0, 1.0, 0.0);
+                vec3 sight = abs(far.w) > 1e-8 ? world.xyz - (far.xyz / far.w) : far.xyz;
+                vec4 deeper = pc.viewProjection * vec4(world.xyz + (normalize(sight) * pc.style.z), 1.0);
+                vSunk = deeper.z / deeper.w;
+            }
             vWorld = world.xyz;
             // Where on the face this corner is (0..1 on the two axes in the face), for the bevel.
             vFace = face < 2 ? corner3.yz : face < 4 ? corner3.xz : corner3.xy;
@@ -129,7 +141,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             vNormal = normalize(cellToWorldDirection(shading));
             vColor = texel.rgb;
             // Alpha below 1 (but at least 0.5: still filled) marks a bright surface (the white of an eye): 1 gives 0, 0.5 gives 1.
-            vBright = clamp((1.0 - texel.a) * 2.0, 0.0, 1.0);
+            vBright = sheltered ? 0.0 : clamp((1.0 - texel.a) * 2.0, 0.0, 1.0);
         }
         """;
 
@@ -144,9 +156,21 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         layout(location = 6) in float vOpen;
         layout(location = 7) flat in float vOpacity;
         layout(location = 8) flat in float vShade;
+        layout(location = 9) noperspective in float vSunk;
+        layout(location = 10) flat in float vWearer;
+        layout(set = 1, binding = 0) uniform sampler2D clothDepth;
+        layout(set = 1, binding = 1) uniform sampler2D clothWearer;
         layout(location = 0) out vec4 outColor;
 
         void main() {
+            // A body poking through the cloth it wears: the cloth's outside lies just behind this point of the body. Leave the pixel to the cloth.
+            ivec2 at = ivec2(gl_FragCoord.xy);
+            if (vSunk > 0.0 && all(lessThan(at, textureSize(clothDepth, 0)))) {
+                float cloth = texelFetch(clothDepth, at, 0).r;
+                bool mine = abs(texelFetch(clothWearer, at, 0).r - vWearer) < 0.5;
+                if (mine && cloth > gl_FragCoord.z && cloth < vSunk) discard;
+            }
+
             // Stage lighting: a key light from high above (the arena's lights), a cool fill from the sky
             // side and a dark floor, a soft sheen and a rim that lifts the silhouette off a dark backdrop.
             vec3 key = normalize(vec3(0.2, 1.0, 0.3));
@@ -188,6 +212,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
     private readonly List<VoxelVolume> _leaving = [];
     private long _sequence;
     private bool _ready;
+    private ClothDepth? _cloth;
     private Pipeline _pipeline;
     private Pipeline _depthOnlyPipeline;
     private Pipeline _blendPipeline;
@@ -223,13 +248,13 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         /// The push for one volume. <paramref name="m"/> (cell → world) is a row-vector affine matrix (world = cell × M), so world.x is
         /// dot((M11, M21, M31, M41), (cell, 1)) and so on; its last column must be (0, 0, 0, 1).
         /// </summary>
-        public static Push For(Matrix4x4 viewProjection, Matrix4x4 m, float opacity, float shade = 1f) => new()
+        public static Push For(Matrix4x4 viewProjection, Matrix4x4 m, float opacity, float shade = 1f, float under = 0f, int wearer = 0) => new()
         {
             ViewProjection = viewProjection,
             CellRow0 = new Vector4(m.M11, m.M21, m.M31, m.M41),
             CellRow1 = new Vector4(m.M12, m.M22, m.M32, m.M42),
             CellRow2 = new Vector4(m.M13, m.M23, m.M33, m.M43),
-            Style = new Vector4(float.IsFinite(opacity) ? Math.Clamp(opacity, 0f, 1f) : 1f, float.IsFinite(shade) ? Math.Clamp(shade, 0f, 1f) : 1f, 0f, 0f),
+            Style = new Vector4(float.IsFinite(opacity) ? Math.Clamp(opacity, 0f, 1f) : 1f, float.IsFinite(shade) ? Math.Clamp(shade, 0f, 1f) : 1f, float.IsFinite(under) ? MathF.Max(0f, under) : 0f, wearer),
         };
     }
 
@@ -310,6 +335,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
 
         var translucent = false;
         _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, _pipeline);
+        BindCloth(cmd, _layout, 1);
         foreach (var draw in draws)
         {
             translucent |= draw.IsTranslucent;
@@ -326,6 +352,19 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
 
         DrawTranslucent(cmd, _depthOnlyPipeline, draws, viewProjection);
         DrawTranslucent(cmd, _blendPipeline, draws, viewProjection);
+    }
+
+    /// <summary>
+    /// Draws the frame's body-covering cloth (<see cref="PrimitiveInstance.Covers"/>) for <see cref="VoxelVolumeDraw.Under"/>. After
+    /// <see cref="PrepareUploads"/>, before any pass. A renderer that never calls it draws every body at its true depth.
+    /// </summary>
+    public void PrepareCloth(IReadOnlyList<PrimitiveInstance> instances, Matrix4x4 viewProjection, uint width, uint height) =>
+        _cloth?.Prepare(instances, viewProjection, width, height);
+
+    private void BindCloth(CommandBuffer cmd, PipelineLayout layout, uint index)
+    {
+        var set = _cloth!.Set;
+        _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, layout, index, 1, &set, 0, null);
     }
 
     // ---- the cinematic path (Aigis.Render.Cinematic) ---------------------------------------------
@@ -355,9 +394,9 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         _cinematicFrag = CreateShaderModule(surfaceFragment);
         _shadowVert = CreateShaderModule(shadowVertex);
         _shadowFrag = CreateShaderModule(shadowFragment);
-        var layouts = stackalloc DescriptorSetLayout[2] { _setLayout, frameLayout };
+        var layouts = stackalloc DescriptorSetLayout[3] { _setLayout, frameLayout, _cloth!.SetLayout };
         var pushRange = new PushConstantRange { StageFlags = ShaderStageFlags.VertexBit, Offset = 0, Size = (uint)sizeof(Push) };
-        var layoutInfo = new PipelineLayoutCreateInfo { SType = StructureType.PipelineLayoutCreateInfo, SetLayoutCount = 2, PSetLayouts = layouts, PushConstantRangeCount = 1, PPushConstantRanges = &pushRange };
+        var layoutInfo = new PipelineLayoutCreateInfo { SType = StructureType.PipelineLayoutCreateInfo, SetLayoutCount = 3, PSetLayouts = layouts, PushConstantRangeCount = 1, PPushConstantRanges = &pushRange };
         Check(_vk.CreatePipelineLayout(_device, in layoutInfo, null, out _cinematicLayout), "CreatePipelineLayout(voxel cinematic)");
         _cinematicPipeline = CreateOpaque(_vert, _cinematicFrag, surfaces, 3, bias: false);
         _shadowPipeline = CreateOpaque(_shadowVert, _shadowFrag, shadows, 0, bias: true);
@@ -420,6 +459,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         }
 
         _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, _cinematicPipeline);
+        BindCloth(cmd, _cinematicLayout, 2);
         _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _cinematicLayout, 1, 1, &frame, 0, null);
         foreach (var draw in draws)
         {
@@ -460,6 +500,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
     private void DrawTranslucent(CommandBuffer cmd, Pipeline pipeline, IReadOnlyList<VoxelVolumeDraw> draws, Matrix4x4 viewProjection)
     {
         _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, pipeline);
+        BindCloth(cmd, _layout, 1);
         foreach (var draw in draws)
         {
             if (draw.IsTranslucent)
@@ -480,7 +521,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
 
         var set = resident.Set;
         _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, layout, 0, 1, &set, 0, null);
-        var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity, draw.Shade);
+        var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity, draw.Shade, draw.Under, draw.Wearer);
         _vk.CmdPushConstants(cmd, layout, ShaderStageFlags.VertexBit, 0, (uint)sizeof(Push), &push);
         _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * 36), 1, 0, 0);
     }
@@ -750,8 +791,9 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             };
             var colorBlend = new PipelineColorBlendStateCreateInfo { SType = StructureType.PipelineColorBlendStateCreateInfo, AttachmentCount = 1, PAttachments = &blendAttachment };
             var pushRange = new PushConstantRange { StageFlags = ShaderStageFlags.VertexBit, Offset = 0, Size = (uint)sizeof(Push) };
-            var setLayout = _setLayout;
-            var layoutInfo = new PipelineLayoutCreateInfo { SType = StructureType.PipelineLayoutCreateInfo, SetLayoutCount = 1, PSetLayouts = &setLayout, PushConstantRangeCount = 1, PPushConstantRanges = &pushRange };
+            _cloth = new ClothDepth(_vk, _physicalDevice, _device, _queue, _commandPool);
+            var setLayouts = stackalloc DescriptorSetLayout[2] { _setLayout, _cloth.SetLayout };
+            var layoutInfo = new PipelineLayoutCreateInfo { SType = StructureType.PipelineLayoutCreateInfo, SetLayoutCount = 2, PSetLayouts = setLayouts, PushConstantRangeCount = 1, PPushConstantRanges = &pushRange };
             Check(_vk.CreatePipelineLayout(_device, in layoutInfo, null, out _layout), "CreatePipelineLayout(voxel)");
             var pipelineInfo = new GraphicsPipelineCreateInfo
             {
@@ -874,6 +916,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         }
 
         _resident.Clear();
+        _cloth?.Dispose();
         if (_pool.Handle != 0)
         {
             _vk.DestroyDescriptorPool(_device, _pool, null);

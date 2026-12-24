@@ -1,0 +1,23 @@
+{
+  // ランキングの選手（rankleague generate）の名前の足し。新人リーグの表（Orgs/circuit/ivf.json の countries）の given・family の後ろに足す。書き方は同じ「綴り|表記|読み」。架空の人物。
+  "mexico": { "given": ["Emiliano|エミリアーノ", "Santiago|サンティアゴ", "Joaquin|ホアキン", "Rodrigo|ロドリゴ", "Ulises|ウリセス", "Fermin|フェルミン"], "family": ["Olvera|オルベラ", "Zamudio|サムディオ", "Lozano|ロサーノ", "Barrientos|バリエントス", "Quintero|キンテロ", "Arellano|アレジャーノ"] },
+  "usa": { "given": ["Marlon|マーロン", "Terrell|テレル", "Wyatt|ワイアット", "Dominic|ドミニク", "Grady|グレイディ", "Isaiah|アイゼイア"], "family": ["Holloway|ホロウェイ", "Pruitt|プルイット", "Calloway|キャロウェイ", "Whitlock|ウィットロック", "Mercer|マーサー", "Stroud|ストラウド"] },
+  "uk": { "given": ["Alfie|アルフィー", "Rhys|リース", "Callum|カラム", "Reece|リース", "Duncan|ダンカン", "Owen|オーウェン"], "family": ["Hargreaves|ハーグリーブス", "Pemberton|ペンバートン", "Ashworth|アシュワース", "Kinnear|キニア", "Thackeray|サッカレー", "Beddoes|ベドウズ"] },
+  "argentina": { "given": ["Lautaro|ラウタロ", "Facundo|ファクンド", "Nahuel|ナウエル", "Ezequiel|エセキエル", "Ignacio|イグナシオ"], "family": ["Peralta|ペラルタ", "Benitez|ベニテス", "Ledesma|レデスマ", "Aguirre|アギーレ", "Sosa|ソーサ"] },
+  "philippines": { "given": ["Jericho|ジェリコ", "Renato|レナト", "Crisanto|クリサント", "Dindo|ディンド", "Arnel|アーネル"], "family": ["Macaraeg|マカラエグ", "Dimaculangan|ディマクランガン", "Salonga|サロンガ", "Abrenica|アブレニカ", "Panganiban|パンガニバン"] },
+  "thailand": { "given": ["Kittisak|キティサック", "Thanawat|タナワット", "Phichai|ピチャイ", "Surasak|スラサック", "Wuttichai|ウティチャイ"], "family": ["Srisuk|シースック", "Chaiyaporn|チャイヤポーン", "Boonmee|ブンミー", "Thongdee|トンディー", "Saelim|セーリム"] },
+  "japan": { "given": ["Haruto|悠斗|はると", "Kenta|健太|けんた", "Ryusei|龍星|りゅうせい", "Gen|玄|げん", "Shinji|真司|しんじ", "Tetsuo|哲男|てつお", "Kojiro|虎次郎|こじろう", "Soma|蒼真|そうま"], "family": ["Kurosawa|黒沢|くろさわ", "Aoyagi|青柳|あおやぎ", "Tachikawa|立川|たちかわ", "Onizuka|鬼塚|おにづか", "Hayami|速水|はやみ", "Sakakibara|榊原|さかきばら", "Kitazume|北爪|きたづめ", "Mizushima|水島|みずしま"] },
+  "russia": { "given": ["Arkady|アルカディ", "Gleb|グレブ", "Timur|ティムール", "Vadim|ヴァディム", "Zakhar|ザハール"], "family": ["Morozov|モロゾフ", "Belyakov|ベリャコフ", "Gorshkov|ゴルシコフ", "Lapshin|ラプシン", "Zimin|ジミン"] },
+  "southafrica": { "given": ["Themba|テンバ", "Bongani|ボンガニ", "Pieter|ピーター", "Lwazi|ルワジ", "Mandla|マンドラ"], "family": ["Mokoena|モコエナ", "Khumalo|クマロ", "Botha|ボタ", "Zwane|ズワネ", "Radebe|ラデベ"] },
+  "australia": { "given": ["Lachlan|ラクラン", "Angus|アンガス", "Beau|ボー", "Tane|タネ", "Kieran|キーラン"], "family": ["Tremayne|トレメイン", "Wakefield|ウェイクフィールド", "Fonoti|フォノティ", "Radcliffe|ラドクリフ", "Cobden|コブデン"] },
+  "uzbekistan": { "given": ["Sardor|サルドル", "Jasur|ジャスル", "Otabek|オタベク", "Bekzod|ベクゾド"], "family": ["Karimov|カリモフ", "Rakhimov|ラヒモフ", "Yusupov|ユスポフ", "Ergashev|エルガシェフ"] },
+  "kazakhstan": { "given": ["Sanzhar|サンジャル", "Baurzhan|バウルジャン", "Temirlan|テミルラン", "Olzhas|オルジャス"], "family": ["Bekmukhanov|ベクムハノフ", "Suleimenov|スレイメノフ", "Akhmetov|アフメトフ", "Iskakov|イスカコフ"] },
+  "ukraine": { "given": ["Danylo|ダニーロ", "Nazar|ナザル", "Orest|オレスト", "Vitaliy|ヴィタリー"], "family": ["Lysenko|リセンコ", "Marchuk|マルチュク", "Savchuk|サフチュク", "Polishchuk|ポリシュチュク"] },
+  "brazil": { "given": ["Murilo|ムリーロ", "Davi|ダヴィ", "Anderson|アンデルソン", "Heitor|エイトール"], "family": ["Figueiredo|フィゲイレード", "Vasconcelos|ヴァスコンセロス", "Batista|バチスタ", "Queiroz|ケイロス"] },
+  "germany": { "given": ["Emil|エミール", "Konstantin|コンスタンティン", "Ruben|ルーベン", "Henrik|ヘンリック"], "family": ["Steinbach|シュタインバッハ", "Falkner|ファルクナー", "Eisner|アイスナー", "Dietrich|ディートリヒ"] },
+  "france": { "given": ["Thibault|ティボー", "Remi|レミ", "Adama|アダマ", "Gauthier|ゴーティエ"], "family": ["Delacroix|ドラクロワ", "Montagne|モンターニュ", "Traore|トラオレ", "Vasseur|ヴァスール"] },
+  "ireland": { "given": ["Fintan|フィンタン", "Cormac|コーマック", "Declan|デクラン", "Eoin|オーウィン"], "family": ["Kinsella|キンセラ", "Rafferty|ラファティ", "Tierney|ティアニー", "Costigan|コスティガン"] },
+  "cuba": { "given": ["Dayron|ダイロン", "Raudel|ラウデル", "Maikel|マイケル", "Leonel|レオネル"], "family": ["Zaldivar|サルディバル", "Montero|モンテロ", "Despaigne|デスパイネ", "Carbonell|カルボネル"] },
+  "korea": { "given": ["Taeho|テホ", "Dongwook|ドンウク", "Seungmin|スンミン", "Kyungsoo|ギョンス"], "family": ["Seo|ソ", "Kwon|クォン", "Bae|ペ", "Noh|ノ"] },
+  "india": { "given": ["Harpreet|ハルプリート", "Devendra|デヴェンドラ", "Ranbir|ランビール", "Sanjay|サンジャイ"], "family": ["Chauhan|チョウハン", "Gill|ギル", "Shekhawat|シェカワト", "Nair|ナイル"] }
+}

@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "marcus-pruitt",
+  "order": 3093,
+  "org": "vfc",
+  "name": "マーカス・プルイット",
+  "reading": "マーカス プルイット",
+  "hudName": "マーカス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "短刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「もぐり刺し」",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.955,
+      "jaw": 1.007,
+      "noseWidth": 1.2,
+      "noseLength": 1.033,
+      "lips": 1.1,
+      "cheekbones": 1.367,
+      "faceWidth": 0.999
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.955,
+      "jaw": 1.007,
+      "noseWidth": 1.2,
+      "noseLength": 1.033,
+      "lips": 1.1,
+      "cheekbones": 1.367,
+      "faceWidth": 0.999
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9454,
+      "arms": 1.013,
+      "legs": 0.981,
+      "muscle": 1.0854
+    },
+    "wear": "shield",
+    "weapon": "catalog:tanto"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.438,
+      "Circling": 0.707,
+      "HeadMovement": 0.263,
+      "DefenseRate": 0.592,
+      "CounterRate": 0.422,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.097
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.537,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "knife-low": 8
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 93,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

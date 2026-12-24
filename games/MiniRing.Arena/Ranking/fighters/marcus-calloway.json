@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "marcus-calloway",
+  "order": 2229,
+  "org": "wvc",
+  "name": "マーカス・キャロウェイ",
+  "reading": "マーカス キャロウェイ",
+  "hudName": "マーカス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのナックムエ。癖「亀」固まって守る。腹と腕を削れ",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.992,
+      "jaw": 1.025,
+      "noseLength": 1.222,
+      "cheekbones": 1.361,
+      "faceWidth": 0.947
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.992,
+      "jaw": 1.025,
+      "noseLength": 1.222,
+      "cheekbones": 1.361,
+      "faceWidth": 0.947
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9424,
+      "arms": 1,
+      "legs": 1.046,
+      "muscle": 1.2149
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.35,
+      "Circling": 0.434,
+      "HeadMovement": 0.404,
+      "DefenseRate": 0.95,
+      "CounterRate": 0.584,
+      "ExitAfterCombo": 0.323,
+      "AttackRange": 1.023,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 229,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

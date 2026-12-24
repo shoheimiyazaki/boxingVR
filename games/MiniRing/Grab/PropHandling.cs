@@ -66,7 +66,7 @@ public sealed class PropHandling(FighterTuning tuning, GrabTuning? grab = null)
         var (light, strong) = FormSwordsman.PlayerForms(weapon);
         var form = heavy ? strong : light;
         var motion = NearestWeapon.Scaled(form, scale);
-        var twoHanded = Weapon.CanTwoHand(prop) && FormSwordsman.Spacing(weapon) > 0f;
+        var twoHanded = Weapon.CanTwoHand(prop) && FormSwordsman.Spacing(weapon) != 0f;
         return new PropTechnique($"{prop} → {weapon} {form.Name}", prop, weapon, motion, scale, twoHanded);
     }
 

@@ -17,6 +17,15 @@ public enum StateGroup
 
     /// <summary>試合: 赤の勝ち・青の勝ち・ラウンド。</summary>
     Match,
+
+    /// <summary>銃の仕掛け（番号 = 武器の順）: 残り・薬室・撃った数・動く部品の位置。</summary>
+    Firearm,
+
+    /// <summary>飛んでいる弾（番号 = 撃った順）: 位置。</summary>
+    Bullet,
+
+    /// <summary>会場を這う生き物（<see cref="Gimmicks.Kinds.CrawlKind"/>）。</summary>
+    Crawler,
 }
 
 /// <summary>状態の値を順に受け取る先（<see cref="BoxingGame.VisitState{TSink}"/>）。struct にして、チェックサムの道で割り当てを作らない。</summary>
@@ -35,6 +44,9 @@ public static class StateFields
         ["filled", "version"],
         ["filled", "version"],
         ["redWins", "blueWins", "round"],
+        ["rounds", "chambered", "shots", "action"],
+        ["px", "py", "pz"],
+        ["px", "py", "pz", "eaten", "mood"],
     ];
 
     public static string Name(StateGroup group, int field) => Names[(int)group][field];

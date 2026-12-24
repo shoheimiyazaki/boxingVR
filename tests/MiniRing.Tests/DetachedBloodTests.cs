@@ -42,7 +42,7 @@ public sealed class DetachedBloodTests
         {
             blood.Prepare([]);
             blood.TrackDetached([part], look);
-            blood.Step(1f / 60f, t, (_, v) => { drips++; volume += v; }, look);
+            blood.Step(1f / 60f, t, (_, v, _) => { drips++; volume += v; }, look);
             peak = Math.Max(peak, blood.WetCells);
         }
 

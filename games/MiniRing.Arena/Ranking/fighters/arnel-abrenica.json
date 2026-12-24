@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "arnel-abrenica",
+  "order": 2199,
+  "org": "wvc",
+  "name": "アーネル・アブレニカ",
+  "reading": "アーネル アブレニカ",
+  "hudName": "アーネル",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンの空手家。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.006,
+      "jaw": 0.945,
+      "noseWidth": 1.12,
+      "noseLength": 0.956,
+      "cheekbones": 1.334,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.006,
+      "jaw": 0.945,
+      "noseWidth": 1.12,
+      "noseLength": 0.956,
+      "cheekbones": 1.334,
+      "faceWidth": 1.019
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1425,
+      "arms": 1.011,
+      "legs": 0.98,
+      "muscle": 0.8646
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.551,
+      "Circling": 0.445,
+      "HeadMovement": 0.409,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.691,
+      "ExitAfterCombo": 0.471,
+      "AttackRange": 0.853,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 199,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

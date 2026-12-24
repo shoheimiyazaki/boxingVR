@@ -1,0 +1,7 @@
+{"format": 1, "name": "警棒", "handling": "club", "grip": 0.06, "handle": {"from": 0, "to": 0.16}, "tip": [0.6, 0],
+  "parts": [
+    {"shape": "rod", "material": "leather", "from": [0, 0.0, 0.0], "to": [0.16, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.0, 0.0, 0.0], "to": [0.6, 0.0, 0.0], "radius": 0.0085},
+    {"shape": "ball", "material": "iron", "center": [0.602, 0.0, 0.0], "radius": 0.0125}
+  ]
+}

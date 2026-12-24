@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "murilo-nascimento",
+  "order": 2055,
+  "org": "wvc",
+  "name": "ムリーロ・ナシメント",
+  "reading": "ムリーロ ナシメント",
+  "hudName": "ムリーロ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.943,
+      "jaw": 1.096,
+      "noseWidth": 1.1,
+      "noseLength": 0.97,
+      "cheekbones": 1.358,
+      "faceWidth": 0.904
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.943,
+      "jaw": 1.096,
+      "noseWidth": 1.1,
+      "noseLength": 0.97,
+      "cheekbones": 1.358,
+      "faceWidth": 0.904
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.082,
+      "arms": 0.987,
+      "legs": 1.055,
+      "muscle": 0.9603
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.768,
+      "Circling": 1,
+      "HeadMovement": 1,
+      "DefenseRate": 0.664,
+      "CounterRate": 0.559,
+      "ExitAfterCombo": 0.081,
+      "AttackRange": 0.816,
+      "Southpaw": true,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 55,
+      "age": 34,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

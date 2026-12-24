@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "andre-pruitt",
+  "order": 2203,
+  "org": "wvc",
+  "name": "アンドレ・プルーイット",
+  "reading": "アンドレ プルーイット",
+  "hudName": "アンドレ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの柔術家。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.976,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.523,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.976,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.523,
+      "faceWidth": 1.026
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9512,
+      "arms": 0.979,
+      "legs": 0.98,
+      "muscle": 1.1548
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.435,
+      "Circling": 0.438,
+      "HeadMovement": 0.451,
+      "DefenseRate": 0.835,
+      "CounterRate": 0.341,
+      "ExitAfterCombo": 0.414,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 203,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

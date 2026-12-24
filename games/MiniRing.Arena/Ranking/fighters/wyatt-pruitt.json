@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "wyatt-pruitt",
+  "order": 4115,
+  "org": "ivf",
+  "name": "ワイアット・プルイット",
+  "reading": "ワイアット プルイット",
+  "hudName": "ワイアット",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.979,
+      "jaw": 0.95,
+      "noseLength": 1.046,
+      "cheekbones": 1.388,
+      "faceWidth": 1.039
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.979,
+      "jaw": 0.95,
+      "noseLength": 1.046,
+      "cheekbones": 1.388,
+      "faceWidth": 1.039
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0099,
+      "arms": 0.997,
+      "legs": 1.034,
+      "muscle": 1.0681
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.127,
+      "HeadMovement": 0.486,
+      "DefenseRate": 0.544,
+      "CounterRate": 0.863,
+      "ExitAfterCombo": 0.827,
+      "AttackRange": 1.199,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 115,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

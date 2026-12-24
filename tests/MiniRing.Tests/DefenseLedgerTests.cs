@@ -12,9 +12,9 @@ namespace MiniRing.Tests;
 public sealed class DefenseLedgerTests
 {
     private const float Dt = 1f / 60f;
-    private const int Steps = 420; // 7 秒: 種 9005 の jin 対 konrad は 5.9 秒に頭へ決まる（打ちと当たりと刃の接触を含む）
+    private const int Steps = 480; // 8 秒: 種 9006 の jin 対 konrad は 6.1 秒に倒れる（2026-12-23、体の版 163 で種 9005 は 8 秒までに倒れなくなった。24 種のうち倒れて終わるのは前の版 9・今 7 で、9006 はどちらでも倒れる）。前の種 9005 は 7.2 秒（ジンの筋肉 1.05 から。0.95 の体では 5.9 秒だった。打ちと当たりと刃の接触を含む）
 
-    private static (ulong Checksum, string? Ledger, IReadOnlyList<DefenseStrike>? Strikes, DefenseLedger? Kept) Run(bool withLedger, int seed = 9005)
+    private static (ulong Checksum, string? Ledger, IReadOnlyList<DefenseStrike>? Strikes, DefenseLedger? Kept) Run(bool withLedger, int seed = 9006)
     {
         var red = CharacterRoster.Get("jin");
         var blue = CharacterRoster.Get("konrad");
@@ -61,11 +61,26 @@ public sealed class DefenseLedgerTests
     [TestMethod]
     public void EveryHit_BelongsToExactlyOneStrike_AndOutcomesAgreeWithTheEvents()
     {
-        var (_, _, strikes, ledger) = Run(withLedger: true);
+        // 頭へ上から決まる打ちは 8 秒の試合の 3 つに 1 つほどにしか無く、どの種かは体の版で変わる（種 9001〜9016 で 6 つ）。出る種まで順に見る。どの試合でも区切りと結果を確かめる。
+        DefenseStrike? head = null;
+        for (var seed = 9001; seed <= 9016 && head is null; seed++)
+        {
+            head = CheckBout(seed);
+        }
+
+        Assert.IsNotNull(head, "種 9001〜9016 のどれかに、頭へ上から入る打ちがある");
+        Assert.IsNotNull(head.Hit, "体への当たりを含む試合を見た");
+        Assert.IsNotNull(head.AtContact);
+        Assert.IsTrue(head.AtContact.Path is DefenseSample.PathTechnique or DefenseSample.PathBlock or DefenseSample.PathEvade or DefenseSample.PathStance);
+    }
+
+    /// <summary>1 試合の打ちの区切りと結果が出来事と食い違わないことを確かめ、頭へ上から決まった最後の打ち（無ければ null）を返す。</summary>
+    private static DefenseStrike? CheckBout(int seed)
+    {
+        var (_, _, strikes, ledger) = Run(withLedger: true, seed);
         Assert.IsNotNull(strikes);
         Assert.IsNotNull(ledger);
         var hits = ledger.Events.Where(e => e.Kind == DefenseEvent.Hit).ToList();
-        Assert.IsTrue(hits.Count > 0, "この試合には体への当たりがある");
         // 体への当たりは、どれもちょうど 1 つの打ちに入る（数え落とさない・2 度数えない。同じ打ちの 2 本目からも Hits に残る）。
         var assigned = strikes.SelectMany(s => s.Hits).ToList();
         Assert.AreEqual(assigned.Count, assigned.Distinct().Count(), "同じ当たりを 2 つの打ちに数えた");
@@ -102,11 +117,7 @@ public sealed class DefenseLedgerTests
             }
         }
 
-        // 頭へ上から決まった打ちがあり、その時の受け手の経路が記録にある（9005: jin は自分の技の最中）
-        var head = strikes.LastOrDefault(s => s.ToHead && s.FromAbove);
-        Assert.IsNotNull(head, "種 9005 では頭へ上から入る打ちがある");
-        Assert.IsNotNull(head.AtContact);
-        Assert.IsTrue(head.AtContact.Path is DefenseSample.PathTechnique or DefenseSample.PathBlock or DefenseSample.PathEvade or DefenseSample.PathStance);
+        return strikes.LastOrDefault(s => s.ToHead && s.FromAbove);
     }
 
     [TestMethod]
@@ -128,14 +139,13 @@ public sealed class DefenseLedgerTests
     [TestMethod]
     public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
     {
-        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない。
-        // u1 を重ねないこの試合では、頭への打ちの後、倒れる前に胸へもう 1 本入る）。
+        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない）。
         var (_, _, strikes, ledger) = Run(withLedger: true);
         var summary = DefenseSummary.Of(ledger!);
         Assert.IsTrue(summary.Counts.GetValueOrDefault("決着の打ち") <= 1);
         var falls = ledger!.Events.Where(e => e.Kind is DefenseEvent.Down or DefenseEvent.Death).GroupBy(e => e.Victim).ToDictionary(g => g.Key, g => g.Min(e => e.T));
         var decider = DefenseSummary.Decider(strikes!, falls);
-        Assert.IsNotNull(decider, "種 9005 は倒れて終わる");
+        Assert.IsNotNull(decider, "種 9006 は倒れて終わる");
         var (strike, hit) = decider.Value;
         Assert.AreNotEqual(hit.Attacker, hit.Victim);
         CollectionAssert.Contains(strike.Hits.ToList(), hit);

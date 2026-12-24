@@ -1,0 +1,7 @@
+{"format": 1, "name": "丸太杭", "handling": "staff", "cell": 0.005, "grip": 0.03, "handle": {"from": 0.0, "to": 0.92}, "tip": [1.48, 0],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.5, 0.0, 0.0], "radius": 0.018},
+    {"shape": "rod", "material": "wood", "from": [0.95, 0.0, 0.0], "to": [1.38, 0.0, 0.0], "radius": 0.018, "endRadius": 0.045},
+    {"shape": "rod", "material": "wood", "from": [1.38, 0.0, 0.0], "to": [1.5, 0.0, 0.0], "radius": 0.045, "endRadius": 0.012}
+  ]
+}

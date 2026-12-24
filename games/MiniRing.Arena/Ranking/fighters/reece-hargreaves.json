@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "reece-hargreaves",
+  "order": 4038,
+  "org": "ivf",
+  "name": "リース・ハーグリーブス",
+  "reading": "リース ハーグリーブス",
+  "hudName": "リース",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 1.092,
+      "noseWidth": 1.2,
+      "noseLength": 1.022,
+      "lips": 1.1,
+      "cheekbones": 1.333,
+      "faceWidth": 1.021
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 1.092,
+      "noseWidth": 1.2,
+      "noseLength": 1.022,
+      "lips": 1.1,
+      "cheekbones": 1.333,
+      "faceWidth": 1.021
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0047,
+      "arms": 0.98,
+      "legs": 1.023,
+      "muscle": 0.9434
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.466,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.697,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 38,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

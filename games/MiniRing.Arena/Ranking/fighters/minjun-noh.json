@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "minjun-noh",
+  "order": 5083,
+  "org": "vkf",
+  "name": "ノ・ミンジュン",
+  "reading": "ノ ミンジュン",
+  "hudName": "ミンジュン",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「面」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 1.038,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.012,
+      "cheekbones": 1.156,
+      "faceWidth": 0.937
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 1.038,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.012,
+      "cheekbones": 1.156,
+      "faceWidth": 0.937
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0469,
+      "arms": 1.027,
+      "legs": 1.001,
+      "muscle": 0.9655
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.495,
+      "Circling": 0.67,
+      "HeadMovement": 0.341,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.358,
+      "ExitAfterCombo": 0.863,
+      "AttackRange": 0.945
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 83,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "emiliano-trujillo",
+  "order": 2060,
+  "org": "wvc",
+  "name": "エミリアーノ・トルヒーヨ",
+  "reading": "エミリアーノ トルヒーヨ",
+  "hudName": "エミリアーノ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.954,
+      "jaw": 1.002,
+      "noseWidth": 1.1,
+      "noseLength": 0.921,
+      "cheekbones": 1.402,
+      "faceWidth": 1.06
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.954,
+      "jaw": 1.002,
+      "noseWidth": 1.1,
+      "noseLength": 0.921,
+      "cheekbones": 1.402,
+      "faceWidth": 1.06
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9882,
+      "arms": 1.052,
+      "legs": 1.025,
+      "muscle": 1.1062
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.464,
+      "Circling": 0.812,
+      "HeadMovement": 0.283,
+      "DefenseRate": 0.677,
+      "CounterRate": 0.361,
+      "ExitAfterCombo": 0.99,
+      "AttackRange": 0.956,
+      "Southpaw": true,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 60,
+      "age": 24,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

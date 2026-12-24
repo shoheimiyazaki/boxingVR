@@ -120,6 +120,62 @@ public sealed class MenuPagesVisualTests
         Assert.IsEmpty(Unfit.Where(u => u.StartsWith("maker_", StringComparison.Ordinal) && !u.StartsWith("maker_typing", StringComparison.Ordinal)), string.Join("\n", Unfit));
     }
 
+    /// <summary>ランキング挑戦: 最初の画面・挑戦者・団体・順位表（圏外から / 途中の席 / 上の方 / 送った所）・結果（.visualcheck/ladder_*.png）。</summary>
+    [TestMethod]
+    public void LadderPages_Render()
+    {
+        var root = Path.Combine(OutDir(), "ladder-test");
+        if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
+        using var menu = new MatchMenu(Path.Combine(root, "replays"), Path.Combine(root, "settings.json"), loadPortraits: true, userFighterRoot: Path.Combine(root, "fighters"));
+        menu.Portraits.Complete();
+        menu.Previews.Synchronous = true;
+        using var renderer = new HeadlessRenderer(Width, Height);
+        menu.Handle(new MenuInput(Pointer: MenuLayout.TopButtonCenter((int)TopItem.Ranking)));
+        Render(renderer, menu, "ladder_01_top.png");
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_02_challenger.png");
+        while (menu.State.Challengers[menu.State.ChallengerIndex].Id != "jin") { menu.Handle(Move(y: 1)); }
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_03_org.png");
+        while (menu.State.LadderOrg.Id != "vfc") { menu.Handle(Move(y: 1)); }
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_04_outside.png");
+        for (var wins = 1; menu.State.Ladder!.Seat != 0; wins++)
+        {
+            while (menu.State.LadderIndex > 0 && menu.State.Ladder.Rows[menu.State.LadderIndex - 1].Open) { menu.Handle(Move(y: -1)); }
+            Assert.IsNotNull(menu.Handle(new MenuInput(Confirm: true)).Match);
+            menu.Finish(new MiniRing.Desktop.BoutSummary("ジン", "相手", 0, "K.O.", 2, "0:41", Campaign: true), new MiniRing.Arena.Campaign.BoutOutcome(MiniRing.Arena.Campaign.BoutResult.Win, true));
+            if (wins == 2) { Render(renderer, menu, "ladder_05_result.png"); }
+            menu.Handle(new MenuInput(Confirm: true));
+            if (wins == 2) { Render(renderer, menu, "ladder_06_middle.png"); }
+        }
+
+        Render(renderer, menu, "ladder_07_champion.png");
+        for (var i = 0; i < 12; i++)
+        {
+            menu.Handle(Move(x: 1)); // 10 人ずつ送って、全部の席の名前が収まるかを見る
+            Render(renderer, menu, "ladder_08_scrolled.png");
+        }
+
+        // 部門に分かれた団体と剣道の順位表（出られる挑戦者で開く）。
+        foreach (var (who, org, division, name) in new[] { ("dmitri", "wvc", "boxing", "ladder_09_wvc_boxing.png"), ("taeyun", "wvc", "mma", "ladder_10_wvc_mma.png"), ("jin", "vkf", "open", "ladder_11_vkf.png") })
+        {
+            menu.Handle(new MenuInput(Cancel: true));
+            menu.Handle(new MenuInput(Cancel: true));
+            Assert.AreEqual(MenuPage.Challenger, menu.State.Page);
+            for (var i = 0; i < menu.State.Challengers.Count && menu.State.Challengers[menu.State.ChallengerIndex].Id != who; i++) { menu.Handle(Move(y: 1)); }
+            Assert.AreEqual(who, menu.State.Challengers[menu.State.ChallengerIndex].Id);
+            menu.Handle(new MenuInput(Confirm: true));
+            for (var i = 0; i < 10 && !(menu.State.LadderOrg.Id == org && (menu.State.LadderOrg.Section?.Id ?? "open") == division); i++) { menu.Handle(Move(y: 1)); }
+            menu.Handle(new MenuInput(Confirm: true));
+            Assert.AreEqual(MenuPage.Ladder, menu.State.Page, $"{who} enters {org} {division}");
+            for (var i = 0; i < 12; i++) { menu.Handle(Move(x: -1)); } // 先頭（王者）から見せる
+            Render(renderer, menu, name);
+        }
+
+        Assert.IsEmpty(Unfit.Where(u => u.StartsWith("ladder_", StringComparison.Ordinal)), string.Join("\n", Unfit));
+    }
+
     [TestMethod]
     public void EveryMenuPage_Renders()
     {
@@ -308,7 +364,7 @@ public sealed class MenuPagesVisualTests
         menu.State.Celebrate([
             new CampaignCard.Result(rookie.Name, MiniRing.Arena.Campaign.BoutResult.Win, true, menu.State.Roster[3].HudName, (3, 0, 0), (4, 0, 0), "5 位 → 1 位で挑戦: " + rookie.Name),
             new CampaignCard.RankUp($"IVF {ivf.DivisionOf(fresh.WeightKg).Name}", 12, 8, menu.State.Roster[4].HudName),
-            new CampaignCard.Unlocked([rookie, MiniRing.Arena.Campaign.CampaignEvents.Get("wvc-ranking")]),
+            new CampaignCard.Unlocked([rookie, MiniRing.Arena.Campaign.CampaignEvents.Get("wvc-ranking-boxing")]),
             new CampaignCard.Title($"IVF {ivf.DivisionOf(fresh.WeightKg).Name}", menu.State.Roster[5].HudName, false),
             new CampaignCard.Result(rookie.Name, MiniRing.Arena.Campaign.BoutResult.Loss, false, menu.State.Roster[6].HudName, (4, 0, 0), (4, 1, 0), "あと 1 勝で開く: WVC ランキング戦"),
         ]);
@@ -325,6 +381,7 @@ public sealed class MenuPagesVisualTests
         menu.Handle(new MenuInput(Cancel: true));
         Assert.AreEqual(MenuPage.Campaign, menu.State.Page);
         Render(renderer, menu, "menu_27_campaign_list.png");
-        Assert.AreEqual(0, Unfit.Count, "every label fits at 1× (16 px) or larger:" + Environment.NewLine + string.Join(Environment.NewLine, Unfit.Distinct()));
+        var unfit = Unfit.Where(u => !u.StartsWith("maker_typing", StringComparison.Ordinal)).Distinct().ToList(); // 作成のテストがわざと入れる長い名前
+        Assert.AreEqual(0, unfit.Count, "every label fits at 1× (16 px) or larger:" + Environment.NewLine + string.Join(Environment.NewLine, unfit));
     }
 }

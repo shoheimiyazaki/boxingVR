@@ -90,6 +90,7 @@ public static class VoxelBreakSound
         DustTag => LandingKind.Dust,
         SparkTag => LandingKind.Silent,
         BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Eye or BoxerAnatomy.Pupil => LandingKind.Hard,
+        _ when SiteSound.IsStructure(tag) => LandingKind.Hard, // 小石
         _ => LandingKind.Chunk,
     };
 
@@ -106,7 +107,7 @@ public static class VoxelBreakSound
         BoxerAnatomy.Skin or BoxerAnatomy.HandSkin => GrainKind.Skin,
         _ when BoxerAnatomy.IsClothing(material) || material is BoxerAnatomy.Hair or BoxerAnatomy.Lip => GrainKind.Skin, // 布と革・髪は皮膚の代わりの層
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding => GrainKind.Skin, // グローブの革と詰め物
-        BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood => GrainKind.Bone,
+        BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or BoxerAnatomy.GunSteel or BoxerAnatomy.Polymer or BoxerAnatomy.Brass => GrainKind.Bone,
         BoxerAnatomy.Brain => GrainKind.Brain,
         BoxerAnatomy.Heart or BoxerAnatomy.Lung or BoxerAnatomy.Liver or BoxerAnatomy.Gut => GrainKind.Organ,
         BoxerAnatomy.Eye or BoxerAnatomy.Pupil => GrainKind.Eye,

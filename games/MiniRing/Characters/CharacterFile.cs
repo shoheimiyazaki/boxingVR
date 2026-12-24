@@ -179,6 +179,11 @@ public static partial class CharacterFile
             {
                 node["extraLegPairs"] = build.ExtraLegPairs;
             }
+
+            if (build.Form is { } form)
+            {
+                node["form"] = JsonSerializer.SerializeToNode(form, MiniRing.Body.Morphology.FileOptions);
+            }
         }
 
         return node;
@@ -209,6 +214,9 @@ public static partial class CharacterFile
         WeaponKind.Jo => "jo",
         WeaponKind.Bat => "bat",
         WeaponKind.Lightsaber => "lightsaber",
+        { } k when FirearmCatalog.Find(k) is { } gun => gun.Id,
+        _ when WeaponLibrary.IdOf(weapon) is { } listed => WeaponLibrary.Prefix + listed,
+        _ when WeaponDesign.Find(weapon) is not null => FighterPackage.CustomWeaponName, // 形はパッケージの weapon/ が持つ
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "名簿のキャラが握れる武器ではありません。"),
     };
 

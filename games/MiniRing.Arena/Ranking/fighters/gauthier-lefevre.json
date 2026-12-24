@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "gauthier-lefevre",
+  "order": 2035,
+  "org": "wvc",
+  "name": "ゴーティエ・ルフェーヴル",
+  "reading": "ゴーティエ ルフェーヴル",
+  "hudName": "ゴーティエ",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
+  "look": {
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.965,
+      "jaw": 1.028,
+      "noseLength": 1.046,
+      "cheekbones": 1.34,
+      "faceWidth": 0.997
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.965,
+      "jaw": 1.028,
+      "noseLength": 1.046,
+      "cheekbones": 1.34,
+      "faceWidth": 0.997
+    },
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0909,
+      "arms": 0.962,
+      "legs": 0.967,
+      "muscle": 0.8697
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.689,
+      "Circling": 0.6,
+      "HeadMovement": 0.213,
+      "DefenseRate": 0.445,
+      "CounterRate": 0.545,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.199,
+      "Southpaw": true,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 35,
+      "age": 20,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

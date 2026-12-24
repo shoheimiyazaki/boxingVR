@@ -261,6 +261,9 @@ public sealed class ReplayScanner : IDisposable
         private readonly List<DebrisLanding> _landings = [];
         private readonly List<SwingEvent> _swings = [];
         private readonly List<SeverEvent> _severs = [];
+        private readonly SiteAudio _siteAudio = new();
+        private readonly List<SiteCue> _site = [];
+        private SoundListener? _listener;
         private RoundBell _bell;
         private float _dt;
 
@@ -272,18 +275,21 @@ public sealed class ReplayScanner : IDisposable
             _landings.AddRange(game.RecentLandings);
             _swings.AddRange(game.RecentSwings);
             _severs.AddRange(game.RecentSevers.Select(s => s with { Victim = null }));
+            _site.AddRange(_siteAudio.Gather(game, dt));
+            _listener = SoundListener.Of(game);
             _bell = game.RecentBell != RoundBell.None ? game.RecentBell : _bell;
             _dt += dt;
         }
 
         public ReplayFrameSound Take()
         {
-            var taken = new ReplayFrameSound(_dt, [.. _cues], [.. _shatters], [.. _landings], [.. _swings], _bell, [.. _severs]);
+            var taken = new ReplayFrameSound(_dt, [.. _cues], [.. _shatters], [.. _landings], [.. _swings], _bell, [.. _severs], [.. _site], _listener);
             _cues.Clear();
             _shatters.Clear();
             _landings.Clear();
             _swings.Clear();
             _severs.Clear();
+            _site.Clear();
             _bell = RoundBell.None;
             _dt = 0f;
             return taken.IsSilent && taken.Dt == 0f ? ReplayFrameSound.Silent : taken;

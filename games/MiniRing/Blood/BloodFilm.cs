@@ -93,7 +93,9 @@ internal sealed class BloodFilm
     private readonly byte[] _pixels = new byte[TileSize * TileSize * 4];
     private Vector2 _origin;
     private float _cell = 0.007f;
+    private bool _anyCopper; // 銅の血が 1 滴でも落ちたか（人だけの試合は色を運ぶ計算をしない）
     private float _accumulator;
+    private readonly float[] _copper; // セルの血の銅の割合（色だけ。流れの計算には入らない）
     private float _now;
 
     /// <param name="cells">格子の一辺のセル数。</param>
@@ -112,6 +114,7 @@ internal sealed class BloodFilm
         _h = new float[cells * cells];
         _next = new float[cells * cells];
         _fed = new float[cells * cells];
+        _copper = new float[cells * cells];
         _pin = new float[cells * cells];
         _perPin = new float[cells * cells];
         _grain = new float[cells * cells];
@@ -259,7 +262,7 @@ internal sealed class BloodFilm
     /// 落ちた滴（体積 <paramref name="volume"/>）を膜へ足す。<paramref name="slide"/> は床に着いたときの横の速さ、<paramref name="fall"/> は落ちる速さで、
     /// 横が勝つほど進む向きに細長い。量が少ないほど薄く広がる（深さ ∝ ∛量）ので、1 滴でも数 mm の跡になり、溜まれば深い血だまりになる。
     /// </summary>
-    public void Deposit(Vector2 at, float volume, float now, Vector2 slide, float fall, BloodLook look)
+    public void Deposit(Vector2 at, float volume, float now, Vector2 slide, float fall, BloodLook look, float copper = 0f)
     {
         if (volume < MinMark)
         {
@@ -294,7 +297,7 @@ internal sealed class BloodFilm
         var side = new Vector2(-dir.Y, dir.X);
         if (MathF.Max(along, across) < 0.7f * _cell)
         {
-            DepositPoint(at, volume, now);
+            DepositPoint(at, volume, now, copper);
             return;
         }
 
@@ -324,7 +327,7 @@ internal sealed class BloodFilm
 
         if (count == 0 || sum <= 0f)
         {
-            DepositPoint(at, volume, now);
+            DepositPoint(at, volume, now, copper);
             return;
         }
 
@@ -332,6 +335,7 @@ internal sealed class BloodFilm
         for (var k = 0; k < count; k++)
         {
             var i = _weightCell[k];
+            Dye(i, _weight[k] * scale, copper);
             _h[i] += _weight[k] * scale;
             _fed[i] = now;
         }
@@ -450,6 +454,11 @@ internal sealed class BloodFilm
 
             var x0 = (t % _tiles) * TileSize;
             var y0 = (t / _tiles) * TileSize;
+            if (_anyCopper)
+            {
+                CarryCopper(x0, y0);
+            }
+
             for (var y = y0; y < y0 + TileSize; y++)
             {
                 Commit((y * _n) + x0, now);
@@ -589,6 +598,40 @@ internal sealed class BloodFilm
     }
 
     /// <summary>1 タイルの横 1 列に、計算した厚さを入れる。増えたセルは濡れ直す（流れ込んだ所は乾くまでの時計が戻る）。</summary>
+    /// <summary>タイルの中で厚くなるセルへ、厚い側の隣の血の色（銅の割合）を、流れ込む量だけ混ぜる（<see cref="Commit"/> の前。色だけで、流れは変えない）。</summary>
+    private void CarryCopper(int x0, int y0)
+    {
+        for (var y = y0; y < y0 + TileSize; y++)
+        {
+            for (var x = x0; x < x0 + TileSize; x++)
+            {
+                var i = (y * _n) + x;
+                var gain = _next[i] - _h[i];
+                if (gain <= 0f)
+                {
+                    continue;
+                }
+
+                var (sum, weight) = (0f, 0f);
+                foreach (var (dx, dy, _) in Neighbours)
+                {
+                    var (xx, yy) = (x + dx, y + dy);
+                    var over = At(xx, yy) - _h[i];
+                    if (over > 0f)
+                    {
+                        sum += over * _copper[(yy * _n) + xx];
+                        weight += over;
+                    }
+                }
+
+                if (weight > 0f)
+                {
+                    Dye(i, gain, sum / weight);
+                }
+            }
+        }
+    }
+
     private void Commit(int start, float now)
     {
         ref var h0 = ref MemoryMarshal.GetArrayDataReference(_h);
@@ -640,7 +683,7 @@ internal sealed class BloodFilm
                 var thick = Smooth(h / 3.5e-3f);
                 var core = Smooth((h - 2.5e-3f) / 3e-3f);
                 var color = Vector3.Lerp(Vector3.Lerp(look.ThinColor, look.ThickColor, thick), look.CoreColor, core);
-                color = look.Aged(color, dry);
+                color = BloodLook.Metal(look.Aged(color, dry), _copper[cellIndex]);
                 var alpha = look.BloodFilmOpacity * (1f - MathF.Exp(-h / CoverDepth));
 
                 // 光沢: 厚さの勾配から出した法線（縁は盛り上がった弯月面）と、固定の光のハーフベクトルの鏡面反射。乾くほど消える。
@@ -701,7 +744,24 @@ internal sealed class BloodFilm
 
     private float At(int x, int y) => x < 0 || y < 0 || x >= _n || y >= _n ? 0f : _h[(y * _n) + x];
 
-    private void DepositPoint(Vector2 at, float volume, float now)
+    /// <summary>このセルの血の銅の割合（床を踏んだ足が拾う色）。</summary>
+    public float CopperAt(Vector2 at)
+    {
+        var (x, y) = ToCell(at);
+        return x < 0 || y < 0 || x >= _n || y >= _n ? 0f : _copper[(y * _n) + x];
+    }
+
+    /// <summary>厚さ <paramref name="added"/> の血（銅の割合 <paramref name="copper"/>）がセルに混ざる（足す前に呼ぶ）。</summary>
+    private void Dye(int i, float added, float copper)
+    {
+        _anyCopper |= copper > 0f;
+        if (_copper[i] != copper)
+        {
+            _copper[i] = ((_copper[i] * _h[i]) + (copper * added)) / MathF.Max(1e-12f, _h[i] + added);
+        }
+    }
+
+    private void DepositPoint(Vector2 at, float volume, float now, float copper)
     {
         var (cx, cy) = ToCell(at);
         if (cx < 0 || cy < 0 || cx >= _n || cy >= _n)
@@ -710,6 +770,7 @@ internal sealed class BloodFilm
         }
 
         var i = (cy * _n) + cx;
+        Dye(i, volume / (_cell * _cell), copper);
         _h[i] += volume / (_cell * _cell);
         _fed[i] = now;
         Touch(cx, cy, now);

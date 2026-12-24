@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "alonso-salcedo",
+  "order": 2183,
+  "org": "wvc",
+  "name": "アロンソ・サルセド",
+  "reading": "アロンソ サルセド",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのテコンドー使い。癖「亀」固まって守る。腹と腕を削れ",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.018,
+      "jaw": 0.993,
+      "noseWidth": 1.1,
+      "noseLength": 1.018,
+      "cheekbones": 1.455,
+      "faceWidth": 0.92
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.018,
+      "jaw": 0.993,
+      "noseWidth": 1.1,
+      "noseLength": 1.018,
+      "cheekbones": 1.455,
+      "faceWidth": 0.92
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0214,
+      "arms": 1.023,
+      "legs": 0.967,
+      "muscle": 1.1069
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.35,
+      "Circling": 0.622,
+      "HeadMovement": 0.525,
+      "DefenseRate": 0.95,
+      "CounterRate": 0.726,
+      "ExitAfterCombo": 0.471,
+      "AttackRange": 0.89,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 183,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

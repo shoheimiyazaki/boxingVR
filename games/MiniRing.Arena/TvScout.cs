@@ -54,11 +54,15 @@ internal static class TvScout
 
             var winner = game.PlayerWins > game.CpuWins ? 1 : game.CpuWins > game.PlayerWins ? -1 : 0;
             results.Add(new TvScoutResult(seed, game.Decision ?? game.Message, game.Decision is null, game.MatchRound, rules.RoundSeconds - game.RoundLeft,
-                game.Cpu.Condition.TotalDamage, game.Player.Condition.TotalDamage, redDowns, blueDowns, winner,
-                Death: game.Decision is null && TvScoutResult.IsDeath(game.Message)) { BothDownSeconds = bothDown, LongestBothDown = longestBothDown, Checksum = game.StateChecksum() });
+                game.ScoredAgainst(game.Cpu), game.ScoredAgainst(game.Player), redDowns, blueDowns, winner,
+                Death: game.Decision is null && TvScoutResult.IsDeath(game.Message)) { BothDownSeconds = bothDown, LongestBothDown = longestBothDown, Calls = Calls(game), Checksum = game.StateChecksum() });
         }
         return [.. results.OrderBy(r => r.Seed)];
     }
+
+    /// <summary>審判の宣告を「12.3s 赤 MEN」の形で（回・時刻・側・技）。</summary>
+    private static IReadOnlyList<string> Calls(BoxingGame game) => [.. game.PointCalls.Select(c => string.Create(CultureInfo.InvariantCulture,
+        $"R{c.Round} {c.Time:0.0}s {(c.Fighter is null ? "両者" : c.Fighter == game.Player ? "赤" : "青")} {c.Name}{(c.Point ? "" : "（一本でない）")}"))];
 
     /// <summary>結果を 1 行ずつ書く（見ごたえの点つき）。</summary>
     public static void Print(IReadOnlyList<TvScoutResult> results, int rounds, float roundSeconds, TextWriter log, DramaWeights? weights = null)
@@ -69,6 +73,10 @@ internal static class TvScout
         {
             log.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"  seed {r.Seed,3}: {r.Finish,-40} R{r.Round} {r.RoundTime,4:0.0}s  dmg red {r.RedDealt,5:0} / blue {r.BlueDealt,5:0}  downs red {r.RedDowns} / blue {r.BlueDowns}  both-down {r.BothDownSeconds,5:0.0}s (longest {r.LongestBothDown,4:0.0}s)  drama {TvShowRules.Drama(r, rounds, roundSeconds, weights),5:0.0}"));
+            if (r.Calls.Count > 0)
+            {
+                log.WriteLine($"            {string.Join(" ・ ", r.Calls)}");
+            }
         }
     }
 

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "yuto-nishikawa",
+  "order": 3065,
+  "org": "vfc",
+  "name": "西川 悠斗",
+  "reading": "ニシカワ ユウト",
+  "hudName": "ユウト",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "スティレットの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「返し刃」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.048,
+      "jaw": 1.001,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.966,
+      "cheekbones": 1.107,
+      "faceWidth": 0.942
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.048,
+      "jaw": 1.001,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.966,
+      "cheekbones": 1.107,
+      "faceWidth": 0.942
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9857,
+      "arms": 1.026,
+      "legs": 1.008,
+      "muscle": 1.1159
+    },
+    "wear": "shield",
+    "weapon": "catalog:stiletto"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.357,
+      "Circling": 0.845,
+      "HeadMovement": 0.31,
+      "DefenseRate": 0.709,
+      "CounterRate": 0.479,
+      "ExitAfterCombo": 0.917,
+      "AttackRange": 1.043
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "knife-kaeshi": 37.5
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 65,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

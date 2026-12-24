@@ -43,6 +43,7 @@ public sealed record MaterialFactors(float Density = 1f, float Strength = 1f, fl
             PassiveTie = human.PassiveTie * Tensile,
             ActiveTie = human.ActiveTie * Tensile,
             Rupture = human.Rupture * Tensile,
+            Cut = human.Cut * Strength,
             Friction = human.Friction * Friction,
         };
     }

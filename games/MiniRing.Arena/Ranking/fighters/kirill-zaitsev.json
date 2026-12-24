@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "kirill-zaitsev",
+  "order": 5093,
+  "org": "vkf",
+  "name": "キリル・ザイツェフ",
+  "reading": "キリル ザイツェフ",
+  "hudName": "キリル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「燕返し」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.09,
+      "jaw": 0.984,
+      "noseLength": 1.189,
+      "cheekbones": 1.408,
+      "faceWidth": 1.038
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.09,
+      "jaw": 0.984,
+      "noseLength": 1.189,
+      "cheekbones": 1.408,
+      "faceWidth": 1.038
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9334,
+      "arms": 0.966,
+      "legs": 0.996,
+      "muscle": 1.1642
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.147,
+      "HeadMovement": 0.438,
+      "DefenseRate": 0.472,
+      "CounterRate": 0.921,
+      "ExitAfterCombo": 0.801,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.979,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 93,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

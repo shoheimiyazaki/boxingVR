@@ -224,13 +224,13 @@ public sealed class ArchitectureRulesTests
         ["Self"] = "Own", ["ArmReach"] = "Own", ["SelfHead"] = "Own", ["SelfFaintness"] = "Own", ["SelfArmed"] = "Own", ["SelfWeapon"] = "Own",
         ["SelfStamina"] = "Own", ["SelfVision"] = "Own", ["SelfBuild"] = "Own", ["SelfLegLeft"] = "Own", ["SelfLegRight"] = "Own", ["SelfInjury"] = "Own",
         ["SelfSupplies"] = "Own", ["Grapple"] = "SeenTrue", ["Prop"] = "SeenTrue", ["SelfDowned"] = "Own", ["SelfLegOxygenLeft"] = "Own", ["SelfLegOxygenRight"] = "Own",
-        ["SelfBody"] = "Own", ["SelfChin"] = "Own", ["SelfBladeArmLeft"] = "Own", ["SelfBladeArmRight"] = "Own", ["SelfBladeGripLeft"] = "Own", ["SelfBladeGripRight"] = "Own",
+        ["SelfBody"] = "Own", ["SelfChin"] = "Own", ["SelfBladeArmLeft"] = "Own", ["SelfBladeArmRight"] = "Own", ["SelfBladeGripLeft"] = "Own", ["SelfBladeGripRight"] = "Own", ["SelfFirearm"] = "Own",
         ["OpponentHead"] = "SeenDelayed", ["OpponentChest"] = "SeenDelayed", ["OpponentLeft"] = "SeenDelayed", ["OpponentRight"] = "SeenDelayed",
         ["OpponentVelocity"] = "SeenDelayed", ["OpponentBody"] = "SeenDelayed", ["OpponentBlade"] = "SeenDelayed",
         ["OpponentAlive"] = "Seen", ["OpponentTargets"] = "Seen", ["OpponentVision"] = "Seen", ["OpponentArmReach"] = "Seen", ["OpponentDowned"] = "Seen",
         ["OpponentBuild"] = "Seen", ["OpponentInjury"] = "Seen", ["OpponentWinded"] = "Seen",
         ["Ring"] = "Match", ["Terrain"] = "Match", // 会場の足の下の面（静的な形と材質。段 S1）
-        ["Hazards"] = "SeenTrue", // 振れている鉄球の通り道の先読み（球の真の位置・速さから。目を通らない: docs/DEBT.md「解体現場」(6)。段 S1c）
+        ["SelfFloor"] = "Own", ["Hazards"] = "SeenTrue", // 振れている鉄球の通り道の先読み（球の真の位置・速さから。目を通らない: docs/DEBT.md「解体現場」(6)。段 S1c）
         ["MayStrikeDowned"] = "Match", ["Match"] = "Match",
         ["Bag"] = "Seen", // 練習の場面のサンドバッグ（真の値。試合では null）
     };
@@ -246,14 +246,14 @@ public sealed class ArchitectureRulesTests
     }
 
     /// <summary>
-    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成・Arena の棒人間の調べもの 2 つが自分用に作る見え方）だけ。
+    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成・Arena の棒人間の調べもの 2 つ・会場の NPC の頭が自分用に作る見え方。NPC は目の状態を持たない: docs/DEBT.md「会場の NPC と店の物」）だけ。
     /// 組み立ての所が増えると、目の状態を通らない道（V7）が増える。
     /// </summary>
     [TestMethod]
     public void FighterSense_IsBuiltInOnePlace()
     {
         var found = FilesMatching(["games"], new Regex(@"new FighterSense\("));
-        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
+        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Crowd/CrowdMind.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
     }
 
     // ── 体の組織の状態（docs/plans/BODY_CONDITION_PLAN.md、2026-12-09）: 層は一方向 ──

@@ -226,11 +226,11 @@ public sealed partial class Fighter
 
                 if (angular)
                 {
-                    SetAngularStrength(joint, _tuning.LegServoHz, limit, speed);
+                    SetAngularStrength(joint, LegServoFrequency, limit, speed);
                 }
                 else
                 {
-                    SetTwistStrength(joint, _tuning.LegServoHz, limit, speed);
+                    SetTwistStrength(joint, LegServoFrequency, limit, speed);
                 }
             }
         }

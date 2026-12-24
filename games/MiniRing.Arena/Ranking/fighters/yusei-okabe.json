@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "yusei-okabe",
+  "order": 5054,
+  "org": "vkf",
+  "name": "岡部 勇成",
+  "reading": "オカベ ユウセイ",
+  "hudName": "ユウセイ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「切り返し」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.976,
+      "jaw": 1.012,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.969,
+      "cheekbones": 1.291,
+      "faceWidth": 1.02
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.976,
+      "jaw": 1.012,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.969,
+      "cheekbones": 1.291,
+      "faceWidth": 1.02
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0117,
+      "arms": 0.996,
+      "legs": 0.965,
+      "muscle": 0.8446
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.18,
+      "HeadMovement": 0.564,
+      "DefenseRate": 0.575,
+      "CounterRate": 0.952,
+      "ExitAfterCombo": 0.778,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.876,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 54,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

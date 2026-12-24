@@ -218,10 +218,13 @@ public sealed class BotTests
     {
         // 以前のインファイターは試合の 3 割をしゃがんで過ごし、続けて 4 秒しゃがんでいたこともあった（足運び編 F3）。
         // 1 試合では相手と種しだいで揺れる（同じ形で 19〜28 %）ので、3 つの種を足して見る。
+        // 2026-12-23（体の版 163・判断の版 133）: 脳しんとうで見えが落ちると、読みがぶれて頭を沈める守りが増える（狙った変化）。64 種で、意識がはっきりしている間のしゃがみは
+        // 前と同じ（33.2 % → 32.9 %）で、効いている間だけ 32.3 % → 36.9 %。ここで見たいのは流儀としてのしゃがみなので、見えの落ち込みだけを切って測る（境は変えない）。
+        var ownChoice = FighterTuning.Default with { BrainSightLoss = 0f };
         var stats = new BotStats();
         foreach (var seed in Enumerable.Range(1, 16)) // 2026-11-29（体の版 109）: K.O. で早く終わる試合が減り、50 秒を戦いきる試合のしゃがみは 29〜35 %（早く終わる試合は 18〜29 %）。8 種で 30.8 %、16 種で 29.6 %。2026-11-12: K.O. で早く終わる試合が増えたので、種を足して 60 秒以上を見る。2026-11-14: 顔の寸法で頭の質量が変わり 5 種では 29 % に揺れたので、基準値（24.0 %）を測った 8 種で見る
         {
-            stats.Merge(BotArena.Run(new BoutSpec(Contender.Named("swarmer"), Contender.Named("slugger"), Seed: seed, Seconds: 50.35f)).Red.Stats);
+            stats.Merge(BotArena.Run(new BoutSpec(Contender.Named("swarmer"), Contender.Named("slugger"), Seed: seed, Seconds: 50.35f), ownChoice).Red.Stats);
         }
 
         Assert.IsGreaterThan(201.4f, stats.Time);

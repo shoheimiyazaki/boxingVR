@@ -454,6 +454,8 @@ public sealed class Footwork
         _sinceStep += dt;
         _caughtLanding = false;
         _coasting = input.Coast.LengthSquared() > 1e-6f;
+        _landedInCoast &= _coasting || input.Braking; // 受け止めている間は惰性が 0。体がその足を越えてまた流れ出しても、同じ勢いの続き
+        _coast = input.Coast;
         _stance = input.Stance is { IsValid: true } stance ? stance : new FootStance(_tuning.StanceLength, _tuning.StanceWidth, _tuning.LeadYawDegrees, _tuning.RearYawDegrees);
         Swing? aborted = null;
         if (_swinging >= 0)
@@ -465,6 +467,7 @@ public sealed class Footwork
                 _caughtLanding = input.Coast.LengthSquared() > 1e-6f && Vector2.Dot(_to - input.Body, input.Coast) > 0f;
                 _ball[_swinging] = _to;
                 _yaw[_swinging] = _toYaw;
+                _landedInCoast |= _coasting;
                 _swinging = -1;
             }
             else if (input.Coast.LengthSquared() > 1e-6f)
@@ -541,6 +544,25 @@ public sealed class Footwork
     /// <summary>この歩に、惰性の宙の足が着いたか。</summary>
     private bool _caughtLanding;
 
+    /// <summary>
+    /// 今の蹴り出した勢いの間（惰性か、足が受け止めている間）に、もう足が 1 つ着いたか。着いた足は体重を受けているので、次はもう一方の足が体の前へ出る（よろけて数歩で止まる人の足の運び）。
+    /// 倒れていく向きの側の足だけを選び続けると、着いた足がその場で踏み直され続け、取り残されたもう一方の足が開きの上限で着地点を体の下へ引き留めて、
+    /// 受け止める足が無いまま体が流れ続けた（剣道の 946 試合で 57 試合が床の外へ落ちた。docs/KENDO.md）。
+    /// </summary>
+    private bool _landedInCoast;
+
+    /// <summary>この歩の惰性の速さ（<see cref="FootworkInput.Coast"/>）。</summary>
+    private Vector2 _coast;
+
+    /// <summary>踏み出す足が着くときに体を受け止められる線（<see cref="CatchLine"/>）。</summary>
+    private float _catchLine = float.NegativeInfinity;
+
+    /// <summary>
+    /// 着いた足が体より後ろに残り、もう一方の足が体の前まで出て受け止めに行く間か。受け止めている足があれば、次の足は構えの位置へ付いていくだけでよい
+    /// （そこで前へ追い越すと、右ストレートの後に下がる指令で体が 0.33 秒止まった。FootSnagTests）。
+    /// </summary>
+    private bool Overtaking => _landedInCoast && _coasting && !_caughtLanding;
+
     /// <summary>この歩が脚のバネで跳んだ後の惰性の間か（足の開きの上限を <see cref="FootworkTuning.LungeSpread"/> にする）。</summary>
     private bool _coasting;
 
@@ -558,6 +580,7 @@ public sealed class Footwork
         Span<Vector2> home = [center + Rotate(StanceOffset(Lead), input.FacingYaw), center + Rotate(StanceOffset(Rear), input.FacingYaw)];
         var saved = _ball[foot];
         _ball[foot] = _from;
+        _catchLine = CatchLine(input, remaining);
         var ok = TryTarget(foot, home, input.FacingYaw, out var target, out _);
         _ball[foot] = saved;
         var direction = Vector2.Normalize(input.Coast);
@@ -576,6 +599,18 @@ public sealed class Footwork
         _hipOffset = input.HipOffset;
         _facing = input.FacingYaw;
         _reach = _tuning.ReachShare * (input.Reach > 0f ? input.Reach : _legLength);
+        _catchLine = CatchLine(input, _tuning.StepTimeMax);
+    }
+
+    /// <summary>
+    /// 惰性の向きで、足がここより前に着けば体を受け止められる線の位置 [m]: <paramref name="seconds"/> 秒後の体に、止めるのに要る距離 v² / 2a（a は床の摩擦の減速
+    /// <see cref="FootworkTuning.StepBrakeAccel"/>）を足した所。体より前に着いた足だけが受け止められる（Fighter.CatchAccel）。
+    /// </summary>
+    private float CatchLine(in FootworkInput input, float seconds)
+    {
+        var speed = input.Coast.Length();
+        return speed <= 1e-3f ? float.NegativeInfinity
+            : Vector2.Dot(input.Body, input.Coast / speed) + (speed * seconds) + (speed * speed / (2f * _tuning.StepBrakeAccel));
     }
 
     /// <summary>構えの中心（両足の置き場所の真ん中）と、重心の捕捉点、捕捉点が両足の支えの外か（倒れていく）。</summary>
@@ -661,9 +696,9 @@ public sealed class Footwork
         {
             foot0 = need[Lead] ? Lead : Rear;
         }
-        else if (_lastFoot >= 0 && _sinceStep < t.FollowTime && !falling)
+        else if (_lastFoot >= 0 && _sinceStep < t.FollowTime && (!falling || _landedInCoast))
         {
-            foot0 = 1 - _lastFoot; // 踏んだばかりなら、もう一方の足が付いていく（同じ足で刻み続けない）
+            foot0 = 1 - _lastFoot; // 踏んだばかりなら、もう一方の足が付いていく（同じ足で刻み続けない）。惰性の間に着いた足は、倒れかけでも体重を受けている（下の _landedInCoast）
         }
         else if (travel.LengthSquared() > MathF.Pow(0.5f * t.StepThreshold * leg, 2f))
         {
@@ -773,7 +808,19 @@ public sealed class Footwork
     private bool TryTarget(int foot, ReadOnlySpan<Vector2> home, float facingYaw, out Vector2 target, out float targetYaw)
     {
         var t = _tuning;
-        var step = ClampLength(home[foot] - _ball[foot], t.MaxStride * _legLength);
+        // 1 歩の長さの上限は脚を腰に対して振れる幅。惰性の間に受け止めに出る足は、振っている間に腰が進む分だけ床の上では遠くへ届く
+        // （床の上の長さで切ると、足が体と同じ速さでしか進めず、いつも体の後ろに着いた）。
+        var carried = Overtaking ? _coast * t.StepTimeMax : Vector2.Zero;
+        var goal = home[foot];
+        if (Overtaking && float.IsFinite(_catchLine))
+        {
+            // 受け止めに出る足は、体を止められる所まで前へ置く。構えの位置のままだと、遅い惰性（0.3 m/s）では足がいつも体の真下か少し後ろに着き、
+            // 足踏みしながら 11 秒で 2.5 m 流れた。
+            var direction = Vector2.Normalize(_coast);
+            goal += direction * MathF.Max(0f, _catchLine - Vector2.Dot(goal, direction));
+        }
+
+        var step = ClampLength(goal - _ball[foot] - carried, t.MaxStride * _legLength) + carried;
         target = KeepStance(foot, _ball[foot] + step, _ball[1 - foot], facingYaw);
         // 脚が届く範囲（1 歩の後の体の位置から）に収める。
         var hip = _reachCenter + Rotate(new Vector2(foot == Lead ? _hipOffset : -_hipOffset, 0f), _facing);
@@ -794,7 +841,9 @@ public sealed class Footwork
         var maxSpread = (_coasting ? _tuning.LungeSpread : _tuning.MaxSpread) * _legLength;
         var sign = foot == Lead ? 1f : -1f; // 前足から見た相手の足は右後ろ、後ろ足から見れば左前
         var along = sign * front;
-        local = new Vector2(sign * MathF.Max(sign * local.X, minX), along * MathF.Max(along * local.Y, minZ));
+        // 惰性の間に足が 1 つ着いた後の 1 歩は、歩くときと同じに、もう一方の足を前後に追い越してよい（左右の幅は保つので、脚はぶつからない）。
+        var z = Overtaking ? local.Y : along * MathF.Max(along * local.Y, minZ);
+        local = new Vector2(sign * MathF.Max(sign * local.X, minX), z);
         local = ClampLength(local, maxSpread);
         return other + Rotate(local, yaw);
     }

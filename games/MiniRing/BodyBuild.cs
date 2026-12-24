@@ -29,11 +29,18 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
     /// </summary>
     public TissueCondition Condition { get; init; } = TissueCondition.None;
 
-    /// <summary>寸法（身長・腕・脚・太さ・脚の対）が <paramref name="other"/> と同じ（組織の状態は見ない）。</summary>
+    /// <summary>多足の体の形と体色（<see cref="Morphology"/>、2026-12-24）。null は既定の形。人の体は使わない。</summary>
+    public Morphology? Form { get; init; }
+
+    /// <summary>この体の形（無ければ既定）。</summary>
+    [JsonIgnore]
+    public Morphology Shape => Form ?? Morphology.Default;
+
+    /// <summary>寸法（身長・腕・脚・太さ・脚の対・多足の形）が <paramref name="other"/> と同じ（組織の状態は見ない）。</summary>
     public bool SameShape(BodyBuild other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return Height == other.Height && Arms == other.Arms && Legs == other.Legs && Muscle == other.Muscle && FourLegged == other.FourLegged && ExtraLegPairs == other.ExtraLegPairs;
+        return Height == other.Height && Arms == other.Arms && Legs == other.Legs && Muscle == other.Muscle && FourLegged == other.FourLegged && ExtraLegPairs == other.ExtraLegPairs && Shape == other.Shape;
     }
 
     internal static Vector3 CoxaHalf(Vector3 pelvisHalf) => pelvisHalf * new Vector3(0.45f, 0.50f, 0.10f);
@@ -53,6 +60,12 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
             throw new ArgumentOutOfRangeException(nameof(BodyBuild), $"足す脚の対は四足の体だけ、0〜{MaxExtraLegPairs} 対にしてください。");
         }
 
+        if (Form is not null && !Plan.HasRearLegs)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Form), "体の形（form）は多足の体だけです。");
+        }
+
+        _ = Form?.Validate();
         _ = (Condition ?? throw new ArgumentOutOfRangeException(nameof(Condition), "組織の状態がありません。")).Validate();
 
         return this;
@@ -76,7 +89,14 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
     public Vector3 ScaleOf(BodyPartKind kind)
     {
         var d = Plan.DimensionOf(kind);
-        return new Vector3(d.Coefficient.X * Height * Ratio(d.X), d.Coefficient.Y * Height * Ratio(d.Y), d.Coefficient.Z * Height * Ratio(d.Z));
+        var scale = new Vector3(d.Coefficient.X * Height * Ratio(d.X), d.Coefficient.Y * Height * Ratio(d.Y), d.Coefficient.Z * Height * Ratio(d.Z));
+        return Form is not { } form ? scale : scale * kind switch
+        {
+            BodyPartKind.Pelvis => new Vector3(form.TrunkWidth, form.TrunkHeight, 1f),
+            BodyPartKind.Chest => new Vector3(form.ThoraxWidth, 1f, form.ThoraxDepth),
+            BodyPartKind.Head => new Vector3(form.HeadWidth, form.HeadHeight, form.HeadLength),
+            _ => Vector3.One,
+        };
     }
 
     private float Ratio(DimensionBasis basis) => basis switch

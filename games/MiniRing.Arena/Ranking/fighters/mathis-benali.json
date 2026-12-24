@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "mathis-benali",
+  "order": 2156,
+  "org": "wvc",
+  "name": "マティス・ベナリ",
+  "reading": "マティス ベナリ",
+  "hudName": "マティス",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのナックムエ。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.914,
+      "jaw": 0.964,
+      "noseLength": 1.001,
+      "cheekbones": 1.416,
+      "faceWidth": 1.006
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.914,
+      "jaw": 0.964,
+      "noseLength": 1.001,
+      "cheekbones": 1.416,
+      "faceWidth": 1.006
+    },
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9783,
+      "arms": 0.974,
+      "legs": 0.979,
+      "muscle": 1.1601
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.816,
+      "Circling": 0.4,
+      "HeadMovement": 0.324,
+      "DefenseRate": 0.776,
+      "CounterRate": 0.717,
+      "ExitAfterCombo": 0.265,
+      "AttackRange": 0.948,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 156,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

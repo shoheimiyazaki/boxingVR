@@ -85,7 +85,8 @@ public sealed class OutfitTests
         Vector3 Rgb(byte m) => new(palette[m].Color.X, palette[m].Color.Y, palette[m].Color.Z);
         var clothes = Enumerable.Range(0, palette.Count).Select(m => (byte)m).Where(BoxerAnatomy.IsClothing).ToList();
 
-        CollectionAssert.AreEquivalent(new[] { BoxerAnatomy.RedTrunks, BoxerAnatomy.BlueTrunks, BoxerAnatomy.Waistband, BoxerAnatomy.Boot, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, BoxerAnatomy.GreenShirt }, clothes);
+        CollectionAssert.AreEquivalent(new[] { BoxerAnatomy.RedTrunks, BoxerAnatomy.BlueTrunks, BoxerAnatomy.Waistband, BoxerAnatomy.Boot, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, BoxerAnatomy.GreenShirt,
+            BoxerAnatomy.Keikogi, BoxerAnatomy.ArmorPad, BoxerAnatomy.MenPad, BoxerAnatomy.MenGrill, BoxerAnatomy.ArmorShell, BoxerAnatomy.ArmorShellRed }, clothes);
         foreach (var cloth in clothes)
         {
             Assert.IsGreaterThan(0.2f, Vector3.Distance(Rgb(cloth), Rgb(BoxerAnatomy.Muscle)), $"{palette[cloth].Name} vs the muscle under it");

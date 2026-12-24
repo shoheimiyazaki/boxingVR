@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "diego-olvera",
+  "order": 4071,
+  "org": "ivf",
+  "name": "ディエゴ・オルベラ",
+  "reading": "ディエゴ オルベラ",
+  "hudName": "ディエゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.02,
+      "jaw": 0.934,
+      "noseWidth": 1.1,
+      "noseLength": 0.959,
+      "cheekbones": 1.332,
+      "faceWidth": 0.978
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.02,
+      "jaw": 0.934,
+      "noseWidth": 1.1,
+      "noseLength": 0.959,
+      "cheekbones": 1.332,
+      "faceWidth": 0.978
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0301,
+      "arms": 1.052,
+      "legs": 1.003,
+      "muscle": 0.9343
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.747,
+      "Circling": 0.168,
+      "HeadMovement": 0.181,
+      "DefenseRate": 0.29,
+      "CounterRate": 0.308,
+      "ExitAfterCombo": 0.13,
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 71,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

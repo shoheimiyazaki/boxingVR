@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "aibek-iskakov",
+  "order": 5052,
+  "org": "vkf",
+  "name": "アイベク・イスカコフ",
+  "reading": "アイベク イスカコフ",
+  "hudName": "アイベク",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「面」",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.974,
+      "jaw": 1.008,
+      "noseLength": 1.185,
+      "cheekbones": 1.242,
+      "faceWidth": 0.981
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.974,
+      "jaw": 1.008,
+      "noseLength": 1.185,
+      "cheekbones": 1.242,
+      "faceWidth": 0.981
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.039,
+      "arms": 1.001,
+      "legs": 0.964,
+      "muscle": 1.0068
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.739,
+      "Circling": 0.185,
+      "HeadMovement": 0.914,
+      "DefenseRate": 0.446,
+      "CounterRate": 0.612,
+      "ExitAfterCombo": 0.086,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.885,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 52,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

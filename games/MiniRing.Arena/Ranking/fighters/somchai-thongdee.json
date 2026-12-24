@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "somchai-thongdee",
+  "order": 5023,
+  "org": "vkf",
+  "name": "ソムチャイ・トンディー",
+  "reading": "ソムチャイ トンディー",
+  "hudName": "ソムチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.923,
+      "jaw": 0.936,
+      "noseWidth": 1.12,
+      "noseLength": 1.041,
+      "cheekbones": 1.441,
+      "faceWidth": 1.047
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.923,
+      "jaw": 0.936,
+      "noseWidth": 1.12,
+      "noseLength": 1.041,
+      "cheekbones": 1.441,
+      "faceWidth": 1.047
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9606,
+      "arms": 0.975,
+      "legs": 1.017,
+      "muscle": 1.2138
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.479,
+      "Circling": 0.419,
+      "HeadMovement": 0.365,
+      "DefenseRate": 0.597,
+      "CounterRate": 0.507,
+      "ExitAfterCombo": 0.325,
+      "AttackRange": 0.894
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.14,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 23,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

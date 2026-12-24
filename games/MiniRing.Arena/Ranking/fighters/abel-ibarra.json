@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "abel-ibarra",
+  "order": 2073,
+  "org": "wvc",
+  "name": "アベル・イバラ",
+  "reading": "アベル イバラ",
+  "hudName": "アベル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.99,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.347,
+      "faceWidth": 0.991
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.99,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.347,
+      "faceWidth": 0.991
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0533,
+      "arms": 1,
+      "legs": 1.03,
+      "muscle": 1.1159
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.381,
+      "Circling": 0.722,
+      "HeadMovement": 0.336,
+      "DefenseRate": 0.77,
+      "CounterRate": 0.427,
+      "ExitAfterCombo": 0.782,
+      "AttackRange": 0.841,
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 73,
+      "age": 31,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

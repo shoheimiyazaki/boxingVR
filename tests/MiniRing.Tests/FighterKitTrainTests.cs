@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using MiniRing.Bots;
 using MiniRing.FighterKit;
@@ -173,23 +174,29 @@ public sealed class FighterKitTrainRunTests
     [TestMethod]
     public void TrainBag_Short_IsDeterministic_TouchesOnlyEducation_AndStillPassesCheck()
     {
-        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "4"]; // 2026-12-22（体の版 157 仮: 足が速く付いていくようになって袋に入るエネルギーの揺れが変わり、jabber・champion の種 1〜8 では持ちこたえる一歩が無くなった。swarmer の種 1〜8 では 4・7 で 1 歩が持ちこたえるので、swarmer の種 4 にした。足の運びを直す途中では種 3・6・7 だった）。2026-12-20（体の版 156: 頭のセルが変わり、種 2 では持ちこたえる一歩が無くなった。種 1〜6 のうち持ちこたえるのは 1 だけ）。この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-16、体の版 130: 種 1 では持ちこたえる一歩が無くなり、jabber の種 1〜6 では 2・4 で持ちこたえる。49121a62 でも 18 通りのうち種 1 の 1 つだけだった。2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
-        var files = new List<byte[]>();
-        foreach (var root in new[] { FighterKitTrainTests.NewRoot(_roots), FighterKitTrainTests.NewRoot(_roots) })
-        {
-            Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-run", "--from", "akira", "--textbook", "swarmer").Code);
-            var manifest = Path.Combine(root, "kit-run", "fighter.json");
-            var before = FighterKitTrainTests.WithoutEducation(manifest);
-            var (code, json) = FighterKitTests.Kit(root, train);
-            Assert.AreEqual(ExitCodes.Ok, code, json.ToJsonString());
-            Assert.AreEqual("train", (string?)json["result"]!["record"]!["kind"]);
-            Assert.IsTrue(json["result"]!["record"]!["changes"]!.AsArray().Count > 0, "持ちこたえた一歩が教育に入る（入らないなら引数を選び直す）");
-            Assert.IsTrue(JsonNode.DeepEquals(before, FighterKitTrainTests.WithoutEducation(manifest)), "教育と記録の外は変わらない");
-            files.Add(File.ReadAllBytes(manifest));
-        }
+        // 6 歩・8 試合の短い練習で一歩が持ちこたえるのは、種の 3 つに 1 つほど（体の版 168 の種 1〜10 で 3 つ。比べる試合を 16・24 に増やしても 4 つ）で、どの種かは体の版で変わる。
+        // 前は版のたびに種と教科書を手で選び直していた。持ちこたえる種まで順に練習し、その種でもう一度回して同じ結果になることを見る。
+        var kept = Enumerable.Range(1, 12).Select(seed => (Seed: seed, Result: TrainBag(seed))).FirstOrDefault(r => r.Result.Changes > 0);
+        Assert.IsNotNull(kept.Result.File, "種 1〜12 のどれかで、持ちこたえた一歩が教育に入る");
+        byte[][] files = [kept.Result.File, TrainBag(kept.Seed).File];
 
         CollectionAssert.AreEqual(files[0], files[1], "同じ引数なら同じ fighter.json");
-        var (checkCode, checkJson) = FighterKitTests.Kit(_roots[0], "check", "kit-run", "--quick");
+        var (checkCode, checkJson) = FighterKitTests.Kit(_roots[^1], "check", "kit-run", "--quick");
         Assert.AreEqual(ExitCodes.Ok, checkCode, checkJson.ToJsonString());
+    }
+
+    /// <summary>新しい置き場でキャラを作り、種 <paramref name="seed"/> で短く袋を打たせる。教育と記録の外が変わらないことを確かめ、目録の中身と、教育に入った一歩の数を返す。</summary>
+    private (byte[] File, int Changes) TrainBag(int seed)
+    {
+        var root = FighterKitTrainTests.NewRoot(_roots);
+        Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-run", "--from", "akira", "--textbook", "swarmer").Code);
+        var manifest = Path.Combine(root, "kit-run", "fighter.json");
+        var before = FighterKitTrainTests.WithoutEducation(manifest);
+        var (code, json) = FighterKitTests.Kit(root, "train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6",
+            "--seed", seed.ToString(CultureInfo.InvariantCulture));
+        Assert.AreEqual(ExitCodes.Ok, code, json.ToJsonString());
+        Assert.AreEqual("train", (string?)json["result"]!["record"]!["kind"]);
+        Assert.IsTrue(JsonNode.DeepEquals(before, FighterKitTrainTests.WithoutEducation(manifest)), "教育と記録の外は変わらない");
+        return (File.ReadAllBytes(manifest), json["result"]!["record"]!["changes"]!.AsArray().Count);
     }
 }

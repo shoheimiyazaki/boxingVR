@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "sardor-yusupov",
+  "order": 5006,
+  "org": "vkf",
+  "name": "サルドル・ユスポフ",
+  "reading": "サルドル ユスポフ",
+  "hudName": "サルドル",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「突き」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.994,
+      "jaw": 1.092,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.972,
+      "cheekbones": 1.307,
+      "faceWidth": 1.001
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.994,
+      "jaw": 1.092,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.972,
+      "cheekbones": 1.307,
+      "faceWidth": 1.001
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9981,
+      "arms": 1.068,
+      "legs": 1.026,
+      "muscle": 1.0736
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.967,
+      "Circling": 0.211,
+      "HeadMovement": 0.732,
+      "DefenseRate": 0.606,
+      "CounterRate": 0.648,
+      "ExitAfterCombo": 0.106,
+      "AttackRange": 0.851
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.948,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 6,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -92,6 +92,13 @@ public sealed record FighterTuning
 
     // ── 体幹（加速度単位）
     public float StandHeightRatio { get; init; } = 0.97f;
+
+    /// <summary>
+    /// 足を前後に開いて脚が届かないとき、腰を下げてよい下限（立つ高さに対する割合）。0.85 はボクサーの構え（膝を曲げて腰を落とす）。1 に近いほど、歩いても腰が落ちず、
+    /// 届かない後ろ足は離れるのが早い（会場の NPC の歩き、<see cref="Crowd.CrowdBody"/>）。
+    /// </summary>
+    public float StandHeightFloor { get; init; } = 0.85f;
+
     public float HoverKp { get; init; } = 35.5f;
     public float HoverKd { get; init; } = 8.34f;
     public float MaxHoverAccel { get; init; } = 2.2f * 9.81f;
@@ -387,6 +394,15 @@ public sealed record FighterTuning
     /// 31 cm のずれは 0.12 秒で詰まる。摩擦の上限から出した値ではなく、握ったまま滑る近道（CLAUDE.md §8）。
     /// </summary>
     public float GripSlideSpeed { get; init; } = 2.52f;
+
+    /// <summary>
+    /// 柄を握り締める力 [N]（指と掌が柄を挟む力。成人男性の握力計の最大 45〜50 kgf の中ほど）。柄の軸まわりに手が伝えられるトルクの上限は、挟む 2 つの面の摩擦 =
+    /// <see cref="GripRollFriction"/> × 2 × これ × 柄の半径（六尺棒 r 16.9 mm で 6.8 N·m。人が太さ 3〜4 cm の丸い柄をひねる最大 4〜8 N·m の中）× 前腕の肉の残り。
+    /// </summary>
+    public float GripSqueezeForce { get; init; } = 450f;
+
+    /// <summary>握った柄と掌の摩擦係数（<see cref="Materials.MaterialTable.WeaponFriction"/>: 鋼・樫と乾いた皮膚・革）。0 なら柄は手の中で軸まわりに自由に回る（体の版 162 まで）。</summary>
+    public float GripRollFriction { get; init; } = Materials.MaterialTable.WeaponFriction;
 
     /// <summary>棒を握る 2 つの手の間隔の下限 [m]（拳の幅ほど: 素手の拳 7.9 cm = <c>Weapon.HandSpacing</c>）。これより近づく握りにはしない。</summary>
     public float GripMinSpacing { get; init; } = 0.0845f;
@@ -1035,7 +1051,7 @@ public sealed record FighterTuning
     /// <summary>意識が途切れる手前（<see cref="KnockoutConsciousness"/> のすぐ上）で残る体の張り。腰は大きく落ちるが立っていられる。</summary>
     public float FaintTone { get; init; } = 0.5f;
 
-    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。</summary>
+    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。床で起き上がろうとする体だけに効く（2026-12-23）: 足で立っている間の腰落ちは、脳の働きと釣り合い（<see cref="BrainSway"/>・<see cref="BrainStanceShare"/>）が切のときだけこの値で、入っていれば <c>Fighter.SteadyReach</c> が出す。</summary>
     public float FaintSag { get; init; } = 0.25f;
 
     /// <summary>
@@ -1049,6 +1065,46 @@ public sealed record FighterTuning
     /// 腰を上げられる高さも膝立ち・座り込み・床へと下がる（段階でなく連続）。
     /// </summary>
     public float KnockoutConsciousness { get; init; } = 0.3f;
+
+    /// <summary>
+    /// 脳の働きと釣り合い（<c>Fighter.BrainBalance.cs</c>）: 感じる鉛直の誤差の大きさ（標準偏差）[rad]、脳の働きの不足（1 − 意識）1 あたり。0 で切。
+    /// 健康な人が目を閉じて感じる鉛直の誤差は 1〜2°。
+    /// 0.87（50°）は、気づいて直す分（<see cref="BrainRighting"/>）を引いた後に残る体の傾きが、直さないときの 35°（ユーザーが選んだ見た目）と同じになる値（<c>BrainStruggleProbe</c>）。
+    /// </summary>
+    public float BrainSway { get; init; } = 0.87f;
+
+    /// <summary>感じる鉛直がさまよう時定数 [s]（<see cref="BrainSway"/>）。</summary>
+    public float BrainSwaySeconds { get; init; } = 0.5f;
+
+    /// <summary>重心の速さを感じる遅れ [s]、脳の働きの不足 1 あたり。0 で遅れない。</summary>
+    public float BrainBalanceLag { get; init; } = 0.3f;
+
+    /// <summary>重心の揺れ（2σ）を収める支えの半分の長さの、足の裏（かかと〜つま先）の半分に対する割合（前後に開いた足の分だけ 1 より大きい）。</summary>
+    public float BrainStanceShare { get; init; } = 4.5f;
+
+    /// <summary>支えの外へ流れた体を取り戻せる距離（<see cref="SupportRecovery"/>）を、脳の働きの不足 1 あたり奪う割合。0 で切。</summary>
+    public float BrainRecoveryLoss { get; init; } = 1.1f;
+
+    /// <summary>
+    /// 崩れかけに気づいて感じ方を直す速さ [1/s]（<c>Fighter.BrainBalance.cs</c>）: 捕捉点が足の縁にあるとき、足の裏の感覚が感じる鉛直の誤差を 1 秒にこの倍だけ直す。
+    /// 直すのは <see cref="BrainReactionSeconds"/> と <see cref="BrainBalanceLag"/> だけ前に感じた誤差なので、速いほど戻しすぎて反対へ振れる。0 で切（誤差に従って流れるだけ）。
+    /// </summary>
+    public float BrainRighting { get; init; } = 9f;
+
+    /// <summary>崩れかけに気づくまでの時間 [s]（はっきりしている人の姿勢の反応が 0.1〜0.2 秒）。脳の働きの不足の分は <see cref="BrainBalanceLag"/> を足す。</summary>
+    public float BrainReactionSeconds { get; init; } = 0.12f;
+
+    /// <summary>崩れかけに気づいて踏ん張る間、抜けた体の張り（1 − <c>Fighter.Tone</c>）のうち取り戻す割合。0 で切。</summary>
+    public float BrainBrace { get; init; } = 0.9f;
+
+    /// <summary>踏ん張りが抜けていく時定数 [s]（入るのは速く、抜けるのは遅い）。</summary>
+    public float BrainBraceSeconds { get; init; } = 0.6f;
+
+    /// <summary>崩れかけていない間に残る腰落ちの割合（崩れかけた瞬間の腰落ち = 1）。小さいほど、崩れかけて沈み、立て直して押し上げる上下が大きい。1 で上下しない。</summary>
+    public float BrainSteadySag { get; init; } = 0.3f;
+
+    /// <summary>脳しんとうが本人の見え（読みの遅れ・ぶれ）を奪う割合（脳しんとう 1 あたり）。0 で切。</summary>
+    public float BrainSightLoss { get; init; } = 1f;
 
     /// <summary>意識がこの値を下回ると張りは 0（全身の力が抜けて床に伸びる）。</summary>
     public float LimpConsciousness { get; init; } = 0.12f;

@@ -62,6 +62,10 @@ internal sealed class CircuitLeague
     }
 
     public string Root { get; }
+
+    /// <summary>試合を回す子のプロセスのコマンド（<c>&lt;これ&gt; fight</c>）。</summary>
+    public string Command { get; init; } = "circuit";
+
     public CircuitConfig Config { get; }
     public Organization Org { get; }
 
@@ -128,18 +132,17 @@ internal sealed class CircuitLeague
 
     /// <summary>1 試合を回して記録にする（このプロセスの中で 1 本）。</summary>
     public BoutRecord Fight(BoutSpec spec, string commit, float breakSeconds)
+        => Fight(spec, LoadFighter(spec.Red, spec.RedFile, spec.RedHash), LoadFighter(spec.Blue, spec.BlueFile, spec.BlueHash), commit, breakSeconds);
+
+    /// <summary>もう読んである両者で 1 試合。</summary>
+    public BoutRecord Fight(BoutSpec spec, FighterCharacter a, FighterCharacter b, string commit, float breakSeconds)
     {
-        var a = LoadFighter(spec.Red, spec.RedFile, spec.RedHash);
-        var b = LoadFighter(spec.Blue, spec.BlueFile, spec.BlueHash);
-        var (red, blue, division) = OrgBouts.Enter(Org, a, b);
-        if (division.Id != spec.Division)
-        {
-            throw new InvalidDataException($"試合 {spec.Id}: 計量の階級 {division.Id} がカードの {spec.Division} と違います。");
-        }
+        var (red, blue, division) = OrgBouts.Enter(Org, a, b, spec.Division); // 計量の階級・部門がカードと違えば例外
+        var org = Org.In(division);
 
         var r = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
-            spec.Rounds, [spec.Seed], Speed, Fps, red, blue, referee: true, breakSeconds, Org).Single();
-        var rules = TvShowRules.Rules(spec.Rounds, breakSeconds, Org);
+            spec.Rounds, [spec.Seed], Speed, Fps, red, blue, referee: true, breakSeconds, org).Single();
+        var rules = TvShowRules.Rules(spec.Rounds, breakSeconds, org);
         return new BoutRecord
         {
             Id = spec.Id,
@@ -172,8 +175,10 @@ internal sealed class CircuitLeague
             BlueDealt = MathF.Round(r.BlueDealt, 1),
             RedDowns = r.RedDowns,
             BlueDowns = r.BlueDowns,
-            Drama = MathF.Round(TvShowRules.Drama(r, spec.Rounds, rules.RoundSeconds, Org.Drama), 2),
+            Drama = MathF.Round(TvShowRules.Drama(r, rules.Rounds, rules.RoundSeconds, org.Drama), 2),
             Death = r.Death,
+            Conditions = BoutConditions.Of(Org.Id),
+            Calls = rules.PointRules is null ? null : r.Calls,
             Checksum = "0x" + r.Checksum.ToString("x16", CultureInfo.InvariantCulture),
         };
     }
@@ -210,7 +215,7 @@ internal sealed class CircuitLeague
             {
                 var output = Path.Combine(WorkDir, $"{tag}.{i}.jsonl");
                 File.Delete(output);
-                var psi = ChildProcess(["circuit", "fight", "--org", card.Org, "--league", Root, "--card", cardPath, "--shard", i.ToString(CultureInfo.InvariantCulture),
+                var psi = ChildProcess([Command, "fight", "--org", card.Org, "--league", Root, "--card", cardPath, "--shard", i.ToString(CultureInfo.InvariantCulture),
                     "--of", n.ToString(CultureInfo.InvariantCulture), "--out", output]);
                 return (Process: Process.Start(psi) ?? throw new InvalidOperationException("子のプロセスを起こせません。"), Output: output);
             }).ToList();
@@ -238,7 +243,7 @@ internal sealed class CircuitLeague
     }
 
     /// <summary>子のプロセス（このプログラム自身）の起こし方。<c>dotnet x.dll</c> で動いているなら dll を先に渡す。</summary>
-    private static ProcessStartInfo ChildProcess(IEnumerable<string> args)
+    internal static ProcessStartInfo ChildProcess(IEnumerable<string> args)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("このプログラムのパスが分かりません。");
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Directory.GetCurrentDirectory() };

@@ -82,6 +82,9 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// </summary>
     public Bots.BotStyle? CpuControlStyle { get; init; }
 
+    /// <summary>両者が着ける防具（剣道: docs/KENDO.md）。体の外側の層の材質を替えるので、試合の形。既定は無し（トランクスと靴）。</summary>
+    public Voxels.ArmorKind Armor { get; init; }
+
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
 
@@ -369,7 +372,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public string BlueLabel => _corners.CpuLabel ?? (HasTwoNamedCorners ? "BLUE" : "CPU");
 
     public string StatusLine => string.Create(CultureInfo.InvariantCulture,
-        $"Round {_round}  {RedLabel} {Cpu.Condition.TotalDamage:0} - {BlueLabel} {Player.Condition.TotalDamage:0} damage  ({PlayerWins}-{CpuWins})");
+        $"Round {_round}  {RedLabel} {ScoredAgainst(Cpu):0} - {BlueLabel} {ScoredAgainst(Player):0} damage  ({PlayerWins}-{CpuWins})");
 
     public bool IsOver => false;
 
@@ -403,13 +406,18 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         WeaponHits.Clear();
         SelfWeaponHits.Clear();
         SelfTouches.Clear();
+        SiteHits.Clear();
         _recentShatters.Clear();
+        _structureSounds.Clear();
         _recentLandings.Clear();
         _recentSwings.Clear();
         _recentGrazes.Clear();
         _recentSevers.Clear();
         _plasmaBurns.Clear();
         _plasmaClashes.Clear();
+        _shots.Clear();
+        _firearmEvents.Clear();
+        _bulletHits.Clear();
         RecentSupplies.Clear();
         RecentRegrowths.Clear();
         _recentEliminations.Clear();
@@ -439,12 +447,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var postStart = StepProfile.Begin();
         _messageTimer = MathF.Max(0f, _messageTimer - dt);
         var debrisStart = StepProfile.Begin();
+        StepGimmickEffects(dt);
         _debris.Step(dt, _recentLandings);
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
         var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
+        StepAttire(dt);
         StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
@@ -569,6 +579,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 Drive(other, TargetOf(other), HoldCommand(other, TargetOf(other)), dt);
             }
         }
+        else if (InReset)
+        {
+            // 一本・反則の後の「やめ」（BoxingGame.Points.cs）: 開始線へ歩いて戻り、構え直す。入力元は読まない。
+            Drive(Player, Cpu, ResetCommand(Player, Cpu), dt);
+            Drive(Cpu, Player, ResetCommand(Cpu, Player), dt);
+            _resumeHold = 0f;
+        }
         else if (Resting)
         {
             // ラウンドの間（と試合の後）: 自分のコーナーへ歩いて戻り、ガードを下げて休む。入力元（ボット・プレイヤー）は読まない。
@@ -616,9 +633,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var readStart = StepProfile.Begin();
             // バトルロイヤルで脱落した人（死んだ体）は入力元を読まず、その場で構える指令（体は物理のまま）。2 人の試合は今までどおり読む。
             var cpuCommand = IsRoyale && !InPlay(Cpu) ? HoldCommand(Cpu, TargetOf(Cpu))
-                : _corners.ExternalBlue ? blue.GetValueOrDefault() : _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt);
+                : _corners.ExternalBlue ? blue.GetValueOrDefault() : Swat(Cpu, _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt), dt);
             var playerRead = IsRoyale && !InPlay(Player) ? HoldCommand(Player, TargetOf(Player))
-                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) ?? playerCommand;
+                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) is { } playerBot ? Swat(Player, playerBot, dt) : playerCommand;
             if (_otherCommands.Length != _others.Length)
             {
                 _otherCommands = new FighterCommand[_others.Length];
@@ -628,7 +645,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 var other = _others[k];
                 _otherCommands[k] = InPlay(other) && _otherControls[k] is { } control
-                    ? control.Read(ArmedSense(other, TargetOf(other)), dt)
+                    ? Swat(other, control.Read(ArmedSense(other, TargetOf(other)), dt), dt)
                     : HoldCommand(other, TargetOf(other));
             }
 
@@ -669,9 +686,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CoolWeapons(dt);
         RememberCanvasVelocities();
         UpdateCarriedLoads();
-        AdvanceMachines(dt);
-        AdvanceTrains(dt);
-        AdvanceSite(dt);
+        AdvanceGimmicks(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
         _world.Step(dt);
@@ -681,8 +696,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return; // 影の試合（StepStage）は打撃を数えない（映像のための立ち姿だけ）
         }
 
-        ResolveMachines(dt);
-        ResolveTrains();
+        ResolveBelts(dt);
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterStep();
+        }
+
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
@@ -690,14 +709,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         DetectHits();
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
+        ResolveSiteBlows();
         ResolvePlasma(dt);
+        ResolveFirearms(dt);
         SplitDisconnectedWeapons();
         SettleThings(dt);
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
         StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
-        HoldSwingCables(); // 当たりの全部（武器・蹴り・肘）が球を動かした後
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterContacts(); // 当たりの全部（武器・蹴り・肘）が物を動かした後
+        }
+
+        ListenToSite(dt);
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -765,9 +791,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     /// <summary>
     /// 相手の体への打撃を数えてよいか（ゲームの決まり。物理は同じ）。立っている相手には常に数える。倒れている相手（起き上がり中を含む）は、
+    /// 審判が「やめ」をかけている間（<see cref="InReset"/>）は誰にも数えない。
     /// レフェリーがいれば数えない（ダウンはカウントで決着）、いなければ数える（<see cref="BoxingCorners.Referee"/>。技の種類では分けない）。
     /// </summary>
-    private bool MayStrike(Fighter victim) => victim.State == FighterState.Standing || !_corners.Referee;
+    private bool MayStrike(Fighter victim) => !InReset && (victim.State == FighterState.Standing || !_corners.Referee);
 
     /// <summary>ダウンを数えるか（<see cref="MatchRules.CountsDowns"/>。<see cref="Rules"/> が無ければ数える）。数えないなら 10 カウント・動かないままの K.O. で決着せず、一呼吸も無い。</summary>
     public bool CountsDowns => VenueCounts && (Rules?.CountsDowns ?? true);
@@ -839,19 +866,23 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
 
             self.UpdateGrab(hand, command.For(hand).Grip, opponent);
-            if (self.IsHolding(hand))
+            if (self.IsHolding(hand) && SeatOf(self) >= 0) // 会場の NPC が掴んで倒しても、選手の投げの見出しにしない
             {
                 _heldAt[opponent] = _time;
             }
         }
 
         // 掴まれている間か離された直後に倒れた: 投げ（見出しだけ。倒れたかどうかは物理と審判の読みで決まる）。
-        var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
-        _wasStanding[opponent] = opponent.State == FighterState.Standing;
-        if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+        // 会場の NPC の番では見ない（倒れた瞬間を NPC が先に読むと、選手の投げの見出しが出ない）。
+        if (SeatOf(self) >= 0)
         {
-            ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
-            Thrown?.Invoke(self, opponent);
+            var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
+            _wasStanding[opponent] = opponent.State == FighterState.Standing;
+            if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+            {
+                ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
+                Thrown?.Invoke(self, opponent);
+            }
         }
 
         BareFreeHands(self);
@@ -864,6 +895,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         self.ApplyControl(Brace(self, command), dt);
+        NoteFirearmCommand(self, command.Firearm);
         SyncGripHands(self); // 握り・放し・滑らせが決まった後の手の所へ、握る拳の格子を
         StepProfile.End(StepProfile.Slot.DriveFighter, driveStart);
     }
@@ -872,7 +904,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 手 <paramref name="hand"/> が握っている武器を放す（<see cref="HandCommand.LetGo"/>）。利き手なら、添えていた手も放す（その手も同じ歩に
     /// 放すとき。そうでなければ添えていた手がそのまま片手で持つ）。添えていた手なら、利き手は片手で持つ。はめた物（グローブ）は外さない。
     /// </summary>
-    private void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
+    internal void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
     {
         if (self.WearsGlove(hand) || !self.Wields(hand))
         {
@@ -1371,13 +1403,23 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         _recentHits.Add(hit);
         LastHit = hit;
-        NoteHit(hit.Attacker, victim, hit.Damage);
+        NoteHit(hit.Attacker, victim, hit.Zone, hit.Damage);
         if (!hit.Kick)
         {
             ControlOf(hit.Attacker)?.OnPunchLanded(hit.Hand, hit.Damage);
         }
 
         ControlOf(victim)?.OnPunchTaken(hit);
+    }
+
+    /// <summary>
+    /// 削る量（試合のセル 1 個の肉 = 1）を <paramref name="victim"/> のセルの数へ直す比: セルの体積の比の逆数。同じエネルギーが壊す体積は、体をどの粗さのセルで
+    /// 表しても同じ（顔の層の <see cref="FaceLayer.CellVolumeRatio"/> と同じ換算）。選手は試合と同じ粗さなので 1、1 辺 2 倍の会場の NPC は 1/8。
+    /// </summary>
+    private float CarveCellRatio(Fighter victim)
+    {
+        var ratio = _tuning.VoxelSize / victim.Tuning.VoxelSize;
+        return ratio * ratio * ratio;
     }
 
     /// <summary>
@@ -1392,7 +1434,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <param name="attacker">打った側（火花をその側のグローブの色にする）。分からなければ null。</param>
     /// <param name="recoil">打たれた体がこれから受ける押し込みの速度（破片はこれに乗って、のけぞる向きへ流れる）。</param>
     /// <param name="carve">削る量（肉 1 ボクセル = 1）。null ならダメージ × <see cref="FighterTuning.CarvePerDamage"/>。</param>
-    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null)
+    /// <param name="swallowed">削れた肉は飲み込まれる（取り付いた生き物のあご）: 欠片も打撃の光も出さない。</param>
+    internal void Strike(Fighter victim, int victimBody, Vector3 point, Vector3 direction, float damage, Fighter? attacker = null, Vector3 recoil = default, float? carve = null, bool swallowed = false)
     {
         if (victim.Voxels is not { } body)
         {
@@ -1406,14 +1449,29 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _chips.Clear();
         _chunks.Clear();
         _cutFaces.Clear();
-        var result = body.Impact(victimBody, point, direction, carve ?? (damage * _tuning.CarvePerDamage), chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
-        if (result is { Part: var struck } && _cutFaces.Count > 0)
+        var budget = (carve ?? (damage * _tuning.CarvePerDamage)) * CarveCellRatio(victim);
+        var result = body.Impact(victimBody, point, direction, budget, chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
+        if (!swallowed && result is { Part: var struck } && _cutFaces.Count > 0)
         {
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく
         }
 
-        SpawnDebris(_chips, point, direction, strength, attacker, recoil);
-        SpawnChunks(_chunks, recoil);
+        var from = body.PartOf(victimBody)?.Body;
+        if (swallowed)
+        {
+            // 実際に削れたセルの体積だけを数える（骨が断たれて落ちた先は、食べた肉ではない）。顔の層（7 mm）も同じ数え方。
+            _swallowed = _chips.Sum(c => c.Size.X * c.Size.Y * c.Size.Z) + _chunks.Sum(c => c.Cells.Count * c.CellSize.X * c.CellSize.Y * c.CellSize.Z);
+        }
+        else // 噛み取られた肉は飲み込まれる: 欠片も、打撃の光も出ない
+        {
+            SpawnDebris(_chips, point, direction, strength, attacker, recoil, from);
+        }
+
+        if (!swallowed)
+        {
+            SpawnChunks(_chunks, recoil, from);
+        }
+
         if (result?.Break is { } broken)
         {
             BreakBone(victim, broken, strength, "carve");
@@ -1579,7 +1637,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public string? FinishReason { get; private set; }
 
     /// <summary>休んでいる（ラウンドの間・試合の後）: 入力元を読まず、コーナーへ戻って休む（K.O. の後も打ち続けない）。</summary>
-    public bool Resting => InBreak || MatchOver || InIntro;
+    public bool Resting => InBreak || MatchOver || InIntro || InReset;
 
     /// <summary>傷の前線の再生の抽選の乱数（試合の種から作った専用の流れ。ほかの乱数の流れを動かさない: CLAUDE.md §1.6）。</summary>
     private Random? _regrowRandom;
@@ -1750,6 +1808,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
+        if (InReset)
+        {
+            UpdateReset(rules, rules.PointRules!, dt);
+            return;
+        }
+
+        if (rules.PointRules is { } pointRules && !IsRoyale)
+        {
+            CheckPoints(pointRules, dt); // 有効打突・反則
+            if (InReset)
+            {
+                return;
+            }
+        }
+
         CheckIppon(rules, dt); // 一本勝負（決まりにあれば）: 有効打・相打ちの判定
         if (MatchOver)
         {
@@ -1776,6 +1849,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         RoundLeft = 0f;
+        if (rules.PointRules is not null && !IsRoyale && TimeUpOnPoints(rules))
+        {
+            return;
+        }
+
         RecentBell = RoundBell.End;
         if (MatchRound >= rules.Rounds && rules.IpponDamage > 0f && !IsRoyale)
         {
@@ -1790,7 +1868,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds && (!rules.JudgesDecision || IsRoyale))
         {
             // 判定しない団体: 5 ラウンドを終えて両者が生きていれば引き分け（勝ち数は増やさない）。バトルロイヤルは判定を持たず、生き残りの数を出す。
-            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : "DRAW — BOTH SURVIVE";
+            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : rules.PointRules is null ? "DRAW — BOTH SURVIVE" : "DRAW";
             MatchOver = true;
             ShowMessage(Decision, 1e6f);
             return;
@@ -1799,8 +1877,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds)
         {
             // 判定: 与えたダメージ（得点）の多い方。差がわずかなら引き分け。
-            var player = Cpu.Condition.TotalDamage;
-            var cpu = Player.Condition.TotalDamage;
+            var player = ScoredAgainst(Cpu);
+            var cpu = ScoredAgainst(Player);
             var draw = MathF.Abs(player - cpu) <= MathF.Max(rules.DrawMinimum, rules.DrawShare * (player + cpu) * 0.5f);
             Decision = draw ? "DRAW" : player > cpu ? $"{RedLabel} WIN BY DECISION" : $"{BlueLabel} WINS BY DECISION";
             if (!draw)
@@ -1982,6 +2060,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         BuildRoundBodies(playerTuning, cpuTuning, otherTunings);
         ResetRoundScratch();
         ArmRoundFighters();
+        Dress();
         BuildRoundControls();
         ResetRoundRules(surface.Y);
     }
@@ -1995,6 +2074,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _world?.Dispose();
         _weapons.Clear(); // 武器は世界ごと消える
         _plasmaGripped.Clear();
+        _bullets.Clear(); // 飛んでいる弾も、銃の指令も世界と一緒に捨てる
+        _firearmCommands.Clear();
+        _smoke.Clear();
+        _tracers.Clear();
         _connectedAt.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
@@ -2020,8 +2103,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 会場の部品（docs/plans/STAGES_PLAN.md）: リングの後に、並びの順で静的な箱を足す。部品の無い会場は何も足さない（今までの試合と同じ）。
         VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         Terrain = Venues.Terrain.For(_corners.Venue, Layout, surface);
-        BuildMachines(_corners.Venue, surface); // 動く物（ベルト・プレス。段 S1b）
-        BuildTrains(_corners.Venue, surface); // 線路を走る電車（段 S2）
+        BuildBelts(_corners.Venue, surface); // 動く床（段 S1b）
+        BuildGimmicksBeforeFighters(); // 会場の仕掛け（プレス・電車…）
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
@@ -2142,6 +2225,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         return (playerTuning, cpuTuning, otherTunings);
     }
 
+    /// <summary>席の身なり（防具を着けるなら、裸の体に防具と道着を着せる: <see cref="Armor"/>）。</summary>
+    private Outfit? KitOf(int seat) => _corners.Armor != ArmorKind.None ? null : _corners.RedKit(seat) ? Outfit.RedCorner : Outfit.BlueCorner;
+
     /// <summary>選手の体（ボクセル・顔・服）と皮を作る。</summary>
     private void BuildRoundBodies(FighterTuning playerTuning, FighterTuning cpuTuning, FighterTuning[] otherTunings)
     {
@@ -2156,10 +2242,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var cpuLook = _corners.CpuLook ?? (FaceLook.For(Bots.BotNames.RingNameOf(_corners.CpuName)) with { Parts = _corners.CpuFace ?? FaceParts.For(_corners.CpuName) });
         // 顔の層の形（部品）: 名簿のキャラは自分の顔（PlayerFaceSpec / CpuFaceSpec）、無ければ見た目の髪型・眉・ひげと名前から（FaceSpec.FromLook）。
         var limbBendStrength = Rules?.LimbBendStrengthScale ?? (LimbBendProbeScale > 0f ? LimbBendProbeScale : 1f);
-        Player.Voxels = new BoxerBody(Player, _world, playerTuning, playerModel, _corners.RedKit(0) ? Outfit.RedCorner : Outfit.BlueCorner, BoxerVoxelOverrides.Shipped, playerLook,
-            _corners.PlayerFaceSpec ?? (playerLook is null ? null : FaceSpec.FromLook(playerLook, _corners.PlayerLabel ?? _corners.PlayerName ?? "player")), limbBendStrength);
-        Cpu.Voxels = new BoxerBody(Cpu, _world, cpuTuning, cpuModel, _corners.RedKit(1) ? Outfit.RedCorner : Outfit.BlueCorner, BoxerVoxelOverrides.Shipped, cpuLook,
-            _corners.CpuFaceSpec ?? FaceSpec.FromLook(cpuLook, _corners.CpuLabel ?? _corners.CpuName), limbBendStrength);
+        Player.Voxels = new BoxerBody(Player, _world, playerTuning, playerModel, KitOf(0), BoxerVoxelOverrides.Shipped, playerLook,
+            _corners.PlayerFaceSpec ?? (playerLook is null ? null : FaceSpec.FromLook(playerLook, _corners.PlayerLabel ?? _corners.PlayerName ?? "player")), limbBendStrength, Armor.Of(_corners.Armor, _corners.RedKit(0)));
+        Cpu.Voxels = new BoxerBody(Cpu, _world, cpuTuning, cpuModel, KitOf(1), BoxerVoxelOverrides.Shipped, cpuLook,
+            _corners.CpuFaceSpec ?? FaceSpec.FromLook(cpuLook, _corners.CpuLabel ?? _corners.CpuName), limbBendStrength, Armor.Of(_corners.Armor, _corners.RedKit(1)));
         Player.RefreshVoxelMass();
         Cpu.RefreshVoxelMass();
         _otherSkins = new BoxerSkin[others.Count];
@@ -2265,7 +2351,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
-        BuildSite(_corners.Venue, _ring.SurfaceCenter); // 解体現場の壁と鉄球（段 S1c）: 拾える物・NPC の持ち物の後
+        BuildGimmicksAfterFighters(); // 会場の仕掛け（壁・崩れる物・鉄球…）: 拾える物・NPC の持ち物の後
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
@@ -2380,6 +2466,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MatchOver = false;
         Decision = null;
         FinishReason = null;
+        ResetPoints();
         _roundFadeIn = _round > 1 ? RoundFadeSeconds : 0f; // 作り直した後は暗いところから明ける（最初のラウンドは暗くしない）
     }
 
@@ -2414,8 +2501,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>ボットに倒れた相手への攻めを足す（武器を握る側は、その武器の長さ・握りで）。</summary>
-    private static Bots.GroundStriker GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
+    private static IFighterControl GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
     {
+        if (weapon is { } gun && MiniRing.Weapons.Weapon.IsFirearm(gun))
+        {
+            return bot; // 銃を持つ者は、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）。込め直しの途中で銃を振り上げさせない
+        }
+
         var tool = Bots.GroundTool.Fist;
         var club = false;
         if (weapon is { } kind && !MiniRing.Weapons.Weapon.IsWorn(kind))
@@ -2423,7 +2515,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var length = MiniRing.Weapons.Weapon.TipOf(kind).X - MiniRing.Weapons.Weapon.GripOf(kind).X;
             var spacing = !twoHanded ? 0f : Bots.FormSwordsman.Handles(kind) ? Bots.FormSwordsman.Spacing(kind) : MiniRing.Weapons.Weapon.HandSpacing / self.ArmReach;
             tool = new Bots.GroundTool(length / self.ArmReach, twoHanded, spacing);
-            club = kind is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
+            club = MiniRing.Weapons.Weapon.HandlingOf(kind) is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
         }
 
         return new Bots.GroundStriker(bot, bot is Bots.BoxerBot boxer ? boxer.Style : style, tool, seed ^ 0x2a2a, club);
@@ -2476,7 +2568,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             RoundElapsed: _roundElapsed,
             RoundLength: Rules?.RoundSeconds ?? 0f,
             RoundsLeft: Rules is { } rules ? Math.Max(0, rules.Rounds - MatchRound) : 0,
-            DamageLead: opponent.Condition.TotalDamage - self.Condition.TotalDamage,
+            DamageLead: ScoredAgainst(opponent) - ScoredAgainst(self),
             DownLead: theirs - mine,
             Quiet: _quiet);
     }
@@ -2528,26 +2620,42 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
     /// <remarks>扱いの同じ武器（ライトセーバー → 刀）は、その武器の型・教科書のボットで動かす（<see cref="MiniRing.Weapons.Weapon.HandlingOf(MiniRing.Weapons.WeaponKind)"/>）。</remarks>
     private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) =>
-        WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
+        // オリジナルの武器は、組み立ては扱いの武器と同じで、長さ・握りはその武器の値（種類をそのまま渡す）。
+        weapon is { } kind && MiniRing.Weapons.WeaponDesign.Find(kind) is { } made ? WeaponBotByHandling(made.Handling, kind, FitToLength(style, made), self, seed, wear, twoHanded)
+            : WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
 
-    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : weapon switch
+    /// <summary>こん棒の振りのボット（<see cref="Bots.ClubBot"/>）の間合いを、借りたこん棒との長さの差だけずらす。両手で握れない柄なら持ち替えも使わない。</summary>
+    private static Bots.WeaponStyle FitToLength(Bots.WeaponStyle? style, MiniRing.Weapons.WeaponDesign made)
+    {
+        var own = style ?? Bots.WeaponCatalog.Textbook(made.Kind);
+        return own with { ClubRange = Math.Clamp(own.ClubRange - Bots.FormSwordsman.LengthShortfall(made.Kind), 0.2817f, 3.380f), GripSwitch = made.TwoHandGrips is null ? null : own.GripSwitch };
+    }
+
+    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? handling, Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : handling switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         // 刀・ロングソードを片手で握る（twoHanded が false。2026-12-13、ラボの片手持ち W5）なら、右手だけの型で（持たない手は腰）。
-        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), oneHanded: true),
-        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
+        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), oneHanded: true),
+        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
         // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
         // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。
         // 片手のこん棒の ClubBot（振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
         // 持ち替える（教科書の GripSwitch。素手の戦士だけ）: 両手の ClubBot と片手の型の剣士を持ち、距離から握りの値の大小で持ち替える（GripSwitchBot）。
-        MiniRing.Weapons.WeaponKind.WoodenClub when (style ?? Bots.WeaponCatalog.Textbook(weapon.Value)) is { GripSwitch: { } switching } switchStyle =>
+        MiniRing.Weapons.WeaponKind.WoodenClub when (style ?? Bots.WeaponCatalog.Textbook(weapon!.Value)) is { GripSwitch: { } switching } switchStyle =>
             new Bots.GripSwitchBot(Bots.ClubBot.FromStyle(switchStyle, seed),
-                Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, switchStyle, MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+                Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, switchStyle, MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
                 switching, switchStyle.ClubRange, twoHanded),
-        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
-        MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), seed),
+        MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+        // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
+        { } gunKind when MiniRing.Weapons.Weapon.IsFirearm(gunKind) =>
+            Gunner(style ?? Bots.WeaponCatalog.Textbook(gunKind), seed),
         _ => null,
     };
+
+    /// <summary>銃のボット。残った長さで捨てるかは教科書の値（銃は長さでなく銃身が無事かで決めるので 0）。</summary>
+    private static Bots.DisarmedFallback Gunner(Bots.WeaponStyle style, int seed) =>
+        new(new Bots.GunBot(style.Gun ?? new Bots.GunStyle(), seed), Bots.BotCatalog.Create(Bots.DisarmedFallback.FistStyle, seed), style.KeepReach);
 
     public FighterSense CpuSense => ArmedSense(Cpu, Player);
 
@@ -2612,6 +2720,40 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 sink.Add(StateGroup.WeaponHand, hand, 0, weapon.Hands[i].Body.Grid.FilledCount);
                 sink.Add(StateGroup.WeaponHand, hand, 1, weapon.Hands[i].Body.Grid.Version);
                 hand++;
+            }
+        }
+
+        // 銃の仕掛けと飛んでいる弾。銃が無ければ何も足さない（銃の無い試合のチェックサムは変わらない）。
+        for (var i = 0; i < _weapons.Count; i++)
+        {
+            if (_weapons[i].Firearm is { } firearm)
+            {
+                sink.Add(StateGroup.Firearm, i, 0, firearm.Rounds);
+                sink.Add(StateGroup.Firearm, i, 1, firearm.Chambered ? 1f : 0f);
+                sink.Add(StateGroup.Firearm, i, 2, firearm.Shots);
+                sink.Add(StateGroup.Firearm, i, 3, firearm.Action);
+            }
+        }
+
+        for (var i = 0; i < _bullets.Count; i++)
+        {
+            sink.Add(StateGroup.Bullet, i, 0, _bullets[i].Position.X);
+            sink.Add(StateGroup.Bullet, i, 1, _bullets[i].Position.Y);
+            sink.Add(StateGroup.Bullet, i, 2, _bullets[i].Position.Z);
+        }
+
+        // 這う生き物。いなければ何も足さない。
+        var crawler = 0;
+        foreach (var nest in GimmickStates<IReadOnlyList<Gimmicks.Kinds.CrawlSighting>>())
+        {
+            foreach (var animal in nest)
+            {
+                sink.Add(StateGroup.Crawler, crawler, 0, animal.Head.X);
+                sink.Add(StateGroup.Crawler, crawler, 1, animal.Head.Y);
+                sink.Add(StateGroup.Crawler, crawler, 2, animal.Head.Z);
+                sink.Add(StateGroup.Crawler, crawler, 3, animal.Eaten);
+                sink.Add(StateGroup.Crawler, crawler, 4, (float)animal.Mood);
+                crawler++;
             }
         }
 
@@ -2687,7 +2829,7 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     public float LimbBendStrengthScale { get; init; } = 1f;
 
     /// <summary>試合の長さの合計 [s]（始めの待ち時間・全ラウンドと休み。決着の後の <see cref="EndSeconds"/> は含まない）。</summary>
-    public float TotalSeconds => IntroSeconds + (RoundSeconds * Rounds) + (BreakSeconds * Math.Max(0, Rounds - 1));
+    public float TotalSeconds => IntroSeconds + (RoundSeconds * Rounds) + (BreakSeconds * Math.Max(0, Rounds - 1)) + (PointRules?.MaxResetSeconds(Rounds) ?? 0f);
 
     /// <summary>判定で引き分けとする、与えたダメージの差の割合（両者の平均に対して）。</summary>
     public float DrawShare { get; init; } = 0.05f;
@@ -2807,6 +2949,9 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// 値は審判の判定の線（物理量ではない）。<see cref="Ippon"/> の根拠を見よ。
     /// </summary>
     public float IpponDamage { get; init; }
+
+    /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負。<see cref="BoxingGame.PointCalls"/>）。null なら無い（既定）。1 ラウンド目が本戦、2 ラウンド目からは延長（休みは挟まない）。</summary>
+    public PointRules? PointRules { get; init; }
 
     /// <summary>
     /// 相打ちの間 [s]: 先に有効打を取られた側の有効打がこの間に返れば相打ち。既定は人の最も速い反応（<see cref="Bots.BotStyle.MinReactionTime"/>）:

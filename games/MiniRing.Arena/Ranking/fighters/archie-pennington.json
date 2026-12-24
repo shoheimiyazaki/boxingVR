@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "archie-pennington",
+  "order": 5074,
+  "org": "vkf",
+  "name": "アーチー・ペニントン",
+  "reading": "アーチー ペニントン",
+  "hudName": "アーチー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「燕返し」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.02,
+      "jaw": 1.039,
+      "noseLength": 1.076,
+      "cheekbones": 1.376,
+      "faceWidth": 0.978
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.02,
+      "jaw": 1.039,
+      "noseLength": 1.076,
+      "cheekbones": 1.376,
+      "faceWidth": 0.978
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9345,
+      "arms": 0.971,
+      "legs": 0.97,
+      "muscle": 1.1275
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.528,
+      "Circling": 0.362,
+      "HeadMovement": 0.379,
+      "DefenseRate": 0.568,
+      "CounterRate": 0.435,
+      "ExitAfterCombo": 0.454,
+      "AttackRange": 0.943
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.989,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 74,
+      "age": 44,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

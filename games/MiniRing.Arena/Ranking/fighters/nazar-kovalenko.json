@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "nazar-kovalenko",
+  "order": 2081,
+  "org": "wvc",
+  "name": "ナザル・コバレンコ",
+  "reading": "ナザル コバレンコ",
+  "hudName": "ナザル",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.005,
+      "jaw": 1.032,
+      "noseLength": 1.245,
+      "cheekbones": 1.423,
+      "faceWidth": 0.947
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.005,
+      "jaw": 1.032,
+      "noseLength": 1.245,
+      "cheekbones": 1.423,
+      "faceWidth": 0.947
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0895,
+      "arms": 1.004,
+      "legs": 1.01,
+      "muscle": 0.8624
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.147,
+      "HeadMovement": 0.485,
+      "DefenseRate": 0.698,
+      "CounterRate": 0.854,
+      "ExitAfterCombo": 0.723,
+      "AttackRange": 1.199,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 81,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

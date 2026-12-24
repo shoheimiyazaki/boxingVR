@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "joaquin-villegas",
+  "order": 2083,
+  "org": "wvc",
+  "name": "ホアキン・ビジェガス",
+  "reading": "ホアキン ビジェガス",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.983,
+      "jaw": 1.054,
+      "noseWidth": 1.1,
+      "noseLength": 1.056,
+      "cheekbones": 1.43,
+      "faceWidth": 1.032
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.983,
+      "jaw": 1.054,
+      "noseWidth": 1.1,
+      "noseLength": 1.056,
+      "cheekbones": 1.43,
+      "faceWidth": 1.032
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1137,
+      "arms": 1.016,
+      "legs": 1.004,
+      "muscle": 1.0169
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.386,
+      "HeadMovement": 0.386,
+      "DefenseRate": 0.603,
+      "CounterRate": 0.527,
+      "ExitAfterCombo": 0.467,
+      "AttackRange": 1.095,
+      "Southpaw": true,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 83,
+      "age": 36,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ public sealed class WeaponTests
     }
 
     /// <summary>1 フレーム後の、打った武器の飛ぶ向きの速さ（止められたか）。</summary>
-    private static float SpeedAfterOneFrame(string name, int frames = 1)
+    internal static float SpeedAfterOneFrame(string name, int frames = 1)
     {
         var trial = WeaponDrills.Trials.Single(t => t.Name == name);
         using var game = WeaponDrills.StillMatch();
@@ -63,7 +63,11 @@ public sealed class WeaponTests
         // 3 コマ後に打ち出しの速さの 1/10 以下まで止める（旧・新の摩擦とも）。
         var launch = WeaponDrills.OrdinarySpeed;
         Assert.IsLessThan(0.1f * launch, flatSpeed, "the arm stops the flat");
-        Assert.IsLessThan(0.1f * launch, edgeSpeed, "and the edge that cuts into it, within the same few frames");
+        // 2026-12-24（体の版 171・材料 9）: 刃は前腕の面の傾きで逸らされなくなり、弾かれず（前は 4 コマ後から −1.0 m/s で跳ね返った）、肉に食い込んだまま腕と一緒に動く
+        // （3 コマ後 1.49・6 コマ後 1.32・12 コマ後 0.63 m/s）。止まる = 打ち出しの速さの大半を失い、その後も遅くなり続ける、で見る。
+        var later = SpeedAfterOneFrame("sword-edge", 12);
+        Assert.IsLessThan(0.35f * launch, edgeSpeed, "the arm takes most of the speed of the edge that cuts into it, within the same few frames");
+        Assert.IsLessThan(edgeSpeed, MathF.Abs(later), "and goes on slowing it: the edge stays in the flesh and does not cut on through");
         Assert.AreEqual(0, edge.WeaponLost + flat.WeaponLost, "flesh does not hurt iron");
     }
 

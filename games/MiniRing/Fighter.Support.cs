@@ -63,7 +63,7 @@ public sealed partial class Fighter
     private void RecordSupportForce(Vector3 impulse) => _supportForce += impulse;
 
     /// <summary>床から <see cref="FighterTuning.SupportContactGap"/> 以内にある部位の箱の角を集めて、支持多角形を作る。</summary>
-    private void GatherSupport(float groundY, bool grounded)
+    private void GatherSupport(float groundY, bool grounded, float dt)
     {
         _support.Clear();
         _limbs.Clear();
@@ -144,6 +144,13 @@ public sealed partial class Fighter
                         case BodyPartKind.Coxa or BodyPartKind.Shin or BodyPartKind.Thigh:
                             _limbs.Add(flat);
                             _legsTouch = true;
+                            if (_cpg is not null && kind == BodyPartKind.Shin && State != FighterState.Standing)
+                            {
+                                // 虫の脚は跗節がすねの延長（人の膝立ちの段が無い）: 低い姿勢で寝た脚は、すねの先が床を押す足になる。
+                                _feet.Add(flat);
+                                _handsFeet.Add(flat);
+                            }
+
                             break;
                         case BodyPartKind.Forearm or BodyPartKind.UpperArm:
                             _limbs.Add(flat);
@@ -155,6 +162,7 @@ public sealed partial class Fighter
             }
         }
 
+        GatherSeat(dt);
         _support.Build();
         _limbs.Build();
         _feet.Build();
@@ -259,7 +267,7 @@ public sealed partial class Fighter
     /// </summary>
     private void LimitToSupport(float groundY, bool grounded, float dt)
     {
-        GatherSupport(groundY, grounded);
+        GatherSupport(groundY, grounded, dt);
         var c = CenterOfMass;
         if (CarriedLoad > 0f)
         {
@@ -341,7 +349,7 @@ public sealed partial class Fighter
 
         var torque = _supportTorque / dt;
         var force = _supportForce / dt;
-        var normal = MathF.Max(1e-3f, MathF.Max(0f, force.Y) + (SupportedLegMass * -_world.Gravity.Y));
+        var normal = MathF.Max(1e-3f, MathF.Max(0f, force.Y) + (SupportedLegMass * -_world.Gravity.Y) + _seatLoad); // 座面が受けている重さも、体を起こすのに使える
         var horizontal = new Vector2(force.X, force.Z);
         var friction = _tuning.SoleFriction * normal;
         if (horizontal.Length() > friction)
@@ -470,9 +478,9 @@ public sealed partial class Fighter
         var omega = MathF.Sqrt(-_world.Gravity.Y / h);
         var v = CenterOfMassVelocity;
         var position = new Vector2(com.X, com.Z);
-        var capture = position + (new Vector2(v.X, v.Z) / omega);
+        var capture = position + (UnplannedVelocity(new Vector2(v.X, v.Z)) / omega);
         var legLength = LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength);
-        var recovery = MathF.Max(1e-3f, _tuning.SupportRecovery * legLength);
+        var recovery = MathF.Max(1e-3f, _tuning.SupportRecovery * legLength * RecoveryShare); // 脳の働きが落ちると、取り戻せる距離が縮む（Fighter.BrainBalance.cs、既定は 1）
         float outside;
         float liftOutside;
         if (_rearFootwork is null && _tuning.SupportRegion == SupportRegion.Disk && State == FighterState.Standing && _footworkActive)
@@ -531,7 +539,9 @@ public sealed partial class Fighter
     /// </summary>
     private Vector3 KeepCaptureOverFeet(Vector3 desired)
     {
-        if (_support.IsEmpty)
+        // 虫の走り: 走る足は 1 歩の間に体が進む分だけ先へ着くので、捕捉点は今の足の外にあってよい（次の足が受け止める。動的な走り）。人のすり足のように足が着くのを待たない。
+        // 体が足から離れすぎないのは綱（Tether ＋ StrideFraction）が、出せる力が床の摩擦と支えの内なのは LimitToSupport が、これまでどおり決める。
+        if (_support.IsEmpty || _cpg is not null)
         {
             return desired;
         }
@@ -545,7 +555,7 @@ public sealed partial class Fighter
 
         AddLandingSupports(_catchable);
         _catchable.Build();
-        var c = CenterOfMass;
+        var (c, _) = SensedCenter(PelvisPosition.Y - _hoverHeight);
         var h = MathF.Max(0.141f, c.Y - (PelvisPosition.Y - _hoverHeight));
         var omega = MathF.Sqrt(-_world.Gravity.Y / h);
         var com = new Vector2(c.X, c.Z);

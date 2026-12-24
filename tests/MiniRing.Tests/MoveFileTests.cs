@@ -20,7 +20,7 @@ public sealed class MoveFileTests
             File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
             MoveExport.Write(Path.Combine(package, "moves"));
             var error = Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Characters.CharacterRoster.LoadFile(package));
-            StringAssert.Contains(error.Message, "????????????");
+            StringAssert.Contains(error.Message, "kind: flow");
         }
         finally { Directory.Delete(root, true); }
     }
@@ -108,14 +108,17 @@ public sealed class MoveFileTests
     }
 
     [TestMethod]
-    public void UnknownFlowNamesAreRejectedAtPackageBoundary()
+    public void AFlowWithANewNameIsANewFormNotAReplacement()
     {
         var move = new MoveFile { Id = "flow-unknown", Kind = "flow", Cuts = [SwordForms.KatanaFlowCuts.Men], Gaps = [] };
         var path = Path.GetTempFileName();
         try
         {
             move.Save(path);
-            Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Characters.FighterPackage.ReadMoves([("moves/flow-unknown.move.json", File.ReadAllBytes(path))]));
+            var moves = MiniRing.Characters.FighterPackage.ReadMoveSet([("moves/flow-unknown.move.json", File.ReadAllBytes(path))]);
+            Assert.AreEqual("flow-unknown", moves.Flows.Keys.Single());
+            Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Characters.FighterPackage.ReadMoveSet([("moves/other-name.move.json", File.ReadAllBytes(path))]),
+                "the id and the file name must agree");
         }
         finally { File.Delete(path); }
     }

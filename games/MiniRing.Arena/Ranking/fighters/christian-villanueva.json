@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "christian-villanueva",
+  "order": 2226,
+  "org": "wvc",
+  "name": "クリスチャン・ビジャヌエバ",
+  "reading": "クリスチャン ビジャヌエバ",
+  "hudName": "クリスチャン",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのテコンドー使い。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.996,
+      "jaw": 1.025,
+      "noseWidth": 1.12,
+      "noseLength": 1.053,
+      "cheekbones": 1.333,
+      "faceWidth": 1.027
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.996,
+      "jaw": 1.025,
+      "noseWidth": 1.12,
+      "noseLength": 1.053,
+      "cheekbones": 1.333,
+      "faceWidth": 1.027
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0658,
+      "arms": 1.003,
+      "legs": 1.036,
+      "muscle": 1.0874
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.665,
+      "Circling": 1,
+      "HeadMovement": 0.567,
+      "DefenseRate": 0.634,
+      "CounterRate": 0.754,
+      "ExitAfterCombo": 0.574,
+      "AttackRange": 1.074,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 226,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

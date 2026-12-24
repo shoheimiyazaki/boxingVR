@@ -81,4 +81,30 @@ public sealed class SwordSnapProbe
                 $"  slice {x,3} x={-grid.HalfExtents.X + ((x + 0.5f) * grid.CellSize.X):0.000} m: cells {n,3}  Y {(n > 0 ? (y1 - y0 + 1) : 0)} cells  Z {(n > 0 ? (z1 - z0 + 1) : 0)} cells"));
         }
     }
+
+    /// <summary>
+    /// 打撃のエネルギーでしなり切るまでの力（√(2Ek)）の k: 平均の断面から出す式（48 E I / L³）と、折れの判定と同じモーメントの分布から出すたわみやすさを並べる。
+    /// 「折れるエネルギー」は、その k で折れる力に届くのに要る打撃のエネルギー。
+    /// </summary>
+    [TestMethod]
+    public void Stiffness_MeanSectionAgainstSectionMoments()
+    {
+        foreach (var kind in new[] { WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.Katana, WeaponKind.Staff, WeaponKind.WoodenClub, WeaponKind.Jo,
+            WeaponKind.IronPipe, WeaponKind.Bottle, WeaponKind.Plank, WeaponKind.Chair, WeaponKind.Table, WeaponKind.Plate, WeaponKind.Cup, WeaponKind.Tray })
+        {
+            var grid = Weapon.Build(kind);
+            foreach (var (name, dir) in new[] { ("Y", Vector3.UnitY), ("Z", Vector3.UnitZ) })
+            {
+                foreach (var frac in Fractions)
+                {
+                    var at = new Vector3(grid.HalfExtents.X * frac, 0f, 0f);
+                    var mean = VoxelBending.BeamStiffness(grid, dir)!.Value;
+                    var own = 1f / VoxelBending.Compliance(grid, at, dir, out var worst)!.Value;
+                    var breaks = 1f / worst!.Value.Ratio;
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"{kind,-10} push {name} x={at.X,5:0.00}: k mean {mean / 1000f,8:0.0} own {own / 1000f,8:0.0} kN/m (x{mean / own:0.00}); breaks at {breaks:0} N; energy to break: mean {breaks * breaks / (2f * mean):0.0} J, own {breaks * breaks / (2f * own):0.0} J"));
+                }
+            }
+        }
+    }
 }

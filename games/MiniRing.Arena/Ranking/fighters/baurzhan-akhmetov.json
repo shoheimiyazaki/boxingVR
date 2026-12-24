@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "baurzhan-akhmetov",
+  "order": 2070,
+  "org": "wvc",
+  "name": "バウルジャン・アフメトフ",
+  "reading": "バウルジャン アフメトフ",
+  "hudName": "バウルジャン",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.008,
+      "jaw": 0.998,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.058,
+      "cheekbones": 1.138,
+      "faceWidth": 0.907
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.008,
+      "jaw": 0.998,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.058,
+      "cheekbones": 1.138,
+      "faceWidth": 0.907
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0376,
+      "arms": 1.049,
+      "legs": 0.935,
+      "muscle": 1.2149
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.75,
+      "Circling": 0.167,
+      "HeadMovement": 0.206,
+      "DefenseRate": 0.344,
+      "CounterRate": 0.311,
+      "ExitAfterCombo": 0.155,
+      "AttackRange": 0.965,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 70,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

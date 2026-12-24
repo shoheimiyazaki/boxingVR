@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "tomas-peralta",
+  "order": 5103,
+  "org": "vkf",
+  "name": "トマス・ペラルタ",
+  "reading": "トマス ペラルタ",
+  "hudName": "トマス",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「突き」",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.981,
+      "jaw": 1.01,
+      "noseWidth": 1.1,
+      "noseLength": 0.988,
+      "cheekbones": 1.528,
+      "faceWidth": 1.047
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.981,
+      "jaw": 1.01,
+      "noseWidth": 1.1,
+      "noseLength": 0.988,
+      "cheekbones": 1.528,
+      "faceWidth": 1.047
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0541,
+      "arms": 0.996,
+      "legs": 0.997,
+      "muscle": 0.9156
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.504,
+      "Circling": 0.478,
+      "HeadMovement": 0.407,
+      "DefenseRate": 0.621,
+      "CounterRate": 0.509,
+      "ExitAfterCombo": 0.456,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.161,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 103,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

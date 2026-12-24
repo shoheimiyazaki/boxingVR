@@ -1,0 +1,9 @@
+{"format": 1, "name": "鋼鉄バット", "handling": "bat", "grip": 0.12, "handle": {"from": 0, "to": 0.29}, "tip": [0.8, -0.026],
+  "parts": [
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.84, 0.0, 0.0], "radius": 0.0125},
+    {"shape": "rod", "material": "leather", "from": [0.0, 0.0, 0.0], "to": [0.26, 0.0, 0.0], "radius": 0.0155},
+    {"shape": "rod", "material": "iron", "from": [0.3, 0.0, 0.0], "to": [0.84, 0.0, 0.0], "radius": 0.0125, "endRadius": 0.033, "hollow": 0.0066},
+    {"shape": "rod", "material": "iron", "from": [0.832, 0.0, 0.0], "to": [0.84, 0.0, 0.0], "radius": 0.031},
+    {"shape": "ball", "material": "iron", "center": [0.01, 0.0, 0.0], "radius": 0.0215}
+  ]
+}

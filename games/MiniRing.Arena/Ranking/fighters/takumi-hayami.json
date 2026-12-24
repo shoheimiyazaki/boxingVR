@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "takumi-hayami",
+  "order": 4145,
+  "org": "ivf",
+  "name": "速水 拓海",
+  "reading": "はやみ タクミ",
+  "hudName": "タクミ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.008,
+      "jaw": 0.919,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.053,
+      "cheekbones": 1.211,
+      "faceWidth": 0.978
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.008,
+      "jaw": 0.919,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.053,
+      "cheekbones": 1.211,
+      "faceWidth": 0.978
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0525,
+      "arms": 0.992,
+      "legs": 1.042,
+      "muscle": 1.115
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.705,
+      "Circling": 0.6,
+      "HeadMovement": 0.188,
+      "DefenseRate": 0.329,
+      "CounterRate": 0.306,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.944,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 145,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

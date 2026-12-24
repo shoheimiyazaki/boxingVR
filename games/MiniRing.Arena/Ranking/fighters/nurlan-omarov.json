@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "nurlan-omarov",
+  "order": 4114,
+  "org": "ivf",
+  "name": "ヌルラン・オマロフ",
+  "reading": "ヌルラン オマロフ",
+  "hudName": "ヌルラン",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.963,
+      "jaw": 1.033,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.986,
+      "cheekbones": 1.256,
+      "faceWidth": 0.984
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.963,
+      "jaw": 1.033,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.986,
+      "cheekbones": 1.256,
+      "faceWidth": 0.984
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0626,
+      "arms": 0.977,
+      "legs": 1.001,
+      "muscle": 1.0012
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.209,
+      "Circling": 1,
+      "HeadMovement": 0.606,
+      "DefenseRate": 0.771,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.611,
+      "AttackRange": 0.808,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 114,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

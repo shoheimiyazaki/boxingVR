@@ -103,6 +103,28 @@ public sealed class LowPolyBoxerTests
         }
     }
 
+    /// <summary>原点から遠い所の細い布の三角形: 座標の丸めで脚が直角からずれても、描画が受け取れる「拡大 → 回転 → 平行移動」のまま（撮影が止まった不具合）。</summary>
+    [TestMethod]
+    public void RightTriangles_FarFromTheOrigin_StayDecomposable()
+    {
+        var random = new Random(11);
+        for (var n = 0; n < 5000; n++)
+        {
+            float R(float size) => ((float)random.NextDouble() - 0.5f) * size;
+            var a = new Vector3(60f + R(20f), 1f + R(2f), 60f + R(20f));
+            var along = new Vector3(R(0.03f), R(0.03f), R(0.03f));
+            var c = a + (along * 0.5f) + new Vector3(R(0.0008f), R(0.0008f), R(0.0008f));
+            var pieces = new List<Matrix4x4>();
+            RightTriangles.Decompose(a, a + along, c, pieces);
+            foreach (var m in pieces)
+            {
+                var u = Vector3.TransformNormal(Vector3.UnitX, m);
+                var v = Vector3.TransformNormal(Vector3.UnitY, m);
+                Assert.AreEqual(0f, Vector3.Dot(Vector3.Normalize(u), Vector3.Normalize(v)), 1e-3f, "2 本の脚は直角");
+            }
+        }
+    }
+
     [TestMethod]
     public void Impact_MovesNearbyNodesAlongTheForce_AndLeavesTheOriginalUntouched()
     {

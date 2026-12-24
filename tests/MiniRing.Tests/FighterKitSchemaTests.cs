@@ -27,7 +27,7 @@ public sealed class FighterKitSchemaTests
     [TestMethod]
     public void AllBuiltInManifests_PassTheSchema_AndTheLoader()
     {
-        Assert.AreEqual(30, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
+        Assert.AreEqual(31, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
         foreach (var c in CharacterRoster.All)
         {
             var errors = SchemaValidator.Fighter.Validate(CharacterRoster.BuiltInManifest(c.Id));
@@ -56,9 +56,10 @@ public sealed class FighterKitSchemaTests
     [TestMethod]
     public void EverySchemaWeapon_IsReadByTheLoader()
     {
-        var weapons = Enum(Props(Schema)["body"]!["properties"]!["weapon"]!).OfType<string>().ToList();
+        var weapons = Enum(Props(Schema)["body"]!["properties"]!["weapon"]!["anyOf"]![0]!).OfType<string>().ToList();
         Assert.IsTrue(weapons.Count >= 7);
         var parse = typeof(CharacterRoster).GetMethod("ParseWeapon", BindingFlags.NonPublic | BindingFlags.Static)!;
+        Assert.IsTrue(weapons.Remove(FighterPackage.CustomWeaponName), "オリジナルの武器（weapon/。読み込みは CustomFighterBoutTests が確かめる）");
         foreach (var weapon in weapons)
         {
             var kind = parse.Invoke(null, [weapon]);
@@ -67,6 +68,23 @@ public sealed class FighterKitSchemaTests
         }
 
         CollectionAssert.AreEquivalent(CharacterFile.Weapons.Select(CharacterFile.WeaponName).ToList(), weapons, "握れる武器が増えたらスキーマにも");
+    }
+
+    [TestMethod]
+    public void CatalogWeapons_PassTheSchema_AndOtherNamesPointAtTheField()
+    {
+        IReadOnlyList<SchemaError> With(string weapon)
+        {
+            var manifest = JsonNode.Parse(CharacterRoster.BuiltInManifest("jin"))!.AsObject();
+            manifest["body"]!["weapon"] = weapon;
+            return SchemaValidator.Fighter.Validate(manifest.ToJsonString());
+        }
+
+        foreach (var id in Weapons.WeaponLibrary.Ids) { Assert.IsEmpty(With("catalog:" + id), id); }
+        foreach (var wrong in new[] { "halberd", "catalog:", "catalog:Halberd" })
+        {
+            Assert.AreEqual("body.weapon", With(wrong).Single().Path, wrong);
+        }
     }
 
     [TestMethod]

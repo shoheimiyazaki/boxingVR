@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "bastien-lefevre",
+  "order": 3088,
+  "org": "vfc",
+  "name": "バスティアン・ルフェーヴル",
+  "reading": "バスティアン ルフェーヴル",
+  "hudName": "バスティアン",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのナックムエ。癖「蹴り嫌い」拳で来る。遠い間合いは安全",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.431, 0.486, 0.42],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.002,
+      "jaw": 0.995,
+      "noseLength": 1.009,
+      "cheekbones": 1.432,
+      "faceWidth": 1.033
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.002,
+      "jaw": 0.995,
+      "noseLength": 1.009,
+      "cheekbones": 1.432,
+      "faceWidth": 1.033
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.431, 0.486, 0.42]
+  },
+  "body": {
+    "build": {
+      "height": 1.1154,
+      "arms": 0.988,
+      "legs": 0.981,
+      "muscle": 1.0772
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.334,
+      "HeadMovement": 0.445,
+      "DefenseRate": 0.836,
+      "CounterRate": 0.635,
+      "ExitAfterCombo": 0.321,
+      "AttackRange": 0.85,
+      "KickRate": 0.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 88,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

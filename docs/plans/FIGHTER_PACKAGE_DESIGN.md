@@ -274,7 +274,8 @@ VR の手・頭 ───────────────┼─────�
 | `mind.controller` | 実装 | 入力元の名前（`boxer`・`swordsman`・`club`・`claw`・`jujutsu`）。無ければ今までの自動の選び方。自動と同じか、組み技の教科書を持つ人の `boxer`（`Grapple` を外す）だけ受け付け、ほかの差し替えは段 P2 まで止める |
 | `mind.scripts` | 予約 | Luau のスクリプト（`mind/*.luau`）。空でなければ「scripts not supported yet（段 P4）」で止める |
 | `extends` | 予約 | テンプレートからの差分（段 P1 以降）。書けば止める |
-| 層ごとのファイル（`body/`・`moves/`・`mind/`） | 予約 | 今は目録の中に全部ある。後の段で、目録に「その層をどのファイルから取るか」を足す（案: `"moves": "moves/"`・`"mind": { "table": "mind/mind.json", "scripts": [...] }`・`"body": { "vox": "body/body.vox", "parts": "body/body.json" }`）。フォルダに物を置くと、どの段の予約かを書いて止める |
+| `weapon/`・`moves/` | 実装（2026-12-22） | オリジナルの武器（`body.weapon: "custom"`）と、差し替え・新しい技（拳・連打・武器の型）。書き方は docs/FIGHTER_KIT.md §3.2・§3.3 |
+| 層ごとのファイル（`body/`・`mind/` の .luau 以外） | 予約 | 今は目録の中に全部ある。後の段で、目録に「その層をどのファイルから取るか」を足す（案: `"moves": "moves/"`・`"mind": { "table": "mind/mind.json", "scripts": [...] }`・`"body": { "vox": "body/body.vox", "parts": "body/body.json" }`）。フォルダに物を置くと、どの段の予約かを書いて止める |
 | `card/` | 外 | 自動の絵。読み込み・ハッシュの外で、組み込まない |
 
 - 中身のハッシュ: card/ を除く全部のファイルを相対パスの順に「パス・長さ・中身」で SHA-256（文字のファイルは BOM を外し改行を LF に）。`FighterCharacter.PackageHash`。

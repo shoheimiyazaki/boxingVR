@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "travis-prescott",
+  "order": 2140,
+  "org": "wvc",
+  "name": "トラビス・プレスコット",
+  "reading": "トラビス プレスコット",
+  "hudName": "トラビス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのテコンドー使い。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.949,
+      "jaw": 0.994,
+      "noseWidth": 1.2,
+      "noseLength": 0.994,
+      "lips": 1.1,
+      "cheekbones": 1.375,
+      "faceWidth": 1.083
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.949,
+      "jaw": 0.994,
+      "noseWidth": 1.2,
+      "noseLength": 0.994,
+      "lips": 1.1,
+      "cheekbones": 1.375,
+      "faceWidth": 1.083
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1146,
+      "arms": 0.952,
+      "legs": 1.022,
+      "muscle": 0.885
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.599,
+      "Circling": 0.588,
+      "HeadMovement": 0.581,
+      "DefenseRate": 0.629,
+      "CounterRate": 0.76,
+      "ExitAfterCombo": 0.46,
+      "AttackRange": 1.048,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 140,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

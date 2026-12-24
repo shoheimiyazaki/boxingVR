@@ -29,7 +29,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | キット | ゲームのインストールのフォルダの中（`vgv-fighter.exe`・`AGENTS.md`・`schemas/fighter.schema.json`）。**キットはここに書かない**（`--root`・`--out` がここを指すと断る） |
 | 自分のパッケージ（ユーザーのフォルダ） | 既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（キャラメイク・キャンペーンと同じ `MiniRing` の下）。`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える |
 | ゲームが読む | デスクトップのゲームは起動のときに同じユーザーのフォルダ（`VGV_FIGHTER_ROOT` も同じ）を同じ厳しい読み込みで読み、読めた人を **組み込みの後ろに並べて選びに出します**（`Characters/UserFighters.cs`）。読めない物は外し、メニューの知らせの行に何人をなぜ外したかを出します（落ちない）。直したらゲームを起動し直す |
-| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`mind/*.luau` は脳のスクリプト（§3.1）。`body/` と `mind/` の .luau 以外は予約（置くと、どの段で使えるかを言って断る） |
+| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`mind/*.luau` は脳のスクリプト（§3.1）。`weapon/` はオリジナルの武器（§3.2）、`moves/*.move.json` は技（§3.3）。`body/` と `mind/` の .luau 以外は予約（置くと、どの段で使えるかを言って断る） |
 | 調べ道具の出力 | `--out` の接頭辞（無ければ今のフォルダ） |
 
 `<id>` を書く所には、パス（パッケージのフォルダ・`fighter.json`・`<id>.json`）も書けます。探す順は **パス → ユーザーのフォルダ → 組み込みの名簿**。
@@ -50,7 +50,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `face` | | 顔の部品の重み `parts.{部位}.{部品 id: 重み}`・`values`（顔の値）・`skin`・`hair`・`iris`。無ければ id と look から決まる |
 | `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
 | `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
-| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat |
+| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat・`catalog:<id>`（武器カタログの 120 本、[WEAPON_CATALOG.md](WEAPON_CATALOG.md)）・custom（`weapon/` の武器。`weapon/` があるのに custom でない、またはその逆は断る） |
 | `body.oneHanded` | | `true` で刀・ロングソードを片手持ち（左手は空けて腰の後ろ。型は片手の型）。**`"format": 2` が要る**。刀・ロングソード以外に付けると断る |
 | `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
 | `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
@@ -89,6 +89,28 @@ return {
 - 砂場: 時計（`os`）・`math.random` は無い（試合が同じ種で同じになるように）。全局は書き換えられない。1 回の判断の命令の数に上限（無限ループは止まる）。
 - 読み込みのときに組んで確かめる。組めない・知らない技の名前は、理由（と使える技の一覧）つきで止まる。スクリプトはパッケージのハッシュに入る（記録の再生は同じ脳でだけ一致）。
 
+### 3.2 オリジナルの武器（weapon/weapon.json、2026-12-22）
+
+`WeaponFile`（形の書き方と検査）→ `WeaponDesign`（格子・質量・握り・打つ端・刃・振り方）。書き方と例は配布の `AGENTS.md`、見本は `release/samples/sample-axe`。
+
+- **強さは書けない**（CLAUDE.md §1.7）: 書くのは形・材質の名前・握る所・振り方の借り先だけ。質量は体積 × 材料の密度、切れ味は研いだ楔（`plate` の `bevel`）と材質、折れやすさは断面から出る。
+- **座標** [m]: X = 長い向き（打つ端が +X）、Y = 刃の幅（片刃は −Y）、Z = 厚さ、柄の芯は Y = Z = 0。セルは 3.5〜7.5 mm（既定 3.5）、全長 0.2〜2.2 m、質量 0.1〜8 kg、格子 600 万セル・中身 6 万セルまで。つながっていない部品・握れない太さの柄・薄すぎる刃は、欄の名前を言って断る。
+- **刃の楔は薄い所だけに効く**（`EdgeSection.ThinPartsOnly`）: 斧の柄が刃として切れない。組み込みの刀剣は今までの計算のまま。
+- **振り方**は組み込みの武器（`handling`）から借りる: 型・構え・両手の間隔・ボット。長さの違いは間合いに足す（`FormSwordsman.LengthShortfall`）。
+- **しなり**（`flex` [N/m]、20〜10000、省けば固い）: 竹刀・鞭のようにたわむ武器。当たる時間が延びて、打つ力が小さくなる。
+- **番号は中身のハッシュ**: `WeaponKind` の一覧には足さず、読んだ武器を登録簿に置く。同じ中身なら同じ武器で、書式（改行・空白）には依らない。
+- **記録は武器の中身ごと持つ**（リプレイの形式 26、`ReplayMatchSettings.CustomWeapons`）: パッケージが無い所でも再生できる。
+- 使えない物: はめる武器（グローブ・爪の形）・鎖など関節のある武器・両手に 1 本ずつ・焼き切る刃。人の操作（意図操作）では借りた武器と同じ操作になる。
+
+### 3.3 新しい技（moves/*.move.json、2026-12-22）
+
+- 組み込みと同じ id は**差し替え**、違う id は**新しい技**。`kind` は `punch`（拳）・`combo`（連打）・`flow`（武器の型）。
+- 新しい拳・連打は、**教育を重ねる前の教科書に足す**（`FighterMoves.AddTo`）。だから `education.style.ComboWeights`・`FinishCombos`・回避からの返し（`Defenses.*.Counter*`）に新しい名前を書ける。武器の型は `education.weaponBot.TechniqueWeights`。脳（Luau）からも名前で呼べる。
+- 重みを書かなければ 1。組み込みの拳の差し替えは今まで通り教育の後に効く。
+- 新しい拳は人の操作のボタンには割り当てない（ボット・脳が使う）。蹴り・肘・組み技・棒の型はファイルでは書けない（棒の武器にも `flow` は足せる）。
+- 新しい技はファイル名と `id` が同じでないと断る。ファイル名ごと綴りを間違えた組み込みの名前は新しい技として読まれる。`check` の `moves`・`weapon` の段が新しい技の名前を必ず出す。
+- 雛形: `vgv-fighter moves <フォルダ>`、見本 `release/samples/sample-fists`（`gazelle-hook` と `leap-and-cross`）・`sample-axe`（`wood-splitter`）。
+
 ## 4. 答えの形と終わりの番号
 
 どのコマンドも `--json` で 1 つの JSON を書きます（形の版 `vgv-fighter-kit/1`。欄を消す・意味を変えるときだけ版を上げる）。
@@ -124,11 +146,12 @@ return {
 ### 5.1 new — 雛形から作る
 
 ```
-vgv-fighter new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]
+vgv-fighter new <id> --from <組み込み|自分の id|見本の id> [--textbook <名前>] [--name <表示名>] [--force]
 ```
 
 雛形の目録を写し、`id`・`order`（1000）・`name`/`reading`/`hudName`（`--name` か id）を新しくし、`record` を空に、`locales` を外します。体・顔・紹介・教育は雛形のまま（直すのはエージェント）。
 `--textbook` なら教科書を替え、教育を空にし、`mind` を外します（前の教科書への差分は意味を失う）。書いた物を一時のフォルダで読み込んでから置きます（読めない物を残さない）。
+雛形がフォルダのパッケージ（自分の物・見本）なら、`weapon/`・`moves/`（`mind` を残すなら `mind/` も）を一緒に写します。
 
 `result`: `fighter`（id・name・source・directory・hash・textbook・controller・weapon・wear）・`template`・`manifest`。
 
@@ -239,9 +262,10 @@ vgv-fighter import <zip> [--force]
 - pack: 読み込みとスキーマを通る自分のパッケージだけ。zip の中身は `vgv-package.json`（`schema: vgv-fighter-package/1`・id・中身のハッシュ・形式・体と判断の版）と `<id>/…`（card/ を除く）。同じ中身なら同じ zip（時刻を固定・名前の順。ただし同じ OS・同じ .NET の中で。import が確かめるのは zip のバイトでなく中身のハッシュ）。`--out` はパッケージのフォルダの中に置けない（中に zip があると読めなくなる）。
 - import: 項目は `vgv-package.json` と `<id>/` の下だけ（親へ出るパス・絶対パスは断る）、項目 256 個・1 つ 8 MB・合計 32 MB まで、組み込みの id は断る、既にあれば `--force` が要る、スキーマ・読み込み・**ハッシュの一致**を確かめてから置く。どれかが駄目なら何も残さない。card/ は取り込まない（受け取った側で `check` し直す）。
 
-### 5.8 list・schema・version
+### 5.8 list・moves・schema・version
 
-- `list`: 組み込みの名簿（雛形）・教科書・自分のパッケージ（読めない物は理由つき）。
+- `moves <フォルダ>`: 組み込みの技 29 個を技のファイルに書き出す（空の・無いフォルダだけ）。新しい技の雛形（§3.3）。
+- `list`: 組み込みの名簿（雛形）・教科書・見本（`samples`）・自分のパッケージ（読めない物は理由つき）。
 - `schema [--out <file>]`: 目録のスキーマ（実行ファイルに埋め込んだ物。横の `schemas/` と同じ）。
 - `version`: キット・パッケージの形式・体・材料・判断・記録の版。
 

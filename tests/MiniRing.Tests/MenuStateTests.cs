@@ -60,7 +60,7 @@ public sealed class MenuStateTests
     }
 
     [TestMethod]
-    public void Top_MovesAroundTheTwoByThreeGrid_AndWraps()
+    public void Top_MovesAroundTheTwoColumnGrid_AndWraps()
     {
         var state = NewState();
         state.Apply(Dir(x: 1));
@@ -68,11 +68,15 @@ public sealed class MenuStateTests
         state.Apply(Dir(x: 1));
         Assert.AreEqual((int)TopItem.FreeBattle, state.TopIndex, "wraps within the row");
         state.Apply(Dir(y: -1));
-        Assert.AreEqual((int)TopItem.Maker, state.TopIndex, "wraps to the last row (fighter maker | quit)");
+        Assert.AreEqual((int)TopItem.Quit, state.TopIndex, "wraps to the last row (quit only)");
         state.Apply(Dir(x: 1));
-        Assert.AreEqual((int)TopItem.Quit, state.TopIndex);
-        state.Apply(Dir(y: 1));
-        Assert.AreEqual((int)TopItem.Campaign, state.TopIndex, "wraps down within the column");
+        Assert.AreEqual((int)TopItem.Quit, state.TopIndex, "nothing beside quit");
+        state.Apply(Dir(y: -1));
+        Assert.AreEqual((int)TopItem.Maker, state.TopIndex);
+        state.Apply(Dir(x: 1));
+        Assert.AreEqual((int)TopItem.Ranking, state.TopIndex);
+        state.Apply(Dir(x: -1, y: 2));
+        Assert.AreEqual((int)TopItem.FreeBattle, state.TopIndex, "wraps down within the column");
     }
 
     [TestMethod]

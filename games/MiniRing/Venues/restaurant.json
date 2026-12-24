@@ -1,9 +1,10 @@
 {
   // レストラン（docs/plans/STAGES_PLAN.md §5、段 S4。カオスの担当）: リングの無い会場。位置は基準点（リングの面の中心だった所）から [m]、Y は上。
   // 横に長く（X 16 m）・奥行き 8 m。カメラは手前（−Z）から横に映す（View）。床は木、奥と左右は壁（当たりあり）、左奥は厨房の鋼のカウンター、右はバーカウンター（高い障害物）。
-  // 机 5 つ・椅子 10 脚・皿・コップは動く物（拾える物と同じボクセルの物: 押せば滑り・倒れ、圧力のモデルで脚が折れ・皿が割れる。docs/GRAB.md）。
-  // 店員 2 人は厨房とバーの間を道に沿って往復し、トレイに皿とコップを載せて運ぶ。野次馬 2 人は奥から始めて（手前はカメラの側なので空ける）、戦いの中点から 2.4 m の輪を保つ（Crowd、docs/plans/STAGES_PLAN.md §5.1）。人数は物理の速さの予算で 4 人（NPC 1 人あたり tower32 で +3.4 ms、docs/PERFORMANCE.md §14）。
-  // 机は戦う場所のすぐ周り（真ん中 X −2.2〜2.2 を空ける。横のカメラの画角に入る近さ）: 始めは真ん中で 2.4 m 離れて向き合う。床の外へは落ちない（OutBelow なし）。
+  // 机 3 つ・椅子 6 脚・皿・コップは動く物（拾える物と同じボクセルの物: 押せば滑り・倒れ、圧力のモデルで脚が折れ・皿が割れる。docs/GRAB.md）。
+  // 店員 2 人はトレイに皿とコップを載せて道を往復する（1 人は戦う場所を横切り、1 人は真ん中の席の後ろを通る）。客は備え付けの席（booth: 長椅子と机。体を物理のソルバーで支え続けるので動かない部品）に 2 人ずつ、食べながら戦いを目で追う（Crowd。自分からは絡まず、危害を受けたら立つ）。
+  // 普通の客は左奥の壁ぎわ。銃を持つ一組は戦う場所のすぐ後ろ（Z 1.3）で、小さな卓を挟んで横向きに向かい合う: 卓を盾にせず体の横を戦いの側にさらすので、打ち合いが流れて来ると体当たりを受ける（docs/plans/STAGES_PLAN.md §5.1）。
+  // 机は戦う場所のすぐ周り（真ん中 X −2.2〜2.2 を空ける。横のカメラの画角に入る近さ）: 始めは真ん中で 2.4 m 離れて向き合う。店の手前は 20 cm 低い歩道（pavement。見た目は Looks/restaurant.json の同じ名前の板）で、流された体はそこで止まる（2026-12-23 までは当たりが無く、底なしに落ちた）。落ちて負けにはならない（OutBelow なし）。
   "Id": "restaurant",
   "Name": "Diner",
   "Ring": false,
@@ -11,6 +12,7 @@
   "View": [0.0, -1.0],
   "Pieces": [
     {"Name": "floor", "Center": [0.0, -0.1, -1.0], "Half": [8.0, 0.1, 5.0], "Color": [0.55, 0.38, 0.24], "Material": "wood", "Tile": 1.5},
+    {"Name": "pavement", "Center": [0.0, -0.5, -9.35], "Half": [14.0, 0.3, 3.35], "Color": [0.2, 0.2, 0.26], "Material": "concrete", "Look": "none"},
     {"Name": "wall-back", "Center": [0.0, 1.6, 4.1], "Half": [8.0, 1.6, 0.1], "Color": [0.86, 0.8, 0.68], "Material": "concrete", "Look": "none"},
     {"Name": "wainscot-back", "Center": [0.0, 0.5, 3.98], "Half": [8.0, 0.5, 0.02], "Color": [0.42, 0.26, 0.16], "Solid": false, "Look": "planks", "Tile": 1},
     {"Name": "wall-west", "Center": [-8.1, 1.6, 0.0], "Half": [0.1, 1.6, 4.2], "Color": [0.82, 0.76, 0.64], "Material": "concrete", "Look": "none"},
@@ -20,44 +22,53 @@
     {"Name": "bar-counter", "Center": [6.6, 0.55, 0.8], "Half": [0.45, 0.55, 2.2], "Color": [0.36, 0.2, 0.12], "Material": "wood", "Look": "planks", "Tile": 0.8},
     {"Name": "bar-top", "Center": [6.6, 1.12, 0.8], "Half": [0.55, 0.03, 2.3], "Color": [0.2, 0.12, 0.08], "Solid": false, "Look": "none"},
     {"Name": "shelf-back", "Center": [7.6, 1.6, 0.8], "Half": [0.3, 1.0, 2.0], "Color": [0.3, 0.18, 0.1], "Solid": false, "Look": "planks", "Tile": 0.8},
+    {"Name": "booth-mid-west-seat", "Center": [-0.75, 0.35, 1.3], "Half": [0.25, 0.05, 0.33], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-west-back", "Center": [-1.06, 0.6, 1.3], "Half": [0.06, 0.5, 0.33], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-west-base", "Center": [-0.85, 0.15, 1.3], "Half": [0.13, 0.15, 0.3], "Color": [0.14, 0.08, 0.06], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-east-seat", "Center": [0.75, 0.35, 1.3], "Half": [0.25, 0.05, 0.33], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-east-back", "Center": [1.06, 0.6, 1.3], "Half": [0.06, 0.5, 0.33], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-east-base", "Center": [0.85, 0.15, 1.3], "Half": [0.13, 0.15, 0.3], "Color": [0.14, 0.08, 0.06], "Material": "wood", "Look": "none"},
+    {"Name": "booth-mid-table", "Center": [0.0, 0.735, 1.3], "Half": [0.33, 0.025, 0.4], "Color": [0.36, 0.2, 0.12], "Material": "wood", "Look": "planks", "Tile": 0.8},
+    {"Name": "booth-mid-table-leg", "Center": [0.0, 0.355, 1.3], "Half": [0.05, 0.355, 0.05], "Color": [0.7, 0.5, 0.24], "Material": "steel", "Look": "none"},
+    {"Name": "booth-left-seat", "Center": [-2.9, 0.35, 3.35], "Half": [0.78, 0.05, 0.25], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-left-back", "Center": [-2.9, 0.6, 3.66], "Half": [0.78, 0.5, 0.06], "Color": [0.42, 0.06, 0.07], "Material": "wood", "Look": "none"},
+    {"Name": "booth-left-base", "Center": [-2.9, 0.15, 3.45], "Half": [0.74, 0.15, 0.13], "Color": [0.14, 0.08, 0.06], "Material": "wood", "Look": "none"},
+    {"Name": "booth-left-table", "Center": [-2.9, 0.735, 2.6], "Half": [0.68, 0.025, 0.33], "Color": [0.36, 0.2, 0.12], "Material": "wood", "Look": "planks", "Tile": 0.8},
+    {"Name": "booth-left-table-leg", "Center": [-2.9, 0.355, 2.6], "Half": [0.05, 0.355, 0.05], "Color": [0.7, 0.5, 0.24], "Material": "steel", "Look": "none"},
     {"Name": "ceiling", "Center": [0.0, 3.25, 0.0], "Half": [8.0, 0.05, 4.2], "Color": [0.92, 0.9, 0.85], "Solid": false, "Look": "none"}
   ],
   "Props": [
     {"Kind": "table", "Center": [-2.9, 0.38, -1.2]},
-    {"Kind": "table", "Center": [-2.7, 0.38, 1.4]},
     {"Kind": "table", "Center": [2.8, 0.38, -1.2]},
     {"Kind": "table", "Center": [2.6, 0.38, 1.5]},
-    {"Kind": "table", "Center": [0.0, 0.38, 2.6]},
     {"Kind": "chair", "Center": [-3.52, 0.43, -1.2], "YawDegrees": 90, "PitchDegrees": 90},
     {"Kind": "chair", "Center": [-2.28, 0.43, -1.2], "YawDegrees": -90, "PitchDegrees": 90},
-    {"Kind": "chair", "Center": [-3.32, 0.43, 1.4], "YawDegrees": 90, "PitchDegrees": 90},
-    {"Kind": "chair", "Center": [-2.08, 0.43, 1.4], "YawDegrees": -90, "PitchDegrees": 90},
     {"Kind": "chair", "Center": [2.18, 0.43, -1.2], "YawDegrees": 90, "PitchDegrees": 90},
     {"Kind": "chair", "Center": [3.42, 0.43, -1.2], "YawDegrees": -90, "PitchDegrees": 90},
     {"Kind": "chair", "Center": [1.98, 0.43, 1.5], "YawDegrees": 90, "PitchDegrees": 90},
     {"Kind": "chair", "Center": [3.22, 0.43, 1.5], "YawDegrees": -90, "PitchDegrees": 90},
-    {"Kind": "chair", "Center": [-0.62, 0.43, 2.6], "YawDegrees": 90, "PitchDegrees": 90},
-    {"Kind": "chair", "Center": [0.62, 0.43, 2.6], "YawDegrees": -90, "PitchDegrees": 90},
     {"Kind": "plate", "Center": [-3.08, 0.762, -1.32]},
     {"Kind": "plate", "Center": [-2.72, 0.762, -1.08]},
     {"Kind": "cup", "Center": [-2.75, 0.8, -1.4], "PitchDegrees": 90},
-    {"Kind": "plate", "Center": [-2.88, 0.762, 1.28]},
-    {"Kind": "plate", "Center": [-2.52, 0.762, 1.52]},
-    {"Kind": "cup", "Center": [-2.55, 0.8, 1.2], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [-3.26, 0.762, 2.74]},
+    {"Kind": "plate", "Center": [-2.54, 0.762, 2.74]},
+    {"Kind": "cup", "Center": [-2.95, 0.8, 2.6], "PitchDegrees": 90},
     {"Kind": "plate", "Center": [2.62, 0.762, -1.32]},
     {"Kind": "plate", "Center": [2.98, 0.762, -1.08]},
     {"Kind": "cup", "Center": [2.95, 0.8, -1.4], "PitchDegrees": 90},
     {"Kind": "plate", "Center": [2.42, 0.762, 1.38]},
     {"Kind": "plate", "Center": [2.78, 0.762, 1.62]},
     {"Kind": "cup", "Center": [2.75, 0.8, 1.3], "PitchDegrees": 90},
-    {"Kind": "plate", "Center": [-0.18, 0.762, 2.48]},
-    {"Kind": "plate", "Center": [0.18, 0.762, 2.72]},
-    {"Kind": "cup", "Center": [0.15, 0.8, 2.4], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [-0.15, 0.762, 1.3]},
+    {"Kind": "plate", "Center": [0.15, 0.762, 1.3]},
+    {"Kind": "cup", "Center": [0.0, 0.8, 1.56], "PitchDegrees": 90}
   ],
   "Crowd": [
-    {"Role": "waiter", "Start": [-5.0, 0.0, 0.9], "Path": [[-5.0, 0.9], [-1.5, 0.7], [1.5, 0.5], [3.4, 0.3]], "Tray": ["plate", "cup", "plate"]},
-    {"Role": "waiter", "Start": [5.4, 0.0, -0.4], "Path": [[5.4, -0.4], [2.0, -0.5], [-1.5, -0.5], [-3.6, 0.0]], "Tray": ["cup", "plate", "cup"]},
-    {"Role": "onlooker", "Start": [-1.9, 0.0, 1.9], "Ring": 2.4},
-    {"Role": "onlooker", "Start": [1.9, 0.0, 1.9], "Ring": 2.4}
+    {"Role": "waiter", "Start": [-1.6, 0.0, 2.3], "Path": [[-1.6, 2.3], [0.0, 2.4], [1.5, 2.5], [3.6, 2.6]], "Tray": ["plate", "cup", "plate"], "Pace": 1.3, "Temper": 0.8, "Look": {"Height": 0.98, "Muscle": 0.85, "Face": {"parts": {"hair": {"hair.8": 1.0}, "beard": {}, "brows": {"brows.1": 1.0}, "jaw": {"jaw.1": 1.0}, "nose": {"nose.1": 1.0}, "eyes": {"eyes.1": 1.0}, "mouth": {"mouth.7": 1.0}, "browridge": {"browridge.1": 1.0}}, "values": {"faceWidth": 0.93}, "skin": [0.86, 0.66, 0.52], "hair": [0.3, 0.18, 0.1], "iris": [0.25, 0.16, 0.08]}, "Clothes": {"Shirt": "#f4f4f0", "Vest": "#17171d", "Bow": "#a5121c", "Trousers": "#17171d", "Shoes": "#0c0b0b"}}},
+    {"Role": "waiter", "Start": [2.8, 0.0, -0.4], "Path": [[2.8, -0.4], [1.2, -0.5], [-1.2, -0.5], [-2.8, 0.0]], "Tray": ["cup", "plate", "cup"], "Pace": 1.5, "Temper": 0.6, "Look": {"Height": 0.94, "Muscle": 0.78, "Face": {"parts": {"hair": {"hair.5": 1.0}, "beard": {}, "brows": {"brows.3": 1.0}, "jaw": {"jaw.10": 1.0}, "nose": {"nose.1": 1.0}, "eyes": {"eyes.1": 1.0}, "mouth": {"mouth.8": 1.0}, "browridge": {}}, "values": {"faceWidth": 0.9, "noseWidth": 0.85}, "skin": [0.93, 0.76, 0.66], "hair": [0.55, 0.2, 0.09], "iris": [0.12, 0.35, 0.2]}, "Clothes": {"Shirt": "#23232b", "Apron": "#7a1420", "Trousers": "#23232b", "Shoes": "#3a2016"}}},
+    {"Role": "diner", "Start": [-3.26, 0.0, 3.3], "Seat": 0.4, "FacingDegrees": 180, "Pace": 1.4, "Temper": 0.8, "Look": {"Height": 0.95, "Muscle": 1.12, "Face": {"parts": {"hair": {"hair.3": 1.0}, "beard": {"beard.7": 1.0}, "brows": {"brows.6": 1.0}, "jaw": {"jaw.3": 1.0}, "nose": {"nose.5": 1.0}, "eyes": {"eyes.3": 1.0}, "mouth": {"mouth.7": 1.0}, "browridge": {"browridge.1": 1.0}}, "values": {"faceWidth": 1.1, "noseWidth": 1.2, "nose": 1.15}, "skin": [0.88, 0.7, 0.6], "hair": [0.86, 0.86, 0.84], "iris": [0.3, 0.42, 0.5]}, "Clothes": {"Shirt": "#d9c9a4", "Vest": "#8a6a2c", "Trousers": "#5a4632", "Belt": "#2c1a10", "Shoes": "#4a2c18", "LongSleeves": true}}},
+    {"Role": "diner", "Start": [-2.54, 0.0, 3.3], "Seat": 0.4, "FacingDegrees": 180, "Pace": 1.4, "Temper": 0.5, "Look": {"Height": 0.93, "Muscle": 0.8, "Face": {"parts": {"hair": {"hair.6": 1.0}, "beard": {}, "brows": {"brows.3": 1.0}, "jaw": {"jaw.10": 1.0}, "nose": {"nose.2": 1.0}, "eyes": {"eyes.4": 1.0}, "mouth": {"mouth.8": 1.0}, "browridge": {}}, "values": {"faceWidth": 0.93}, "skin": [0.45, 0.29, 0.19], "hair": [0.05, 0.04, 0.04], "iris": [0.15, 0.08, 0.04]}, "Clothes": {"Shirt": "#1f8f94", "Stripes": "#e8e2d0", "Trousers": "#c9c2b2", "Shoes": "#8c2f3a", "LongSleeves": true}}},
+    {"Role": "diner", "Start": [-0.7, 0.0, 1.3], "Seat": 0.4, "FacingDegrees": 90, "Pace": 1.4, "Temper": 0.9, "Weapon": "pistol45", "Party": "mafia", "Look": {"Height": 1.02, "Muscle": 1.18, "Face": {"parts": {"hair": {"hair.13": 1.0}, "beard": {"beard.8": 1.0}, "brows": {"brows.4": 1.0}, "jaw": {"jaw.2": 1.0}, "nose": {"nose.5": 1.0}, "eyes": {"eyes.3": 1.0}, "mouth": {"mouth.7": 1.0}, "browridge": {"browridge.3": 1.0}}, "values": {"faceWidth": 1.08, "jaw": 1.1, "nose": 1.15, "browTilt": 0.15}, "skin": [0.8, 0.6, 0.47], "hair": [0.62, 0.62, 0.64], "iris": [0.1, 0.08, 0.06]}, "Clothes": {"Jacket": "#ece7dc", "Shirt": "#0d0d10", "Chain": "#e2b23a", "Trousers": "#ece7dc", "Belt": "#1a1210", "Shoes": "#f0ece4", "Shades": "#050506", "Scar": "#8e3b34"}}},
+    {"Role": "diner", "Start": [0.7, 0.0, 1.3], "Seat": 0.4, "FacingDegrees": -90, "Pace": 1.4, "Temper": 0.9, "Weapon": "pistol9", "Party": "mafia", "Look": {"Height": 1.08, "Muscle": 1.35, "Face": {"parts": {"hair": {"hair.3": 1.0}, "beard": {"beard.3": 1.0}, "brows": {"brows.4": 1.0}, "jaw": {"jaw.9": 1.0}, "nose": {"nose.2": 1.0}, "eyes": {"eyes.3": 1.0}, "mouth": {"mouth.8": 1.0}, "browridge": {"browridge.3": 1.0}}, "values": {"faceWidth": 1.12, "jaw": 1.15, "noseWidth": 1.15, "browTilt": 0.18}, "skin": [0.84, 0.64, 0.5], "hair": [0.07, 0.06, 0.06], "iris": [0.1, 0.08, 0.06]}, "Clothes": {"Jacket": "#0f0f14", "Shirt": "#efefec", "Tie": "#b01018", "Stripes": "#43434f", "Trousers": "#0f0f14", "Belt": "#050505", "Shoes": "#050505", "Shades": "#050506"}}}
   ]
 }

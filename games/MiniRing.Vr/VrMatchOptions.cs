@@ -127,8 +127,8 @@ internal sealed record VrMatchOptions(WeaponKind? PlayerWeapon, WeaponKind? CpuW
         {
             PlayerWeapon = PlayerWeapon,
             CpuWeapon = CpuWeapon,
-            PlayerTwoHanded = FormSwordsman.Handles(PlayerWeapon),
-            CpuTwoHanded = FormSwordsman.Handles(CpuWeapon),
+            PlayerTwoHanded = WeaponCatalog.TwoHanded(PlayerWeapon),
+            CpuTwoHanded = WeaponCatalog.TwoHanded(CpuWeapon),
             UseWeaponBots = true,
             PlayerWear = Wear,
             CpuWear = Wear,

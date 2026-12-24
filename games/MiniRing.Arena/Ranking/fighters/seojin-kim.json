@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "seojin-kim",
+  "order": 5050,
+  "org": "vkf",
+  "name": "キム・ソジン",
+  "reading": "キム ソジン",
+  "hudName": "ソジン",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「燕返し」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.993,
+      "jaw": 1.031,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.934,
+      "cheekbones": 1.167,
+      "faceWidth": 1.034
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.993,
+      "jaw": 1.031,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.934,
+      "cheekbones": 1.167,
+      "faceWidth": 1.034
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9733,
+      "arms": 1.054,
+      "legs": 0.967,
+      "muscle": 1.223
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.468,
+      "Circling": 0.373,
+      "HeadMovement": 0.355,
+      "DefenseRate": 0.485,
+      "CounterRate": 0.479,
+      "ExitAfterCombo": 0.458,
+      "AttackRange": 0.942,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.798,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 50,
+      "age": 42,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

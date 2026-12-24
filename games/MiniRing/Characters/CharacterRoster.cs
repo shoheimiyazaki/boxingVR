@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using MiniRing.Bots;
-using MiniRing.Motion;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -75,15 +74,13 @@ public static class CharacterRoster
             try
             {
                 FighterPackage.CheckFiles(id, files.Select(f => f.RelativePath));
-                FighterPackage.ValidateMoves(files);
+                var content = FighterPackage.ReadContent(files);
+                sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", content.Manifest, content.Hash, id, content));
             }
             catch (InvalidDataException ex)
             {
                 throw new InvalidOperationException($"組み込みの名簿: {ex.Message}", ex);
             }
-
-            var manifest = files.Single(f => f.RelativePath == FighterPackage.ManifestName).Bytes;
-            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id, FighterPackage.ReadMoves(files), FighterPackage.ReadFlowMoves(files), FighterPackage.ReadScripts(files)));
         }
 
         return FromSources(sources, null, language);
@@ -109,8 +106,13 @@ public static class CharacterRoster
     /// <summary>
     /// 読み込む 1 人ぶんの元: 表示のためのファイル名・目録の JSON・パッケージの中身のハッシュ・パッケージの id（フォルダの名前。1 つのファイルのキャラなら null）。
     /// </summary>
-    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId, IReadOnlyDictionary<Technique, PunchMove>? Moves = null, IReadOnlyDictionary<string, MoveFile>? Flows = null,
-        IReadOnlyDictionary<string, string>? Scripts = null);
+    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId, FighterPackageContent? Content = null)
+    {
+        public FighterMoves Moves => Content?.Moves ?? FighterMoves.None;
+
+        /// <summary>脳のスクリプト（1 つのファイルのキャラなら null）。</summary>
+        public IReadOnlyDictionary<string, string>? Scripts => Content?.Scripts;
+    }
 
     /// <summary>指定した言語の名簿（言語ごとに 1 回だけ読む。<c>locales.&lt;言語&gt;</c> が本体に重なる）。テストなど、全体の言語を触りたくないとき。</summary>
     public static IReadOnlyList<FighterCharacter> ForLanguage(string language)
@@ -245,11 +247,12 @@ public static class CharacterRoster
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
-                if (character.FlowOverrides is { Count: > 0 } && (Weapon.HandlingOf(character.Weapon) != WeaponKind.Katana || character.WeaponStyle is null))
+                var character = ToCharacter(dto, Countries, source) with { PackageHash = source.Hash, Moves = source.Moves, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
+                if (source.Moves.Flows.Count > 0 && !(character.Weapon is { } held && FormSwordsman.HasForms(held)))
                 {
-                    throw new InvalidDataException("flow ????????????????");
+                    throw new InvalidDataException($"武器の型の技（kind: flow。{string.Join("・", source.Moves.Flows.Keys)}）がありますが、型で動く武器を握っていません（body.weapon）。");
                 }
+
                 ValidateEducation(character, known);
                 list.Add((order, character));
             }
@@ -322,9 +325,9 @@ public static class CharacterRoster
             return new FighterSource(Path.GetFileName(path), json, FighterPackage.HashOfManifest(json), null);
         }
 
-        var (manifest, hash, moves, flows, scripts) = FighterPackage.ReadDirectoryWithMoves(packageDirectory);
+        var content = FighterPackage.ReadContent(packageDirectory);
         var id = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory)));
-        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id, moves, flows, scripts);
+        return new FighterSource($"{id}/{FighterPackage.ManifestName}", content.Manifest, content.Hash, id, content);
     }
 
     private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths, IReadOnlyCollection<string>? otherIds = null)
@@ -344,9 +347,9 @@ public static class CharacterRoster
     private static void ValidateEducation(FighterCharacter character, HashSet<string> known)
     {
         var education = character.Education;
-        _ = WeaponEducation.Resolve(character.Weapon, education.WeaponBot); // 武器の教科書に重ねて検査（鍵の綴り・値の範囲・武器にボットがあるか）
+        _ = character.WeaponStyle; // 武器の教科書に重ねて検査（鍵の綴り・値の範囲・武器にボットがあるか）
 
-        var textbook = BotCatalog.Style(character.StyleName);
+        var textbook = character.Textbook;
         var resolved = EducationResolver.Resolve(textbook, education, null);
         if (character.DeclaredController is { } declared)
         {
@@ -365,7 +368,7 @@ public static class CharacterRoster
         }
     }
 
-    private static FighterCharacter ToCharacter(FileDto c, IReadOnlyDictionary<string, CountryInfo> countries)
+    private static FighterCharacter ToCharacter(FileDto c, IReadOnlyDictionary<string, CountryInfo> countries, FighterSource source)
     {
         static string Need(string? value, string field) => string.IsNullOrWhiteSpace(value)
             ? throw new InvalidDataException($"{field} がありません。") : value;
@@ -381,10 +384,10 @@ public static class CharacterRoster
 
         var body = c.Body ?? throw new InvalidDataException("body がありません。");
         var wear = HandWears.Parse(Need(body.Wear, "body.wear"));
-        var weapon = body.Weapon is null ? (WeaponKind?)null : ParseWeapon(body.Weapon);
+        var weapon = WeaponOf(body.Weapon, source.Content?.Weapon);
         if (body.OneHanded == true && !FormSwordsman.CanOneHand(weapon))
         {
-            throw new InvalidDataException($"body.oneHanded は刀かロングソードだけです（武器は {body.Weapon ?? "なし"}）。");
+            throw new InvalidDataException($"body.oneHanded は刀かロングソード（か、その振り方の武器）だけです（武器は {body.Weapon ?? "なし"}）。");
         }
 
         var build = (body.Build ?? throw new InvalidDataException("body.build がありません。")).ToBuild();
@@ -542,6 +545,38 @@ public static class CharacterRoster
         }
     }
 
+    /// <summary>目録の <c>body.weapon</c>: 組み込みの名前か、パッケージの武器（<see cref="FighterPackage.CustomWeaponName"/>）。weapon/ があるのに握らない目録は断る（黙って無視しない）。</summary>
+    private static WeaponKind? WeaponOf(string? name, WeaponSource? packed)
+    {
+        if (name is not null && WeaponLibrary.TryParse(name, out var listed) && (packed is null || WeaponDesign.Load(packed).Kind == listed.Kind))
+        {
+            return listed.Kind; // 武器カタログの武器（catalog:<id>）
+        }
+
+        if (name?.Trim().Equals(FighterPackage.CustomWeaponName, StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return packed is null ? name is null ? null : ParseWeapon(name)
+                : throw new InvalidDataException($"{FighterPackage.WeaponPath} がありますが、body.weapon が \"{FighterPackage.CustomWeaponName}\" ではありません（{name ?? "なし"}）。");
+        }
+
+        if (packed is null)
+        {
+            throw new InvalidDataException($"body.weapon \"{FighterPackage.CustomWeaponName}\" には、パッケージの {FighterPackage.WeaponPath} が要ります。");
+        }
+
+        try
+        {
+            return WeaponDesign.Load(packed).Kind;
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException($"{FighterPackage.WeaponPath}: {e.Message}", e);
+        }
+    }
+
+    /// <summary>ファイルの武器の名前（<c>katana</c>・<c>catalog:&lt;id&gt;</c>…）から武器の種類。知らない名前は <see cref="InvalidDataException"/>。</summary>
+    public static WeaponKind ParseWeaponName(string name) => WeaponLibrary.TryParse(name, out var listed) ? listed.Kind : ParseWeapon(name);
+
     private static WeaponKind ParseWeapon(string name) => name.Trim().ToLowerInvariant() switch
     {
         "katana" => WeaponKind.Katana,
@@ -552,7 +587,8 @@ public static class CharacterRoster
         "jo" => WeaponKind.Jo,
         "bat" => WeaponKind.Bat,
         "lightsaber" => WeaponKind.Lightsaber,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber）。"),
+        { } id when FirearmCatalog.Find(id) is { } gun => gun.Kind,
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber|{FirearmCatalog.Ids}、武器カタログは catalog:<id>、オリジナルの武器は custom）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)
@@ -635,13 +671,15 @@ public static class CharacterRoster
 
         public int ExtraLegPairs { get; init; }
 
+        public System.Text.Json.Nodes.JsonObject? Form { get; init; }
+
         public BodyBuild ToBuild()
         {
             try
             {
-                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs).Validate();
+                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs) { Form = MiniRing.Body.Morphology.Read(Form) }.Validate();
             }
-            catch (ArgumentOutOfRangeException ex)
+            catch (Exception ex) when (ex is ArgumentOutOfRangeException or JsonException)
             {
                 throw new InvalidDataException(ex.Message, ex);
             }

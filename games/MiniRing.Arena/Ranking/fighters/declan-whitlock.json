@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "declan-whitlock",
+  "order": 2010,
+  "org": "wvc",
+  "name": "デクラン・ウィットロック",
+  "reading": "デクラン ウィットロック",
+  "hudName": "デクラン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.981,
+      "jaw": 1.014,
+      "noseWidth": 1.2,
+      "noseLength": 1.032,
+      "lips": 1.1,
+      "cheekbones": 1.389,
+      "faceWidth": 1.043
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.981,
+      "jaw": 1.014,
+      "noseWidth": 1.2,
+      "noseLength": 1.032,
+      "lips": 1.1,
+      "cheekbones": 1.389,
+      "faceWidth": 1.043
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0782,
+      "arms": 1.061,
+      "legs": 0.981,
+      "muscle": 0.9399
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.864,
+      "Circling": 1,
+      "HeadMovement": 0.386,
+      "DefenseRate": 0.693,
+      "CounterRate": 0.772,
+      "ExitAfterCombo": 0.706,
+      "AttackRange": 1.199,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 10,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

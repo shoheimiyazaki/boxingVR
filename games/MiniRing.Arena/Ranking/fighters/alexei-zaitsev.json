@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "alexei-zaitsev",
+  "order": 3069,
+  "org": "vfc",
+  "name": "アレクセイ・ザイツェフ",
+  "reading": "アレクセイ ザイツェフ",
+  "hudName": "アレクセイ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手面」",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.988,
+      "jaw": 0.972,
+      "noseLength": 1.118,
+      "cheekbones": 1.364,
+      "faceWidth": 1.043
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.988,
+      "jaw": 0.972,
+      "noseLength": 1.118,
+      "cheekbones": 1.364,
+      "faceWidth": 1.043
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0146,
+      "arms": 0.98,
+      "legs": 1.035,
+      "muscle": 1.162
+    },
+    "wear": "glove",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.849,
+      "Circling": 0.206,
+      "HeadMovement": 0.776,
+      "DefenseRate": 0.429,
+      "CounterRate": 0.638,
+      "ExitAfterCombo": 0.105,
+      "AttackRange": 0.764,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.86,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-kote-men": 2
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 69,
+      "age": 20,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

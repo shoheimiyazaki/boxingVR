@@ -51,7 +51,7 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
     public static void UseFile(Organization org, string path)
     {
         ArgumentNullException.ThrowIfNull(org);
-        AsOfOverrides[org.Id] = FromJson(File.ReadAllText(path), org, CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
+        AsOfOverrides[org.Id] = FromJson(File.ReadAllText(path), org, Ranking.RankedPool.KnownIds);
     }
 
     /// <summary>組み込みの記録（無ければ空。<see cref="UseFile"/> で置き換えていればそれ）。</summary>
@@ -69,7 +69,7 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
         }
 
         using var reader = new StreamReader(stream);
-        return FromJson(reader.ReadToEnd(), org, CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
+        return FromJson(reader.ReadToEnd(), org, Ranking.RankedPool.KnownIds);
     }
 
     /// <summary>JSON から読んで確かめる（団体の違い・知らない階級・名簿に無いキャラ・同じキャラの重複は、どこが悪いかを書いた例外）。</summary>
@@ -123,6 +123,18 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
     {
         ArgumentNullException.ThrowIfNull(division);
         return Divisions.First(d => d.Division == division.Id);
+    }
+
+    /// <summary>
+    /// 名簿の選手だけで席を決め直すコマンド（rankings・circuit）が、ランキングの選手（docs/RANKING.md）のいる席を消さないように止める。
+    /// </summary>
+    public void RequireRosterOnly(string command)
+    {
+        var outside = Divisions.SelectMany(d => d.Ranking.Append(d.Champion)).OfType<string>().Count(id => MiniRing.Characters.CharacterRoster.All.All(c => c.Id != id));
+        if (outside > 0)
+        {
+            throw new ArgumentException($"{command} は名簿の選手だけで席を決め直すので使えません（今の席に、名簿に無い選手が {outside} 人います）。rankleague を使ってください（docs/RANKING.md）。");
+        }
     }
 
     /// <summary>キャラの席（「王者」「1位」）。どこにもいなければ null。</summary>
@@ -229,12 +241,35 @@ internal static class OrgBouts
     {
         ArgumentNullException.ThrowIfNull(org);
         ArgumentNullException.ThrowIfNull(character);
-        if (!org.Entry.Weapons && character.Weapon is { } weapon)
+        if (org.HasWeightClasses || org.Variants.Count == 0 || org.Section is not null)
+        {
+            return IneligibleHere(org, character);
+        }
+
+        // 部門のある団体は、出られる部門が 1 つでもあれば出られる（どの部門かは DivisionsOf）。無ければ先頭の部門の理由。
+        var reasons = org.Divisions.Select(d => IneligibleHere(org.In(d), character)).ToList();
+        return reasons.Any(r => r is null) ? null : reasons[0];
+    }
+
+    /// <summary>この決まり（団体そのものか、1 つの部門）の出場の条件だけで見た、出られない理由。</summary>
+    private static string? IneligibleHere(Organization org, FighterCharacter character)
+    {
+        if (org.Entry.Issue is null && !org.Entry.Weapons && character.Weapon is { } weapon)
         {
             return $"{org.LogoText} は武器を持てません（{character.HudName} は {FighterCharacter.WeaponLabel(weapon)}）。";
         }
 
-        if (org.Entry.Gear is { } gear && character.Wear == MiniRing.Weapons.HandWear.SickleClaw && gear != character.Wear)
+        if (org.Entry.Wears is { } wears && !wears.Contains(character.Wear))
+        {
+            return $"{org.LogoText} では着けられません（{character.HudName} は {character.EquipmentName}）。";
+        }
+
+        if (character.Weapon is { } held && MiniRing.Weapons.Weapon.IsFirearm(held))
+        {
+            return $"{org.LogoText} では銃を使えません（{character.HudName} は {FighterCharacter.WeaponLabel(held)}）。";
+        }
+
+        if ((org.Entry.Gear is not null || org.Entry.Issue is not null) && character.Wear == MiniRing.Weapons.HandWear.SickleClaw && org.Entry.Gear != character.Wear)
         {
             return $"{org.LogoText} の指定装備を着用できません（{character.HudName} の手は鎌状）。";
         }
@@ -247,25 +282,83 @@ internal static class OrgBouts
         return null;
     }
 
-    /// <summary>団体が着けさせるはめる物を着けた選手（<see cref="OrgEntry.Gear"/> が無ければそのまま）。</summary>
+    /// <summary>
+    /// 出られる階級・部門。体重の階級制なら計量の 1 つ、決まりの違う部門（<see cref="Organization.Variants"/>）なら出場の条件を満たす部門の全部
+    /// （ボクサーはボクシング部門と総合格闘技部門の両方）。先頭が本籍（ランキングの席を持つ所）。出られなければ空。
+    /// </summary>
+    public static IReadOnlyList<OrgDivision> DivisionsOf(Organization org, FighterCharacter character)
+    {
+        ArgumentNullException.ThrowIfNull(org);
+        ArgumentNullException.ThrowIfNull(character);
+        return org.HasWeightClasses
+            ? Ineligible(org, character) is null ? [org.DivisionOf(ScaleWeightOf(character))] : []
+            : [.. (org.Section is { } section ? [section] : org.Divisions).Where(d => IneligibleHere(org.In(d), character) is null)];
+    }
+
+    /// <summary>本籍の階級・部門（<see cref="DivisionsOf"/> の先頭）。出られなければ null。</summary>
+    public static OrgDivision? DivisionOf(Organization org, FighterCharacter character) => DivisionsOf(org, character) is [var first, ..] ? first : null;
+
+    /// <summary>団体が着けさせるはめる物を着け、渡す武器（<see cref="OrgEntry.Issue"/>）を持った選手（どちらも無ければそのまま）。</summary>
     public static FighterCharacter Equip(Organization org, FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(org);
         ArgumentNullException.ThrowIfNull(character);
-        return org.Entry.Gear is { } gear ? character with { Wear = gear } : character;
+        character = org.Entry.Gear is { } gear ? character with { Wear = gear } : character;
+        return org.Entry.Issue is { } issue ? Issued(character, issue, org.Entry.Forms) : character;
+    }
+
+    /// <summary>
+    /// 団体の武器 <paramref name="issue"/> を両手で持った選手。自分の武器が同じ扱い（刀と竹刀）なら武器の教育はそのまま、違う武器の教育は置いて来る（型の名前が違う）。
+    /// <paramref name="forms"/> があれば、ほかの型の重みを 0 にする（使ってよい型だけから、いつもの判断で選ぶ）。
+    /// </summary>
+    private static FighterCharacter Issued(FighterCharacter character, MiniRing.Weapons.WeaponKind issue, IReadOnlyList<string>? forms)
+    {
+        var same = character.Weapon is { } own && MiniRing.Weapons.Weapon.HandlingOf(own) == MiniRing.Weapons.Weapon.HandlingOf(issue);
+        var bot = same && character.Education.WeaponBot is { } mine ? mine.DeepClone().AsObject() : [];
+        if (forms is not null)
+        {
+            var taught = (same ? character.WeaponStyle : null)?.TechniqueWeights ?? MiniRing.Bots.WeaponCatalog.Textbook(issue).TechniqueWeights;
+            var weights = new System.Text.Json.Nodes.JsonObject();
+            foreach (var name in MiniRing.Bots.FormSwordsman.FormNames(issue))
+            {
+                weights[name] = forms.Contains(name) ? taught?.GetValueOrDefault(name, 1f) is > 0f and var w ? w : 1f : 0f;
+            }
+
+            bot[nameof(MiniRing.Bots.WeaponStyle.TechniqueWeights)] = weights;
+        }
+
+        return character with
+        {
+            Weapon = issue,
+            Wear = MiniRing.Weapons.HandWear.None,
+            OneHanded = false,
+            Education = character.Education with { WeaponBot = bot.Count > 0 ? bot : null },
+            Moves = same ? character.Moves : MiniRing.Characters.FighterMoves.None,
+        };
     }
 
     /// <summary>
     /// 両者を計量して試合を組む: 出られない選手・階級の違う組み合わせは、体重と階級を書いた例外で止める。通れば、はめる物を着けた両者と階級を返す。
+    /// 部門のある団体は <paramref name="divisionId"/> の部門（null なら両者が出られる最初の部門）。
     /// </summary>
-    public static (FighterCharacter Red, FighterCharacter Blue, OrgDivision Division) Enter(Organization org, FighterCharacter red, FighterCharacter blue)
+    public static (FighterCharacter Red, FighterCharacter Blue, OrgDivision Division) Enter(Organization org, FighterCharacter red, FighterCharacter blue, string? divisionId = null)
     {
         ArgumentNullException.ThrowIfNull(org);
         ArgumentNullException.ThrowIfNull(red);
         ArgumentNullException.ThrowIfNull(blue);
-        if ((Ineligible(org, red) ?? Ineligible(org, blue)) is { } why)
+        var wanted = divisionId is null ? org.Section : org.Division(divisionId);
+        var entered = wanted is null || org.HasWeightClasses ? org : org.In(wanted);
+        if ((Ineligible(entered, red) ?? Ineligible(entered, blue)) is { } why)
         {
             throw new ArgumentException(why);
+        }
+
+        if (!org.HasWeightClasses)
+        {
+            var open = DivisionsOf(org, red).Intersect(DivisionsOf(org, blue)).ToList();
+            var division = wanted ?? (open.Count > 0 ? open[0] : null)
+                ?? throw new ArgumentException($"{org.LogoText} には {red.HudName} と {blue.HudName} の両方が出られる部門がありません。");
+            return (Equip(org.In(division), red), Equip(org.In(division), blue), division);
         }
 
         var redDivision = org.DivisionOf(ScaleWeightOf(red));
@@ -274,6 +367,11 @@ internal static class OrgBouts
         {
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
                 $"{org.LogoText} は同じ階級どうししか組めません: {red.HudName} {WeightOf(red)} kg（{redDivision.Name}）・{blue.HudName} {WeightOf(blue)} kg（{blueDivision.Name}）。"));
+        }
+
+        if (wanted is not null && wanted != redDivision)
+        {
+            throw new ArgumentException($"{red.HudName} と {blue.HudName} は{redDivision.Name}です（{wanted.Name}の試合には出られません）。");
         }
 
         return (Equip(org, red), Equip(org, blue), redDivision);
@@ -295,6 +393,10 @@ internal static class OrgBouts
         {
             lines.Add(string.Create(CultureInfo.InvariantCulture,
                 $"計量: {red.HudName} {WeightOf(red)} kg・{blue.HudName} {WeightOf(blue)} kg。{division.Name}（{(division.LimitKg is { } limit ? $"{OrgDivision.KgText(limit)} kg まで" : "上限なし")}）の試合。"));
+        }
+        else if (org.HasDivisions)
+        {
+            lines.Add($"{division.Name}の試合。");
         }
 
         string Seat(FighterCharacter c) => standings.SeatOf(c.Id) is { } s ? $"{c.HudName}は{(s == "王者" ? org.BeltName(division) + "の王者" : $"ランキング{s}")}" : $"{c.HudName}はランキング外";
@@ -318,7 +420,7 @@ internal static class OrgBouts
             var why = Ineligible(org, c);
             var member = !org.Ranking.MembersOnly || c.Org == org.Id;
             var entry = why ?? (member ? "可" : $"可（所属が {c.Org.ToUpperInvariant()} なので順位には入らない）");
-            sb.AppendLine(CultureInfo.InvariantCulture, $"| {c.HudName}（{c.Id}） | {c.Org.ToUpperInvariant()} | {WeightOf(c)} kg | {org.DivisionOf(WeightOf(c)).Name} | {entry} | {standings.SeatOf(c.Id) ?? "—"} |");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"| {c.HudName}（{c.Id}） | {c.Org.ToUpperInvariant()} | {WeightOf(c)} kg | {DivisionOf(org, c)?.Name ?? "—"} | {entry} | {standings.SeatOf(c.Id) ?? "—"} |");
         }
 
         return sb.ToString();
@@ -331,6 +433,6 @@ internal static class OrgBouts
         ArgumentNullException.ThrowIfNull(roster);
         var eligible = roster.Where(c => Ineligible(org, c) is null && (!org.Ranking.MembersOnly || c.Org == org.Id)).ToList();
         return org.Divisions.ToDictionary(d => d.Id,
-            d => (IReadOnlyList<FighterCharacter>)[.. eligible.Where(c => org.DivisionOf(WeightOf(c)) == d).OrderBy(c => c.Id, StringComparer.Ordinal)]);
+            d => (IReadOnlyList<FighterCharacter>)[.. eligible.Where(c => DivisionOf(org, c) == d).OrderBy(c => c.Id, StringComparer.Ordinal)]);
     }
 }

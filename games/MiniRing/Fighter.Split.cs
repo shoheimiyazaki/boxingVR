@@ -75,6 +75,24 @@ public sealed partial class Fighter
         }
     }
 
+    /// <summary>腕の関節（肩・肘）ごとの、先の部位の種類・遅れに通した引き [N]・今の保持力 [N]・作ったときからの残りの割合（調べもの用。<see cref="FindTornJoints"/> が比べる値）。</summary>
+    internal IEnumerable<(BodyPartKind Child, float Load, float Hold, float Left)> ArmJointLoads()
+    {
+        if (Voxels is not { } voxels || _jointLoad.Length != _joints.Count)
+        {
+            yield break;
+        }
+
+        for (var i = 0; i < _joints.Count; i++)
+        {
+            var joint = _joints[i];
+            if (joint.ParentPart >= 0 && !_detached.Contains(joint.ChildPart) && voxels.TearsByFlesh(joint.ParentPart, joint.ChildPart) && KindOf(joint.ChildPart) is { } kind)
+            {
+                yield return (kind, _jointLoad[i], voxels.JointHoldNow(joint.ParentPart, joint.ChildPart), voxels.JointHoldRatio(joint.ChildPart));
+            }
+        }
+    }
+
     /// <summary>
     /// ちぎれた関節 <paramref name="i"/>（<see cref="FindTornJoints"/>）を外す。親の部位の骨の端が受けている関節（肘）は骨の断ちと同じ道で切り離すので、
     /// その切れ目を返す（後始末は <see cref="BoxingGame.BreakBone"/>）。肩は親（胸）に断つ骨の端が無いので、関節の面が断たれたとき

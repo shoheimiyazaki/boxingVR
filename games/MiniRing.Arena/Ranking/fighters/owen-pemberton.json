@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "owen-pemberton",
+  "order": 2099,
+  "org": "wvc",
+  "name": "オーウェン・ペンバートン",
+  "reading": "オーウェン ペンバートン",
+  "hudName": "オーウェン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.921,
+      "jaw": 0.985,
+      "noseLength": 1.078,
+      "cheekbones": 1.249,
+      "faceWidth": 0.988
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.921,
+      "jaw": 0.985,
+      "noseLength": 1.078,
+      "cheekbones": 1.249,
+      "faceWidth": 0.988
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0979,
+      "arms": 0.993,
+      "legs": 1.044,
+      "muscle": 0.8324
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.22,
+      "Circling": 1,
+      "HeadMovement": 0.397,
+      "DefenseRate": 0.707,
+      "CounterRate": 0.951,
+      "ExitAfterCombo": 0.543,
+      "AttackRange": 0.812,
+      "Southpaw": true,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 99,
+      "age": 33,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

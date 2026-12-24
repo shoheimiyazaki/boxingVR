@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "ethan-whitlock",
+  "order": 2218,
+  "org": "wvc",
+  "name": "イーサン・ウィットロック",
+  "reading": "イーサン ウィットロック",
+  "hudName": "イーサン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスの柔術家。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.007,
+      "jaw": 1.042,
+      "noseLength": 1.098,
+      "cheekbones": 1.313,
+      "faceWidth": 1.013
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.007,
+      "jaw": 1.042,
+      "noseLength": 1.098,
+      "cheekbones": 1.313,
+      "faceWidth": 1.013
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.089,
+      "arms": 1.002,
+      "legs": 1.021,
+      "muscle": 0.9617
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.304,
+      "HeadMovement": 0.414,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.382,
+      "AttackRange": 0.715,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 218,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

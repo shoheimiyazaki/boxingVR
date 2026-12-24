@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "connor-kershaw",
+  "order": 4075,
+  "org": "ivf",
+  "name": "コナー・カーショー",
+  "reading": "コナー カーショー",
+  "hudName": "コナー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.006,
+      "jaw": 0.912,
+      "noseLength": 1.101,
+      "cheekbones": 1.299,
+      "faceWidth": 1.06
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.006,
+      "jaw": 0.912,
+      "noseLength": 1.101,
+      "cheekbones": 1.299,
+      "faceWidth": 1.06
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0398,
+      "arms": 1.02,
+      "legs": 1.047,
+      "muscle": 0.9477
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.191,
+      "Circling": 0.533,
+      "HeadMovement": 0.492,
+      "DefenseRate": 0.72,
+      "CounterRate": 0.922,
+      "ExitAfterCombo": 0.438,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 75,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

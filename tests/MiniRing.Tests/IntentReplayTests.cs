@@ -85,7 +85,7 @@ public sealed class IntentReplayTests
             writer.Write(header.CpuLogic);
             writer.Write(header.Physics);
             const int v3StepBytes = 4 + 1 + (15 * 4) + 3;
-            const int extraBytes = 26 + 8 + 2 + 12 + 1 + 1; // v4/v5 の指令 + v10 の肘の締め（左右 float）+ v11 の握りを滑らせる指令（左右 bool）+ v13 のステップ（float × 3）+ v18 の構えの足の有無（bool、無し）+ v7 の青入力なしフラグ
+            const int extraBytes = 26 + 8 + 2 + 12 + 1 + 1 + 1; // v31 の銃の指令の有無（bool、無し）+ v4/v5 の指令 + v10 の肘の締め（左右 float）+ v11 の握りを滑らせる指令（左右 bool）+ v13 のステップ（float × 3）+ v18 の構えの足の有無（bool、無し）+ v7 の青入力なしフラグ
             writer.Write(bytes.AsSpan(bytes.Length - v3StepBytes - extraBytes, v3StepBytes));
         }
 

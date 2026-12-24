@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "surasak-chaiyaporn",
+  "order": 2171,
+  "org": "wvc",
+  "name": "スラサック・チャイヤポーン",
+  "reading": "スラサック チャイヤポーン",
+  "hudName": "スラサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのナックムエ。癖「上段蹴り」頭ばかり蹴る。軸足が一本の時に詰めろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.89,
+      "jaw": 1.001,
+      "noseWidth": 1.12,
+      "noseLength": 1.03,
+      "cheekbones": 1.319,
+      "faceWidth": 0.976
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.89,
+      "jaw": 1.001,
+      "noseWidth": 1.12,
+      "noseLength": 1.03,
+      "cheekbones": 1.319,
+      "faceWidth": 0.976
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0267,
+      "arms": 1.034,
+      "legs": 1.042,
+      "muscle": 1.1877
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.926,
+      "Circling": 0.373,
+      "HeadMovement": 0.398,
+      "DefenseRate": 0.687,
+      "CounterRate": 0.57,
+      "ExitAfterCombo": 0.355,
+      "AttackRange": 0.813,
+      "KickRate": 0.85,
+      "KickWeights": {
+        "High": 9,
+        "RoundhouseHigh": 9,
+        "Axe": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 171,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

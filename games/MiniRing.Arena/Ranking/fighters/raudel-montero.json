@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "raudel-montero",
+  "order": 3008,
+  "org": "vfc",
+  "name": "ラウデル・モンテロ",
+  "reading": "ラウデル モンテロ",
+  "hudName": "ラウデル",
+  "origin": "キューバ",
+  "country": "cuba",
+  "tagline": "キューバのナックムエ。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.047,
+      "jaw": 0.955,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.043
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.047,
+      "jaw": 0.955,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.043
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0273,
+      "arms": 1.026,
+      "legs": 0.998,
+      "muscle": 1.1327
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.691,
+      "Circling": 0.306,
+      "HeadMovement": 0.368,
+      "DefenseRate": 0.703,
+      "CounterRate": 0.592,
+      "ExitAfterCombo": 0.254,
+      "AttackRange": 1.071,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 8,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

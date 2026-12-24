@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "jiho-bae",
+  "order": 5064,
+  "org": "vkf",
+  "name": "ペ・ジホ",
+  "reading": "ペ ジホ",
+  "hudName": "ジホ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.002,
+      "jaw": 1.015,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.966,
+      "cheekbones": 1.154,
+      "faceWidth": 1.028
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.002,
+      "jaw": 1.015,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.966,
+      "cheekbones": 1.154,
+      "faceWidth": 1.028
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0687,
+      "arms": 1.028,
+      "legs": 1.02,
+      "muscle": 1.0393
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.152,
+      "HeadMovement": 0.558,
+      "DefenseRate": 0.636,
+      "CounterRate": 0.87,
+      "ExitAfterCombo": 0.782,
+      "AttackRange": 1.096
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.864,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 64,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

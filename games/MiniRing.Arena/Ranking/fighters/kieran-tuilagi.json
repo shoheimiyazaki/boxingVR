@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "kieran-tuilagi",
+  "order": 4033,
+  "org": "ivf",
+  "name": "キーラン・トゥイラギ",
+  "reading": "キーラン トゥイラギ",
+  "hudName": "キーラン",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.066,
+      "jaw": 1.025,
+      "noseLength": 1.159,
+      "cheekbones": 1.254,
+      "faceWidth": 0.928
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.066,
+      "jaw": 1.025,
+      "noseLength": 1.159,
+      "cheekbones": 1.254,
+      "faceWidth": 0.928
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9351,
+      "arms": 0.971,
+      "legs": 1.004,
+      "muscle": 1.0938
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.487,
+      "Circling": 1,
+      "HeadMovement": 0.261,
+      "DefenseRate": 0.57,
+      "CounterRate": 0.437,
+      "ExitAfterCombo": 0.921,
+      "AttackRange": 1.026,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 33,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

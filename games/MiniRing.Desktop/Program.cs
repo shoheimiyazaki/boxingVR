@@ -119,6 +119,13 @@ options = options with { TimeScale = () => speed.Value };
 VoxelBreakSound.Prewarm(breakStyle);
 
 var tv = args.Contains("--tv");
+
+// --gun <銃の名>（FirearmCatalog。pistol|revolver|shotgun|rifle…）: 自由対戦の 1P に銃を持たせる（団体の試合では持たない）。
+MiniRing.Weapons.WeaponKind? gun = Option("--gun") switch
+{
+    null => null,
+    { } id => MiniRing.Weapons.FirearmCatalog.Find(id)?.Kind ?? throw new ArgumentException($"--gun '{id}' は {MiniRing.Weapons.FirearmCatalog.Ids} のどれかにしてください。"),
+};
 MiniRing.Weapons.HandWear wear;
 try
 {
@@ -166,7 +173,7 @@ else if (args.Contains("--profile-katana"))
 }
 else if (args.Contains("--quick"))
 {
-    using var session = OpenMatch(BoxingCorners.Default with { PlayerWear = wear, CpuWear = wear }, MatchMode.Single);
+    using var session = OpenMatch(BoxingCorners.Default with { PlayerWear = wear, CpuWear = wear, PlayerWeapon = gun, PlayerTwoHanded = gun is not null, UseWeaponBots = gun is not null }, MatchMode.Single);
     GameHost.Run(profiler, options with { DynamicViews = faceViews(session.Presentation) }, session.Host,
         (input, _, size) => session.Read(input, size));
 }
@@ -197,10 +204,11 @@ else
     foreach (var error in userFighters.Errors) { Console.Error.WriteLine($"ユーザーのファイターを外しました: {error.Directory}: {error.Message}"); }
     using var menu = new MatchMenu(replayDirectory, Path.Combine(Environment.CurrentDirectory, "settings.json"),
         confirmed => menuAudio.Play(confirmed ? confirmCue : moveCue, 1f, shouldLoop: false), roster: MiniRing.Characters.UserFighters.WithBuiltIns(userFighters),
-        script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice);
+        script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice,
+        ladderDirectory: MiniRing.Arena.Campaign.ClimbStore.DefaultDirectory(Path.Combine(Environment.CurrentDirectory, "ladder")));
     // ゲームモード（練習試合・団体の大会）の決まりと場は選びから（団体の大会は中継と同じ決まり・会場の歓声つき）。
-    using var menuGame = new MenuGame(menu, selection => OpenMatch(selection.Corners, selection.Mode,
-        selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament), OpenReplay);
+    using var menuGame = new MenuGame(menu, selection => OpenMatch((selection with { RedGun = gun }).Corners, selection.Mode,
+        selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament, pointWords: selection.Event.Org?.Text.PointWords), OpenReplay);
     menuGameRef = menuGame;
     GameHost.Run(profiler, options with
     {
@@ -219,6 +227,7 @@ MatchSession OpenReplay(ReplayData data)
     try
     {
         var replayCamera = new ReplayCamera();
+        viewer.EarRight = () => SceneAcoustics.RightOf(replayCamera.ViewProjection(1f));
         var controls = new ReplayControls(viewer, replayCamera);
         return new MatchSession(viewer, controls.Read, viewer, viewer, replayCamera);
     }
@@ -229,7 +238,7 @@ MatchSession OpenReplay(ReplayData data)
     }
 }
 
-MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules = null, bool crowd = false)
+MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules = null, bool crowd = false, IReadOnlyDictionary<string, string>? pointWords = null)
 {
     rules ??= tv ? MatchRules.Tv : null;
     crowd |= tv;
@@ -239,7 +248,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
         ? FighterTuning.AdaptivePunch
         : args.Contains("--dynamic-punch") ? FighterTuning.DynamicPunch
         : args.Contains("--compact-punch") ? FighterTuning.CompactPunch : FighterTuning.Default;
-    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed }; // 試合はコーナーから
+    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords, Occasion = Option("--attire"), Dressed = true }; // 試合はコーナーから
     ReplayRecorder? recorder = null;
     try
     {
@@ -265,7 +274,8 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
             () => game.RecentShatters, () => game.RecentLandings, () => game.RecentSwings, () => game.RecentBell,
             () => game.RecentGrazes, () => game.RecentSevers, null,
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
-            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game) };
+            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game),
+                CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
         var presentation = new SnapshotMatchGame(game, sound, () => speed.Value);
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>
@@ -314,6 +324,13 @@ static Func<float, IReadOnlyList<PlasmaCue>> PlasmaFor(BoxingGame game)
 {
     var plasma = new PlasmaAudio();
     return dt => plasma.Gather(game, dt);
+}
+
+// 会場の物が壊れる・落ちる音: 歩ごとに選ぶ（試合には響かない）。
+static Func<float, IReadOnlyList<SiteCue>> SiteFor(BoxingGame game, IGameCamera camera)
+{
+    var site = new SiteAudio();
+    return dt => site.Gather(game, dt, SceneAcoustics.RightOf(camera.ViewProjection(1f)));
 }
 
 // テレビ中継のモードの会場: ざわめきを流し続け、試合を見て反応（歓声・どよめき・カウントの掛け声）を鳴らす。

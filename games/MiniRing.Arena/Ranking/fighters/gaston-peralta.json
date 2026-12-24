@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "gaston-peralta",
+  "order": 5087,
+  "org": "vkf",
+  "name": "ガストン・ペラルタ",
+  "reading": "ガストン ペラルタ",
+  "hudName": "ガストン",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.969,
+      "jaw": 0.973,
+      "noseWidth": 1.1,
+      "noseLength": 1.002,
+      "cheekbones": 1.423,
+      "faceWidth": 0.995
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.969,
+      "jaw": 0.973,
+      "noseWidth": 1.1,
+      "noseLength": 1.002,
+      "cheekbones": 1.423,
+      "faceWidth": 0.995
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0818,
+      "arms": 1.025,
+      "legs": 1.025,
+      "muscle": 1.0457
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.856,
+      "Circling": 0.181,
+      "HeadMovement": 0.96,
+      "DefenseRate": 0.489,
+      "CounterRate": 0.608,
+      "ExitAfterCombo": 0.122,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 87,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

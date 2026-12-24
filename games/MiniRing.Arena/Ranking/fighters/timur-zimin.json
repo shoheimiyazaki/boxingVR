@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "timur-zimin",
+  "order": 3162,
+  "org": "vfc",
+  "name": "ティムール・ジミン",
+  "reading": "ティムール ジミン",
+  "hudName": "ティムール",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのナックムエ。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 1.013,
+      "noseLength": 1.087,
+      "cheekbones": 1.443
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 1.013,
+      "noseLength": 1.087,
+      "cheekbones": 1.443
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.1134,
+      "arms": 1.038,
+      "legs": 1.034,
+      "muscle": 1.0155
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.331,
+      "HeadMovement": 0.426,
+      "DefenseRate": 0.772,
+      "CounterRate": 0.661,
+      "ExitAfterCombo": 0.303,
+      "AttackRange": 0.95,
+      "Southpaw": true,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 162,
+      "age": 32,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

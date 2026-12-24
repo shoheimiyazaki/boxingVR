@@ -84,7 +84,7 @@ public sealed class CharacterRosterTests
     /// <summary>決めた名簿（CLAUDE_BRIEF_ROSTER_MENU の表）: id・武器・はめる物・スタイル・身長/腕/脚/筋肉。</summary>
     private static readonly (string Id, WeaponKind? Weapon, HandWear Wear, string Style, float H, float A, float L, float M)[] Decided =
     [
-        ("jin", WeaponKind.Katana, HandWear.Glove, "champion", 1.0f, 1.0f, 1.0f, 0.95f),
+        ("jin", WeaponKind.Katana, HandWear.Glove, "champion", 1.0f, 1.0f, 1.0f, 1.05f), // 2026-12-23: 筋肉 0.95 → 1.05（ユーザーの判断、docs/WEAPON_DEFENSE.md §37）
         ("akira", null, HandWear.None, "karate", 0.95f, 1.0f, 1.0f, 1.05f),
         ("konrad", WeaponKind.Longsword, HandWear.Glove, "boxer", 1.15f, 1.05f, 1.05f, 1.1f),
         ("sean", WeaponKind.WoodenClub, HandWear.Glove, "slugger", 1.05f, 1.0f, 1.0f, 1.15f),
@@ -108,15 +108,15 @@ public sealed class CharacterRosterTests
     [TestMethod]
     public void Roster_HoldsTheDecidedTwelve_WithTheirEquipmentStyleAndBody()
     {
-        // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated を除く）。2026-11-18: 柔術家 ren を足して 18 人、2026-11-25: 四足の異星人 galva を足して 19 人、2026-12-19: hikaru で 20 人。
+        // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated を除く）。2026-11-18: 柔術家 ren を足して 18 人、2026-11-25: 四足の異星人 galva を足して 19 人、2026-12-19: hikaru で 20 人、2026-12-23: 大型の六足 orgud で 21 人。
         var handMade = MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All).ToHashSet();
         var all = CharacterRoster.All.Where(c => handMade.Contains(c.Id)).ToList();
-        Assert.HasCount(20, all);
+        Assert.HasCount(21, all);
         // 2026-11-25: IVF の新人リーグの上位 10 人を登録（docs/arena/ivf_prospects.md）。所属は IVF、グローブ、ボクシングの教科書。
         var league = CharacterRoster.All.Where(c => !handMade.Contains(c.Id)).ToList();
         Assert.HasCount(10, league);
         Assert.IsTrue(league.All(c => c.Org == "ivf" && c.Wear == HandWear.Glove && c.Weapon is null && c.Profile is not null), "登録した新人の所属・装備・プロフィール");
-        CollectionAssert.AreEqual(Decided.Select(d => d.Id).Append("galva").ToArray(), all.Select(c => c.Id).ToArray(), "the decided order");
+        CollectionAssert.AreEqual(Decided.Select(d => d.Id).Append("galva").Append("orgud").ToArray(), all.Select(c => c.Id).ToArray(), "the decided order");
         foreach (var d in Decided)
         {
             var c = CharacterRoster.Get(d.Id);
@@ -128,6 +128,22 @@ public sealed class CharacterRosterTests
             _ = c.Look.Validate();
             _ = c.Style;
         }
+    }
+
+    /// <summary>呼び名が同じ 2 人の試合では、画面の名前は名字（国ごとの並びのどれでも）。違えばそのまま。</summary>
+    [TestMethod]
+    [DataRow("アベル・ルナ", "アベル ルナ", "アベル・ソト", "アベル ソト", "アベル", "ルナ", "ソト")]
+    [DataRow("チョン・ソジン", "チョン ソジン", "キム・ソジン", "キム ソジン", "ソジン", "チョン", "キム")]
+    [DataRow("菅野 悠斗", "すがの はると", "森 陽翔", "もり はると", "はると", "菅野", "森")]
+    [DataRow("アベル・ルナ", "アベル ルナ", "アベル・ルナ", "アベル ルナ", "アベル", "アベル・ルナ", "アベル・ルナ")]
+    public void FightersWithTheSameCallName_AreToldApartByTheirFamilyNames(string a, string readA, string b, string readB, string hud, string shownA, string shownB)
+    {
+        var red = CharacterRoster.Get("jin") with { Id = "a", Name = a, Reading = readA, HudName = hud };
+        var blue = red with { Id = "b", Name = b, Reading = readB };
+        var (r, l) = FighterCharacter.Told(red, blue);
+        Assert.AreEqual((shownA, shownB), (r!.HudName, l!.HudName));
+        var other = CharacterRoster.Get("konrad");
+        Assert.AreEqual((red, other), FighterCharacter.Told(red, other));
     }
 
     [TestMethod]
@@ -154,7 +170,7 @@ public sealed class CharacterRosterTests
     [TestMethod]
     [DataRow("jin", "\"textbook\": \"champion\"", "\"textbook\": \"nope\"", "nope")]
     [DataRow("jin", "\"skin\": [0.88, 0.7, 0.55]", "\"skin\": [1.88, 0.7, 0.55]", "look.skin")]
-    [DataRow("jin", "\"muscle\": 0.95", "\"muscle\": 2.5", "体格")]
+    [DataRow("jin", "\"muscle\": 1.05", "\"muscle\": 2.5", "体格")]
     [DataRow("jin", "\"weapon\": \"katana\"", "\"weapon\": \"laser\"", "laser")]
     [DataRow("konrad", "\"country\": \"germany\"", "\"country\": \"atlantis\"", "atlantis")]
     [DataRow("jin", "\"tagline\": \"居合の剣士\"", "\"tagline\": \"居合の剣士\", \"power\": 9000", "power")]

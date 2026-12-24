@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "abel-lozano",
+  "order": 5035,
+  "org": "vkf",
+  "name": "アベル・ロサーノ",
+  "reading": "アベル ロサーノ",
+  "hudName": "アベル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.032,
+      "jaw": 1.027,
+      "noseWidth": 1.1,
+      "noseLength": 1.003,
+      "cheekbones": 1.458,
+      "faceWidth": 1.031
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.032,
+      "jaw": 1.027,
+      "noseWidth": 1.1,
+      "noseLength": 1.003,
+      "cheekbones": 1.458,
+      "faceWidth": 1.031
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0277,
+      "arms": 0.973,
+      "legs": 1.04,
+      "muscle": 1.1191
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.191,
+      "Circling": 0.39,
+      "HeadMovement": 0.475,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.916,
+      "ExitAfterCombo": 0.47,
+      "AttackRange": 0.853
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.961,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 35,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

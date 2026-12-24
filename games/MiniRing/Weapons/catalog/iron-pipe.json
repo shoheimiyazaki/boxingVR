@@ -1,0 +1,5 @@
+{"format": 1, "name": "鉄パイプ", "handling": "bat", "grip": 0.13, "handle": {"from": 0, "to": 0.4}, "tip": [0.88, -0.013],
+  "parts": [
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.88, 0.0, 0.0], "radius": 0.0165, "hollow": 0.0066}
+  ]
+}

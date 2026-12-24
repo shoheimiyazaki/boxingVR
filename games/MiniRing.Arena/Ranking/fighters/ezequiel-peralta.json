@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "ezequiel-peralta",
+  "order": 2085,
+  "org": "wvc",
+  "name": "エセキエル・ペラルタ",
+  "reading": "エセキエル ペラルタ",
+  "hudName": "エセキエル",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.959,
+      "jaw": 1.004,
+      "noseLength": 0.988,
+      "cheekbones": 1.318,
+      "faceWidth": 0.973
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.959,
+      "jaw": 1.004,
+      "noseLength": 0.988,
+      "cheekbones": 1.318,
+      "faceWidth": 0.973
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0029,
+      "arms": 1.028,
+      "legs": 0.961,
+      "muscle": 1.1868
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.99,
+      "Circling": 0.233,
+      "HeadMovement": 0.844,
+      "DefenseRate": 0.556,
+      "CounterRate": 0.561,
+      "ExitAfterCombo": 0.111,
+      "AttackRange": 0.715,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 85,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

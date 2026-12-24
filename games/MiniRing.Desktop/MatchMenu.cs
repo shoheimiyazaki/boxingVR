@@ -29,6 +29,7 @@ internal sealed class MatchMenu : IDisposable
     private Vector2 _pad2;
     private bool _confirm, _back, _confirm2, _back2, _lb, _rb;
     private readonly CampaignStore _campaign;
+    private readonly ClimbStore _climbs;
     private CampaignTicket? _pendingBout;
     private MatchSelection? _lastMatch;
 
@@ -40,10 +41,11 @@ internal sealed class MatchMenu : IDisposable
     /// <param name="script">決めた順の操作（<see cref="MenuScript"/>。null なら手の入力だけ）。</param>
     /// <param name="campaignDirectory">キャンペーンのボクサーの置き場（1 人 1 ファイル）。null なら設定のファイルと同じ場所の <c>campaign</c>（テスト用。ゲームは <see cref="CampaignStore.DefaultDirectory"/> の %LOCALAPPDATA% を渡す）。</param>
     /// <param name="startupNotice">始めに知らせの行へ出す 1 行（読めないユーザーのファイターを外した、など。<see cref="UserFighterLoad.Notice"/>）。</param>
+    /// <param name="ladderDirectory">ランキング挑戦の戦績の置き場。null なら設定のファイルと同じ場所の <c>ladder</c>（ゲームは <see cref="ClimbStore.DefaultDirectory"/> を渡す）。</param>
     /// <param name="userFighterRoot">ユーザーのファイターの置き場（作成画面の保存先。既定は <see cref="UserFighters.Root"/>）。</param>
     public MatchMenu(string replayDirectory, string settingsPath, Action<bool>? playCue = null,
         IReadOnlyList<FighterCharacter>? roster = null, bool loadPortraits = true, MenuScript? script = null, string? campaignDirectory = null,
-        string? startupNotice = null, string? userFighterRoot = null)
+        string? startupNotice = null, string? userFighterRoot = null, string? ladderDirectory = null)
     {
         _userRoot = userFighterRoot ?? UserFighters.Root;
         var makerSeed0 = (ulong)DateTime.UtcNow.Ticks;
@@ -58,6 +60,8 @@ internal sealed class MatchMenu : IDisposable
         State = new MenuState(roster, settings, 0, defaultBlue);
         _campaign = new CampaignStore(campaignDirectory ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath)) ?? ".", "campaign"),
             [.. roster.Select(c => c.Id)]);
+        _climbs = new ClimbStore(ladderDirectory ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath)) ?? ".", "ladder"));
+        State.CareerOf = LoadClimb;
         _portraits = new PortraitSet(roster);
         if (loadPortraits) { _portraits.Start(); }
         _previews = new PreviewPortraits(loadPortraits);
@@ -170,16 +174,41 @@ internal sealed class MatchMenu : IDisposable
         State.ShowResult(summary);
     }
 
-    /// <summary>キャンペーンの試合を戦績へ書いて保存し、知らせの 1 行を返す。</summary>
+    /// <summary>挑戦者の戦績（読めなければ理由。画面が知らせて、その挑戦者では始めない）。</summary>
+    private (CampaignCareer Career, string? Problem) LoadClimb(FighterCharacter fighter)
+    {
+        try
+        {
+            return (_climbs.Load(fighter), null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            Console.Error.WriteLine(ex);
+            return (CampaignCareer.Empty, $"戦績のファイル {fighter.Id}.json が壊れていて読めません。直すか消すと挑戦できます。");
+        }
+    }
+
+    /// <summary>ランキング挑戦の試合を戦績へ書き、順位表を読み直す。</summary>
+    private string RecordClimb(CampaignTicket ticket, BoutOutcome outcome)
+    {
+        var fighter = State.Roster.First(c => c.Id == ticket.BoxerId);
+        var after = new CampaignBoxer(fighter, _climbs.Load(fighter)).AfterBout(ticket.Entry, outcome.Result, outcome.Finish, ticket.Weapon);
+        _climbs.Save(fighter.Id, after.Career);
+        State.RefreshLadder();
+        var word = outcome.Result switch { BoutResult.Win => "に勝ち", BoutResult.Loss => "に負け", _ => "と引き分け" };
+        return $"{CampaignLadder.SeatName(ticket.Entry.OpponentSeat)}の{ticket.Entry.Opponent.HudName}{word}。席は {CampaignLadder.SeatName(after.Career.SeatIn(ticket.Entry.Event.Org, ticket.Entry.Division.Id))}（{after.Career.RecordText}）";
+    }
+
+    /// <summary>キャンペーン・ランキング挑戦の試合を戦績へ書いて保存し、知らせの 1 行を返す。</summary>
     internal string RecordBout(CampaignTicket ticket, BoutOutcome outcome)
     {
         try
         {
+            if (ticket.Climb) { return RecordClimb(ticket, outcome); }
             var boxer = State.Boxers.FirstOrDefault(b => b.Id == ticket.BoxerId)
                 ?? throw new InvalidOperationException($"ボクサー {ticket.BoxerId} が置き場にありません。");
             var org = ticket.Entry.Event.Organization;
-            var ranked = MiniRing.Arena.OrgStandings.Of(org).For(ticket.Entry.Division).Ranking.Count;
-            var after = boxer.AfterBout(ticket.Entry, outcome.Result, outcome.Finish, ticket.Weapon, ranked);
+            var after = boxer.AfterBout(ticket.Entry, outcome.Result, outcome.Finish, ticket.Weapon);
             _campaign.Save(after);
             ReloadBoxers();
             // 前後の差から喜びの札（新しい大会・席・王座・戦績）を作って本拠地の上に出す。札は Enter で送る。

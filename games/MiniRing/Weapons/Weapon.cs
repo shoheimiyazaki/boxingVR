@@ -129,6 +129,33 @@ public enum WeaponKind
 
     /// <summary>試し斬りの的: 木の台に立てた竹 1 本（径 3 cm の中空の稈・節あり、台の上 1 m。docs/TAMESHIGIRI.md）。ローカル X の −X が台、+X が竹の先。</summary>
     BambooStalk,
+
+    /// <summary>拳銃（docs/FIREARMS.md）: 弾倉 15 発、撃つたびに遊底が動いて次の弾が入る。架空の銃。</summary>
+    Pistol,
+
+    /// <summary>ショットガン（両手）: 1 発で 9 粒。先台を手で引いて次の弾を入れる。下の口から 1 発ずつ込める。</summary>
+    Shotgun,
+
+    /// <summary>サブマシンガン（両手）: 引き金を引いている間、撃ち続ける。弾倉 30 発。</summary>
+    SubmachineGun,
+
+    /// <summary>.45 口径の自動拳銃: 重く遅い弾、弾倉 7 発、鋼の枠と木の握り。</summary>
+    Pistol45,
+
+    /// <summary>9 mm の軍用拳銃: 鋼の枠、弾倉 15 発。</summary>
+    Pistol9,
+
+    /// <summary>回転式の拳銃: 弾倉を横へ振り出して 6 発を込める。</summary>
+    Revolver,
+
+    /// <summary>上下二連のショットガン（両手）: 銃身を折って 2 発を込める。</summary>
+    OverUnder,
+
+    /// <summary>7.62 mm のアサルトライフル（両手）: 連射、弾倉 30 発。撃ち尽くしてもボルトは後ろで止まらない。</summary>
+    AssaultRifle,
+
+    /// <summary>12.7 mm の対物ライフル（両手）: 1 発ごとに引く、弾倉 10 発。</summary>
+    AntiMaterielRifle,
 }
 
 /// <summary>
@@ -419,16 +446,30 @@ public sealed class Weapon
     /// この武器の全ての格子（物 → 手の順）を描く指示を <paramref name="draws"/> へ足す。<paramref name="skinColor"/> は持ち主の体の肌の色
     /// （<see cref="BoxerBody.SkinColor"/>）。あれば、手の皮膚をその色で描く（顔・首・体と手の肌をそろえる。見た目だけ）。
     /// </summary>
-    public void AddDraws(List<VoxelVolumeDraw> draws, Vector4? skinColor = null)
+    public void AddDraws(List<VoxelVolumeDraw> draws, Vector4? skinColor = null, MiniRing.Body.Morphology? form = null)
     {
         ArgumentNullException.ThrowIfNull(draws);
+        if (Kind == WeaponKind.SickleClaw && form is not null)
+        {
+            draws.Add(Draw(_clawTint ??= new HandSkinTint(form))); // 体から生えた鎌: 持ち主は替わらない
+            return;
+        }
+
         if (skinColor is { } color && (_skinTint is null || _skinTintColor != color))
         {
             (_skinTint, _skinTintColor) = (new HandSkinTint(color), color);
         }
 
         var tint = skinColor is null ? null : _skinTint;
-        draws.Add(Draw(tint));
+        if (Firearm is { } firearm)
+        {
+            firearm.AddDraws(draws, Body.Grid, Body.GridToWorld(), HeldMagazineAt);
+        }
+        else
+        {
+            draws.Add(Draw(tint));
+        }
+
         for (var i = 0; i < _hands.Count; i++)
         {
             draws.Add(_hands[i].Draw(tint));
@@ -440,6 +481,7 @@ public sealed class Weapon
         }
     }
 
+    private HandSkinTint? _clawTint;
     private int[][]? _mouthSlices;
     private int _mouthVersion = -1;
     private bool _mouthIntact = true;
@@ -528,6 +570,18 @@ public sealed class Weapon
     /// <summary>ライトセーバーの刃（<see cref="WeaponKind.Lightsaber"/> の、折れていない物だけ）。ほかは null。</summary>
     public PlasmaBlade? Plasma { get; private set; }
 
+    /// <summary>銃の仕掛け（銃の、折れていない物だけ）。ほかは null。</summary>
+    public Firearm? Firearm { get; private set; }
+
+    /// <summary>空いた手が持っている弾倉を描く所（弾倉の抜けた銃。格子のローカル → ワールド）。持っていなければ null。描くだけ。</summary>
+    internal Matrix4x4? HeldMagazineAt { get; set; }
+
+    /// <summary>弾を撃つ武器（拳銃・ショットガン・サブマシンガン）か。握り・形の種類の一覧の近道（CLAUDE.md §8）で、弾と反動の式は分けない。</summary>
+    public static bool IsFirearm(WeaponKind kind) => kind is >= WeaponKind.Pistol and <= WeaponKind.AntiMaterielRifle;
+
+    /// <summary>添える手の柄の向き（物の X と違う分の回転）。銃だけが持つ。</summary>
+    internal static Quaternion? SupportTurnOf(WeaponKind kind) => IsFirearm(kind) ? FirearmSpec.For(kind).SupportTurn : null;
+
     /// <summary>折れて飛んだ破片を、同じ種類の武器として包む。</summary>
     internal static Weapon PieceOf(WeaponKind kind, VoxelBody piece) => new(kind, piece, initializeHand: false) { IsPiece = true };
 
@@ -578,6 +632,11 @@ public sealed class Weapon
                 plain._mouthSlices = MouthSlices(grid);
             }
 
+            if (IsFirearm(kind))
+            {
+                plain.Firearm = new Firearm(kind, grid);
+            }
+
             return plain;
         }
 
@@ -618,6 +677,8 @@ public sealed class Weapon
         WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
         WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).Grip,
+        _ when WeaponDesign.Find(kind) is { } made => made.Grip,
         _ when PropShapes.IsProp(kind) => PropShapes.Grip(kind),
         WeaponKind.Fist => HandSkeleton.Wrist, // 腕の先が手を握る所（手首）
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => HandSkeleton.Wrist - WornBoundsOf(kind, mirrored).Center, // 中の手の手首（腕の先が手を握る点）
@@ -635,7 +696,9 @@ public sealed class Weapon
         WeaponKind.Longsword => (-LongHalfLength, LongGuardAt - LongGuardHalfThick),
         WeaponKind.WoodenClub or WeaponKind.Bat => (-ClubHalfLength, ClubHalfLength),
         WeaponKind.Staff or WeaponKind.Jo => (-RodOf(kind).HalfLength, RodOf(kind).HalfLength),
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).HandleSpan,
         _ when PropShapes.IsProp(kind) => PropShapes.HandleSpan(kind),
+        _ when WeaponDesign.Find(kind) is { } made => made.Handle,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
 
@@ -650,7 +713,9 @@ public sealed class Weapon
         WeaponKind.Longsword => LongGripRadius,
         WeaponKind.WoodenClub or WeaponKind.Bat => ClubGripRadius + ((ClubHeadRadius - ClubGripRadius) * MathF.Pow(Math.Clamp((x + ClubHalfLength) / (2f * ClubHalfLength), 0f, 1f), 2f)),
         WeaponKind.Staff or WeaponKind.Jo => RodOf(kind).Radius,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).HandleRadius,
         _ when PropShapes.IsProp(kind) => PropShapes.HandleRadius(kind),
+        _ when WeaponDesign.Find(kind) is { } made => made.HandleRadiusAt(x),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
 
@@ -659,7 +724,7 @@ public sealed class Weapon
     /// 片手剣・こん棒・バット・棒は前の握り（拳を柄に沿わせる、<see cref="AlongGripHand"/>）のまま。片手の構え・型の経路が手首の可動域の中に収まって
     /// いない（こん棒の片手の構えで首・胸に触れ続け、片手剣の構えで胸を削った）ので、経路を測り直してから移す（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword;
+    public static bool HeldFromAbove(WeaponKind kind) => IsFirearm(kind) || HandlingOf(kind) is WeaponKind.Katana or WeaponKind.Longsword;
 
     /// <summary>
     /// 上から添える握り（<see cref="HeldFromAbove"/>）で、柄が掌を斜めに渡る角 [rad]（<see cref="GripHand"/>: 手首が中立のとき刃と前腕のなす角は 90° − この角）。
@@ -669,24 +734,27 @@ public sealed class Weapon
     /// （<see cref="GripHand.DefaultObliqueRadians"/>）のまま: 型の経路（26 型）が 15° で作ってあり、35° にすると面の肩と胴の割合 .62 → .42・突き .57 → .19 と
     /// 手首で振る形に落ち、床の相手への振りかぶりが頭の上へ出なかった（wristcard konrad 種 1）。経路を作り直すまで（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static float HandleObliqueOf(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
+    public static float HandleObliqueOf(WeaponKind kind) => IsFirearm(kind) ? 0f : HandlingOf(kind) is WeaponKind.Katana ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
 
     /// <summary>
     /// 扱い（型・握り・構え・ボットの教科書）の上で同じ種類の武器: ライトセーバーは柄の寸法・握る所・切っ先が刀と同じなので刀（型の経路・教科書・受けの表を
-    /// そのまま使う）。ほかはその種類のまま。形と材質（当たり・重さ）は種類ごと（<see cref="Build(WeaponKind)"/>）で、扱いだけを寄せる。
+    /// そのまま使う）、ファイルから作った武器はファイルの振り方の借り先（<see cref="WeaponDesign.Handling"/>）。ほかはその種類のまま。形と材質（当たり・重さ）は種類ごと（<see cref="Build(WeaponKind)"/>）で、扱いだけを寄せる。
     /// </summary>
-    public static WeaponKind HandlingOf(WeaponKind kind) => kind == WeaponKind.Lightsaber ? WeaponKind.Katana : kind;
+    public static WeaponKind HandlingOf(WeaponKind kind) => kind == WeaponKind.Lightsaber ? WeaponKind.Katana : WeaponDesign.Find(kind)?.Handling ?? kind;
 
     /// <summary><see cref="HandlingOf(WeaponKind)"/> の null を通す版。</summary>
     public static WeaponKind? HandlingOf(WeaponKind? kind) => kind is { } k ? HandlingOf(k) : null;
 
+    /// <summary>種類の名前（組み込みは種類の英語の名前、ファイルから作った武器はファイルの名前）。</summary>
+    public static string NameOf(WeaponKind kind) => WeaponDesign.Find(kind)?.Name ?? kind.ToString();
+
     /// <summary>両手で握れる武器か（棍棒・日本刀・ロングソード・棒。片手剣の握りは片手ぶんの長さ）。</summary>
-    public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind);
+    public static bool CanTwoHand(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind) || WeaponDesign.Find(kind)?.TwoHandGrips is not null;
 
     /// <summary>
     /// 握る柄の芯が、ローカル X の軸からずれている量（Y・Z）。握る拳の見た目（<see cref="GripHand"/>）をここへずらす。椅子の背の柱だけがずれていて、ほかは 0。
     /// </summary>
-    internal static Vector3 HandleAxisOf(WeaponKind kind) => PropShapes.HandleAxis(kind);
+    internal static Vector3 HandleAxisOf(WeaponKind kind) => IsFirearm(kind) ? FirearmSpec.For(kind).Grip with { X = 0f } : PropShapes.HandleAxis(kind);
 
     /// <summary>拾える物（武器として作られていない物: <see cref="PropShapes"/>）か。</summary>
     public static bool IsProp(WeaponKind kind) => PropShapes.IsProp(kind);
@@ -695,6 +763,12 @@ public sealed class Weapon
     /// 会場の備え付け（鉄球・壁、段 S1c）か: 形と大きさは会場のファイルから作り（<see cref="CreateFixture"/>）、誰も握らない・拾わない。体・武器とは他の物と同じボクセルの当たりで触れる。
     /// </summary>
     public static bool IsFixture(WeaponKind kind) => kind is WeaponKind.WreckingBall or WeaponKind.Wall;
+
+    /// <summary>吊り具で吊った重い備え付けか: 当たりを毎歩調べる（区間の分だけ食い込むと、押し戻しが吊り具の継手から外れるほど物を動かす）。</summary>
+    public static bool IsSuspended(WeaponKind kind) => kind is WeaponKind.WreckingBall;
+
+    /// <summary>備え付けから割れて分かれた塊が、体へ当たったときの材質（鉄の梁の欠けもコンクリートとして数える近道、docs/DEBT.md「解体現場」）。</summary>
+    internal static Venues.SurfaceMaterial RubbleSurface(WeaponKind kind) => kind is WeaponKind.WreckingBall ? Venues.SurfaceMaterials.Steel : Venues.SurfaceMaterials.Concrete;
 
     /// <summary>会場の備え付け（<see cref="IsFixture"/>）を、会場のファイルの値から作った格子 <paramref name="grid"/> で置く。質量は材質の密度 × 体積（他の物と同じ）。</summary>
     public static Weapon CreateFixture(PhysicsWorld world, WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation)
@@ -730,6 +804,8 @@ public sealed class Weapon
     public static (float Min, float Max)? SlideSpanOf(WeaponKind kind) => kind switch
     {
         WeaponKind.Staff or WeaponKind.Jo => (-(RodOf(kind).HalfLength - RodOf(kind).Radius - StaffTipInset), RodOf(kind).HalfLength - RodOf(kind).Radius - StaffTipInset),
+        // 棒の振り方の武器は、柄の範囲の中（端は拳の半分ほど残す）。
+        _ when WeaponDesign.Find(kind) is { } made && IsRod(made.Handling) => (made.Handle.Min + WeaponDesign.HandInset, made.Handle.Max - WeaponDesign.HandInset),
         _ => null,
     };
 
@@ -741,7 +817,7 @@ public sealed class Weapon
     public static bool ClenchesWrist(WeaponKind kind) => kind is WeaponKind.SickleClaw;
 
     /// <summary>刃の無い（打って潰す）武器か。刃のある武器は、刃の形と材質だけで斬る（<see cref="VoxelContact"/>）。</summary>
-    public static bool IsBlunt(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind);
+    public static bool IsBlunt(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind) || WeaponDesign.Find(kind) is { Edge: null };
 
     private static readonly Lazy<bool>[] RigidFaces =
         Enum.GetValues<WeaponKind>().Select(k => new Lazy<bool>(() => StrikesWithRigidFace(k))).ToArray();
@@ -752,17 +828,21 @@ public sealed class Weapon
     /// 腕の押す力を広い面で受けて散らす: 圧力のモデルは表の面だけを見るので、柔らかい面の下の腕の力を数えると、押し当てているだけで
     /// 肌が削れてしまう。種類ではなく、作った形の打つ所の材質から決まる。
     /// </summary>
-    public static bool HasRigidFace(WeaponKind kind) => RigidFaces[(int)kind].Value;
+    public static bool HasRigidFace(WeaponKind kind) => WeaponDesign.Find(kind)?.RigidFace ?? RigidFaces[(int)kind].Value;
 
     private static bool StrikesWithRigidFace(WeaponKind kind)
     {
-        if (IsFixture(kind))
+        if (IsFixture(kind) || IsFirearm(kind))
         {
-            return true; // 鉄球・壁（鉄・コンクリート・れんが: どれもヤング率を持つ）。形は会場のファイルから作るので、種類からは作れない
+            return true; // 銃は鋼と硬い樹脂。 鉄球・壁（鉄・コンクリート・れんが: どれもヤング率を持つ）。形は会場のファイルから作るので、種類からは作れない
         }
 
-        var grid = Build(kind);
-        var tip = TipOf(kind);
+        return RigidFaceAt(Build(kind), TipOf(kind)) ?? false;
+    }
+
+    /// <summary>打つ所 <paramref name="tip"/> の表の材質が曲がらない硬い物か（近くに埋まったセルが無ければ null）。</summary>
+    internal static bool? RigidFaceAt(VoxelGrid grid, Vector3 tip)
+    {
         var step = grid.CellSize.X * 0.5f;
         // 打つ所から内へ、最初に埋まったセルの材質（尖った切っ先は先の 1 cm ほどがセルにならないので、5.6 cm 内まで見る）。
         for (var i = 0; step * i <= 0.05634f; i++)
@@ -774,7 +854,7 @@ public sealed class Weapon
             }
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>両手で握るときの、2 つの拳の間隔 [m]（素手の拳の幅ほど）。</summary>
@@ -796,13 +876,21 @@ public sealed class Weapon
             case WeaponKind.WoodenClub or WeaponKind.Bat:
                 var bottom = new Vector3(-ClubHalfLength + 0.04225f, 0f, 0f); // 片手で握る所（棍棒の握りの端から 4.2cm）
                 return (bottom + new Vector3(HandSpacing, 0f, 0f), bottom);
-            case WeaponKind.Staff or WeaponKind.Jo:
+            case WeaponKind.Staff:
+                // 左手が前（2026-12-24、ユーザーが Studio で作った基本の構え）: 右手が −X の端（後ろの腰）、左手がその前。棒は対称なので、前の端がいつも +X。
+                var end = SlideSpanOf(kind)!.Value.Min;
+                return (new Vector3(end, 0f, 0f), new Vector3(end + BoHandSpacing, 0f, 0f));
+            case WeaponKind.Jo:
                 // 棒の真ん中をはさんで、両手を肩幅ほど離す（右手が +X 側、左手が −X 側。棒は対称で、どちらの端も打つ）。
                 return (new Vector3(0.5f * StaffHandSpacing, 0f, 0f), new Vector3(-0.5f * StaffHandSpacing, 0f, 0f));
+            case var _ when IsFirearm(kind):
+                return (FirearmSpec.For(kind).Grip, FirearmSpec.For(kind).Support);
             case var _ when PropShapes.CanTwoHand(kind):
                 // 上の手（利き手）は片手で握る所、下の手は柄に沿って端の側（棒の形は 1 拳ぶん、机・トレイの縁は肩幅ほど）。
                 var top = PropShapes.Grip(kind);
                 return (top, top - new Vector3(PropShapes.TwoHandSpacing(kind), 0f, 0f));
+            case var _ when WeaponDesign.Find(kind)?.TwoHandGrips is { } grips:
+                return grips;
             default:
                 throw new ArgumentException($"{kind} は両手で握れません。", nameof(kind));
         }
@@ -819,7 +907,9 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => new Vector3(RodOf(kind).HalfLength - StaffTipInset, 0f, 0f),
         WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（手首の約 12 cm 前: GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Tip,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).Muzzle, // 銃で突く・払うときの先
         _ when PropShapes.IsProp(kind) => PropShapes.Tip(kind),
+        _ when WeaponDesign.Find(kind) is { } made => made.Tip,
         WeaponKind.Fist => HandSkeleton.SeikenTip,
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => WornTipInHand(kind) - WornBoundsOf(kind).Center, // 手の座標の打つ所を、物の格子の座標へ
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "知らない武器です。"),
@@ -834,6 +924,8 @@ public sealed class Weapon
         WeaponKind.Katana or WeaponKind.Lightsaber => [TipOf(kind).X, -KatanaHalfLength],
         WeaponKind.Longsword => [TipOf(kind).X, LongPommelAt - LongPommelRadius],
         WeaponKind.Bat => [TipOf(kind).X, -ClubHalfLength + 0.02817f], // 頭の端と、握りの端（グリップエンド。先と同じ 2.8cm 手前）
+        // オリジナルの武器: 振り方を借りる武器が後ろの端でも打つなら（刀の柄当て・棒の石突）、先と握りの後ろの端。
+        _ when WeaponDesign.Find(kind) is { } made => StrikeEndsX(made.Handling).Count > 1 ? [made.Tip.X, made.RearTipX] : [made.Tip.X],
         _ => IsRod(kind) ? [TipOf(kind).X, -TipOf(kind).X] : [TipOf(kind).X],
     };
 
@@ -885,7 +977,9 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => Rod(kind),
         WeaponKind.Glove => Glove(leather),
         WeaponKind.SickleClaw => SickleClawShape.Build(mirrored),
+        _ when IsFirearm(kind) => FirearmShapes.Of(kind).Build(),
         _ when PropShapes.IsProp(kind) => PropShapes.Build(kind),
+        _ when WeaponDesign.Find(kind) is { } made => made.Build(),
         WeaponKind.Fist => BareHandState.InitialGrid(),
         WeaponKind.KnuckleDuster => Worn(kind, WornCell, KnuckleDusterAt),
         WeaponKind.Katar => Worn(kind, KatarCell, KatarAt),
@@ -1013,6 +1107,9 @@ public sealed class Weapon
     /// </summary>
     public const float StaffHandSpacing = 0.40f;
 
+    /// <summary>六尺棒の両手の間隔 [m]: 基本の構えの右手と左手の距離（0.897 腕 × 基準の体の腕の長さ 0.581 m。<see cref="Motion.StaffForms.BoSpacing"/>）。</summary>
+    public const float BoHandSpacing = 0.521f;
+
     // ── 杖（4 尺 2 寸 ≒ 128 cm、ユーザーの指定で 130 cm（値は人形の単位の 46 cm の換算で 1.296 m）、太さ 2.4 cm）。
     // 実物の半径 12 mm を、7 mm のセルで丸く見えるよう 14 mm（セル 4 個ぶん）にした（六尺棒と同じ丸め方）。
     private const float JoHalfLength = 0.6479f;
@@ -1050,12 +1147,12 @@ public sealed class Weapon
     internal static EdgeSection? EdgeOf(WeaponKind kind) => kind switch
     {
         // 日本刀: 重ね（元 7 mm）になる鎬筋は、刃の縁から身幅の 2/3（峰から 1/3）の所。厚みの向きは Z。
-        WeaponKind.Katana => new EdgeSection(2, 0.5f * KatanaKasaneBase / (KatanaMotohaba * KatanaShinogiFromEdge), BladeEdgeRadius, KatanaCell),
+        WeaponKind.Katana => new EdgeSection(2, 0.5f * KatanaKasaneBase / (KatanaMotohaba * KatanaShinogiFromEdge), BladeEdgeRadius, KatanaCell, CutAxis: 1, CutSign: -1), // 刃は −Y だけ（+Y は峰）
         // 片手剣: 菱形の断面、中央の鎬（厚さ BladeSpine）から縁（半幅 BladeHalfWidth）へ薄くなる。
-        WeaponKind.IronSword => new EdgeSection(2, 0.5f * BladeSpine / BladeHalfWidth, BladeEdgeRadius, SwordCell),
+        WeaponKind.IronSword => new EdgeSection(2, 0.5f * BladeSpine / BladeHalfWidth, BladeEdgeRadius, SwordCell, CutAxis: 1), // 両刃
         // ロングソード: 厚さ LongSpine が縁（根元の半幅 = LongBladeBase）へ線形に 0 へ。
-        WeaponKind.Longsword => new EdgeSection(2, 0.5f * LongSpine / LongBladeBase, BladeEdgeRadius, LongCell),
-        _ => null,
+        WeaponKind.Longsword => new EdgeSection(2, 0.5f * LongSpine / LongBladeBase, BladeEdgeRadius, LongCell, CutAxis: 1), // 両刃
+        _ => WeaponDesign.Find(kind)?.Edge,
     };
 
     // ── 日本刀（刃長 66 cm、柄 24 cm、反り 1.7 cm。人形の単位では実物（72・27・1.8 cm）の 0.32 倍で書いていたので、換算すると実物より 1 割短い）。3.5mm のセル。

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "alexei-orlov",
+  "order": 2090,
+  "org": "wvc",
+  "name": "アレクセイ・オルロフ",
+  "reading": "アレクセイ オルロフ",
+  "hudName": "アレクセイ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.971,
+      "jaw": 0.99,
+      "noseLength": 1.189,
+      "cheekbones": 1.285,
+      "faceWidth": 0.962
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.971,
+      "jaw": 0.99,
+      "noseLength": 1.189,
+      "cheekbones": 1.285,
+      "faceWidth": 0.962
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9669,
+      "arms": 0.966,
+      "legs": 0.992,
+      "muscle": 1.1513
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.195,
+      "HeadMovement": 0.674,
+      "DefenseRate": 0.614,
+      "CounterRate": 0.555,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.851,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 90,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -6,9 +6,9 @@ namespace MiniRing.Desktop;
 /// <summary>結果の画面（<see cref="MenuPage.Result"/>）の描画: 勝者・決まり手・ラウンドと時刻と、次へのボタン（クリックできる大きさ）。</summary>
 internal sealed partial class MenuView
 {
-    private static string ChoiceLabel(ResultChoice choice) => choice switch
+    private string ChoiceLabel(ResultChoice choice) => choice switch
     {
-        ResultChoice.Home => "本拠地へ",
+        ResultChoice.Home => state.ResultOfClimb ? "順位表へ" : "本拠地へ",
         ResultChoice.Again => "もう一度",
         ResultChoice.Select => "キャラ選択へ",
         _ => "メニューへ",

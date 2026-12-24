@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "terrell-holloway",
+  "order": 2111,
+  "org": "wvc",
+  "name": "テレル・ホロウェイ",
+  "reading": "テレル ホロウェイ",
+  "hudName": "テレル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 1.041,
+      "noseWidth": 1.2,
+      "noseLength": 0.984,
+      "lips": 1.1,
+      "cheekbones": 1.288,
+      "faceWidth": 1.02
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 1.041,
+      "noseWidth": 1.2,
+      "noseLength": 0.984,
+      "lips": 1.1,
+      "cheekbones": 1.288,
+      "faceWidth": 1.02
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1,
+      "arms": 0.981,
+      "legs": 1,
+      "muscle": 0.9072
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.874,
+      "Circling": 0.156,
+      "HeadMovement": 0.838,
+      "DefenseRate": 0.552,
+      "CounterRate": 0.701,
+      "ExitAfterCombo": 0.089,
+      "AttackRange": 0.855,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 111,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

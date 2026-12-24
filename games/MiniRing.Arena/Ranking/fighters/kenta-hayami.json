@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "kenta-hayami",
+  "order": 5025,
+  "org": "vkf",
+  "name": "速水 健太",
+  "reading": "はやみ ケンタ",
+  "hudName": "ケンタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「小手」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.011,
+      "jaw": 1.002,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.919,
+      "cheekbones": 1.196,
+      "faceWidth": 1.004
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.011,
+      "jaw": 1.002,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.919,
+      "cheekbones": 1.196,
+      "faceWidth": 1.004
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.969,
+      "arms": 0.99,
+      "legs": 1.01,
+      "muscle": 0.9021
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.813,
+      "Circling": 0.201,
+      "HeadMovement": 0.791,
+      "DefenseRate": 0.479,
+      "CounterRate": 0.699,
+      "ExitAfterCombo": 0.1,
+      "AttackRange": 0.801
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.917,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 25,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

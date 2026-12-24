@@ -13,6 +13,21 @@ public sealed class HandSkinTint
 {
     private readonly VoxelRecolor _recolor;
 
+    /// <summary>生えている鎌（<see cref="WeaponKind.SickleClaw"/>）を持ち主の体の色で: 芯は殻、刃の縁は鎌の色。</summary>
+    public HandSkinTint(MiniRing.Body.Morphology form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        Key = HashCode.Combine(form.Claw, form.Shell, form.Band) | 1;
+        var edge = new Vector4(form.Claw, 1f);
+        var core = new Vector4(Vector3.Lerp(form.Shell, form.Claw, 0.45f), 1f);
+        _recolor = (material, original, _, _, _) => material switch
+        {
+            BoxerAnatomy.Iron => edge with { W = original.W },
+            BoxerAnatomy.Bone => core with { W = original.W },
+            _ => original,
+        };
+    }
+
     public HandSkinTint(Vector4 skin)
     {
         Key = HashCode.Combine(skin.X, skin.Y, skin.Z) | 1; // 0 は「塗り直し無し」の印なので避ける

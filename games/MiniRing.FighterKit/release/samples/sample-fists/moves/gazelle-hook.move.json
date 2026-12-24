@@ -1,0 +1,19 @@
+{
+  "id": "gazelle-hook",
+  "kind": "punch",
+  "punch": {
+    "lead": true,
+    "lateral": 0.7,
+    "low": 0.25,
+    "overshoot": 0.2,
+    "duration": 0.75,
+    "toBody": false,
+    "headShiftX": -0.05,
+    "headShiftY": -0.12,
+    "headShiftZ": 0.2,
+    "stepIn": 0.9,
+    "extend": 1,
+    "sweep": 0.25
+  },
+  "weight": 1.5
+}

@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "thanawat-saetang",
+  "order": 4034,
+  "org": "ivf",
+  "name": "タナワット・セータン",
+  "reading": "タナワット セータン",
+  "hudName": "タナワット",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.966,
+      "jaw": 0.972,
+      "noseWidth": 1.12,
+      "noseLength": 0.929,
+      "cheekbones": 1.282,
+      "faceWidth": 1.064
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.966,
+      "jaw": 0.972,
+      "noseWidth": 1.12,
+      "noseLength": 0.929,
+      "cheekbones": 1.282,
+      "faceWidth": 1.064
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9915,
+      "arms": 1.042,
+      "legs": 1.018,
+      "muscle": 0.9631
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.447,
+      "Circling": 0.647,
+      "HeadMovement": 0.309,
+      "DefenseRate": 0.773,
+      "CounterRate": 0.398,
+      "ExitAfterCombo": 0.886,
+      "AttackRange": 0.945,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 34,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

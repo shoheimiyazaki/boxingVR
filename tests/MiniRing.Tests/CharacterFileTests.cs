@@ -35,19 +35,22 @@ public sealed class CharacterFileTests
         // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated は CircuitTests・下の行が見る）。2026-11-18: 柔術家 ren を足して 18 人。
         var handMade = MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All).ToHashSet();
         var all = CharacterRoster.All.Where(c => handMade.Contains(c.Id)).ToList();
-        Assert.HasCount(20, all); // 2026-11-25: 四足の galva で 19 人、2026-12-19: ライトセーバーの hikaru で 20 人
+        Assert.HasCount(21, all); // 2026-12-23: 大型の六足 orgud で 21 人、2026-11-25: 四足の galva で 19 人、2026-12-19: ライトセーバーの hikaru で 20 人
         // 2026-11-25: IVF の新人リーグの上位 10 人。教育は生成の小さな揺らぎ（FighterCommand を出す側の値）と、物語から入れた休みの好みだけ、記録は生成の 1 行。
         var allowed = MiniRing.Arena.Circuit.CircuitConfig.Of("ivf").Education.Keys.Select(k => k.Key).Concat(["Southpaw", "BreakLikes"]).ToHashSet();
         foreach (var c in CharacterRoster.All.Where(c => !handMade.Contains(c.Id)))
         {
             Assert.IsTrue(c.Education.Style.All(p => allowed.Contains(p.Key)), c.Id);
             Assert.AreEqual(0, c.Education.Vs.Count, c.Id);
-            Assert.AreEqual("generated", c.Record.Single()["kind"]!.GetValue<string>(), c.Id);
+            // 生成の 1 行は必ず残る。鍛えて採った教育の値は kind: education の行（種と結果）を足す（2026-12-23、andre-bishop の手数、docs/BOT_PDCA.md）。
+            var kinds = c.Record.Select(r => r["kind"]!.GetValue<string>()).ToList();
+            Assert.AreEqual(1, kinds.Count(k => k == "generated"), c.Id);
+            Assert.IsTrue(kinds.All(k => k is "generated" or "education"), $"{c.Id}: {string.Join(",", kinds)}");
         }
 
-        Assert.HasCount(13, CharacterRoster.Countries.Keys.Where(k => all.Any(c => c.Country.Id == k)).ToList());
-        // galva は鎌の経路と前脚の蹴りを練習した教育と、その育ちの記録（record: claw-plane）を持つ（docs/plans/SIX_LIMBED_ALIEN_PLAN.md）。
-        foreach (var c in all.Where(c => c.Id != "galva"))
+        Assert.HasCount(14, CharacterRoster.Countries.Keys.Where(k => all.Any(c => c.Country.Id == k)).ToList()); // 2026-12-24: 多足の 2 体の出身（turga）
+        // 多足の 2 体（galva・orgud）は、鎌の経路と前脚の蹴りを練習した教育と、その育ちの記録（record: claw-plane）を持つ（docs/plans/SIX_LIMBED_ALIEN_PLAN.md）。
+        foreach (var c in all.Where(c => c.Id is not ("galva" or "orgud")))
         {
             // 2026-11-18: 教育は休みの動作の好み（BreakLikes）と戦略の層（GamePlan: 得意な間合いの表）。2026-11-24: VFC の練習したキャラは倒れた相手への攻め
             // （Ground*、武器を握るなら education.weaponBot.Ground）も。ほかの値は教科書そのもの。
@@ -60,7 +63,8 @@ public sealed class CharacterFileTests
             // 2026-12-19: 別のキャラから写して作ったキャラは、何を写したかを kind: origin に残す（hikaru = jin の体と教育 ＋ ライトセーバー）。
             // 2026-12-19: 試し斬りで探した型の値（採らなかった物も）は kind: tameshigiri（jin の首の高さの袈裟、docs/TAMESHIGIRI.md §6）。
             // 2026-12-19: 教育を比べ直して採った値は kind: education（hikaru の Lunge、docs/LIGHTSABER.md §9）。
-            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri"), c.Id);
+            // 2026-12-23: ユーザーが選んだ体格の変更は kind: build（jin の筋肉 0.95 → 1.05、docs/WEAPON_DEFENSE.md §37.3）。
+            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri" or "build"), c.Id);
             var textbook = BotCatalog.Style(c.StyleName);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve(), c.Id);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve("marcus"), c.Id);
@@ -226,7 +230,7 @@ public sealed class CharacterFileTests
     public void OldRecordings_WithoutAPlayerStyle_StillRead_AndTheVersionWasRaised()
     {
         var version = ReplayFile.Version;
-        Assert.AreEqual(25, version, "v25: the venue may turn the count off (Count); v24: the venue may carry trains (kinematic trains with a seeded timetable); v23: the venue may carry bonded floor tiles (Bond mortar: the foot weld breaks); v22: the venue may carry breakable walls and the crane wrecking ball; v21: the venue may carry the crowd (waiter and onlooker NPCs) and the shop props (table, plate, cup, tray); v20: matchSettings may carry the venue presses and belts; v19: matchSettings may carry the whole venue (static pieces); v18: commands carry the stance feet (FighterCommand.Stance, a flag and 4 floats); v17: matchSettings may carry the control styles of bot-vs-bot bouts without RedBotStyle or CpuStyleJson (roster league, fighter kit); v16: the header carries the fighter package marks (seat, id, content hash) after the material version; v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
+        Assert.AreEqual(32, version, "v32: v31 with the armour and the point rules of v30 (two branches used 31 for different files); v31: the command may carry a firearm part (trigger, release, fingers, pump), and the venue crowd may carry a seat, a facing and a look, and has a new body and mind; v30: matchSettings may carry the point rules (kendo: targets, blade angle, stops, fouls); v29: the venue crowd may carry Pace and Temper, and the crowd has the fighters' body and a new mind; v28: the venue carries its gimmicks as one list (Gimmicks: kind, resolved values, package mark) and the scripts (Cues); older venues are upgraded on read; v27: the venue may carry the collapse (Collapse: seeded falling loads) and the crane slew (Slew); v26: matchSettings may carry the custom weapons (CustomWeapons); v25: the venue may turn the count off (Count); v24: the venue may carry trains (kinematic trains with a seeded timetable); v23: the venue may carry bonded floor tiles (Bond mortar: the foot weld breaks); v22: the venue may carry breakable walls and the crane wrecking ball; v21: the venue may carry the crowd (waiter and onlooker NPCs) and the shop props (table, plate, cup, tray); v20: matchSettings may carry the venue presses and belts; v19: matchSettings may carry the whole venue (static pieces); v18: commands carry the stance feet (FighterCommand.Stance, a flag and 4 floats); v17: matchSettings may carry the control styles of bot-vs-bot bouts without RedBotStyle or CpuStyleJson (roster league, fighter kit); v16: the header carries the fighter package marks (seat, id, content hash) after the material version; v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
         var corners = new MatchSelection(MatchMode.Single, CharacterRoster.Get("marcus"), CharacterRoster.Get("dmitri")).Corners;
         var options = new JsonSerializerOptions { IncludeFields = true };
         var node = JsonNode.Parse(JsonSerializer.Serialize(ReplayMatchSettings.From(corners, null), options))!.AsObject();
@@ -283,7 +287,7 @@ public sealed class CharacterFileTests
             Assert.AreEqual(0.8f, one.Resolve("marcus").Aggression, "vs a built-in character is allowed");
             Assert.AreEqual(0.5f, one.Resolve("akira").Aggression);
             Assert.HasCount(1, CharacterRoster.LoadDirectory(dir));
-            Assert.HasCount(20, MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All), "the built-in roster is untouched");
+            Assert.HasCount(21, MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All), "the built-in roster is untouched");
 
             File.WriteAllText(Path.Combine(dir, "jin.json"), Json("jin"));
             Assert.Contains("組み込み", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadDirectory(dir)).Message);

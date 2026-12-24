@@ -2,8 +2,11 @@
   // 夕焼けの解体現場（docs/concept/demolition.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
   // 戦う床の外は落ちる所なので、当たりの無い飾りは落ちる通り道（z 4.4 まで）を避けて奥の棟に置く。
   "Venues": ["demolition"],
+  "Attire": "site",
   "Sky": "the_sky_is_on_fire", "SkyTurn": 20, "SkySaturation": 1.35, "SkyContrast": 1.2, "SkyTint": [1.0, 0.92, 1.02], "SkyIntensity": 0.36, "SkyCell": 0.35, "SkyAmbient": 0.9, "SkyReflection": 0.6, "Ambient": [0.05, 0.045, 0.06],
   "Scenery": false,
+  // 音の返る空間: 上の階の版と戦う床の間。三方の壁が無い（開いた面の吸音は 1）ので、よく逃げて響きは短い
+  "Acoustics": { "Center": [0, 1.8, 0], "Size": [14, 3.6, 10], "Absorption": 0.85 },
   "Solids": { "WreckingBall": 0.12, "Wall": 0.45 },
   "Sun": { "Azimuth": 3, "Elevation": 16, "Color": [1.0, 0.56, 0.28], "Intensity": 2.6, "Softness": 2, "ShadowReach": 15 },
   "Fog": { "Density": 0.004, "HeightFalloff": 0.05, "BaseHeight": -3.8, "MaxOpacity": 0.8, "Tint": [1.0, 0.85, 0.95], "SunScatter": 0.18, "LightScatter": 1.0, "MaxDistance": 45 },
@@ -17,8 +20,8 @@
     "rubble-*": { "Color": [0.5, 0.47, 0.44], "Voxel": 0.12 },
     "rebar-*": { "Color": [0.42, 0.2, 0.11] },
     "crane-mast": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.09, "Metal": 0.2, "Rough": 0.5 },
+    "ceiling-*": { "Color": [0.56, 0.54, 0.51], "Voxel": 0.06 },
     "crane-jib*": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.07, "Metal": 0.2, "Rough": 0.5 },
-    "crane-cab": { "Color": [0.96, 0.62, 0.05], "Rough": 0.4 },
     "crane-body": { "Color": [0.9, 0.56, 0.05], "Rough": 0.5 },
     "lot-*": { "Color": [0.3, 0.27, 0.27], "Voxel": 0.25, "Rough": 0.9 },
     "office-near-*": { "Hide": true }
@@ -62,10 +65,9 @@
     { "Name": "far-jib", "Center": [27, 31.5, 90], "Half": [17, 0.7, 0.7], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.14 },
     { "Name": "far-mast-w", "Center": [-52, 12, 120], "Half": [0.9, 18, 0.9], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.16 },
     { "Name": "far-jib-w", "Center": [-62, 30, 120], "Half": [18, 0.8, 0.8], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.14 },
-    // クレーンの窓・手すり
-    { "Name": "cab-glass", "Center": [2.2, 6.0, 7.88], "Half": [0.52, 0.34, 0.03], "Color": [0.1, 0.14, 0.18], "Rough": 0.12, "Voxel": 0 },
-    { "Name": "cab-deck", "Center": [2.2, 5.24, 8.2], "Half": [1.2, 0.05, 1.0], "Color": [0.3, 0.3, 0.33], "Metal": 0.5 },
-    { "Name": "cab-rail", "Center": [2.2, 5.75, 7.22], "Half": [1.2, 0.025, 0.025], "Color": [0.3, 0.3, 0.33], "Repeat": [[2, 0, -0.25, 0]] },
+    // 崩れかけた天井: 梁の間に残った鉄筋（垂れた端）
+    { "Name": "ceiling-rebar", "Center": [-5.6, 3.62, 0.0], "Half": [0.01, 0.01, 2.0], "Color": [0.42, 0.2, 0.11], "Voxel": 0, "Repeat": [[20, 0.29, 0, 0]] },
+    { "Name": "ceiling-rebar-end", "Center": [-5.6, 3.5, -1.98], "Half": [0.01, 0.14, 0.01], "Pitch": 18, "Color": [0.42, 0.2, 0.11], "Voxel": 0, "Repeat": [[10, 0.58, 0, 0]] },
     // 工事の塀
     { "Name": "hoarding", "Center": [0, -2.4, 20], "Half": [44, 1.4, 0.05], "Color": [0.55, 0.5, 0.48], "Pattern": "Corrugated", "Amount": 0.25 }
   ],
@@ -105,6 +107,19 @@
     { "Position": [6.5, -3.2, 6.5], "Box": [2, 0.2, 1.0], "Count": 26, "Life": 6, "Velocity": [-0.12, 0.35, 0], "Spread": 0.18, "Size": [0.4, 1.9], "Color": [0.8, 0.56, 0.42], "Opacity": 0.08 },
     { "Position": [0, 1.2, 0], "Box": [6, 1.6, 3], "Count": 90, "Life": 9, "Velocity": [0.06, 0.02, 0], "Spread": 0.06, "Size": [0.008, 0.008], "Color": [1.0, 0.7, 0.4], "Opacity": 0.5, "Additive": true }
   ],
+  // 旋回するクレーンの腕と運転室（原点は旋回の軸、床の面の高さ）
+  "Movers": {
+    "wrecking-ball": {
+      "Boxes": [
+        { "Name": "jib", "Center": [0, 6.85, -3.6], "Half": [0.3, 0.3, 4.0], "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.07, "Metal": 0.2, "Rough": 0.5 },
+        { "Name": "cab", "Center": [0, 5.9, 0.8], "Half": [0.7, 0.6, 0.5], "Color": [0.96, 0.62, 0.05], "Rough": 0.4 },
+        { "Name": "cab-glass", "Center": [0, 6.0, 0.28], "Half": [0.52, 0.34, 0.03], "Color": [0.1, 0.14, 0.18], "Rough": 0.12, "Voxel": 0 },
+        { "Name": "cab-deck", "Center": [0, 5.24, 0.6], "Half": [1.2, 0.05, 1.0], "Color": [0.3, 0.3, 0.33], "Metal": 0.5 },
+        { "Name": "cab-rail", "Center": [0, 5.75, -0.38], "Half": [1.2, 0.025, 0.025], "Color": [0.3, 0.3, 0.33], "Repeat": [[2, 0, -0.25, 0]] },
+        { "Name": "hook-block", "Center": [0, 6.4, -7.0], "Half": [0.12, 0.18, 0.12], "Color": [0.12, 0.12, 0.13], "Metal": 0.6 }
+      ]
+    }
+  },
   "Lights": [
     { "Position": [-0.26, 2.1, 4.9], "Direction": [-0.15, -0.35, -1], "Cone": 95, "Color": [1.0, 0.76, 0.46], "Intensity": 26, "Range": 14, "Radius": 0.2, "Shadow": true, "Scatter": 0.8 },
     { "Position": [-7.8, 2.6, 6.6], "Color": [1.0, 0.72, 0.42], "Intensity": 6, "Range": 7, "Radius": 0.3, "Scatter": 0.6, "Repeat": [[2, 3.6, 0, 0]] },

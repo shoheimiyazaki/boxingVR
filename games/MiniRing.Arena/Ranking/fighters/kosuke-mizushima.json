@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "kosuke-mizushima",
+  "order": 2196,
+  "org": "wvc",
+  "name": "水島 康介",
+  "reading": "みずしま コウスケ",
+  "hudName": "コウスケ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本の空手家。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.017,
+      "jaw": 1.012,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.095,
+      "cheekbones": 1.219,
+      "faceWidth": 0.961
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.017,
+      "jaw": 1.012,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.095,
+      "cheekbones": 1.219,
+      "faceWidth": 0.961
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0047,
+      "arms": 0.967,
+      "legs": 1.034,
+      "muscle": 0.9872
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.388,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.86,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 196,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

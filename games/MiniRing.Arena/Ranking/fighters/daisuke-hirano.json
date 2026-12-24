@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "daisuke-hirano",
+  "order": 3033,
+  "org": "vfc",
+  "name": "平野 大輔",
+  "reading": "ヒラノ ダイスケ",
+  "hudName": "ダイスケ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "ケペシュの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「脚掛け」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.967,
+      "jaw": 0.955,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.965,
+      "cheekbones": 1.203,
+      "faceWidth": 1.013
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.967,
+      "jaw": 0.955,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.965,
+      "cheekbones": 1.203,
+      "faceWidth": 1.013
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1172,
+      "arms": 1.029,
+      "legs": 0.958,
+      "muscle": 0.9714
+    },
+    "wear": "shield",
+    "weapon": "catalog:khopesh"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.843,
+      "Circling": 0.157,
+      "HeadMovement": 0.907,
+      "DefenseRate": 0.548,
+      "CounterRate": 0.537,
+      "ExitAfterCombo": 0.101,
+      "AttackRange": 0.95
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "hook-ashi": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 33,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

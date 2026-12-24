@@ -1,0 +1,6 @@
+{"format": 1, "name": "大木槌", "handling": "bat", "cell": 0.0052, "grip": 0.3, "handle": {"from": 0, "to": 0.62}, "tip": [0.86, -0.13],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.95, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "wood", "from": [0.86, -0.13, 0], "to": [0.86, 0.13, 0], "radius": 0.066}
+  ]
+}

@@ -1,0 +1,5 @@
+{"format": 1, "name": "鉄の六尺棒", "handling": "staff", "grip": 0.03, "handle": {"from": 0.0, "to": 1.6}, "tip": [1.68, 0],
+  "parts": [
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [1.7, 0.0, 0.0], "radius": 0.013}
+  ]
+}

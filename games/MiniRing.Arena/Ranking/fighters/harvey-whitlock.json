@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "harvey-whitlock",
+  "order": 5085,
+  "org": "vkf",
+  "name": "ハーベイ・ウィットロック",
+  "reading": "ハーベイ ウィットロック",
+  "hudName": "ハーベイ",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「面」",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.996,
+      "jaw": 1.089,
+      "noseLength": 1.184,
+      "cheekbones": 1.448,
+      "faceWidth": 1.062
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.996,
+      "jaw": 1.089,
+      "noseLength": 1.184,
+      "cheekbones": 1.448,
+      "faceWidth": 1.062
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0897,
+      "arms": 1.067,
+      "legs": 1.05,
+      "muscle": 0.9405
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.206,
+      "Circling": 0.483,
+      "HeadMovement": 0.454,
+      "DefenseRate": 0.721,
+      "CounterRate": 0.779,
+      "ExitAfterCombo": 0.383,
+      "AttackRange": 0.928,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 85,
+      "age": 42,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

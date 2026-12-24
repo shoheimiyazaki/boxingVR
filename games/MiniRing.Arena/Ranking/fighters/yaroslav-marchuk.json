@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "yaroslav-marchuk",
+  "order": 2198,
+  "org": "wvc",
+  "name": "ヤロスラフ・マルチュク",
+  "reading": "ヤロスラフ マルチュク",
+  "hudName": "ヤロスラフ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナの柔術家。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.024,
+      "jaw": 1.037,
+      "noseLength": 1.211,
+      "cheekbones": 1.387,
+      "faceWidth": 1.047
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.024,
+      "jaw": 1.037,
+      "noseLength": 1.211,
+      "cheekbones": 1.387,
+      "faceWidth": 1.047
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.1092,
+      "arms": 1.012,
+      "legs": 0.943,
+      "muscle": 1.015
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.322,
+      "HeadMovement": 0.423,
+      "DefenseRate": 0.786,
+      "CounterRate": 0.307,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.883,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 198,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

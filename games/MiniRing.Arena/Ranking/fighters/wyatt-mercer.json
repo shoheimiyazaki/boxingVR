@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "wyatt-mercer",
+  "order": 4108,
+  "org": "ivf",
+  "name": "ワイアット・マーサー",
+  "reading": "ワイアット マーサー",
+  "hudName": "ワイアット",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.018,
+      "jaw": 1.043,
+      "noseWidth": 1.2,
+      "noseLength": 0.967,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.072
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.018,
+      "jaw": 1.043,
+      "noseWidth": 1.2,
+      "noseLength": 0.967,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.072
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1328,
+      "arms": 0.957,
+      "legs": 0.988,
+      "muscle": 0.8957
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.676,
+      "Circling": 0.135,
+      "HeadMovement": 0.235,
+      "DefenseRate": 0.336,
+      "CounterRate": 0.327,
+      "ExitAfterCombo": 0.134,
+      "AttackRange": 0.929,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 108,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

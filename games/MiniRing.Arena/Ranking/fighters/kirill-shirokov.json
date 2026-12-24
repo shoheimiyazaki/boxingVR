@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "kirill-shirokov",
+  "order": 4063,
+  "org": "ivf",
+  "name": "キリル・シロコフ",
+  "reading": "キリル シロコフ",
+  "hudName": "キリル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.022,
+      "jaw": 0.945,
+      "noseLength": 1.238,
+      "cheekbones": 1.455,
+      "faceWidth": 1.024
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.022,
+      "jaw": 0.945,
+      "noseLength": 1.238,
+      "cheekbones": 1.455,
+      "faceWidth": 1.024
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9746,
+      "arms": 0.985,
+      "legs": 0.998,
+      "muscle": 0.9733
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.174,
+      "HeadMovement": 0.842,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.107,
+      "AttackRange": 0.782,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 63,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

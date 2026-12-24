@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "zakhar-sokolov",
+  "order": 4026,
+  "org": "ivf",
+  "name": "ザハール・ソコロフ",
+  "reading": "ザハール ソコロフ",
+  "hudName": "ザハール",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.011,
+      "jaw": 0.928,
+      "noseLength": 1.231,
+      "cheekbones": 1.44,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.011,
+      "jaw": 0.928,
+      "noseLength": 1.231,
+      "cheekbones": 1.44,
+      "faceWidth": 1.009
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9813,
+      "arms": 1.027,
+      "legs": 0.995,
+      "muscle": 0.9189
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.228,
+      "Circling": 0.407,
+      "HeadMovement": 0.479,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.92,
+      "ExitAfterCombo": 0.588,
+      "AttackRange": 1.096,
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 26,
+      "age": 22,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

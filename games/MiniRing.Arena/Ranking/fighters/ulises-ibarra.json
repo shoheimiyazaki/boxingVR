@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "ulises-ibarra",
+  "order": 5015,
+  "org": "vkf",
+  "name": "ウリセス・イバラ",
+  "reading": "ウリセス イバラ",
+  "hudName": "ウリセス",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「逆胴」",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.942,
+      "jaw": 0.97,
+      "noseWidth": 1.1,
+      "noseLength": 0.978,
+      "cheekbones": 1.414,
+      "faceWidth": 1.061
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.942,
+      "jaw": 0.97,
+      "noseWidth": 1.1,
+      "noseLength": 0.978,
+      "cheekbones": 1.414,
+      "faceWidth": 1.061
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1292,
+      "arms": 1,
+      "legs": 0.985,
+      "muscle": 0.8818
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.754,
+      "Circling": 0.23,
+      "HeadMovement": 0.758,
+      "DefenseRate": 0.538,
+      "CounterRate": 0.532,
+      "ExitAfterCombo": 0.106,
+      "AttackRange": 0.939
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-gyaku-do": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 15,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

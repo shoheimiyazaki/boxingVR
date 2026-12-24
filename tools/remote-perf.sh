@@ -11,10 +11,10 @@
 # The default scenes warm up as the hosts do at start (--warm game = GameWarmup): without it the maxima are mostly first-time JIT.
 # Each scene line runs in its own process (one seed per line keeps a crash or a mismatch to that line).
 #
-# Times are only comparable on the same machine with nothing else running. While a scene runs, the CPU time of other dotnet / arena /
-# testhost processes there is sampled; when they used more than half a core the output says so and the exit code is 4 (measure again:
+# Times are only comparable on the same machine with nothing else running. While a scene runs, the CPU time of every other process there is
+# sampled (tests, leagues, CFD solvers); when they used more than one core the output says so and the exit code is 4 (measure again:
 # a pass or an over-budget result from such a run means nothing).
-# Remote layout: %USERPROFILE%\repos\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
+# Remote layout: <remote-root.sh>\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
 set -euo pipefail
 
 OUT=${1:?usage: remote-perf.sh <out.md> [--host H] [--scenes list]}
@@ -33,11 +33,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-REMOTE_HOME=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
+REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
-REMOTE="$REMOTE_HOME\\repos\\rt-perf-$TREE"
+REMOTE="$REMOTE_ROOT\\rt-perf-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -73,8 +73,8 @@ git branch -D "$SEND" >/dev/null
 # "<own arena processes> <CPU seconds the other processes used in 2 s>"
 cat > "$WORK/others.ps1" <<PS
 \$own = 'rt-perf-$TREE\\\\'
-\$names = "Name='dotnet.exe' or Name='miniring-arena.exe' or Name='testhost.exe'"
-function Get-All { Get-CimInstance Win32_Process -Filter \$names }
+# The idle process and what this sampler itself costs (powershell, the WMI host) do not count.
+function Get-All { Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne 0 -and \$_.Name -notin 'powershell.exe', 'WmiPrvSE.exe' } }
 function Test-Own(\$p) { "\$(\$p.CommandLine) \$(\$p.ExecutablePath)" -match \$own }
 \$before = @{}
 Get-All | Where-Object { -not (Test-Own \$_) } | ForEach-Object { \$before[\$_.ProcessId] = \$_.KernelModeTime + \$_.UserModeTime }
@@ -105,10 +105,10 @@ wait "$SAMPLER" || true
 [ "$RUN" -eq 0 ] || { echo "remote-perf: run.cmd failed on $HOST with exit $RUN (6 = build)" >&2; exit 1; }
 # Only the samples taken while a scene ran count (the build of this script itself uses dotnet processes).
 read -r SAMPLES WORST < <(awk '$1 > 0 { n++; if ($2 > w) w = $2 } END { printf "%d %.2f\n", n, w }' "$WORK/others.txt")
-OVERLAP=$(awk -v n="$SAMPLES" -v w="$WORST" 'BEGIN { print (n == 0 || w > 1.0) ? "yes" : "no" }')
+OVERLAP=$(awk -v n="$SAMPLES" -v w="$WORST" 'BEGIN { print (n == 0 || w > 2.0) ? "yes" : "no" }')
 scp -q "$HOST:$REMOTE_FWD/perf.md" "$WORK/perf.md"
 if [ "$OVERLAP" = yes ]; then
-  printf '\n**他の作業と重なった測定（%s 標本、他の dotnet・arena の CPU は 2 秒に最大 %s 秒）。時間は比べに使わない。**\n\n' "$SAMPLES" "$WORST" >> "$WORK/perf.md"
+  printf '\n**他の作業と重なった測定（%s 標本、他のプロセスの CPU は 2 秒に最大 %s 秒）。時間は比べに使わない。**\n\n' "$SAMPLES" "$WORST" >> "$WORK/perf.md"
   echo "remote-perf: other work ran on $HOST while measuring (samples $SAMPLES, worst $WORST CPU s per 2 s): times are not comparable" >&2
 fi
 cat "$WORK/perf.md" >> "$OUT"

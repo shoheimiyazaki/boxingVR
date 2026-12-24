@@ -60,7 +60,7 @@ public sealed class TvLocaleTests
         Assert.AreEqual("ザ・ハンマー", marcus.HudName);
         Assert.AreEqual("オーソドックス", marcus.Profile!.Stance);
         Assert.AreEqual("立花", Organizations.ForLanguage("ja")["wvc"].Cast.Announcer.Name);
-        Assert.AreEqual("無差別級", Organizations.ForLanguage("ja")["wvc"].Divisions[0].Name);
+        Assert.AreEqual("ボクシング部門", Organizations.ForLanguage("ja")["wvc"].Divisions[0].Name);
     }
 
     [TestMethod]

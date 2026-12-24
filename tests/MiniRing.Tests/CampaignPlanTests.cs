@@ -80,7 +80,7 @@ public sealed class CampaignPlanTests
         // 3 勝目 → ランキング戦が開く。
         var two = WithBouts(boxer, "ivf", division, wins: 2);
         var rookie = CampaignLadder.Check(CampaignEvents.Get($"ivf-rookie-{division}"), two, Roster).Entry!;
-        var three = two.AfterBout(rookie, BoutResult.Win, finish: true, weapon: null, rankedCount: 10);
+        var three = two.AfterBout(rookie, BoutResult.Win, finish: true, weapon: null);
         var cards = CampaignCard.Between(two, three, rookie, BoutResult.Win, true, Roster);
         var result = (CampaignCard.Result)cards[0];
         Assert.AreEqual((2, 0, 0), result.Before);
@@ -91,8 +91,7 @@ public sealed class CampaignPlanTests
 
         // ランキング戦に勝つ → 席が上がる（追い越したのは相手）。
         var ranking = CampaignLadder.Check(CampaignEvents.Get($"ivf-ranking-{division}"), three, Roster).Entry!;
-        var ranked = OrgStandings.Of(Organizations.Get("ivf")).For(ranking.Division).Ranking.Count;
-        var up = three.AfterBout(ranking, BoutResult.Win, false, null, ranked);
+        var up = three.AfterBout(ranking, BoutResult.Win, false, null);
         var rise = CampaignCard.Between(three, up, ranking, BoutResult.Win, false, Roster).OfType<CampaignCard.RankUp>().Single();
         Assert.IsNull(rise.From);
         Assert.AreEqual(up.Career.SeatIn("ivf", division), rise.To);
@@ -103,13 +102,13 @@ public sealed class CampaignPlanTests
         var title = CampaignLadder.Check(CampaignEvents.Get($"ivf-title-{division}"), first, Roster).Entry;
         if (title is not null)
         {
-            var champ = first.AfterBout(title, BoutResult.Win, true, null, ranked);
+            var champ = first.AfterBout(title, BoutResult.Win, true, null);
             var belt = CampaignCard.Between(first, champ, title, BoutResult.Win, true, Roster).OfType<CampaignCard.Title>().Single();
             Assert.IsFalse(belt.Defense);
         }
 
         // 負け: 落ち着いた札 1 枚と次の目標。席も大会も増えない。
-        var lost = three.AfterBout(ranking, BoutResult.Loss, true, null, ranked);
+        var lost = three.AfterBout(ranking, BoutResult.Loss, true, null);
         var calm = CampaignCard.Between(three, lost, ranking, BoutResult.Loss, true, Roster);
         Assert.AreEqual(1, calm.Count);
         Assert.IsFalse(string.IsNullOrEmpty(((CampaignCard.Result)calm[0]).NextGoal));

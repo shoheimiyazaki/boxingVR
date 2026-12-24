@@ -1,0 +1,23 @@
+{
+  // WVC のランキングの選手の作り方と、ランキング戦の決まり（docs/RANKING.md）。書いていない値（国の割合・教育の揺らぎ・顔）は新人リーグの表 Orgs/circuit/ivf.json のまま、名前は names.json を足す。
+  // 強さの値は持たない（体格・教科書・装備・教育の小さな揺らぎだけ。CLAUDE.md §1.7・§1.8）。
+  "org": "wvc",
+  "seed": 20261223,
+  "generatorVersion": 2,
+  // 2 部門（2026-12-23、generatorVersion 2 で作り直し。それまでは無差別級の 1 つに 170 人で、武器の招待選手も居た）。体重は無差別なので軽い人から重い人まで。
+  "divisions": [ { "id": "boxing", "count": 130, "minKg": 58, "maxKg": 120 }, { "id": "mma", "count": 130, "minKg": 58, "maxKg": 120 } ],
+  "age": { "min": 19, "max": 38 },
+  // 装備の組: label（紹介の言葉）・部門・人数・教科書の重み・はめる物。部門ごとの人数の合計は divisions の count と同じにする。
+  "loadouts": [
+    {"label": "ボクサー", "division": "boxing", "count": 130, "textbooks": {"champion": 1, "boxer": 1, "outboxer": 1, "swarmer": 1, "counter": 1, "slugger": 1, "jabber": 1}, "wear": "glove"},
+    {"label": "空手家", "division": "mma", "count": 38, "textbooks": {"karate": 1}, "wear": "none"},
+    {"label": "テコンドー使い", "division": "mma", "count": 30, "textbooks": {"taekwondo": 1}, "wear": "none"},
+    {"label": "ナックムエ", "division": "mma", "count": 38, "textbooks": {"muaythai": 1}, "wear": "glove"},
+    {"label": "柔術家", "division": "mma", "count": 24, "textbooks": {"jujutsu": 1}, "wear": "none"}
+  ],
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 近い強さどうしの順位決定戦（placementRounds 回）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
+  "ranking": { "orderBase": 2000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4,
+    // 軽い更新（run --update yes、docs/RANKING.md §2）: 前の記録の重み・順位決定戦の回数・総当たりの人数（王者を含む）。
+    "update": { "oldWeight": 0.5, "placementRounds": 2, "roundRobin": 8 } }
+}

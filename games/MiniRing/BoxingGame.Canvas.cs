@@ -75,7 +75,7 @@ public sealed partial class BoxingGame
             _comBefore[fighter] = fighter.CenterOfMassVelocity;
             foreach (var id in fighter.AllParts)
             {
-                if (!fighter.IsDetachedPart(id) && fighter.KindOf(id) is not (BodyPartKind.Foot or BodyPartKind.Toe))
+                if (!fighter.IsDetachedPart(id) && !fighter.StepsOn(id))
                 {
                     _canvasBefore[id] = _world.GetState(id).LinearVelocity;
                 }

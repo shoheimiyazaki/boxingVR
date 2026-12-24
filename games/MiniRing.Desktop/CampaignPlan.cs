@@ -21,16 +21,16 @@ internal sealed record CampaignStop(CampaignEvent Event, CampaignEntry? Entry, C
 /// </summary>
 internal static class CampaignPlan
 {
-    /// <summary>キャンペーンに大会のある団体（表に出てくる順: IVF・WVC・VFC）。</summary>
+    /// <summary>キャンペーンに大会のある団体（表に出てくる順: IVF・WVC の 2 部門・VFC・VKF）。</summary>
     public static IReadOnlyList<Organization> Orgs { get; } =
-        [.. CampaignEvents.All.Select(e => e.Org).Distinct(StringComparer.Ordinal).Select(Organizations.Get)];
+        [.. CampaignEvents.All.Select(e => e.Org).Distinct(StringComparer.Ordinal).SelectMany(id => Organizations.Get(id).Sections)];
 
     /// <summary>全大会の見え方（表の順）。</summary>
     public static IReadOnlyList<CampaignStop> Stops(CampaignBoxer boxer, IReadOnlyList<FighterCharacter> roster) =>
         [.. CampaignEvents.All.Select(e => new CampaignStop(e, CampaignLadder.Check(e, boxer, roster).Entry, CampaignLadder.Gate(e, boxer, roster), boxer.Career.SeatIn(e.Org, e.Division.Id)))];
 
-    /// <summary>この団体で自分が入る階級（計量の体重から。無差別の団体は 1 つだけ）。</summary>
-    public static OrgDivision DivisionFor(Organization org, CampaignBoxer boxer) => org.DivisionOf(boxer.WeightKg);
+    /// <summary>この団体で自分が入る階級（計量の体重から）か、見ている部門（出られなくても道は見せる）。</summary>
+    public static OrgDivision DivisionFor(Organization org, CampaignBoxer boxer) => org.Section ?? org.DivisionOf(boxer.WeightKg);
 
     /// <summary>団体の道: 自分の階級の大会（新人戦 → ランキング戦 → タイトル の順）。</summary>
     public static IReadOnlyList<CampaignStop> Path(IReadOnlyList<CampaignStop> stops, Organization org, CampaignBoxer boxer)
@@ -124,7 +124,7 @@ internal abstract record CampaignCard
 
         var org = entry.Event.Org;
         var division = entry.Division;
-        var where = entry.Event.Organization.HasWeightClasses ? $"{entry.Event.Organization.LogoText} {division.Name}" : entry.Event.Organization.LogoText;
+        var where = entry.Event.Organization.HasDivisions ? $"{entry.Event.Organization.LogoText} {division.Name}" : entry.Event.Organization.LogoText;
         var (from, to) = (before.Career.SeatIn(org, division.Id), after.Career.SeatIn(org, division.Id));
         if (to == 0 && result == BoutResult.Win)
         {

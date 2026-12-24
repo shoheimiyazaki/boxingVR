@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "thanawat-phromma",
+  "order": 5076,
+  "org": "vkf",
+  "name": "タナワット・プロムマー",
+  "reading": "タナワット プロムマー",
+  "hudName": "タナワット",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手面」",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.883,
+      "jaw": 1.035,
+      "noseWidth": 1.12,
+      "noseLength": 0.992,
+      "cheekbones": 1.341,
+      "faceWidth": 1.041
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.883,
+      "jaw": 1.035,
+      "noseWidth": 1.12,
+      "noseLength": 0.992,
+      "cheekbones": 1.341,
+      "faceWidth": 1.041
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0197,
+      "arms": 0.97,
+      "legs": 0.992,
+      "muscle": 0.8791
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.52,
+      "Circling": 0.423,
+      "HeadMovement": 0.369,
+      "DefenseRate": 0.496,
+      "CounterRate": 0.49,
+      "ExitAfterCombo": 0.343,
+      "AttackRange": 0.803
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-kote-men": 2
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 76,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

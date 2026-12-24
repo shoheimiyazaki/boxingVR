@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "quentin-delacroix",
+  "order": 2077,
+  "org": "wvc",
+  "name": "カンタン・ドラクロワ",
+  "reading": "カンタン ドラクロワ",
+  "hudName": "カンタン",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.824, 0.659, 0.51],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "jaw": 1.02,
+      "browThickness": 1.35,
+      "noseLength": 1.086,
+      "cheekbones": 1.41,
+      "faceWidth": 1.072
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "jaw": 1.02,
+      "browThickness": 1.35,
+      "noseLength": 1.086,
+      "cheekbones": 1.41,
+      "faceWidth": 1.072
+    },
+    "skin": [0.824, 0.659, 0.51],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0536,
+      "arms": 1.041,
+      "legs": 1.019,
+      "muscle": 0.8895
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.707,
+      "Circling": 0.148,
+      "HeadMovement": 0.228,
+      "DefenseRate": 0.326,
+      "CounterRate": 0.344,
+      "ExitAfterCombo": 0.169,
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 77,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

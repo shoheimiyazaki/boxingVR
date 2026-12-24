@@ -16,7 +16,7 @@ internal static class StageShot
 {
     public static readonly string[] OptionNames =
     [
-        VenueOption.OptionName, "times", "seed", "red", "blue", "out", "width", "height", "camera-scale", "eye", "target", "fov", "looks", "classic", "supersample", "bench",
+        VenueOption.OptionName, "times", "seed", "red", "blue", "out", "width", "height", "camera-scale", "eye", "target", "fov", "looks", "classic", "supersample", "bench", "red-char", "blue-char", "follow", "name", "occasion", "bare", "fight",
     ];
 
     public static int Run(Options o)
@@ -28,6 +28,11 @@ internal static class StageShot
         }
 
         var venues = (o.Get(VenueOption.OptionName) ?? string.Join(',', StagingCatalog.Venues.Order(StringComparer.Ordinal))).Split(',');
+        if (o.Get("red-char") is not null && o.Get(VenueOption.OptionName) is null)
+        {
+            venues = ["ring"]; // 体を見る写し: 普通のリング
+        }
+
         var times = (o.Get("times") ?? "2").Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).Order().ToArray();
         var width = o.Int("width", 1280, min: 64);
         var height = o.Int("height", 720, min: 64);
@@ -37,15 +42,32 @@ internal static class StageShot
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
         foreach (var name in venues)
         {
-            var venue = VenueCatalog.Load(name);
+            var venue = name == "ring" ? null : VenueCatalog.Load(name);
             var blue = o.Get("blue") ?? "swarmer";
             var cpu = BotCatalog.Corners(blue);
             var red = o.Get("red") ?? "champion";
-            using var game = new BoxingGame(null, o.Int("seed", 1), cpu with { Player = s => BotCatalog.Create(red, s), PlayerName = red, Venue = venue })
+            var corners = cpu with { Player = s => BotCatalog.Create(red, s), PlayerName = red, Venue = venue };
+            if (o.Get("red-char") is { } redChar)
+            {
+                // 名簿の 2 人を立たせて撮る（--follow red|blue と、体の座標の --eye / --target。形・色・質感を近くで見る）。
+                corners = MiniRing.Characters.CharacterBout.WithCharacters(corners with { Player = _ => new StandGuard() },
+                    MiniRing.Characters.CharacterRoster.Get(redChar), MiniRing.Characters.CharacterRoster.Get(o.Get("blue-char") ?? "marcus"))
+                    with { Cpu = _ => new StandGuard(), PlayerWear = MiniRing.Characters.CharacterRoster.Get(redChar).Wear, CpuWear = MiniRing.Characters.CharacterRoster.Get(o.Get("blue-char") ?? "marcus").Wear };
+            }
+
+            if (o.Get("fight") is not null && o.Get("red-char") is { } fighter)
+            {
+                // --fight yes: 立っているだけでなく、名簿の 2 人が自分の武器で戦う（時刻は --times）。
+                corners = MiniRing.Characters.CharacterBout.For(MiniRing.Characters.CharacterRoster.Get(fighter), MiniRing.Characters.CharacterRoster.Get(o.Get("blue-char") ?? "marcus"), o.Int("seed", 1), referee: false) with { Venue = venue };
+            }
+
+            using var game = new BoxingGame(null, o.Int("seed", 1), corners)
             {
                 CinematicStage = !classic,
                 StageSupersample = o.Float("supersample", 1f, min: 0.25f),
             };
+            game.Occasion = o.Get("occasion");
+            game.Dressed = o.Get("bare") is null;
             var instances = new List<PrimitiveInstance>();
             var lines = new List<DebugLine>();
             var steps = 0;
@@ -61,7 +83,7 @@ internal static class StageShot
                 byte[] Draw() => renderer.RenderPrimitiveScene(ArenaLook.BackgroundOf(game), viewProjection, instances, lines, [], particles: game.BuildParticles(), decals: game.BuildDecals(),
                     lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
                 var rgba = Draw();
-                var path = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(name)}-{time.ToString("0.##", CultureInfo.InvariantCulture)}.png");
+                var path = Path.Combine(directory, $"{o.Get("name") ?? Path.GetFileNameWithoutExtension(name)}-{time.ToString("0.##", CultureInfo.InvariantCulture)}.png");
                 PngWriter.WriteRgba(path, width, height, rgba);
                 Console.WriteLine($"{path}（部品 {instances.Count}）");
                 if (o.Int("bench", 0) is var frames and > 0)
@@ -86,6 +108,12 @@ internal static class StageShot
         Vector3 At(string option, string text)
         {
             var v = text.Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
+            if (o.Get("follow") is { } who && v.Length == 3)
+            {
+                var body = who == "blue" ? game.Cpu : game.Player;
+                return body.PelvisPosition + body.Frame.Rotate(new Vector3(v[0], v[1], v[2])); // 体の座標（左 +X・上 +Y・前 +Z）
+            }
+
             return v.Length == 3 ? game.Ring.SurfaceCenter + new Vector3(v[0], v[1], v[2]) : throw new ArgumentException($"--{option} は x,y,z（基準点から [m]）です。");
         }
 

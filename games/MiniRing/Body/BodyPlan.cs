@@ -34,8 +34,9 @@ public sealed class BodyPlan
     private readonly FrozenDictionary<BodyPartKind, PartDimension> _dimensions;
 
     private BodyPlan(string name, int baseLegPairs, bool acceptsExtraLegPairs, IReadOnlyDictionary<BodyPartKind, PartDimension> dimensions, AnatomyStyle anatomy,
-        bool pointedFeet, bool canSplitTorso, bool rigidThorax, bool tunedLimbJoints, bool footPivotAtFootLength)
+        bool pointedFeet, bool canSplitTorso, bool rigidThorax, bool tunedLimbJoints, bool footPivotAtFootLength, float stanceHeight = 1f)
     {
+        StanceHeight = stanceHeight;
         Name = name;
         BaseLegPairs = baseLegPairs;
         AcceptsExtraLegPairs = acceptsExtraLegPairs;
@@ -80,6 +81,12 @@ public sealed class BodyPlan
     /// <summary>足の蝶番の前への位置を足の箱の長さから取る（偽なら人の足の定数）。</summary>
     public bool FootPivotAtFootLength { get; }
 
+    /// <summary>
+    /// 立った構えの骨盤の高さの、脚をまっすぐ伸ばして立ったときの高さに対する比。人は 1（脚を伸ばして立つ）。虫の構えの体は、長い脚を横へ張り出して腰を低く保つ
+    /// （脚を伸ばす余りがあるので、広い歩幅で走れて、支えが広い）。
+    /// </summary>
+    public float StanceHeight { get; }
+
     /// <summary>部位 <paramref name="kind"/> の寸法の基準。</summary>
     public PartDimension DimensionOf(BodyPartKind kind) => _dimensions.TryGetValue(kind, out var d) ? d : OtherParts;
 
@@ -110,12 +117,12 @@ public sealed class BodyPlan
         Table(
             (BodyPartKind.UpperArm, Dim(0.862f, 0.911f, 0.964f, DimensionBasis.Arms, DimensionBasis.Muscle, DimensionBasis.Muscle)),
             (BodyPartKind.Forearm, Dim(0.994f, 0.87f, 0.92f, DimensionBasis.Arms, DimensionBasis.Muscle, DimensionBasis.Muscle)),
-            (BodyPartKind.Thigh, Dim(0.566f, 0.817f, 0.629f, DimensionBasis.Muscle, DimensionBasis.Legs, DimensionBasis.Muscle)),
-            (BodyPartKind.Shin, Dim(0.732f, 0.794f, 0.80f, DimensionBasis.Muscle, DimensionBasis.Legs, DimensionBasis.Muscle)),
+            (BodyPartKind.Thigh, Dim(0.566f, 1.062f, 0.629f, DimensionBasis.Muscle, DimensionBasis.Legs, DimensionBasis.Muscle)),
+            (BodyPartKind.Shin, Dim(0.732f, 1.151f, 0.80f, DimensionBasis.Muscle, DimensionBasis.Legs, DimensionBasis.Muscle)),
             (BodyPartKind.Head, Dim(1.098f, 0.819f, 1.411f, DimensionBasis.One, DimensionBasis.One, DimensionBasis.One)),
             (BodyPartKind.Pelvis, Dim(0.651f, 0.792f, 2.617f, DimensionBasis.Muscle, DimensionBasis.One, DimensionBasis.Muscle)),
             (BodyPartKind.Chest, Dim(0.4575f, 0.746f, 0.777f, DimensionBasis.Muscle, DimensionBasis.One, DimensionBasis.Muscle)),
             (BodyPartKind.Foot, Dim(0.552f, 1.26f, 0.308f, DimensionBasis.Muscle, DimensionBasis.One, DimensionBasis.Muscle)),
             (BodyPartKind.Toe, PartDimension.Uniform())),
-        AlienAnatomyStyle.Instance, pointedFeet: true, canSplitTorso: false, rigidThorax: true, tunedLimbJoints: false, footPivotAtFootLength: true);
+        AlienAnatomyStyle.Instance, pointedFeet: true, canSplitTorso: false, rigidThorax: true, tunedLimbJoints: false, footPivotAtFootLength: true, stanceHeight: 0.72f);
 }

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "arkady-kovrigin",
+  "order": 2152,
+  "org": "wvc",
+  "name": "アルカディ・コブリギン",
+  "reading": "アルカディ コブリギン",
+  "hudName": "アルカディ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのナックムエ。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.036,
+      "jaw": 1.002,
+      "noseLength": 1.14,
+      "cheekbones": 1.362,
+      "faceWidth": 0.953
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.036,
+      "jaw": 1.002,
+      "noseLength": 1.14,
+      "cheekbones": 1.362,
+      "faceWidth": 0.953
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9348,
+      "arms": 0.948,
+      "legs": 1.028,
+      "muscle": 1.147
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.417,
+      "HeadMovement": 0.403,
+      "DefenseRate": 0.812,
+      "CounterRate": 0.675,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.744,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 152,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

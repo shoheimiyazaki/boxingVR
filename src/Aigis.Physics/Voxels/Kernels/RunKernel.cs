@@ -93,7 +93,18 @@ public static class RunKernel
         /// <summary>The probe's edge wedge (VoxelContact's _edge; EdgeSection): on or off, the thin axis, the wedge's tangent and radius, the cell's size along the axis;
         /// and, per blow, the blow's direction across the thin axis (EdgeThin) and along the others (EdgeSide) in the probe's frame.</summary>
         public int EdgeOn, EdgeAxis;
+
+        /// <summary>1: the wedge counts only where the probe is one cell thick along EdgeAxis at the contact (EdgeSection.ThinPartsOnly).</summary>
+        public int EdgeThinOnly;
+
+        /// <summary>The axis the edge faces along (−1: not said) and which way along it (0: both), EdgeSection.CutAxis and CutSign.</summary>
+        public int EdgeCutAxis, EdgeCutSign;
         public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
+
+        /// <summary>An edge that went in (EdgeSection.Resisted): on (1) for a blow the edge leads, the speed it resists, the mass along that way, the share the edge leads (EdgeSection.Lead) and the way (world).</summary>
+        public int CutOn;
+        public float CutInto, CutMass, CutLead;
+        public KVec3 CutWay;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
         /// <summary>The commonest materials of the first touching sample (the faces reported if no patch replaces them).</summary>
@@ -438,6 +449,33 @@ public static class RunKernel
                 1 => (MathF.Abs(d.Y), MathF.Abs(d.X) + MathF.Abs(d.Z)),
                 _ => (MathF.Abs(d.Z), MathF.Abs(d.X) + MathF.Abs(d.Y)),
             };
+            if (c.EdgeThinOnly != 0 && !EdgeIsThin(c, ref v.O.ProbeMaterial, rc.ContactOnProbe))
+            {
+                (rc.EdgeThin, rc.EdgeSide) = (1f, 0f);
+            }
+        }
+
+        rc.CutOn = 0;
+        if (c.EdgeOn != 0 && c.EdgeCutAxis >= 0 && (c.EdgeThinOnly == 0 || rc.EdgeThin < 1f))
+        {
+            // EdgeSection.Lead and Resisted, the same arithmetic in the same order (VoxelContact's Run explains it).
+            var axis = new KVec3(c.EdgeCutAxis == 0 ? 1f : 0f, c.EdgeCutAxis == 1 ? 1f : 0f, c.EdgeCutAxis == 2 ? 1f : 0f);
+            var ahead = KMath.Dot(KMath.Rotate(KMath.Conjugate(qFirst), localAlong), axis);
+            var lead = ahead * c.EdgeCutSign < 0f ? 0f : ahead * ahead;
+            if (lead > 0f)
+            {
+                var way = KMath.Rotate(c.FieldOrientation, KMath.Rotate(qFirst, ahead < 0f ? KMath.Negate(axis) : axis));
+                var alignment = -KMath.Dot(normal, way);
+                var face = 1f - lead;
+                var length = MathF.Sqrt((face * face) + (lead * lead) + (2f * face * lead * alignment));
+                var into = ((face * approach) + (lead * (speed * MathF.Abs(ahead)))) / length;
+                energy = 0.5f * (c.BlowBehindProbe > 0f || c.BlowBehindField > 0f ? BlowMass(c, point, direction, c.BlowBehindProbe, c.BlowBehindField) : mass) * into * into;
+                rc.CutOn = 1;
+                rc.CutLead = lead;
+                rc.CutInto = into;
+                rc.CutWay = KMath.Sub(KMath.Scale(normal, face / length), KMath.Scale(way, lead / length));
+                rc.CutMass = EffectiveMass(c, point, rc.CutWay);
+            }
         }
 
         rc.Energy = energy;
@@ -456,7 +494,8 @@ public static class RunKernel
         {
             // The push across the face as Finish worked it out (the same product as VoxelContact's, not read back off the impulse: bit for bit).
             var j = rc.NormalMass * (1f + rc.Restitution) * rc.Approach;
-            r.Impulse = KMath.Add(r.Impulse, FrictionImpulse(c, point, normal, relative, j));
+            var friction = FrictionImpulse(c, point, normal, relative, j);
+            r.Impulse = KMath.Add(r.Impulse, rc.CutOn != 0 && r.Left < rc.Energy ? KMath.Scale(friction, 1f - rc.CutLead) : friction);
         }
 
         b.Kind = Struck;
@@ -771,16 +810,12 @@ public static class RunKernel
         {
             var probeThrough = HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: true, binMark++);
             var fieldThrough = HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: false, binMark++);
-            through = MathF.Max(probeThrough, fieldThrough);
+            through = MathF.Max(probeThrough, fieldThrough * edgeScale);
         }
         else
         {
-            through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++);
-        }
-
-        if (c.EdgeOn != 0)
-        {
-            through *= edgeScale;
+            // The field is parted at the wedge's share of the work; the edge's own cells are lost whole and cost their whole volume (VoxelContact's Run).
+            through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++) * (probeYields ? 1f : edgeScale);
         }
 
         var advance = Advance(c, ref v.R, k);
@@ -806,6 +841,29 @@ public static class RunKernel
         return false;
     }
 
+    /// <summary>Whether the probe is at most one cell thick along the edge's thin axis at the contact point (EdgeSection.IsThin, the same cells).</summary>
+    private static bool EdgeIsThin<TB>(in Consts c, ref TB material, KVec3 at)
+        where TB : struct, IKView<byte>
+    {
+        var cell = c.Probe.CellAt(at);
+        if (cell < 0)
+        {
+            return false;
+        }
+
+        var slab = c.Probe.Dx * c.Probe.Dy;
+        var count = c.EdgeAxis == 0 ? c.Probe.Dx : c.EdgeAxis == 1 ? c.Probe.Dy : c.Probe.Dz;
+        var stride = c.EdgeAxis == 0 ? 1 : c.EdgeAxis == 1 ? c.Probe.Dx : slab;
+        var position = c.EdgeAxis == 0 ? cell % c.Probe.Dx : c.EdgeAxis == 1 ? cell / c.Probe.Dx % c.Probe.Dy : cell / slab;
+        var filled = 0;
+        for (var i = 0; i < count; i++)
+        {
+            filled += material[cell + ((i - position) * stride)] != 0 ? 1 : 0;
+        }
+
+        return filled <= 1;
+    }
+
     /// <summary>The fraction of an edge cell's area touching at this give (EdgeSection.Scale, the same arithmetic).</summary>
     private static float EdgeScaleOf(in Consts c, float give)
     {
@@ -826,7 +884,8 @@ public static class RunKernel
         {
             // An inelastic collision along the face, and back to where the blow stopped.
             var j = c.NormalMass * (1f + c.Restitution) * c.Approach;
-            r.Impulse = KMath.Scale(c.Normal, j);
+            // An edge that went in stops along the way the cut resisted it (VoxelContact's Run).
+            r.Impulse = c.CutOn != 0 && r.Left < c.Energy ? KMath.Scale(c.CutWay, c.CutMass * (1f + c.Restitution) * c.CutInto) : KMath.Scale(c.Normal, j);
             r.HasImpulse = 1;
             if (c.Separate != 0)
             {

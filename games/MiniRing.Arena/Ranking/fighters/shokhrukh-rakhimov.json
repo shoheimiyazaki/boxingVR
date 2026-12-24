@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "id": "shokhrukh-rakhimov",
+  "order": 5069,
+  "org": "vkf",
+  "name": "ショフルフ・ラヒモフ",
+  "reading": "ショフルフ ラヒモフ",
+  "hudName": "ショフルフ",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.027,
+      "jaw": 1.09,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.95,
+      "cheekbones": 1.239,
+      "faceWidth": 1.002
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.027,
+      "jaw": 1.09,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.95,
+      "cheekbones": 1.239,
+      "faceWidth": 1.002
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0381,
+      "arms": 0.969,
+      "legs": 1.008,
+      "muscle": 0.8727
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.166,
+      "Circling": 0.569,
+      "HeadMovement": 0.383,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.863,
+      "ExitAfterCombo": 0.543,
+      "AttackRange": 0.843,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 69,
+      "age": 28,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

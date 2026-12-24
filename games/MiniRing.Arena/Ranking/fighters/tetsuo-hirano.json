@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "tetsuo-hirano",
+  "order": 3154,
+  "org": "vfc",
+  "name": "平野 哲男",
+  "reading": "ヒラノ てつお",
+  "hudName": "てつお",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "鉄鞭の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「脚から頭」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.047,
+      "jaw": 0.976,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.928,
+      "cheekbones": 1.171,
+      "faceWidth": 0.976
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.047,
+      "jaw": 0.976,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.928,
+      "cheekbones": 1.171,
+      "faceWidth": 0.976
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0685,
+      "arms": 1.044,
+      "legs": 1.041,
+      "muscle": 0.878
+    },
+    "wear": "shield",
+    "weapon": "catalog:steel-whip"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.925,
+      "Circling": 0.172,
+      "HeadMovement": 0.426,
+      "DefenseRate": 0.553,
+      "CounterRate": 0.74,
+      "ExitAfterCombo": 0.696,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.027,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "mace-ashi-atama": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 154,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

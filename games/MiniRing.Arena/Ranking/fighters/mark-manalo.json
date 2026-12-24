@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "mark-manalo",
+  "order": 4084,
+  "org": "ivf",
+  "name": "マーク・マナロ",
+  "reading": "マーク マナロ",
+  "hudName": "マーク",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.941,
+      "jaw": 0.958,
+      "noseWidth": 1.12,
+      "noseLength": 0.915,
+      "cheekbones": 1.334,
+      "faceWidth": 1.029
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.941,
+      "jaw": 0.958,
+      "noseWidth": 1.12,
+      "noseLength": 0.915,
+      "cheekbones": 1.334,
+      "faceWidth": 1.029
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0899,
+      "arms": 1.029,
+      "legs": 0.979,
+      "muscle": 0.8528
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.173,
+      "HeadMovement": 0.396,
+      "DefenseRate": 0.527,
+      "CounterRate": 0.759,
+      "ExitAfterCombo": 0.868,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 84,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

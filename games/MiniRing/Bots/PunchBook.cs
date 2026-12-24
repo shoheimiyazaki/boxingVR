@@ -168,6 +168,48 @@ public sealed record PunchBook
         float extend = 1f, float sweep = 0f)
         => PunchMove.From(new PunchSpec(lead, lateral, low, overshoot, duration, toBody, headShift, stepIn, extend, sweep));
 
+    /// <summary>新しい拳の番号の始まり（<see cref="Technique"/> の組み込みの番号と重ならない）。</summary>
+    private const int CustomBase = 1000;
+
+    /// <summary>1 人が持てる新しい拳の数の上限（読み込みの大きさの上限）。</summary>
+    public const int MaxCustom = 64;
+
+    private readonly IReadOnlyDictionary<string, PunchMove>? _custom;
+    private readonly string[] _customNames = [];
+
+    /// <summary>
+    /// キャラの新しい拳（名前 → 値。技のファイルから。無ければ null で、JSON にも出さない）。経路・体の使い方は組み込みの拳と同じ値で書き、同じ実行部が追う。
+    /// 番号（<see cref="Find"/>）は名前の順で決まる（この本の中だけの番号）。前の手か・胴かは作者が書いた値のまま。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, PunchMove>? Custom
+    {
+        get => _custom;
+        init
+        {
+            _custom = value is { Count: > 0 } ? value : null;
+            _customNames = _custom is null ? [] : [.. _custom.Keys.Order(StringComparer.Ordinal)];
+        }
+    }
+
+    /// <summary>技の名前から番号（組み込みの名前か、この本の新しい拳）。無ければ例外。</summary>
+    public Technique Find(string name)
+    {
+        if (Names.TryGetValue(name, out var technique))
+        {
+            return technique;
+        }
+
+        var index = Array.BinarySearch(_customNames, name, StringComparer.Ordinal);
+        return index >= 0 ? (Technique)(CustomBase + index)
+            : throw new ArgumentException($"技 '{name}' はありません（{string.Join(", ", Names.Keys.Concat(_customNames))}）。", nameof(name));
+    }
+
+    /// <summary>技の表示の名前（組み込みは種類の名前、新しい拳はファイルの id）。</summary>
+    public string NameOf(Technique technique) => CustomIndex(technique) is { } i ? _customNames[i] : technique.ToString();
+
+    private int? CustomIndex(Technique technique) => (int)technique - CustomBase is >= 0 and var i && i < _customNames.Length ? i : null;
+
     /// <summary>Names used by move files and the exporter.</summary>
     public static IReadOnlyDictionary<string, Technique> Names { get; } =
         new System.Collections.ObjectModel.ReadOnlyDictionary<string, Technique>(
@@ -187,6 +229,7 @@ public sealed record PunchBook
         Technique.RearBodyHook => RearBodyHook,
         Technique.Overhand => Overhand,
         Technique.Feint => Feint,
+        _ when CustomIndex(technique) is { } i => _custom![_customNames[i]],
         _ => throw new ArgumentOutOfRangeException(nameof(technique), technique, null),
     };
 
@@ -207,6 +250,7 @@ public sealed record PunchBook
         Technique.RearBodyHook => this with { RearBodyHook = move },
         Technique.Overhand => this with { Overhand = move },
         Technique.Feint => this with { Feint = move },
+        _ when CustomIndex(technique) is { } i => this with { Custom = new Dictionary<string, PunchMove>(_custom!, StringComparer.Ordinal) { [_customNames[i]] = move } },
         _ => throw new ArgumentOutOfRangeException(nameof(technique), technique, null),
     };
 
@@ -220,6 +264,28 @@ public sealed record PunchBook
             book = book.With(technique, (book.MoveOf(technique) ?? original).Validated(original, technique == Technique.Feint));
         }
 
-        return book;
+        return _custom is null ? book : book with { Custom = ValidatedCustom(_custom) };
+    }
+
+    private static Dictionary<string, PunchMove> ValidatedCustom(IReadOnlyDictionary<string, PunchMove> custom)
+    {
+        if (custom.Count > MaxCustom)
+        {
+            throw new ArgumentException($"新しい拳は {MaxCustom} 個までです（{custom.Count}）。");
+        }
+
+        var result = new Dictionary<string, PunchMove>(StringComparer.Ordinal);
+        foreach (var (name, move) in custom)
+        {
+            if (!Characters.FighterPackage.IsValidId(name) || Names.ContainsKey(name) || Combo.IsBuiltIn(name) || move is null)
+            {
+                throw new ArgumentException($"新しい拳の名前 '{name}' は使えません（小文字・数字・-・_ で、組み込みの技・連打の名前と違うものにしてください）。");
+            }
+
+            // 技の正体（前の手か・胴か）は作者の値。途中で引く拳（Extend < 1）は組み込みのフェイントと同じ範囲。
+            result[name] = move.Validated(move with { Duration = float.IsFinite(move.Duration) ? move.Duration : new PunchMove().Duration }, feint: move.Extend < 1f);
+        }
+
+        return result;
     }
 }

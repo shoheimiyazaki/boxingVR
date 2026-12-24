@@ -25,9 +25,9 @@ internal static class CampaignLayout
     public static Vector2 HomeCenter(int index) => index == 0 ? NextCenter : HomeButtonCenter(index - 1);
     public static Vector2 HomeSize(int index) => index == 0 ? NextSize : HomeButtonSize;
 
-    /// <summary>団体を選ぶ: 団体の大きな札（3 つ）と戻る。</summary>
-    public static readonly Vector2 OrgSize = new(584f, 66f);
-    public static Vector2 OrgCenter(int index) => new(320f, 134f + (index * 76f));
+    /// <summary>団体を選ぶ: 団体の大きな札（団体 × 部門で 5 つ）と戻る。</summary>
+    public static readonly Vector2 OrgSize = new(584f, 40f);
+    public static Vector2 OrgCenter(int index) => new(320f, 122f + (index * 45f));
     public static readonly Vector2 BackSize = new(138f, 30f);
     public static readonly Vector2 OrgBackCenter = new(320f, 356f);
 
@@ -253,7 +253,7 @@ internal sealed partial class MenuState
                 return new(MenuAction.StartMatch, match, Cue: MenuCue.Confirm);
             case HomeOrgs:
                 Page = MenuPage.Orgs;
-                OrgIndex = Next is { } n ? Math.Max(0, CampaignPlan.Orgs.ToList().FindIndex(o => o.Id == n.Event.Org)) : 0;
+                OrgIndex = Next is { } n ? Math.Max(0, CampaignPlan.Orgs.ToList().FindIndex(o => o.Id == n.Event.Org && (o.Section is null || o.Section == n.Event.Division))) : 0;
                 return new(Cue: MenuCue.Confirm);
             case HomeWeight:
                 Page = MenuPage.Weight;

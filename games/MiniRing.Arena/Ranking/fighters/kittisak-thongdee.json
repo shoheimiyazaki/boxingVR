@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "kittisak-thongdee",
+  "order": 4113,
+  "org": "ivf",
+  "name": "キティサック・トンディー",
+  "reading": "キティサック トンディー",
+  "hudName": "キティサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.865,
+      "jaw": 0.99,
+      "noseWidth": 1.12,
+      "noseLength": 0.971,
+      "cheekbones": 1.279,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.865,
+      "jaw": 0.99,
+      "noseWidth": 1.12,
+      "noseLength": 0.971,
+      "cheekbones": 1.279,
+      "faceWidth": 0.98
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0989,
+      "arms": 1.007,
+      "legs": 1.022,
+      "muscle": 0.9408
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.529,
+      "Circling": 0.444,
+      "HeadMovement": 0.458,
+      "DefenseRate": 0.446,
+      "CounterRate": 0.442,
+      "ExitAfterCombo": 0.464,
+      "AttackRange": 0.894,
+      "Southpaw": true,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 113,
+      "age": 26,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

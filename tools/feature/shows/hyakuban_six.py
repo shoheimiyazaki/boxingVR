@@ -1,0 +1,37 @@
+# 『百番勝負』第六問: 六人（hyakuban.py から読み込む）
+CAGE = WARM.replace("gamma=1.14", "gamma=1.32")  # 檻は暗いので少し持ち上げる
+ask(["六人、いっぺんに。", "残るのは、誰か。"], "第六問")
+s.music("tension", gain=-15, skip=8, fade_in=.4)
+s.clip("r19/W", 0, None, look=CAGE, say=[("g1", .3)], pad=.15)
+SIX = [("ジン", "刀"), ("コンラート", "ロングソード"), ("ショーン", "こん棒"), ("エドガー", "剣と盾"), ("ヒカル", "光の刃"), ("ダイチ", "棒")]
+for i, (who, arm) in enumerate(SIX):
+    s.sound("tock", 0, -4)
+    s.clip(f"r19/n{i}", .2, 1.4, look=CAGE, say=[(f"g2{'abcdef'[i]}", .08, .35, False)], over=[big(arm, 0, H - 260, 120), big(who, 0, H - 150, 54)])
+s.freeze("r19/W", 1.8, None, look=CAGE, say=[("g3", .3), "g4"], pad=1.0)
+s.stop(-.4, .4)
+LEFT = lambda n: corner(f"残り　{n}人")
+s.clip("r19/E", .2, 5.0, look=CAGE, over=[LEFT("六")])
+s.music("battle3", gain=-15, skip=12, last=True)
+s.clip("r19/B", .7, 2.7, look=CAGE, over=[LEFT("六")])
+s.sound("stamp", 0, -6)
+s.clip("r19/B", 2.7, 4.6, look=CAGE, over=[LEFT("五")])
+s.clip("r19/S", .8, 2.9, look=CAGE, over=[LEFT("五")])
+s.clip("r19/N", .2, 2.66, look=CAGE, over=[LEFT("五")])
+s.sound("stamp", 0, -6)
+s.clip("r19/N", 2.66, 4.2, look=CAGE, over=[LEFT("四")])
+s.clip("r19/S2", 1.2, 5.4, look=CAGE, over=[LEFT("四")])
+s.clip("r19/D", .6, 1.6, look=CAGE, over=[LEFT("四")])
+s.sound("stamp", 0, -6)
+s.clip("r19/D", 1.6, 2.8, look=CAGE, over=[LEFT("三")])
+s.clip("r19/H", .4, None, look=CAGE, say=[("g5", .2), "g6"], pad=.2, over=[LEFT("三")], fill=True)
+s.stop(-.5, .8)
+s.clip("r19/F", 0, 2.32, look=CAGE, over=[LEFT("三")])
+s.sound("stamp", 0, -6)
+s.clip("r19/F", 2.32, 6.7, look=CAGE, over=[LEFT("二")], say=[("g7", 2.5)])
+s.clip("r19/J", 2.6, None, look=CAGE, say=[("g8", .6)], pad=.6, over=[big("勝者　コンラート", .15, 250, 120)], fill=True)
+s.sound("stamp", .15, -4, last=True)
+who = {"ヒカル": 0, "draw": -1}
+d = dots([who.get(r["winner"], 1) for r in T.L], ((120, 200, 255), RED), [("ヒカル", "光の刃"), ("ほかの五人", "合わせて")], "第六問　六人、いっぺんに", None, span=2.6, mark=[r["seed"] for r in T.L].index(19) + 1)
+for i, at in enumerate(d.ticks):
+    s.sound("tick", at, -9 if i % 10 else -4)
+s.card(None, d, say=[("g9", d.end + .5)], pad=1.0)

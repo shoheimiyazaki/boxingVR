@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "isaiah-stroud",
+  "order": 4098,
+  "org": "ivf",
+  "name": "アイザイア・ストラウド",
+  "reading": "アイザイア ストラウド",
+  "hudName": "アイザイア",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.053,
+      "jaw": 0.989,
+      "noseWidth": 1.2,
+      "noseLength": 1.033,
+      "lips": 1.1,
+      "cheekbones": 1.327,
+      "faceWidth": 0.985
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.053,
+      "jaw": 0.989,
+      "noseWidth": 1.2,
+      "noseLength": 1.033,
+      "lips": 1.1,
+      "cheekbones": 1.327,
+      "faceWidth": 0.985
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0532,
+      "arms": 1.052,
+      "legs": 0.978,
+      "muscle": 0.9724
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.782,
+      "Circling": 0.164,
+      "HeadMovement": 0.179,
+      "DefenseRate": 0.237,
+      "CounterRate": 0.28,
+      "ExitAfterCombo": 0.143,
+      "AttackRange": 0.777,
+      "Southpaw": true,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 98,
+      "age": 26,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

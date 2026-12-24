@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "archie-kinnear",
+  "order": 3056,
+  "org": "vfc",
+  "name": "アーチー・キニア",
+  "reading": "アーチー キニア",
+  "hudName": "アーチー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "直剣（中国）の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「上下斬り」",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.095,
+      "jaw": 1.063,
+      "noseLength": 1.143,
+      "cheekbones": 1.224,
+      "faceWidth": 0.973
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.095,
+      "jaw": 1.063,
+      "noseLength": 1.143,
+      "cheekbones": 1.224,
+      "faceWidth": 0.973
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0957,
+      "arms": 1.012,
+      "legs": 0.968,
+      "muscle": 0.9967
+    },
+    "wear": "shield",
+    "weapon": "catalog:jian"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.617,
+      "Circling": 0.134,
+      "HeadMovement": 0.212,
+      "DefenseRate": 0.317,
+      "CounterRate": 0.328,
+      "ExitAfterCombo": 0.171,
+      "AttackRange": 0.82
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.891,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "sword-ue-shita": 6
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 56,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

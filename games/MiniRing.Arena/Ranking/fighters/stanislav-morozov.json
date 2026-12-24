@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "stanislav-morozov",
+  "order": 3011,
+  "org": "vfc",
+  "name": "スタニスラフ・モロゾフ",
+  "reading": "スタニスラフ モロゾフ",
+  "hudName": "スタニスラフ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "鉄の剣の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「逆胴」",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.937,
+      "jaw": 1.004,
+      "noseLength": 1.196,
+      "cheekbones": 1.333,
+      "faceWidth": 1.049
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.937,
+      "jaw": 1.004,
+      "noseLength": 1.196,
+      "cheekbones": 1.333,
+      "faceWidth": 1.049
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0514,
+      "arms": 0.982,
+      "legs": 0.971,
+      "muscle": 1.0563
+    },
+    "wear": "shield",
+    "weapon": "ironSword"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.707,
+      "Circling": 0.152,
+      "HeadMovement": 0.235,
+      "DefenseRate": 0.333,
+      "CounterRate": 0.25,
+      "ExitAfterCombo": 0.154,
+      "AttackRange": 0.986,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.18,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 11,
+      "age": 23,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

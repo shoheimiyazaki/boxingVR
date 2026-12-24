@@ -1,6 +1,5 @@
 using System.Numerics;
 using MiniRing.Bots;
-using MiniRing.Motion;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -44,6 +43,32 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     HandWear Wear, WeaponKind? Weapon, string StyleName, BodyBuild Build, FaceLook Look, string Tagline,
     CharacterEducation Education, IReadOnlyList<System.Text.Json.Nodes.JsonObject> Record)
 {
+    /// <summary>
+    /// 試合の画面で見分けがつく 2 人: 呼び名（<see cref="HudName"/>）が同じ別人どうしなら、呼び名をそれぞれの名字にした写しを返す（名字も同じなら本名）。違えばそのまま。
+    /// </summary>
+    public static (FighterCharacter? Red, FighterCharacter? Blue) Told(FighterCharacter? red, FighterCharacter? blue)
+    {
+        if (red is null || blue is null || red.Id == blue.Id || red.HudName != blue.HudName)
+        {
+            return (red, blue);
+        }
+
+        var (r, b) = (red.FamilyName, blue.FamilyName);
+        return r != b ? (red with { HudName = r }, blue with { HudName = b }) : (red with { HudName = red.Name }, blue with { HudName = blue.Name });
+    }
+
+    /// <summary>名前のうち、呼び名でない方（「名・姓」「姓・名」「姓 名」のどの並びでも。呼び名の位置は名前か読みから探す）。分けられなければ本名。</summary>
+    private string FamilyName
+    {
+        get
+        {
+            char[] marks = ['・', ' ', '　'];
+            var name = Name.Split(marks, StringSplitOptions.RemoveEmptyEntries);
+            var given = Array.IndexOf(name, HudName) is >= 0 and var i ? i : Array.IndexOf(Reading.Split(marks, StringSplitOptions.RemoveEmptyEntries), HudName);
+            return name.Length < 2 || given < 0 || given >= name.Length ? Name : string.Join('・', name.Where((_, k) => k != given));
+        }
+    }
+
     /// <summary>この人のボットのスタイル（相手を決めない教育まで。<see cref="Resolve(string)"/> の <c>null</c>）。</summary>
     /// <summary>プロフィール（経歴・人柄。実況・解説の資料。<see cref="CharacterProfile"/>）。ファイルに無ければ null。</summary>
     public CharacterProfile? Profile { get; init; }
@@ -94,16 +119,19 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
 
     /// <summary>この人の入力元: 目録で選んだ物、無ければ体と解決したスタイル（教科書 ＋ 相手を決めない教育）から決まる今までの物（<see cref="FighterPackage.AutomaticController"/>）。</summary>
     public FighterController Controller => DeclaredController
-        ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);
+        ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(Textbook, Education, null).Grapple);
 
-    public IReadOnlyDictionary<Technique, PunchMove>? PunchOverrides { get; init; }
-    public IReadOnlyDictionary<string, MoveFile>? FlowOverrides { get; init; }
+    /// <summary>パッケージの技（moves/）。</summary>
+    public FighterMoves Moves { get; init; } = FighterMoves.None;
+
+    /// <summary>教科書に、この人の新しい拳・連打を足した物（教育を重ねる前。新しい技が無ければ教科書そのもの）。</summary>
+    public BotStyle Textbook => Moves.AddTo(BotCatalog.Style(StyleName));
 
     private BotStyle WithMoves(BotStyle style)
     {
-        if (PunchOverrides is null || PunchOverrides.Count == 0) { return style; }
+        if (Moves.Punches.Count == 0) { return style; }
         var book = style.Punches;
-        foreach (var (technique, move) in PunchOverrides) { book = book.With(technique, move); }
+        foreach (var (technique, move) in Moves.Punches) { book = book.With(technique, move); }
         return style with { Punches = book.Validated() };
     }
 
@@ -117,13 +145,13 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 名簿にいない相手・表の無い相手なら空のまま。</para>
     /// </summary>
     public BotStyle Resolve(string? opponentId = null)
-        => WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId)), opponentId is null ? null : CharacterRoster.Find(opponentId)));
+        => WithController(WithFoe(WithMoves(EducationResolver.Resolve(Textbook, Education, opponentId)), opponentId is null ? null : CharacterRoster.Find(opponentId)));
 
     /// <summary>この相手（名簿にいない、プレイヤーが作ったキャラでもよい）と戦うときのスタイル（<see cref="Resolve(string)"/> と同じ重ね方。相手の表はこのキャラから）。</summary>
     public BotStyle Resolve(FighterCharacter opponent)
     {
         ArgumentNullException.ThrowIfNull(opponent);
-        return WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id)), opponent));
+        return WithController(WithFoe(WithMoves(EducationResolver.Resolve(Textbook, Education, opponent.Id)), opponent));
     }
 
     /// <summary>
@@ -146,8 +174,7 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     {
         get
         {
-            var style = WeaponEducation.Resolve(Weapon, Education.WeaponBot);
-            return style is not null && FlowOverrides is { Count: > 0 } ? style with { FlowMoves = FlowOverrides } : style;
+            return WeaponEducation.Resolve(Weapon, Education.WeaponBot, Moves.Flows);
         }
     }
 
@@ -155,7 +182,7 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     public bool IsKarate => StyleName == BotCatalog.Karate.Name && Wear == HandWear.None && Weapon is null;
 
     /// <summary>武器の表示名（握る物が無ければはめる物の名前）。</summary>
-    public string EquipmentName => Weapon is { } w ? (w == WeaponKind.IronSword && Wear == HandWear.Shield ? "剣と盾" : WeaponLabel(w)) : WearLabel(Wear, StyleName);
+    public string EquipmentName => Weapon is { } w ? (w == WeaponKind.IronSword && Wear == HandWear.Shield ? "剣と盾" : Wear == HandWear.Shield && WeaponDesign.Find(w) is not null ? WeaponLabel(w) + "と盾" : WeaponLabel(w)) : WearLabel(Wear, StyleName);
 
     public static string WeaponLabel(WeaponKind weapon) => weapon switch
     {
@@ -167,7 +194,8 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
         WeaponKind.Jo => "杖",
         WeaponKind.Bat => "バット",
         WeaponKind.Lightsaber => "ライトセーバー",
-        _ => weapon.ToString(),
+        { } k when FirearmCatalog.Find(k) is { } gun => gun.Name,
+        _ => Weapons.Weapon.NameOf(weapon),
     };
 
     public static string WearLabel(HandWear wear, string styleName = "") => wear switch

@@ -1,0 +1,8 @@
+{"format": 1, "name": "鉄芯のステッキ", "handling": "staff", "grip": 0.03, "handle": {"from": 0.0, "to": 0.8}, "tip": [0.94, 0],
+  "parts": [
+    {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.95, 0.0, 0.0], "radius": 0.0125},
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.95, 0.0, 0.0], "radius": 0.0068},
+    {"shape": "rod", "material": "iron", "from": [0.91, 0.0, 0.0], "to": [0.95, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "ball", "material": "iron", "center": [0.018, 0.0, 0.0], "radius": 0.028}
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "emil-falkner",
+  "order": 3076,
+  "org": "vfc",
+  "name": "エミール・ファルクナー",
+  "reading": "エミール ファルクナー",
+  "hudName": "エミール",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "肉切り包丁の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「叩き切り」",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.986,
+      "jaw": 1.027,
+      "noseLength": 1.179,
+      "cheekbones": 1.411,
+      "faceWidth": 1.055
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.986,
+      "jaw": 1.027,
+      "noseLength": 1.179,
+      "cheekbones": 1.411,
+      "faceWidth": 1.055
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0819,
+      "arms": 1.019,
+      "legs": 1.045,
+      "muscle": 0.8663
+    },
+    "wear": "shield",
+    "weapon": "catalog:cleaver"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.726,
+      "Circling": 0.213,
+      "HeadMovement": 0.834,
+      "DefenseRate": 0.518,
+      "CounterRate": 0.589,
+      "ExitAfterCombo": 0.103,
+      "AttackRange": 0.803
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "chop-tataki": 50
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 76,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

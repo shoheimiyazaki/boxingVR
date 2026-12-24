@@ -48,11 +48,13 @@ public sealed partial class BoxingGame
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
         WriteBladeHalos(_renderParticles);
+        WriteDust(_renderParticles);
         if (Staging is { } staging)
         {
             Venues.VenueStage.WriteParticles(staging, _ring.SurfaceCenter, _lookTime, _renderParticles);
         }
 
+        WriteFirearmParticles(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }
@@ -69,7 +71,7 @@ public sealed partial class BoxingGame
 
     /// <summary>会場の照明（<see cref="ArenaLook"/>）に、出ているライトセーバーの刃の光（刃に沿った点光源）を足した物。</summary>
     public SceneLighting BuildLighting() => Staging is { } staging
-        ? RoomLighting() with { Environment = Venues.VenueStage.Environment(staging, _ring.SurfaceCenter, _lookTime, MovingLights(), StageSupersample) }
+        ? RoomLighting() with { Environment = ForViewer(Venues.VenueStage.Environment(staging, _ring.SurfaceCenter, _lookTime, MovingLights(), StageSupersample)) }
         : RoomLighting();
 
     /// <summary>会場の見せ方（描画だけ。docs/STAGE_LOOK.md）。無い会場・単色の体・<see cref="CinematicStage"/> を切ったときは null = 今までの絵。</summary>
@@ -81,7 +83,7 @@ public sealed partial class BoxingGame
     /// <summary>会場の見せ方の内部の解像度（出力の 1〜2 倍。動画は時間があるので上げられる）。</summary>
     public float StageSupersample { get; set; } = 1f;
 
-    /// <summary>動く物の灯り（物理の空間）: 刃の光・当たりの閃光・電車の前照灯と車内の明かり・プレスと警報の灯。</summary>
+    /// <summary>動く物の灯り（物理の空間）: 刃の光・当たりの閃光・会場の仕掛けの灯り（電車の前照灯・プレスの予告のランプ…）。</summary>
     private IEnumerable<EnvironmentLight> MovingLights()
     {
         var flicker = BladeFlicker();
@@ -99,22 +101,11 @@ public sealed partial class BoxingGame
             yield return new EnvironmentLight(position, color, StageSaberLight * strength * fade * fade * 3f, 6f, Scatter: 0f);
         }
 
-        foreach (var press in Presses.Where(p => p.Lamp))
+        foreach (var (view, look) in GimmickViews)
         {
-            yield return new EnvironmentLight(BoxingRenderer.PressLamp(this, press), new Vector3(1f, 0.08f, 0.02f), 3f, 7f, Scatter: 0.6f);
-        }
-
-        foreach (var train in Trains.Where(t => t.Running))
-        {
-            var ahead = train.Train.Direction;
-            var nose = train.Center + (ahead * (train.Half.X + 0.1f)) - new Vector3(0f, 0.3f, 0f);
-            yield return new EnvironmentLight(nose, new Vector3(1f, 0.93f, 0.78f), 30f, 45f, Vector3.Normalize(ahead - new Vector3(0f, 0.06f, 0f)), 0.97f, 0.88f, Radius: 0.2f, Scatter: 0.35f);
-            var windows = Math.Max(2, (int)(train.Half.X / 2.5f));
-            for (var k = 0; k < windows; k++)
+            foreach (var light in MiniRing.Gimmicks.GimmickStage.Lights(view, look))
             {
-                // 車内の明かりが窓からホームへこぼれる。
-                yield return new EnvironmentLight(train.Center + (ahead * train.Half.X * (((k + 0.5f) * 2f / windows) - 1f)) + new Vector3(0f, 0.6f, 0f)
-                    + (BoxingRenderer.PlatformSide(this, train) * (train.Half.Z + 0.25f)), new Vector3(1f, 0.72f, 0.4f), 1.6f, 5f, Radius: 0.4f, Scatter: 0.2f);
+                yield return light;
             }
         }
     }
@@ -274,6 +265,9 @@ public sealed partial class BoxingGame
             .. FadeHud.Shapes(this, screenSizePixels),
         ];
 
+    /// <summary>有効打突の審判の宣告の言葉（団体ごと。<see cref="PointCallHud.Word"/>。表示だけ）。</summary>
+    public IReadOnlyDictionary<string, string>? PointWords { get; init; }
+
     /// <summary>名前の下のスタミナのメーターの幅 [px]。</summary>
     private const float StaminaBarWidth = 130f;
 
@@ -309,7 +303,14 @@ public sealed partial class BoxingGame
                 new Vector4(0.85f, 0.85f, 0.85f, 0.8f), TextAnchor.Left));
         }
 
-        if (Message.Length > 0)
+        // 審判の宣告（団体の言葉）。言葉の無いホストでは、下の知らせがそのまま出る。
+        var calling = PointWords is not null && SincePointCall <= PointCallHud.ShowSeconds;
+        if (calling)
+        {
+            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : new Vector4(0.5f, 0.65f, 1f, 1f), PointWords));
+        }
+
+        if (Message.Length > 0 && !calling)
         {
             list.Add(HudText(Message, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y * 0.3f), 64f, white, TextAnchor.Center));
         }
@@ -323,15 +324,14 @@ public sealed partial class BoxingGame
     private ScreenTextDraw HudText(string text, Vector2 at, float pixelHeight, Vector4 color, TextAnchor anchor) =>
         HudFont == TextFont.Pixel ? UiFont.Text(text, at, pixelHeight, color, anchor) : new ScreenTextDraw(text, at, pixelHeight, color, anchor);
 
-    private static void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
+    private void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
     {
         // 得点 = 相手に与えたダメージとクリーンヒット数（ダメージは動きに影響しない）。
-        var given = opponent.Condition;
         string[] lines =
         [
             name,
-            string.Create(CultureInfo.InvariantCulture, $"DAMAGE {given.TotalDamage:0}"),
-            string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {given.CleanHitsTaken}"),
+            string.Create(CultureInfo.InvariantCulture, $"DAMAGE {ScoredAgainst(opponent):0}"),
+            string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {CleanHitsAgainst(opponent)}"),
         ];
         for (var i = 0; i < lines.Length; i++)
         {

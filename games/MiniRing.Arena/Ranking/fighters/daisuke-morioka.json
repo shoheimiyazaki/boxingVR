@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "daisuke-morioka",
+  "order": 5046,
+  "org": "vkf",
+  "name": "森岡 大輔",
+  "reading": "モリオカ ダイスケ",
+  "hudName": "ダイスケ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「胴」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.915,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.023,
+      "cheekbones": 1.248,
+      "faceWidth": 0.903
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.915,
+      "jaw": 1.003,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.023,
+      "cheekbones": 1.248,
+      "faceWidth": 0.903
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0456,
+      "arms": 0.984,
+      "legs": 0.951,
+      "muscle": 1.101
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.418,
+      "Circling": 0.771,
+      "HeadMovement": 0.322,
+      "DefenseRate": 0.549,
+      "CounterRate": 0.407,
+      "ExitAfterCombo": 0.859,
+      "AttackRange": 0.852
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-do": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 46,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

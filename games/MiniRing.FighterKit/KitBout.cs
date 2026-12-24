@@ -164,13 +164,13 @@ internal static class KitBout
             observe?.Invoke(game, (i + 1) * StepDt);
             Remember(controls, true, game.PlayerControl);
             Remember(controls, false, game.CpuControl);
-            foreach (var hit in game.RecentHits)
+            foreach (var hit in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
                 AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);
             }
 
-            foreach (var hit in game.WeaponHits)
+            foreach (var hit in game.WeaponHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
                 AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);
@@ -225,7 +225,7 @@ internal static class KitBout
         {
             if (BotTraceReport.BotOf(control) is { } bot)
             {
-                Merge(isRed ? red : blue, bot.Stats);
+                Merge(isRed ? red : blue, bot.Stats, bot.Style.Punches);
             }
         }
 
@@ -255,11 +255,11 @@ internal static class KitBout
         victim.DamageByZone[key] = victim.DamageByZone.GetValueOrDefault(key) + damage;
     }
 
-    private static void Merge(CornerTally tally, BotStats stats)
+    private static void Merge(CornerTally tally, BotStats stats, PunchBook punches)
     {
         foreach (var (technique, c) in stats.Techniques)
         {
-            var name = technique.ToString();
+            var name = punches.NameOf(technique);
             var before = tally.Techniques.GetValueOrDefault(name);
             tally.Techniques[name] = new TechniqueCount(before.Thrown + c.Thrown, before.Landed + c.Landed, before.Damage + c.Damage);
         }

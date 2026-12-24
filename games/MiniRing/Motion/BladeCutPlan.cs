@@ -33,7 +33,10 @@ public readonly record struct BladeKeyPose(Vector3 Grip, Quaternion Orientation)
 public readonly record struct BladeCutGeometry(Vector3 Chord, Vector3 Edge, Vector3 ContactOffset, Hand MainHand, Vector3? SupportOffset = null)
 {
     public static bool Supports(WeaponKind kind) =>
-        kind is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.IronSword or WeaponKind.SickleClaw;
+        Shape(kind) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.IronSword or WeaponKind.SickleClaw;
+
+    /// <summary>刃の弦・向きの決まりを借りる武器: 刃のあるオリジナルの武器は、振り方を借りる刀剣と同じ（刃は −Y の側）。</summary>
+    private static WeaponKind Shape(WeaponKind kind) => WeaponDesign.Find(kind) is { Edge: not null } made ? made.Handling : kind;
 
     public static bool TryFromWeapon(WeaponKind kind, Hand hand, bool twoHanded, out BladeCutGeometry geometry,
         float contactFraction = 0.8f, float remainingFraction = 1f, Vector3? gripLocal = null, Vector3? supportOffset = null)
@@ -41,7 +44,7 @@ public readonly record struct BladeCutGeometry(Vector3 Chord, Vector3 Edge, Vect
         geometry = default;
         if (!Supports(kind) || hand is not (Hand.Left or Hand.Right) ||
             !(contactFraction > 0f && contactFraction <= 1f && remainingFraction > 0f && remainingFraction <= 1f) ||
-            (twoHanded && kind is not (WeaponKind.Katana or WeaponKind.Longsword)) ||
+            (twoHanded && Shape(kind) is not (WeaponKind.Katana or WeaponKind.Longsword)) ||
             (gripLocal is { } grip && !BladeCutPlan.Finite(grip)) ||
             (supportOffset is { } offset && (!twoHanded || !BladeCutPlan.Finite(offset))))
         {

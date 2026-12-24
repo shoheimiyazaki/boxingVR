@@ -14,6 +14,7 @@ public sealed record MoveFile
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         IncludeFields = true,
         WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     public required string Id { get; init; }
@@ -21,7 +22,22 @@ public sealed record MoveFile
     public PunchMove? Punch { get; init; }
     public FlowForms.Cut[]? Cuts { get; init; }
     public float[]? Gaps { get; init; }
+
+    /// <summary><c>kind: "combo"</c>: 拳の連打の手順（技の名前。組み込みの拳か、同じパッケージの新しい拳）。</summary>
+    public string[]? Steps { get; init; }
+
+    /// <summary><c>kind: "combo"</c>: 次の拳までの間（前の拳の時間に対する割合。省けば 0.55）。</summary>
+    public float? Gap { get; init; }
+
+    /// <summary>
+    /// 新しい拳・連打を選ぶ重み（教科書の型の重みと同じ物差し。省けば 1。0 なら自分からは選ばず、打ち返し・教育・脳から名前で呼ぶ）。
+    /// 教育（<c>education.style.ComboWeights</c>）に同じ名前があればそちら。武器の型の重みは <c>education.weaponBot.TechniqueWeights</c> に書く。
+    /// </summary>
+    public float? Weight { get; init; }
     public Dictionary<string, MoveRange>? Tunable { get; init; }
+
+    /// <summary>重みの上限（教科書の重みは 0〜5 ほど）。</summary>
+    public const float MaxWeight = 100f;
 
     public static MoveFile Load(string path) => Parse(File.ReadAllText(path), path);
 
@@ -55,7 +71,30 @@ public sealed record MoveFile
             throw new InvalidDataException("id: expected lowercase identifier");
         }
 
-        if (Kind == "punch")
+        if (Weight is { } weight)
+        {
+            CheckRange("weight", weight, 0f, MaxWeight);
+            if (Kind == "flow" || (Kind == "punch" && PunchBook.Names.ContainsKey(Id)))
+            {
+                throw new InvalidDataException("weight: only for new punches and combos (write weapon form weights in education.weaponBot.TechniqueWeights, built-in combo weights in education.style.ComboWeights)");
+            }
+        }
+
+        if (Kind != "combo" && (Steps is not null || Gap is not null))
+        {
+            throw new InvalidDataException("steps/gap: only for kind combo");
+        }
+
+        if (Kind == "combo")
+        {
+            if (Punch is not null || Cuts is not null || Gaps is not null || Steps is not { Length: > 0 and <= CustomCombo.MaxSteps } || Steps.Any(string.IsNullOrEmpty))
+            {
+                throw new InvalidDataException($"steps: expected 1..{CustomCombo.MaxSteps} punch names only");
+            }
+
+            CheckRange("gap", Gap ?? new CustomCombo(Steps).Gap, CustomCombo.GapRange.Min, CustomCombo.GapRange.Max);
+        }
+        else if (Kind == "punch")
         {
             if (Punch is null || Cuts is not null || Gaps is not null)
             {
@@ -113,7 +152,7 @@ public sealed record MoveFile
         }
         else
         {
-            throw new InvalidDataException("kind: expected punch or flow");
+            throw new InvalidDataException("kind: expected punch, combo or flow");
         }
 
         if (Tunable is not null)

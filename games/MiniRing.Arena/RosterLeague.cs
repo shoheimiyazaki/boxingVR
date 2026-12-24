@@ -389,7 +389,7 @@ internal static class RosterLeague
         into.ArmRatioSum += from.ArmRatioSum;
     }
 
-    public static string Run(IReadOnlyList<FighterCharacter> roster, int bouts, float seconds, int seed, bool referee, int parallel, TextWriter progress, IReadOnlyDictionary<string, float>? set = null, bool ab = false, string? onlyLayered = null, string? onlyPlain = null, string? matrixPath = null, GamePlanUse gamePlan = GamePlanUse.On, string? who = null)
+    public static string Run(IReadOnlyList<FighterCharacter> roster, int bouts, float seconds, int seed, bool referee, int parallel, TextWriter progress, IReadOnlyDictionary<string, float>? set = null, bool ab = false, string? onlyLayered = null, string? onlyPlain = null, string? matrixPath = null, GamePlanUse gamePlan = GamePlanUse.On, string? who = null, string? techsPath = null)
     {
         var jobs = new List<(FighterCharacter Red, FighterCharacter Blue, int Seed, bool RedLayered, bool BlueLayered)>();
         for (var a = 0; a < roster.Count; a++)
@@ -411,18 +411,25 @@ internal static class RosterLeague
             }
         }
 
+        var techs = techsPath is null ? null : new TechLedger();
         var outcomes = new BoutOutcome[jobs.Count];
         var done = 0;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, i =>
         {
-            outcomes[i] = RunBout(jobs[i].Red, jobs[i].Blue, jobs[i].Seed, seconds, referee, set, jobs[i].RedLayered, jobs[i].BlueLayered, gamePlan);
+            outcomes[i] = RunBout(jobs[i].Red, jobs[i].Blue, jobs[i].Seed, seconds, referee, set, jobs[i].RedLayered, jobs[i].BlueLayered, gamePlan,
+                observe: techs?.Watch(jobs[i].Red.Id, jobs[i].Blue.Id, jobs[i].Seed, (int)MathF.Ceiling(seconds / StepDt), StepDt));
             var n = Interlocked.Increment(ref done);
             lock (progress)
             {
                 progress.WriteLine(string.Create(Inv, $"[{n}/{jobs.Count}] {jobs[i].Red.Id} vs {jobs[i].Blue.Id}: {outcomes[i].Seconds:0.0}s (total {watch.Elapsed.TotalSeconds:0}s)"));
             }
         });
+        if (techsPath is not null)
+        {
+            File.WriteAllText(techsPath, techs!.ToTsv());
+        }
+
         if (matrixPath is not null)
         {
             File.WriteAllText(matrixPath, OutcomeCsv(jobs.Select(j => j.Seed).ToList(), outcomes));

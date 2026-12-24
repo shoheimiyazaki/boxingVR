@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "tobias-brandt",
+  "order": 2131,
+  "org": "wvc",
+  "name": "トビアス・ブラント",
+  "reading": "トビアス ブラント",
+  "hudName": "トビアス",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツの柔術家。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.002,
+      "jaw": 1.027,
+      "noseLength": 1.161,
+      "cheekbones": 1.283,
+      "faceWidth": 1.038
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.002,
+      "jaw": 1.027,
+      "noseLength": 1.161,
+      "cheekbones": 1.283,
+      "faceWidth": 1.038
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9738,
+      "arms": 1.031,
+      "legs": 1.011,
+      "muscle": 1.1514
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.553,
+      "Circling": 0.35,
+      "HeadMovement": 0.378,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.364,
+      "ExitAfterCombo": 0.398,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 131,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

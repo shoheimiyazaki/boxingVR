@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "otabek-yusupov",
+  "order": 2126,
+  "org": "wvc",
+  "name": "オタベク・ユスポフ",
+  "reading": "オタベク ユスポフ",
+  "hudName": "オタベク",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.029,
+      "jaw": 1.042,
+      "browThickness": 1.35,
+      "noseLength": 1.13,
+      "cheekbones": 1.471,
+      "faceWidth": 0.99
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.029,
+      "jaw": 1.042,
+      "browThickness": 1.35,
+      "noseLength": 1.13,
+      "cheekbones": 1.471,
+      "faceWidth": 0.99
+    },
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9972,
+      "arms": 1.023,
+      "legs": 1.061,
+      "muscle": 1.1427
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.784,
+      "Circling": 0.203,
+      "HeadMovement": 0.912,
+      "DefenseRate": 0.604,
+      "CounterRate": 0.627,
+      "ExitAfterCombo": 0.088,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 126,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

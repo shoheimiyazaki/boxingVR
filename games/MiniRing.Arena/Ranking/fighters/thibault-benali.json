@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "thibault-benali",
+  "order": 2169,
+  "org": "wvc",
+  "name": "ティボー・ベナリ",
+  "reading": "ティボー ベナリ",
+  "hudName": "ティボー",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのテコンドー使い。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.037,
+      "jaw": 0.953,
+      "noseLength": 1.038,
+      "cheekbones": 1.341,
+      "faceWidth": 1.069
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.037,
+      "jaw": 0.953,
+      "noseLength": 1.038,
+      "cheekbones": 1.341,
+      "faceWidth": 1.069
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0783,
+      "arms": 1.04,
+      "legs": 1.042,
+      "muscle": 0.871
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.656,
+      "Circling": 0.555,
+      "HeadMovement": 0.44,
+      "DefenseRate": 0.714,
+      "CounterRate": 0.699,
+      "ExitAfterCombo": 0.502,
+      "AttackRange": 0.962,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 169,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

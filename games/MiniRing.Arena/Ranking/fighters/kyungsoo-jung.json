@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "kyungsoo-jung",
+  "order": 2088,
+  "org": "wvc",
+  "name": "チョン・ギョンス",
+  "reading": "チョン ギョンス",
+  "hudName": "ギョンス",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "韓国のボクサー。癖「亀」固まって守る。腹と腕を削れ",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.951,
+      "jaw": 0.957,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.012,
+      "cheekbones": 1.179,
+      "faceWidth": 0.93
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.951,
+      "jaw": 0.957,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.012,
+      "cheekbones": 1.179,
+      "faceWidth": 0.93
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0374,
+      "arms": 0.979,
+      "legs": 0.967,
+      "muscle": 1.0811
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.35,
+      "Circling": 0.707,
+      "HeadMovement": 0.337,
+      "DefenseRate": 0.95,
+      "CounterRate": 0.439,
+      "ExitAfterCombo": 0.799,
+      "AttackRange": 0.976,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 88,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -23,6 +23,9 @@ internal sealed record TvScoutResult(int Seed, string Finish, bool Ko, int Round
     /// <summary>両者が同時に倒れていた時間の、いちばん長く続いた 1 回 [s]。</summary>
     public float LongestBothDown { get; init; }
 
+    /// <summary>審判の宣告（一本・反則・相打ち。<see cref="PointRules"/> の試合だけ、ほかは空）。</summary>
+    public IReadOnlyList<string> Calls { get; init; } = [];
+
     /// <summary>試合の終わりの状態のチェックサム（<see cref="BoxingGame.StateChecksum"/>）。記録から回し直して同じかを確かめる（新人リーグの verify）。</summary>
     public ulong Checksum { get; init; }
 }
@@ -65,6 +68,10 @@ internal static class TvShowRules
         var regrowth = org.Match.Regrowth;
         return rules with
         {
+            // 団体が試合の長さを決めていれば、番組・リーグが選んだ数より先（剣道は本戦 + 延長）。
+            RoundSeconds = org.Match.RoundSeconds ?? rules.RoundSeconds,
+            Rounds = org.Match.Rounds ?? rules.Rounds,
+            PointRules = org.Match.Points,
             CountsDowns = org.CountsDowns,
             JudgesDecision = org.Match.JudgesDecision,
             RegenVoxelsPerSecond = org.Match.RegenVoxelsPerSecond,
@@ -83,23 +90,31 @@ internal static class TvShowRules
 
     /// <summary>
     /// 団体の場（<see cref="OrgMatch"/>）を両コーナーに重ねる: レフェリーがいない団体ならいない（<paramref name="corners"/> がいないと言えばどちらでもいない）、
-    /// 檻の団体なら六角形の檻（どちらかが武器を握れば広い <see cref="RingLayout.WeaponsCage"/>、両者が素手なら <see cref="RingLayout.Cage"/>）。
+    /// 檻の団体なら六角形の檻（どちらかが武器を握るか鎌の手なら広い <see cref="RingLayout.WeaponsCage"/>、両者が素手なら <see cref="RingLayout.Cage"/>）。
     /// 剣と素手の組を素手の狭い檻（1.3 m）に入れると、剣の間合いが檻の半分を占めて狭すぎた（2026-11-19、ユーザー: リングが小さすぎる。最初の VFC の剣どうしの 2.6 m に）。
     /// </summary>
     public static BoxingCorners Stage(BoxingCorners corners, Organization org)
     {
         ArgumentNullException.ThrowIfNull(corners);
         ArgumentNullException.ThrowIfNull(org);
-        var staged = corners with { Referee = corners.Referee && org.Match.Referee, SettleSeconds = SettleSeconds };
+        var staged = corners with { Referee = corners.Referee && org.Match.Referee, SettleSeconds = SettleSeconds, Armor = org.Match.Armor };
+        if (org.Match.Ring is { } court && corners.Ring is not { Shape: ArenaShape.OpenFloor })
+        {
+            return staged with { Ring = court }; // 団体の場（剣道の試合場は開始線から）
+        }
+
         // 檻の団体: リングが無いか、四角いリング（動画・中継の両コーナーはコーナーから始める四角いリングを持って来る: StartingAtCorners）なら檻にする。
         // コーナーから始めるかは渡されたリングのまま（以前は「リングが無いとき」だけ檻にしていたので、コーナーから始める動画・下見は四角いリングだった）。
         return org.Match.Arena == ArenaShape.HexCage && corners.Ring is not { Shape: ArenaShape.HexCage or ArenaShape.OpenFloor } // 釣り合いの撮影の床（--stage balance）は檻に替えない
             ? staged with
             {
-                Ring = (corners.CpuWeapon is not null || corners.PlayerWeapon is not null ? RingLayout.WeaponsCage : RingLayout.Cage) with { FromCorners = corners.Ring?.FromCorners ?? false },
+                Ring = (HasLongBlade(corners.CpuWeapon, corners.CpuWear) || HasLongBlade(corners.PlayerWeapon, corners.PlayerWear) ? RingLayout.WeaponsCage : RingLayout.Cage) with { FromCorners = corners.Ring?.FromCorners ?? false },
             }
             : staged;
     }
+
+    /// <summary>武器の間合いで戦うか: 武器を握っているか、鎌の手（刃 1.03 m。はめる物だが、間合いは剣と同じ）をはめている。</summary>
+    private static bool HasLongBlade(Weapons.WeaponKind? held, Weapons.HandWear wear) => held is not null || wear == Weapons.HandWear.SickleClaw;
 
     /// <summary>
     /// 見ごたえの点（中継に向く試合ほど高い）。団体の重み（<see cref="DramaWeights"/>、団体のファイルの <c>drama</c>）の和。<paramref name="weights"/> が null なら WVC の重み。

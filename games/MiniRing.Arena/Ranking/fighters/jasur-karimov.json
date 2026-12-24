@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "jasur-karimov",
+  "order": 4130,
+  "org": "ivf",
+  "name": "ジャスル・カリモフ",
+  "reading": "ジャスル カリモフ",
+  "hudName": "ジャスル",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
+  "look": {
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.995,
+      "jaw": 1.076,
+      "browThickness": 1.35,
+      "noseLength": 1.092,
+      "cheekbones": 1.299,
+      "faceWidth": 0.964
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.995,
+      "jaw": 1.076,
+      "browThickness": 1.35,
+      "noseLength": 1.092,
+      "cheekbones": 1.299,
+      "faceWidth": 0.964
+    },
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0979,
+      "arms": 1,
+      "legs": 0.954,
+      "muscle": 1.1214
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.25,
+      "Circling": 0.748,
+      "HeadMovement": 0.351,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.946,
+      "AttackRange": 0.79,
+      "EdgeRange": 1
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 130,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

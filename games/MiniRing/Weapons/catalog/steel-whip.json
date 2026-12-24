@@ -1,0 +1,18 @@
+{"format": 1, "name": "鉄鞭", "handling": "club", "grip": 0.07, "handle": {"from": 0, "to": 0.14}, "tip": [0.86, 0],
+  "parts": [
+    {"shape": "rod", "material": "leather", "from": [0, 0.0, 0.0], "to": [0.14, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.88, 0.0, 0.0], "radius": 0.0095},
+    {"shape": "rod", "material": "iron", "from": [0.18, 0.0, 0.0], "to": [0.192, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.24, 0.0, 0.0], "to": [0.252, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.3, 0.0, 0.0], "to": [0.312, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.36, 0.0, 0.0], "to": [0.372, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.42, 0.0, 0.0], "to": [0.432, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.48, 0.0, 0.0], "to": [0.492, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.54, 0.0, 0.0], "to": [0.552, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.6, 0.0, 0.0], "to": [0.612, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.66, 0.0, 0.0], "to": [0.672, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.72, 0.0, 0.0], "to": [0.732, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.78, 0.0, 0.0], "to": [0.792, 0.0, 0.0], "radius": 0.0145},
+    {"shape": "rod", "material": "iron", "from": [0.84, 0.0, 0.0], "to": [0.852, 0.0, 0.0], "radius": 0.0145}
+  ]
+}

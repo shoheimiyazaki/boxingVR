@@ -1,0 +1,8 @@
+{"format": 1, "name": "一升瓶", "handling": "club", "cell": 0.0045, "grip": 0.05, "handle": {"from": 0, "to": 0.1}, "tip": [0.38, -0.045],
+  "parts": [
+    {"shape": "rod", "material": "glass", "from": [0, 0.0, 0.0], "to": [0.14, 0.0, 0.0], "radius": 0.0135},
+    {"shape": "rod", "material": "glass", "from": [0.1, 0.0, 0.0], "to": [0.18, 0.0, 0.0], "radius": 0.0135, "endRadius": 0.05, "hollow": 0.0085},
+    {"shape": "rod", "material": "glass", "from": [0.178, 0.0, 0.0], "to": [0.4, 0.0, 0.0], "radius": 0.05, "hollow": 0.0085},
+    {"shape": "rod", "material": "glass", "from": [0.391, 0.0, 0.0], "to": [0.4, 0.0, 0.0], "radius": 0.05}
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "tomas-sosa",
+  "order": 2041,
+  "org": "wvc",
+  "name": "トマス・ソーサ",
+  "reading": "トマス ソーサ",
+  "hudName": "トマス",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "jaw": 1.024,
+      "noseLength": 0.939,
+      "cheekbones": 1.41,
+      "faceWidth": 1.03
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "jaw": 1.024,
+      "noseLength": 0.939,
+      "cheekbones": 1.41,
+      "faceWidth": 1.03
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 0.9781,
+      "arms": 1.04,
+      "legs": 1.013,
+      "muscle": 1.056
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.704,
+      "Circling": 0.142,
+      "HeadMovement": 0.213,
+      "DefenseRate": 0.26,
+      "CounterRate": 0.297,
+      "ExitAfterCombo": 0.156,
+      "AttackRange": 1.033,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 41,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}
