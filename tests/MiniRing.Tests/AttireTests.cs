@@ -65,6 +65,46 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void 全部が布の服も試合を変えず_体から離れず_斬られると裂ける()
+    {
+        using var bare = Bout("jin", "konrad", dressed: false);
+        using var dressed = Bout("jin", "konrad", dressed: true, allCloth: true);
+        var before = dressed.Garments.Sum(g => g.Garment.Whole);
+        Assert.AreEqual(4, dressed.Garments.Count, "二人の上着とズボン");
+        var last = before;
+        var (plain, cloth) = (new System.Diagnostics.Stopwatch(), new System.Diagnostics.Stopwatch());
+        for (var i = 0; i < 6 * 240; i++)
+        {
+            plain.Start();
+            bare.Step(default, Dt);
+            plain.Stop();
+            cloth.Start();
+            dressed.Step(default, Dt);
+            cloth.Stop();
+            if (i % 60 != 0)
+            {
+                continue;
+            }
+
+            Assert.AreEqual(bare.StateChecksum(), dressed.StateChecksum(), $"{i * Dt:0.00} s で服が試合に響いた");
+            var whole = dressed.Garments.Sum(g => g.Garment.Whole);
+            Assert.IsTrue(whole <= last, "裂けた布が戻った");
+            last = whole;
+            foreach (var (wearer, garment) in dressed.Garments)
+            {
+                foreach (var p in garment.Positions)
+                {
+                    Assert.IsTrue(float.IsFinite(p.X + p.Y + p.Z), "布が発散した");
+                    Assert.IsTrue(Vector3.Distance(p, wearer.PelvisPosition) < 5f, "布が飛び散った");
+                }
+            }
+        }
+
+        Console.WriteLine($"四角 {before} → {last}、粒 {dressed.Garments.Sum(g => g.Garment.Points)}、試合だけ {plain.Elapsed.TotalMilliseconds / 360:0.00} ms・布あり {cloth.Elapsed.TotalMilliseconds / 360:0.00} ms（60 Hz の 1 コマあたり）");
+        Assert.IsTrue(last < before, "6 秒の斬り合いで布が裂けていない");
+    }
+
+    [TestMethod]
     public void 会場の見せ方が服の場を決め_多足の体と防具の人は着ない()
     {
         var wardrobe = Wardrobe.Shipped;
@@ -104,10 +144,21 @@ public class AttireTests
         Assert.ThrowsExactly<ArgumentException>(() => Wardrobe.FromJson("""{"costumes": {"a": {"Panels": [{"Part": "Pelvis", "Length": 9, "Color": "#ffffff"}]}}, "occasions": {"x": ["a"]}, "people": {}}"""));
     }
 
-    private static BoxingGame Bout(string red, string blue, bool dressed)
+    [TestMethod]
+    public void 紺や濃い灰色の布は鉄として描かれない()
+    {
+        // 描画は、青 − 赤 が 0.03 を超える灰色のセルを鉄として描く（CinematicShaders.VoxelFragment）。
+        var navy = ClothCover.NotIron(new Vector3(0.184f, 0.2f, 0.239f));
+        Assert.IsLessThan(0.03f, navy.Z - navy.X);
+        // 鮮やかな青は、もとから鉄に見えないので変えない。
+        var blue = new Vector3(0.1f, 0.2f, 0.6f);
+        Assert.AreEqual(blue, ClothCover.NotIron(blue));
+    }
+
+    private static BoxingGame Bout(string red, string blue, bool dressed, bool allCloth = false)
     {
         var corners = CharacterBout.For(CharacterRoster.Get(red), CharacterRoster.Get(blue), 1, referee: false);
-        var game = new BoxingGame(null, 1, corners) { Occasion = "commute" };
+        var game = new BoxingGame(null, 1, corners) { Occasion = "commute", AllCloth = allCloth };
         game.Dressed = dressed;
         return game;
     }

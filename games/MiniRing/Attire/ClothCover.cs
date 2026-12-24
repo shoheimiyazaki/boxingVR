@@ -52,7 +52,7 @@ internal sealed class ClothCover
     public int Whole => _color.Where((c, i) => c.W > 0f && !_torn[i]).Count();
 
     /// <summary>着せる。覆うセルが無ければ null。</summary>
-    public static ClothCover? For(VoxelPart part, Costume costume, bool faceLayer)
+    public static ClothCover? For(VoxelPart part, Costume costume, bool faceLayer, bool shoesOnly = false)
     {
         var grid = part.Body.Grid;
         var kind = part.Kind;
@@ -79,7 +79,7 @@ internal sealed class ClothCover
 
             var n = grid.CellCenter(x, y, z) / grid.HalfExtents;
             var shoe = material[i] == BoxerAnatomy.Boot;
-            var cloth = head ? HatColor(costume.Hat!, n) : ColorAt(costume, kind, n, x, y, part.DistalHigh);
+            var cloth = head ? HatColor(costume.Hat!, n) : shoesOnly ? null : ColorAt(costume, kind, n, x, y, part.DistalHigh);
             if (cloth is null && shoe)
             {
                 (cloth, painted[i]) = (Clothes.Rgb(costume.Clothes.Shoes), true);
@@ -88,7 +88,7 @@ internal sealed class ClothCover
             if (cloth is { } c)
             {
                 painted[i] |= thick == 0;
-                color[i] = new Vector4(Weave(c, x, y, z), 1f);
+                color[i] = new Vector4(NotIron(Weave(c, x, y, z)), 1f);
                 any = true;
             }
         }
@@ -357,7 +357,7 @@ internal sealed class ClothCover
     private static Vector3? HatColor(Hat hat, Vector3 n) => n.Y > hat.Back + ((hat.Front - hat.Back) * 0.5f * (n.Z + 1f)) ? Clothes.Rgb(hat.Color) : null;
 
     /// <summary>部位の箱の −1〜1 の場所 <paramref name="n"/> の布の色（覆わない所は null）。</summary>
-    private static Vector3? ColorAt(Costume costume, BodyPartKind kind, Vector3 n, int column, int row, bool distalHigh)
+    internal static Vector3? ColorAt(Costume costume, BodyPartKind kind, Vector3 n, int column, int row, bool distalHigh)
     {
         var clothes = costume.Clothes;
         var distal = distalHigh ? n.X : -n.X; // 腕の手の側が +1
@@ -393,6 +393,18 @@ internal sealed class ClothCover
     }
 
     /// <summary>布の目: セルごとのわずかな明るさの揺らぎと、縦のゆるいしわ。</summary>
+    /// <summary>
+    /// 布の色を、鉄に見えない範囲へ寄せる。セルは色だけを持ち、描画は青みの灰色（青 − 赤 が 0.03 より大きく、色の幅が 0.12 より小さい）を鉄として描く
+    /// （<c>CinematicShaders.VoxelFragment</c>）ので、紺や濃い灰色のスーツが黒い金属になっていた。
+    /// </summary>
+    internal static Vector3 NotIron(Vector3 color)
+    {
+        const float mostBlue = 0.028f;
+        const float vivid = 0.12f;
+        var spread = MathF.Max(color.X, MathF.Max(color.Y, color.Z)) - MathF.Min(color.X, MathF.Min(color.Y, color.Z));
+        return spread < vivid && color.Z - color.X > mostBlue ? color with { Z = color.X + mostBlue, Y = MathF.Min(color.Y, color.X + mostBlue) } : color;
+    }
+
     private static Vector3 Weave(Vector3 color, int x, int y, int z)
     {
         var fold = MathF.Sin((0.9f * x) + (0.35f * y) + (0.7f * z)) * MathF.Sin((0.23f * y) - (0.4f * x));

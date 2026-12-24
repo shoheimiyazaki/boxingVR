@@ -19,6 +19,7 @@ public sealed partial class BoxingGame
     private readonly Dictionary<VoxelBodyKey, (Vector3 A, Vector3 B)> _bladeBefore = [];
     private readonly List<ClothSweep> _sweeps = [];
     private readonly List<ClothCollider> _clothBody = [];
+    private readonly List<(Fighter Wearer, ClothGarment Garment)> _garments = [];
     private bool _dressed;
     private string? _occasion;
     private float _clothClock;
@@ -39,6 +40,12 @@ public sealed partial class BoxingGame
             Dress();
         }
     }
+
+    /// <summary>試作: 体に沿う所も殻でなく布（PBD、<see cref="ClothGarment"/>）で作るか。<see cref="Dressed"/> の前に決める（描画だけ）。</summary>
+    public bool AllCloth { get; set; }
+
+    /// <summary>全部が布の服（調べ用）。</summary>
+    internal IReadOnlyList<(Fighter Wearer, ClothGarment Garment)> Garments => _garments;
 
     /// <summary>場（<see cref="Wardrobe"/>）。null なら会場の見せ方（<see cref="Venues.VenueStaging.Attire"/>）から。どちらも無ければトランクスのまま。</summary>
     public string? Occasion
@@ -61,6 +68,7 @@ public sealed partial class BoxingGame
     private void Dress()
     {
         _panels.Clear();
+        _garments.Clear();
         _bladeBefore.Clear();
         Costumes = [];
         foreach (var part in AllFighters.SelectMany(f => f.Voxels?.Layers ?? []))
@@ -84,9 +92,15 @@ public sealed partial class BoxingGame
             }
 
             var costume = Costumes[seat];
+            if (AllCloth)
+            {
+                _garments.AddRange(ClothGarment.Wear(fighter, costume).Select(g => (fighter, g)));
+            }
+
             foreach (var part in body.Layers)
             {
-                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null);
+                var top = part.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm;
+                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null, shoesOnly: AllCloth && (top ? costume.TopThick : costume.LegThick) > 0);
                 foreach (var spec in costume.Panels)
                 {
                     if (spec.Part == part.Kind && !(part.Kind == BodyPartKind.Head && part.CellColors is not null) && ClothPanel.Hang(part, spec) is { } panel)
@@ -138,6 +152,11 @@ public sealed partial class BoxingGame
             }
 
             GatherSweeps();
+            foreach (var (wearer, garment) in _garments)
+            {
+                garment.Step(wearer, ClothStep, wearer.Voxels!.Fragments, _sweeps, Terrain.GroundAt, ClothWind, Scrap);
+            }
+
             foreach (var group in _panels.GroupBy(p => p.Wearer))
             {
                 _clothBody.Clear();
@@ -221,6 +240,11 @@ public sealed partial class BoxingGame
         if (FlatBodies)
         {
             return;
+        }
+
+        foreach (var (_, garment) in _garments)
+        {
+            garment.Draw(instances);
         }
 
         foreach (var (wearer, panel) in _panels)
