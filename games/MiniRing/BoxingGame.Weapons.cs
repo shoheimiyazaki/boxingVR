@@ -768,8 +768,22 @@ public sealed partial class BoxingGame
         if (twoHanded)
         {
             var (top, bottom) = Weapon.TwoHandGripsOf(kind);
+            var home = (Main: top.X, Support: bottom.X);
+            if (Weapon.SlideSpanOf(kind) is { } span)
+            {
+                // 握る所が端に寄った長柄は、重心（武器のローカルの原点）をはさんで持ち上げ、両手で握れてから端へ滑らせる: 端だけを片手で持つと、
+                // 重い物（偃月刀 6 kg・鉄棒 7 kg）は先が落ちて、左手が一度も柄に届かない。
+                var (low, high) = (MathF.Min(top.X, bottom.X), MathF.Max(top.X, bottom.X));
+                var shift = new Vector3(Math.Clamp(-0.5f * (low + high), span.Min - low, span.Max - high), 0f, 0f);
+                (top, bottom) = (top + shift, bottom + shift);
+            }
+
             fighter.Wield(WeaponHand, weapon.Body.BodyId, top, slideSpan: Weapon.SlideSpanOf(kind), fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.HandleRadiusAt(kind, top.X));
             fighter.Support(SupportHand, WeaponHand, bottom);
+            if (top.X != home.Main)
+            {
+                fighter.SlideGripsTo(WeaponHand, home.Main, home.Support);
+            }
         }
         else
         {

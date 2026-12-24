@@ -75,6 +75,9 @@ public sealed class WeaponDesign
     /// <summary>柄の端から拳の中心まで残す距離 [m]。</summary>
     internal const float HandInset = 0.03f;
 
+    /// <summary>刃と背が違う形とみなす <see cref="MirrorMismatch"/> の割合（同じ形の武器の格子の端数と、薙刀・斧の差の間）。</summary>
+    private const float OneSidedShare = 0.12f;
+
     /// <summary>使える材質（組み込みの武器・拾える物と同じ材質の表の値。値そのものは書けない）。<c>none</c> は前の部品を削る。</summary>
     public static IReadOnlyDictionary<string, byte> Materials { get; } = new Dictionary<string, byte>(StringComparer.Ordinal)
     {
@@ -153,6 +156,7 @@ public sealed class WeaponDesign
         Require(MathF.Abs(Tip.X) <= _half.X + 1e-4f && MathF.Abs(Tip.Y) <= _half.Y + 1e-4f, "tip: 形の箱の中にしてください。");
         Require(Tip.X >= Grip.X + 0.1f, "tip: 握る所より 10 cm 以上 +X の側にしてください（打つ端は +X）。");
 
+        OneSided = MirrorMismatch(grid) > OneSidedShare;
         RigidFace = Weapon.RigidFaceAt(grid, Tip) ?? throw new InvalidDataException("tip: 打つ端から 5 cm 内側までに形がありません（形の上の点にしてください）。");
         RearTipX = -_half.X;
 
@@ -163,7 +167,7 @@ public sealed class WeaponDesign
         if (file.Handling is { } wanted)
         {
             Require(Handlings.TryGetValue(wanted, out var named), $"handling: '{wanted}' は知りません（{string.Join("・", Handlings.Keys)}）。");
-            Require(FitsHands(named), $"handling '{wanted}' は両手の間隔 {HandSpacingOf(named):0.###} m が要ります。下の手が柄に収まるように grip を +X へ寄せるか、handle を伸ばしてください。");
+            Require(FitsHands(named), $"handling '{wanted}' は両手の間隔 {HandSpacingOf(named):0.###} m が要ります。もう一方の手が柄に収まるように grip を寄せる（staff は左手が前なので −X の端へ、ほかは +X へ）か、handle を伸ばしてください。");
             Handling = named;
             HandlingDistance = features.DistanceTo(NearestWeapon.FeaturesOf(named));
         }
@@ -233,6 +237,12 @@ public sealed class WeaponDesign
     /// </summary>
     public static float CrushShare(WeaponKind kind) => Find(kind)?.Flex is { } k ? k / (k + TissueStiffness) : 1f;
 
+    /// <summary>
+    /// 柄より先の形が、刃の向き（−Y）と背（+Y）で違うか（薙刀・斧・鉤。槍・叉・丸棒は同じ形）。違う物は、連続技の次の打ちで背から当てないように手を返す
+    /// （<see cref="Motion.FlowForms.Build"/> の singleEdge）。種類の名前でなく、埋まったセルの左右の差から決まる。
+    /// </summary>
+    public bool OneSided { get; }
+
     /// <summary>研いだ刃の楔（刃の無い武器は null）。薄い所（刃）だけに効き、柄・峰の厚い所は面のまま。</summary>
     public EdgeSection? Edge { get; }
 
@@ -250,6 +260,11 @@ public sealed class WeaponDesign
             }
 
             var apart = new Vector3(HandSpacingOf(Handling), 0f, 0f);
+            if (Handling == WeaponKind.Staff)
+            {
+                return (Grip, Grip + apart); // 長柄: 右手が後ろ、左手がその前（六尺棒の基本の構えと同じ）
+            }
+
             if (Handling != WeaponKind.WoodenClub)
             {
                 return (Grip, Grip - apart);
@@ -395,14 +410,38 @@ public sealed class WeaponDesign
             return 0f;
         }
 
-        // 長柄は右手が前の握り（杖と同じ）。六尺棒だけが左手前（Weapon.TwoHandGripsOf）。
-        var (top, bottom) = Weapon.TwoHandGripsOf(handling == WeaponKind.Staff ? WeaponKind.Jo : handling);
-        return top.X - bottom.X;
+        var (top, bottom) = Weapon.TwoHandGripsOf(handling);
+        return MathF.Abs(top.X - bottom.X);
     }
 
-    /// <summary>その武器の振り方で、下の手まで柄に収まるか（こん棒は片手でも振れるので問わない）。</summary>
+    /// <summary>その武器の振り方で、もう一方の手まで柄に収まるか（こん棒は片手でも振れるので問わない。長柄は左手が前、ほかは左手が後ろ）。</summary>
     private bool FitsHands(WeaponKind handling) =>
+        handling == WeaponKind.Staff ? Grip.X + HandSpacingOf(handling) <= Handle.Max - HandInset + 1e-3f :
         handling == WeaponKind.WoodenClub || !Weapon.CanTwoHand(handling) || Grip.X - HandSpacingOf(handling) >= Handle.Min + HandInset - 1e-3f;
+
+    /// <summary>
+    /// 柄より先の埋まったセルのうち、柄の芯について刃の側と背の側をひっくり返すと重ならない割合（0 = 同じ形）。槍・叉・丸棒は格子の端数の数 % まで、薙刀・斧・鉤は 2 割を超える。
+    /// </summary>
+    private float MirrorMismatch(VoxelGrid grid)
+    {
+        var (all, alone) = (0, 0);
+        for (var x = 0; x < _dims.X; x++)
+        {
+            for (var y = 0; y < _dims.Y; y++)
+            {
+                for (var z = 0; z < _dims.Z; z++)
+                {
+                    if (_cells[x + (_dims.X * (y + (_dims.Y * z)))] != 0 && grid.CellCenter(x, y, z).X > Handle.Max)
+                    {
+                        all++;
+                        alone += _cells[x + (_dims.X * (_dims.Y - 1 - y + (_dims.Y * z)))] == 0 ? 1 : 0;
+                    }
+                }
+            }
+        }
+
+        return all == 0 ? 0f : (float)alone / all;
+    }
 
     /// <summary>+X の端の点（端の 1 列の埋まったセルのうち、柄の芯にいちばん近い所の外の面）。</summary>
     private Vector3 FarEnd(VoxelGrid grid)

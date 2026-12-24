@@ -1,4 +1,4 @@
-{"format": 1, "name": "ハルバード", "handling": "staff", "grip": 1.023, "handle": {"from": 0.0, "to": 1.4}, "tip": [1.96, 0],
+{"format": 1, "name": "ハルバード", "handling": "staff", "grip": 0.03, "handle": {"from": 0.0, "to": 1.4}, "tip": [1.96, 0],
   "parts": [
     {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.65, 0.0, 0.0], "radius": 0.0155},
     {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.03, 0.0, 0.0], "radius": 0.0175},

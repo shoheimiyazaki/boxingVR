@@ -1,4 +1,4 @@
-{"format": 1, "name": "象使いの鉤", "handling": "jo", "grip": 0.7, "handle": {"from": 0.0, "to": 0.91}, "tip": [1.24, 0],
+{"format": 1, "name": "象使いの鉤", "handling": "staff", "grip": 0.03, "handle": {"from": 0.0, "to": 0.91}, "tip": [1.24, 0],
   "parts": [
     {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [1.05, 0.0, 0.0], "radius": 0.0155},
     {"shape": "rod", "material": "iron", "from": [0, 0.0, 0.0], "to": [0.03, 0.0, 0.0], "radius": 0.0175},

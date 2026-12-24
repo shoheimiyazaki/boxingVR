@@ -14,7 +14,7 @@ internal static class HoldPose
     public static int Run(Options o)
     {
         var spec = o.Get("pose") ?? throw new ArgumentException("--pose x,y,z,方位角,仰角 が要ります。");
-        var weapon = Enum.Parse<WeaponKind>(o.Get("weapon") ?? "Katana", ignoreCase: true);
+        var weapon = MiniRing.Characters.CharacterRoster.ParseWeaponName(o.Get("weapon") ?? "katana");
         var seconds = o.Float("seconds", 5f, min: 1f);
         var seed = o.Int("seed", 1);
         var video = o.Get("out");
@@ -23,7 +23,7 @@ internal static class HoldPose
         var spacing = hands != 0f ? hands : MiniRing.Motion.SwordForms.KatanaSpacing;
         var control = new HoldControl(spec, spacing) { Feet = hands != 0f ? MiniRing.Bots.WeaponCatalog.Textbook(weapon).Feet : MiniRing.Motion.SwordForms.KatanaFeet,
             From = o.Get("from-guard") is not null ? MiniRing.Bots.FormSwordsman.Guard(weapon) : null };
-        using var game = new BoxingGame(null, seed: seed, corners: new BoxingCorners("stand", _ => new MiniRing.StandGuard(), _ => control, PlayerWeapon: weapon, PlayerTwoHanded: true));
+        using var game = new BoxingGame(null, seed: seed, corners: new BoxingCorners("stand", _ => new MiniRing.StandGuard(), _ => control, PlayerWeapon: weapon, PlayerTwoHanded: true).StartingAtCorners()); // 長柄の先が相手に触れない距離から
         var sword = game.WeaponOf(game.Player)!;
         const float Dt = 1f / 240f;
         // 守りの台帳と同じ量（頭から見た握り・切っ先と、命令との差）を、後半の半分（落ち着いた後）で集める: 静止の構えのぶれ = 「構えができている」の許容値の材料。
@@ -66,6 +66,7 @@ internal static class HoldPose
         var axis = body.InverseRotate(Vector3.Transform(Vector3.UnitX, state.Orientation));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"落ち着いた所（体フレーム、腕の長さ） 右手 {Local(game.Player.GloveCenter(Hand.Right)):0.00} 左手 {Local(game.Player.GloveCenter(Hand.Left)):0.00} 武器の向き {axis:0.00}（方位角 {MathF.Atan2(axis.X, axis.Z):0.00} 仰角 {MathF.Asin(Math.Clamp(axis.Y, -1f, 1f)):0.00}）"));
         string Grip(Hand h) => game.Player.GripsWeapon(h) && game.Player.GripX(h) is { } x ? string.Create(CultureInfo.InvariantCulture, $"握っている（柄の {x:+0.00;-0.00} m）") : "握っていない";
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{Weapon.NameOf(weapon)} 質量 {Weapon.MassOf(Weapon.Build(weapon)):0.00} kg・右手から先 {Weapon.TipOf(weapon).X - Weapon.GripOf(weapon).X:0.00} m"));
         Console.WriteLine($"握り 右手 {Grip(Hand.Right)}・左手 {Grip(Hand.Left)}");
         var tip = state.Position + Vector3.Transform(Weapon.TipOf(sword.Kind), state.Orientation);
         var head = game.Player.HeadPosition;
