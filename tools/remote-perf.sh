@@ -69,7 +69,7 @@ git branch -D "$SEND" >/dev/null
   echo 'exit /b 0'
 } | sed 's/$/\r/' > "$WORK/build.cmd"
 
-# "<own arena processes> <CPU seconds the other processes used in 2 s>"
+# "<own arena processes> <CPU seconds the other processes used in 2 s> <the busiest of them>"
 cat > "$WORK/others.ps1" <<PS
 \$own = 'rt-perf-$TREE\\\\'
 # The idle process and what this sampler itself costs (powershell, the WMI host) do not count.
@@ -78,12 +78,16 @@ function Test-Own(\$p) { "\$(\$p.CommandLine) \$(\$p.ExecutablePath)" -match \$o
 \$before = @{}
 Get-All | Where-Object { -not (Test-Own \$_) } | ForEach-Object { \$before[\$_.ProcessId] = \$_.KernelModeTime + \$_.UserModeTime }
 Start-Sleep -Seconds 2
-\$used = 0.0; \$mine = 0
+\$used = 0.0; \$mine = 0; \$most = 0.0; \$name = '-'
 Get-All | ForEach-Object {
   if (Test-Own \$_) { if (\$_.Name -eq 'miniring-arena.exe') { \$mine++ } }
-  else { \$used += \$_.KernelModeTime + \$_.UserModeTime - [double]\$before[\$_.ProcessId] }
+  else {
+    \$cpu = \$_.KernelModeTime + \$_.UserModeTime - [double]\$before[\$_.ProcessId]
+    \$used += \$cpu
+    if (\$cpu -gt \$most) { \$most = \$cpu; \$name = \$_.Name -replace '\s', '_' }
+  }
 }
-[string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0} {1:F2}', \$mine, \$used / 1e7)
+[string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0} {1:F2} {2}:{3:F2}', \$mine, \$used / 1e7, \$name, \$most / 1e7)
 PS
 
 others() { ssh -o ConnectTimeout=20 "$HOST" "powershell -NoProfile -ExecutionPolicy Bypass -File $REMOTE\\others.ps1" < /dev/null 2>/dev/null | tr -d '\r' || true; }
@@ -99,7 +103,7 @@ wait_idle() {
 
 # One scene in its own process: 0 = kept, 4 = other work overlapped, 1 = failed. The table lands in $WORK/perf.md.
 measure() {
-  local scene=${1%%|*} args=${1#*|} run=0 samples worst
+  local scene=${1%%|*} args=${1#*|} run=0 samples worst busiest
   {
     echo '@echo off'
     echo "cd /d $REMOTE\\src || exit /b 9"
@@ -121,10 +125,11 @@ measure() {
     return 1
   fi
   scp -q "$HOST:$REMOTE_FWD/perf.md" "$WORK/perf.md" || return 1
-  read -r samples worst < <(awk '$1 > 0 { n++; if ($2 > w) w = $2 } END { printf "%d %.2f\n", n, w }' "$WORK/others.txt")
-  printf '\n他のプロセスの CPU: 2 秒に最大 %s 秒（%s 標本、上限 %s）。\n\n' "$worst" "$samples" "$IDLE" >> "$WORK/perf.md"
+  read -r samples worst busiest < <(awk '$1 > 0 { n++; if ($2 > w) { w = $2; b = $3 } } END { printf "%d %.2f %s\n", n, w, b }' "$WORK/others.txt")
+  printf '\n他のプロセスの CPU: 2 秒に最大 %s 秒（いちばん使った物 %s、%s 標本、上限 %s）。\n\n' "$worst" "$busiest" "$samples" "$IDLE" >> "$WORK/perf.md"
   if awk -v n="$samples" -v w="$worst" -v i="$IDLE" 'BEGIN { exit !(n == 0 || w > i) }'; then
     printf '**他の作業と重なった測定。時間は比べに使わない。**\n\n' >> "$WORK/perf.md"
+    echo "remote-perf: others used $worst s of CPU in 2 s (limit $IDLE), most by $busiest" >&2
     return 4
   fi
 }
