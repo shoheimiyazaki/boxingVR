@@ -157,6 +157,7 @@ public sealed class WeaponDesign
         Require(Tip.X >= Grip.X + 0.1f, "tip: 握る所より 10 cm 以上 +X の側にしてください（打つ端は +X）。");
 
         OneSided = MirrorMismatch(grid) > OneSidedShare;
+        Edge = Edge is { } section ? section with { CutAxis = 1, CutSign = OneSided ? -1 : 0 } : null; // 片刃の刃は −Y の側（WeaponFile の座標の決まり）
         RigidFace = Weapon.RigidFaceAt(grid, Tip) ?? throw new InvalidDataException("tip: 打つ端から 5 cm 内側までに形がありません（形の上の点にしてください）。");
         RearTipX = -_half.X;
 

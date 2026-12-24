@@ -45,6 +45,12 @@ internal static class BladeCutLab
         Neck,
         Torso,
         Thigh,
+
+        /// <summary>頭のてっぺんへ真下に。</summary>
+        Crown,
+
+        /// <summary>頭の横へ水平に（脳の高さ）。</summary>
+        Temple,
     }
 
     /// <summary>当たった後の刃の動き。</summary>
@@ -115,6 +121,8 @@ internal static class BladeCutLab
         Target.UpperArm => "上腕",
         Target.Neck => "首",
         Target.Torso => "胴",
+        Target.Crown => "頭頂",
+        Target.Temple => "側頭",
         _ => "腿",
     };
 
@@ -147,7 +155,7 @@ internal static class BladeCutLab
     {
         Target.Forearm => f.Parts.LeftForearm,
         Target.UpperArm => f.Parts.LeftUpperArm,
-        Target.Neck => f.Parts.Head,
+        Target.Neck or Target.Crown or Target.Temple => f.Parts.Head,
         Target.Torso => f.Parts.Abdomen ?? f.Parts.Pelvis,
         _ => f.Parts.LeftThigh,
     };
@@ -158,13 +166,22 @@ internal static class BladeCutLab
         var id = PartId(victim, target);
         var part = victim.Voxels!.PartOf(id) ?? throw new InvalidOperationException($"部位 {target} のボクセルがありません。");
         var grid = part.Body.Grid;
-        var axisIndex = target is Target.Neck or Target.Torso ? 1 : part.SeverAxis ?? 1;
+        // 刃の長さの向きに直角な段を切る軸: 頭頂は左右（X）に並ぶ段、首・胴・側頭は高さ（Y）。
+        var axisIndex = target switch { Target.Crown => 0, Target.Neck or Target.Torso or Target.Temple => 1, _ => part.SeverAxis ?? 1 };
         var axisLocal = axisIndex switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
         int Coord((int X, int Y, int Z) c) => axisIndex switch { 0 => c.X, 1 => c.Y, _ => c.Z };
         var filled = Enumerable.Range(0, grid.CellCount).Where(i => grid.MaterialAt(i) != 0).ToList();
         List<int> slab;
         List<int> core;
-        if (target == Target.Neck)
+        if (target is Target.Crown or Target.Temple)
+        {
+            // 頭: 脳の真ん中の段。狙いは脳の中心。
+            core = filled.Where(i => grid.MaterialAt(i) == BoxerAnatomy.Brain).ToList();
+            var mid = (core.Min(i => Coord(grid.Coordinates(i))) + core.Max(i => Coord(grid.Coordinates(i)))) / 2;
+            core = core.Where(i => Coord(grid.Coordinates(i)) == mid).ToList();
+            slab = filled.Where(i => Coord(grid.Coordinates(i)) == mid).ToList();
+        }
+        else if (target == Target.Neck)
         {
             // 首: 頭の部位の底にある頸椎の段（脊髄の通る段）。狙いは脊髄の中心。
             core = filled.Where(i => grid.MaterialAt(i) == BoxerAnatomy.Cord).ToList();
@@ -199,9 +216,9 @@ internal static class BladeCutLab
         var forward = victim.Frame.Forward;
         var prefer = target switch
         {
-            Target.Forearm or Target.UpperArm => -Vector3.UnitY, // 広げた腕へ振り下ろす
+            Target.Forearm or Target.UpperArm or Target.Crown => -Vector3.UnitY, // 広げた腕へ振り下ろす
             Target.Torso => -forward, // 胴を前から横一文字
-            _ => -side, // 首・腿は体の外から内へ
+            _ => -side, // 首・腿・側頭は体の外から内へ
         };
         var heading = Vector3.Normalize(prefer - (axis * Vector3.Dot(prefer, axis)));
         var across = Vector3.Normalize(Vector3.Cross(heading, axis));
@@ -800,7 +817,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>1 振りを、当たる所の横から <paramref name="slow"/> 倍のスローで撮る（音なし）。</summary>
-    public static Row Film(Case c, string outPath, float slow, int width = 960, int height = 540, int fps = 30)
+    public static Row Film(Case c, string outPath, float slow, bool close = false, int width = 960, int height = 540, int fps = 30)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
@@ -828,7 +845,10 @@ internal static class BladeCutLab
             var n = Vector3.Normalize(stage.Omega);
             var side = MathF.Abs(n.Y) < 0.7f ? n : Vector3.Normalize(-aim.Heading - (0.6f * aim.Across));
             var focus = aim.Point;
-            var eye = focus + (side * 1.4f) + new Vector3(0f, 0.35f, 0f);
+            // close: 傷口が見えるように、斬られた所のすぐ上・手前から寄る（部位は動くので、的の部位に付いて行く）。
+            var part = game.World.GetState(aim.PartBody);
+            focus = close ? part.Position + Vector3.Transform(aim.LocalPoint, part.Orientation) : focus;
+            var eye = focus + (close ? (side * 0.10f) - (aim.Heading * 0.34f) : (side * 1.4f) + new Vector3(0f, 0.35f, 0f));
             BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
             var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, focus, Vector3.UnitY, 40f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
             var caption = new ScreenTextDraw[]
@@ -856,8 +876,10 @@ internal static class BladeCutLab
         "upperarm" => Target.UpperArm,
         "neck" => Target.Neck,
         "torso" => Target.Torso,
+        "crown" => Target.Crown,
+        "temple" => Target.Temple,
         "thigh" => Target.Thigh,
-        _ => throw new ArgumentException($"知らない部位: {name}（forearm, upperarm, neck, torso, thigh）"),
+        _ => throw new ArgumentException($"知らない部位: {name}（forearm, upperarm, neck, torso, thigh, crown, temple）"),
     };
 
     public static WeaponKind ParseBlade(string name) => name.ToLowerInvariant() switch

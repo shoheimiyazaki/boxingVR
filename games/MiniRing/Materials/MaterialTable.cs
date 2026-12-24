@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 8; // 8: 武器のしなりを折れの判定と同じ断面のモーメントから出し、刃が自分のセルを失う仕事は丸ごと払う。履歴は docs/VERSIONS.md
+    public const int Version = 9; // 9: 髪は刃にだけ弱い（<see cref="HairPacking"/>）・刃は、面の傾きでなく刃が向く側への動きの分で切り進む（EdgeSection.Lead）。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -134,6 +134,7 @@ public static class MaterialTable
         ActiveTie = human.ActiveTie * StressSimilitude,
         Rupture = human.Rupture * StressSimilitude,
         Crush = human.Crush * StressSimilitude,
+        Cut = human.Cut * StressSimilitude,
     };
 
     /// <summary>
@@ -150,6 +151,17 @@ public static class MaterialTable
 
     /// <summary>皮膚（人の値）。</summary>
     public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie, Friction: SkinFriction, Rupture: SkinRupture);
+
+    /// <summary>
+    /// 髪が刃に切られる強さの、皮膚に対する割合 = 髪の層の中で毛そのものが占める体積（2026-12-24、MaterialVersion 9）。頭皮の毛はおよそ 150 本/cm²・太さ 0.07 mm で、
+    /// 長さ 5〜6 cm の毛が厚さ 7 mm の層に寝ていると 150 × π(0.0035 cm)² × 5.5 ÷ 0.7 ≈ 5%。残りは空気で、刃は毛を分けて通る。鈍い物（拳・棒）には、毛は
+    /// 押し固まって下の頭皮へ力を渡すので、<see cref="VoxelMechanics.Strength"/> は皮膚の値のまま（拳で髪が削れ落ちない）。それまでは刃にも皮膚と同じ強さで、
+    /// 頭への直撃が髪を切るだけで力を使い切り、頭蓋骨に届かなかった（docs/BLADE_CUT_STUDY.md §12）。
+    /// </summary>
+    public const float HairPacking = 0.05f;
+
+    /// <summary>髪（人の値）: 皮膚の値で、刃にだけ <see cref="HairPacking"/> の分の強さ。</summary>
+    public static VoxelMechanics HumanHair { get; } = HumanSkin with { Cut = HumanSkin.Strength * HairPacking };
 
     /// <summary>骨格筋（人の値）。</summary>
     public static VoxelMechanics HumanMuscle { get; } = new(1060f, 0.3e6f, 0.005f, PassiveTie: SoftTissuePassiveTie, ActiveTie: MuscleActiveTie);
@@ -242,8 +254,11 @@ public static class MaterialTable
 
     // ── 試合で使う値（人の値 × 相似の倍率）。
 
-    /// <summary>皮膚（髪・唇も同じ値）。</summary>
+    /// <summary>皮膚（唇も同じ値）。</summary>
     public static VoxelMechanics Skin { get; } = Doll(HumanSkin);
+
+    /// <summary>髪（刃にだけ弱い。<see cref="HumanHair"/>）。</summary>
+    public static VoxelMechanics Hair { get; } = Doll(HumanHair);
 
     /// <summary>骨格筋（動脈の壁も同じ値）。</summary>
     public static VoxelMechanics Muscle { get; } = Doll(HumanMuscle);

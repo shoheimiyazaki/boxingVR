@@ -15,7 +15,9 @@ namespace Aigis.Physics.Voxels;
 /// True when only part of the body is a blade (an axe head on a shaft): the wedge counts only where the body is a single cell thick along
 /// <paramref name="ThinAxis"/> at the contact (<see cref="IsThin"/>), so the shaft and the blade's thick middle keep their whole cells. False: the whole body is the blade.
 /// </param>
-public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, float Radius, float Cell, bool ThinPartsOnly = false)
+/// <param name="CutAxis">The grid axis (0/1/2) the edge faces along, or −1 when it does not say (then a slanted face turns the blow aside as it does a blunt one).</param>
+/// <param name="CutSign">−1 or 1: the edge faces only that way along <paramref name="CutAxis"/> (the other side is the back). 0: both sides are edges.</param>
+public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, float Radius, float Cell, bool ThinPartsOnly = false, int CutAxis = -1, int CutSign = 0)
 {
     /// <summary>
     /// Whether the grid is at most one cell thick along <paramref name="axis"/> through the grid-local point <paramref name="at"/>. A point over no cell counts as thin
@@ -56,5 +58,26 @@ public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, floa
     {
         var fill = MathF.Min(1f, 2f * ((depth * tanHalfAngle) + radius) / cell);
         return MathF.Min(1f, thin + (fill * side));
+    }
+
+    /// <summary>
+    /// How much of a blow's motion the edge leads: the square of the unit direction's component along the way the edge faces
+    /// (<paramref name="ahead"/>, signed in the grid's frame along <see cref="CutAxis"/>). 1 for an edge that comes in true, 0 for the flat, for a slide along
+    /// the blade, for the back of a single-edged blade and for a body that does not say where its edge faces.
+    /// </summary>
+    public static float Lead(float ahead, int cutSign) => ahead * cutSign < 0f ? 0f : ahead * ahead;
+
+    /// <summary>
+    /// The speed a contact with an edge takes out of a blow, and the unit direction it resists along, as shares of the face's outward normal and of the way back
+    /// from the edge. A face pushes along its normal. A cut pushes a wedge's two sides alike, and what is left of that opposes the way the edge faces, however the
+    /// face slants. The resistance is their mix by <paramref name="lead"/> (<see cref="Lead"/>): with the flat it is the ordinary collision with a face.
+    /// <paramref name="approach"/> is the speed across the face, <paramref name="edgeSpeed"/> along the way the edge faces, <paramref name="alignment"/> the cosine
+    /// between that way and straight into the face. The same arithmetic, in the same order, as the kernel (<see cref="Kernels.RunKernel"/>).
+    /// </summary>
+    public static (float Into, float Face, float Way) Resisted(float lead, float approach, float edgeSpeed, float alignment)
+    {
+        var face = 1f - lead;
+        var length = MathF.Sqrt((face * face) + (lead * lead) + (2f * face * lead * alignment));
+        return (((face * approach) + (lead * edgeSpeed)) / length, face / length, lead / length);
     }
 }

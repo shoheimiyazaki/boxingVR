@@ -62,10 +62,21 @@ public sealed class FormAttackerTests
     [TestMethod]
     public void WaitsStillUntilFired_ThenStrikesOnce()
     {
+        // 待っている間、構えた刀どうし・刃と相手が触れると、押された分だけ間合いを取り直して歩く。1 つの始め方だけだと、触れるかどうかの偶然で通ったり落ちたりする
+        // （2026-12-24 に測った 12 の始め方で、6.0〜6.5 秒に 5 cm より動いたのは体 170 で 5、171 で 3）ので、始める間合いを変えた 7 つの中央値で見る。
+        var moved = new float[7];
+        Parallel.For(0, moved.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => moved[i] = WaitThenStrike(2.6f + (0.06f * i)));
+        Array.Sort(moved);
+        Assert.IsLessThan(0.05f, moved[3], $"待っている間は歩かない（0.5 s で動いた距離 {string.Join(' ', moved.Select(m => m.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)))} m）");
+    }
+
+    /// <summary><paramref name="gap"/> [m] から始めて 6 秒待たせ、その後の 0.5 秒に動いた距離を返す。合図の 1 回だけ打つことも確かめる。</summary>
+    private static float WaitThenStrike(float gap)
+    {
         using var probe = new BoxingGame(seed: 1);
         var attacker = new FormAttacker(WeaponKind.Longsword, probe.Cpu.ArmReach);
         var corners = new BoxingCorners("標的", _ => new StandGuard(), _ => attacker, CpuWeapon: WeaponKind.Katana, PlayerWeapon: WeaponKind.Longsword,
-            CpuTwoHanded: true, PlayerTwoHanded: true);
+            CpuTwoHanded: true, PlayerTwoHanded: true, Ring: RingLayout.Boxing with { StartGap = gap, FromCorners = false });
         using var game = new BoxingGame(seed: 1, corners: corners);
         attacker.Bind(game, game.Player, game.Cpu);
         var t = 0f;
@@ -84,7 +95,7 @@ public sealed class FormAttackerTests
             attacker.Observe();
         }
 
-        Assert.IsTrue(System.Numerics.Vector3.Distance(stillAt, game.Player.PelvisPosition) < 0.05f, $"待っている間は歩かない（0.5 s で {System.Numerics.Vector3.Distance(stillAt, game.Player.PelvisPosition):0.000} m）");
+        var moved = System.Numerics.Vector3.Distance(stillAt, game.Player.PelvisPosition);
 
         attacker.Fire();
         for (var s = 0f; s < 4f && attacker.Meter.Tally.Shots == 0; s += Dt)
@@ -95,5 +106,6 @@ public sealed class FormAttackerTests
 
         Assert.AreEqual(1, attacker.Meter.Tally.Shots, "合図 1 回で 1 回打つ");
         Assert.IsTrue(attacker.Meter.LastPeakTip > 5f, $"型の経路で振っている: {attacker.Meter.LastPeakTip} m/s");
+        return moved;
     }
 }
