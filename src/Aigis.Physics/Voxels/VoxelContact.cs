@@ -2029,6 +2029,64 @@ public static class VoxelContact
         }
 
         /// <summary>
+        /// Whether no filled probe cell's centre lies in a filled field cell at any sample: the scan's answer (<see cref="RunKernel.Blow"/>) for a pair
+        /// that misses, without gathering and sorting its candidates first (most pairs that come near miss: docs/PERFORMANCE.md §16). The probe's filled
+        /// bricks are walked over the samples, skipping the samples a brick needs to cross its gap to the field's filled cells
+        /// (<see cref="VoxelDistance"/>); a brick with no gap has its cells looked up one by one, with the scan's own arithmetic. False as soon as one
+        /// touches (the kernel then runs as before).
+        /// </summary>
+        private bool NeverTouches(float[] poses)
+        {
+            var all = _kernelFilled!;
+            var field = _kernelSweep.Field;
+            var material = _field.Grid.KernelArrays().Cells;
+            var distance = _fieldDistance!;
+            var (lo, hi) = (_kernelSweep.OccupiedLo, _kernelSweep.OccupiedHi);
+            for (var b = 0; b < all.Bricks; b++)
+            {
+                var (centre, radius) = (KVec3.From(all.BrickCenter[b]), all.BrickRadius[b]);
+                for (var k = 0; k <= _samples;)
+                {
+                    var o = k * RunKernel.PoseSize;
+                    var q = new KQuat(poses[o], poses[o + 1], poses[o + 2], poses[o + 3]);
+                    var t = new KVec3(poses[o + 4], poses[o + 5], poses[o + 6]);
+                    var gap = Gap(KMath.RotateAdd(q, centre, t), out _) - radius - ClearSlack;
+                    if (!(gap > 0f))
+                    {
+                        gap = float.MaxValue;
+                        var end = all.BrickStart[b] + all.BrickCount[b];
+                        for (var i = all.BrickStart[b]; i < end; i++)
+                        {
+                            gap = MathF.Min(gap, Gap(KMath.RotateAdd(q, KVec3.From(all.Center[i]), t), out var touches));
+                            if (touches)
+                            {
+                                return false;
+                            }
+                        }
+
+                        gap -= ClearSlack;
+                    }
+
+                    k += 1 + (gap > 0f ? _advance > 0f ? (int)MathF.Min(gap / _advance, 1 << 20) : 1 << 20 : 0);
+                }
+            }
+
+            return true;
+
+            // How far (at least) the point is from every filled field cell, and whether it lies in one.
+            float Gap(KVec3 p, out bool touches)
+            {
+                var ox = MathF.Max(MathF.Max(lo.X - p.X, p.X - hi.X), 0f);
+                var oy = MathF.Max(MathF.Max(lo.Y - p.Y, p.Y - hi.Y), 0f);
+                var oz = MathF.Max(MathF.Max(lo.Z - p.Z, p.Z - hi.Z), 0f);
+                var cell = field.CellAt(p);
+                touches = cell >= 0 && material[cell] != 0;
+                var d = cell < 0 ? 0 : distance[cell];
+                return MathF.Max(KMath.Length(ox, oy, oz), d >= 2 ? (d - 1) * _fieldMinCell : 0f);
+            }
+        }
+
+        /// <summary>
         /// The pair kernel on the CPU (one thread): <see cref="PairKernel.Prepare"/> (the candidates and their bricks), then <see cref="RunKernel.Blow"/>
         /// when there are candidates, with the probe's poses made in between (sin and cos for every sample: only for a pair that has candidates) —
         /// <see cref="PairKernel.One"/> with the CPU's pose table filled lazily. A blow the heightfield's buffers cannot hold grows them and runs again.
@@ -2036,7 +2094,26 @@ public static class VoxelContact
         private PairKernel.Outcome RunPair()
         {
             EnsurePairBuffers();
-            float[]? poses = null;
+            var missStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            var poses = PoseTable(0);
+            var misses = ScanStride == 1 && NeverTouches(poses);
+            if (missStart != 0)
+            {
+                var missTicks = System.Diagnostics.Stopwatch.GetTimestamp() - missStart;
+                StepProfile.Add(StepProfile.Slot.KernelPrepare, missTicks);
+                StepProfile.Add(StepProfile.Slot.KernelPrepareMiss, misses ? missTicks : 0);
+            }
+
+            if (misses)
+            {
+                var none = default(PairKernel.Outcome);
+                none.Near = 1;
+                none.Blow.Kind = RunKernel.Missed;
+                none.Blow.First = -1;
+                none.Blow.ScanSamples = _samples + 1;
+                return none;
+            }
+
             while (true)
             {
                 var prepareStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
@@ -2065,10 +2142,7 @@ public static class VoxelContact
                     return o;
                 }
 
-                var poseStart = StepProfile.Begin();
-                poses ??= PoseTable(0);
                 views.V.R.Pose = new ArrayKView<float>(poses);
-                StepProfile.End(StepProfile.Slot.KernelPose, poseStart);
                 KernelCapture?.Invoke(blow, views.V);
                 var blowStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 o.Blow = RunKernel.Blow(blow, ref views.V, default(CpuGroup));
