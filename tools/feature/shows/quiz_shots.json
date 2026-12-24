@@ -1,135 +1,35 @@
 {
  "common": {},
  "fights": {
-  "ry18": {
-   "card": "ramon_yoandry",
-   "seed": 18,
-   "takes": [
-    {
-     "name": "A",
-     "from": 123.55,
-     "to": 126.55,
-     "on": "pair",
-     "zoom": 0.84
-    },
-    {
-     "name": "s",
-     "from": 124.8,
-     "to": 125.4,
-     "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
-  "ry6": {
-   "card": "ramon_yoandry",
-   "seed": 6,
-   "takes": [
-    {
-     "name": "A",
-     "from": 7.13,
-     "to": 10.13,
-     "on": "pair",
-     "zoom": 0.84
-    },
-    {
-     "name": "s",
-     "from": 8.38,
-     "to": 8.98,
-     "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
   "yr39": {
    "card": "yoandry_ramon",
    "seed": 39,
    "takes": [
     {
      "name": "A",
-     "from": 41.16,
-     "to": 44.16,
+     "from": 40.2,
+     "to": 45.4,
      "on": "pair",
      "zoom": 0.84
     },
     {
      "name": "s",
-     "from": 42.41,
-     "to": 43.01,
+     "from": 42.0,
+     "to": 42.8,
      "on": "pair",
      "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
-  "yr14": {
-   "card": "yoandry_ramon",
-   "seed": 14,
-   "takes": [
-    {
-     "name": "A",
-     "from": 27.0,
-     "to": 30.0,
-     "on": "pair",
-     "zoom": 0.84
+     "speed": 0.125,
+     "el": 8
     },
     {
-     "name": "s",
-     "from": 28.25,
-     "to": 28.85,
+     "name": "sb",
+     "from": 42.1,
+     "to": 42.7,
      "on": "pair",
-     "zoom": 0.66,
+     "zoom": 0.55,
+     "speed": 0.125,
      "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
-  "md13": {
-   "card": "marcus_dmitri",
-   "seed": 13,
-   "takes": [
-    {
-     "name": "A",
-     "from": 41.13,
-     "to": 44.13,
-     "on": "pair",
-     "zoom": 0.84
-    },
-    {
-     "name": "s",
-     "from": 42.38,
-     "to": 42.98,
-     "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
-  "vj14": {
-   "card": "vikram_joao",
-   "seed": 14,
-   "takes": [
-    {
-     "name": "A",
-     "from": 21.98,
-     "to": 24.98,
-     "on": "pair",
-     "zoom": 0.84
-    },
-    {
-     "name": "s",
-     "from": 23.23,
-     "to": 23.83,
-     "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
+     "az": 150
     }
    ]
   },
@@ -139,85 +39,99 @@
    "takes": [
     {
      "name": "A",
-     "from": 11.15,
-     "to": 14.15,
+     "from": 270.4,
+     "to": 273.6,
      "on": "pair",
      "zoom": 0.84
     },
     {
      "name": "s",
-     "from": 12.4,
-     "to": 13.0,
+     "from": 271.5,
+     "to": 272.4,
      "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
+     "zoom": 0.62,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "st",
+     "from": 271.6,
+     "to": 272.3,
+     "on": "pair",
+     "zoom": 0.6,
+     "speed": 0.125,
+     "el": 72
     }
    ]
   },
-  "dy18": {
-   "card": "dmitri_yoandry",
-   "seed": 18,
+  "yr14": {
+   "card": "yoandry_ramon",
+   "seed": 14,
    "takes": [
     {
      "name": "A",
-     "from": 1.85,
-     "to": 4.85,
+     "from": 26.6,
+     "to": 30.6,
      "on": "pair",
      "zoom": 0.84
     },
     {
      "name": "s",
-     "from": 3.1,
-     "to": 3.7,
+     "from": 27.95,
+     "to": 28.7,
      "on": "pair",
-     "zoom": 0.66,
+     "zoom": 0.62,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "sb",
+     "from": 28.0,
+     "to": 28.6,
+     "on": "pair",
+     "zoom": 0.6,
+     "speed": 0.125,
      "el": 8,
-     "speed": 0.125
+     "az": 150
     }
    ]
   },
-  "vj7": {
-   "card": "vikram_joao",
-   "seed": 7,
+  "md14": {
+   "card": "marcus_dmitri",
+   "seed": 14,
    "takes": [
     {
      "name": "A",
-     "from": 2.03,
-     "to": 5.03,
+     "from": 5.4,
+     "to": 9.6,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "G",
+     "from": 8.2,
+     "to": 26.0,
+     "on": "blue",
+     "zoom": 0.8,
+     "dist": 2.8,
+     "az": 60,
+     "el": 20
+    },
+    {
+     "name": "H",
+     "from": 21.0,
+     "to": 25.4,
      "on": "pair",
      "zoom": 0.84
     },
     {
      "name": "s",
-     "from": 3.28,
-     "to": 3.88,
+     "from": 7.0,
+     "to": 7.7,
      "on": "pair",
      "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
-    }
-   ]
-  },
-  "dy17": {
-   "card": "dmitri_yoandry",
-   "seed": 17,
-   "takes": [
-    {
-     "name": "A",
-     "from": 40.46,
-     "to": 43.66,
-     "on": "pair",
-     "zoom": 0.84
-    },
-    {
-     "name": "s",
-     "from": 40.76,
-     "to": 42.96,
-     "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
+     "speed": 0.125,
+     "el": 8
     }
    ]
   },
@@ -227,41 +141,189 @@
    "takes": [
     {
      "name": "A",
-     "from": 28.98,
-     "to": 31.98,
+     "from": 26.9,
+     "to": 33.0,
      "on": "pair",
      "zoom": 0.84
     },
     {
-     "name": "s",
-     "from": 30.13,
-     "to": 30.73,
+     "name": "h",
+     "from": 27.7,
+     "to": 32.2,
      "on": "pair",
-     "zoom": 0.66,
-     "el": 8,
-     "speed": 0.125
+     "zoom": 0.7,
+     "speed": 0.4,
+     "el": 8
+    },
+    {
+     "name": "C",
+     "from": 16.0,
+     "to": 24.0,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "ch",
+     "from": 16.8,
+     "to": 23.3,
+     "on": "pair",
+     "zoom": 0.7,
+     "speed": 0.5,
+     "el": 8
     }
    ]
   },
-  "gd7": {
-   "card": "gaston_dmitri",
-   "seed": 7,
+  "es22": {
+   "card": "edgar_sean",
+   "seed": 22,
    "takes": [
     {
      "name": "A",
-     "from": 16.86,
-     "to": 19.86,
+     "from": 5.2,
+     "to": 10.6,
      "on": "pair",
      "zoom": 0.84
     },
     {
      "name": "s",
-     "from": 18.11,
-     "to": 18.71,
+     "from": 6.9,
+     "to": 7.9,
      "on": "pair",
      "zoom": 0.66,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "sb",
+     "from": 7.1,
+     "to": 7.5,
+     "on": "pair",
+     "zoom": 0.7,
+     "speed": 0.0625,
+     "el": 6
+    }
+   ]
+  },
+  "ks23": {
+   "card": "konrad_sean",
+   "seed": 23,
+   "takes": [
+    {
+     "name": "A",
+     "from": 12.4,
+     "to": 17.0,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 14.2,
+     "to": 15.2,
+     "on": "pair",
+     "zoom": 0.66,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "sb",
+     "from": 14.45,
+     "to": 14.75,
+     "on": "pair",
+     "zoom": 0.72,
+     "speed": 0.0625,
+     "el": 8
+    }
+   ]
+  },
+  "sd16": {
+   "card": "sean_daichi",
+   "seed": 16,
+   "takes": [
+    {
+     "name": "A",
+     "from": 9.0,
+     "to": 13.4,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 10.4,
+     "to": 11.4,
+     "on": "pair",
+     "zoom": 0.66,
+     "speed": 0.125,
+     "el": 8
+    }
+   ]
+  },
+  "ed4": {
+   "card": "edgar_daichi",
+   "seed": 4,
+   "takes": [
+    {
+     "name": "A",
+     "from": 5.6,
+     "to": 9.8,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "s",
+     "from": 7.15,
+     "to": 7.95,
+     "on": "pair",
+     "zoom": 0.6,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "B",
+     "from": 10.0,
+     "to": 14.2,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "r",
+     "from": 11.2,
+     "to": 12.2,
+     "on": "pair",
+     "zoom": 0.5,
+     "speed": 0.125,
+     "el": 8
+    },
+    {
+     "name": "rh",
+     "from": 11.4,
+     "to": 12.6,
+     "on": "blueLegs",
+     "zoom": 0.62,
+     "speed": 0.125,
      "el": 8,
-     "speed": 0.125
+     "dist": 1.5,
+     "az": 75
+    },
+    {
+     "name": "w",
+     "from": 44.6,
+     "to": 47.0,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "F",
+     "from": 61.0,
+     "to": 68.6,
+     "on": "pair",
+     "zoom": 0.84
+    },
+    {
+     "name": "Z",
+     "from": 66.6,
+     "to": 72.0,
+     "on": "red",
+     "zoom": 0.7
     }
    ]
   }
