@@ -105,6 +105,28 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void 体の中を見せる人だけ_布の服を描かない()
+    {
+        using var game = Bout("jin", "konrad", dressed: true, allCloth: true);
+        for (var i = 0; i < 4; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        int Drawn(Voxels.AnatomyView? view)
+        {
+            game.Anatomy = view;
+            var instances = new List<Aigis.Render.PrimitiveInstance>();
+            game.AddPanels(instances);
+            return instances.Count;
+        }
+
+        var (all, one, none) = (Drawn(null), Drawn(new Voxels.AnatomyView { Depth = 1, Seat = 0 }), Drawn(new Voxels.AnatomyView { Depth = 1 }));
+        Assert.IsTrue(all > one && one > none, $"布の三角形: 全員 {all}・一人を開く {one}・全員を開く {none}");
+        Assert.AreEqual(0, none, "開いた体の上に布が残っている");
+    }
+
+    [TestMethod]
     public void 布の服の下のセルだけに印が付き_腕と胴の布は別の番号_破れると印が減る()
     {
         using var shell = Bout("jin", "konrad", dressed: true);

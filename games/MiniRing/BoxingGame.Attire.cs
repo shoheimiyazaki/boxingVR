@@ -271,6 +271,9 @@ public sealed partial class BoxingGame
         }
     }
 
+    /// <summary>皮膚を外して体の中を見せている人か。服（布も板も）は描かない。</summary>
+    private bool Opened(Fighter wearer) => Anatomy is { } view && (view.Depth > 0 || view.Cut is not null) && (view.Seat < 0 || view.Seat == SeatOf(wearer));
+
     internal void AddPanels(List<PrimitiveInstance> instances)
     {
         if (FlatBodies)
@@ -278,15 +281,17 @@ public sealed partial class BoxingGame
             return;
         }
 
-        foreach (var (_, garment) in _garments)
+        foreach (var (wearer, garment) in _garments)
         {
-            garment.Draw(instances);
+            if (!Opened(wearer))
+            {
+                garment.Draw(instances);
+            }
         }
 
         foreach (var (wearer, panel) in _panels)
         {
-            var opened = Anatomy is { } view && (view.Depth > 0 || view.Cut is not null) && (view.Seat < 0 || view.Seat == SeatOf(wearer)); // 皮膚を外して見せる体は、服の板も外す
-            if (!opened && !(HidePlayerHead && ReferenceEquals(wearer, Player) && PlayerBodyOpacity <= 0f))
+            if (!Opened(wearer) && !(HidePlayerHead && ReferenceEquals(wearer, Player) && PlayerBodyOpacity <= 0f))
             {
                 panel.Draw(instances);
             }
