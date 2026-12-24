@@ -303,6 +303,22 @@ internal static class HandSkeleton
     /// </summary>
     public static HandPose PoseOf(HandShape shape)
     {
+        if (!Enum.IsDefined(shape))
+        {
+            throw new ArgumentOutOfRangeException(nameof(shape), shape, "知らない手形です。");
+        }
+
+        return ShapePoses[(int)shape] ??= MakePose(shape);
+    }
+
+    /// <summary>
+    /// 手形ごとの関節角（変わらない値なので使い回す。手は毎歩、目標の手形を聞く）。初めて聞かれたときに埋める（2 つのスレッドが同時に埋めても同じ値）。
+    /// この型の初期化の途中（<see cref="ComputeSeikenTip"/>）でも聞かれるので、それより前に置く。
+    /// </summary>
+    private static readonly HandPose?[] ShapePoses = new HandPose?[Enum.GetValues<HandShape>().Length];
+
+    private static HandPose MakePose(HandShape shape)
+    {
         float[] fist = [90f * Deg, 100f * Deg, 60f * Deg];
         float[] straight = [0f, 0f, 0f];
         float[] index = [20f * Deg, 110f * Deg, 60f * Deg];

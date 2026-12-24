@@ -1080,8 +1080,9 @@ public sealed partial class Fighter
         }
 
         var tone = IsDead ? 0f : Tone;
-        foreach (var part in v.Parts)
+        for (var i = 0; i < v.Parts.Count; i++)
         {
+            var part = v.Parts[i];
             var body = part.Body;
             if (body.BeamAxis is null)
             {
@@ -1465,16 +1466,39 @@ public sealed partial class Fighter
     }
 
     /// <summary>本人の左右の脚の質量 [kg]（腿・すね・かかと側の足・つま先。四足なら同じ側の後ろ脚も足す。脚の筋肉の部位の大きさ）。</summary>
-    private float LegSideMass(Hand side) => SideLegs(side).Sum(p => _world.GetMass(p.Thigh) + _world.GetMass(p.Shin) + _world.GetMass(p.Heel) + _world.GetMass(p.Toe));
-
-    /// <summary>本人の左右の脚の残った筋肉（0..1）: 同じ側の脚（人は 1 本、四足は前後の 2 本。質量は同じ）の状態の平均。</summary>
-    private float SideLegMuscle(Hand side) => SideLegs(side).Average(leg => leg == _legParts[(int)side] ? LegCondition(leg.AigisLeft) : RearLegStrength(leg) / _tuning.Build.LegTorqueRatio);
-
-    /// <summary>本人の <paramref name="side"/> 側の脚（前の脚と、四足なら同じ側の後ろ脚）。</summary>
-    private IEnumerable<Leg> SideLegs(Hand side)
+    private float LegSideMass(Hand side)
     {
         var front = _legParts[(int)side];
-        return _rearLegs.Where(l => l.AigisLeft == front.AigisLeft).Prepend(front);
+        double sum = LegMass(front); // 倍精度で足す（前に使っていた LINQ の Sum と同じ値）
+        foreach (var leg in _rearLegs)
+        {
+            if (leg.AigisLeft == front.AigisLeft)
+            {
+                sum += LegMass(leg);
+            }
+        }
+
+        return (float)sum;
+
+        float LegMass(Leg p) => _world.GetMass(p.Thigh) + _world.GetMass(p.Shin) + _world.GetMass(p.Heel) + _world.GetMass(p.Toe);
+    }
+
+    /// <summary>本人の左右の脚の残った筋肉（0..1）: 同じ側の脚（人は 1 本、四足は前後の 2 本。質量は同じ）の状態の平均。</summary>
+    private float SideLegMuscle(Hand side)
+    {
+        var front = _legParts[(int)side];
+        double sum = LegCondition(front.AigisLeft);
+        var count = 1;
+        foreach (var leg in _rearLegs)
+        {
+            if (leg.AigisLeft == front.AigisLeft)
+            {
+                sum += RearLegStrength(leg) / _tuning.Build.LegTorqueRatio;
+                count++;
+            }
+        }
+
+        return (float)(sum / count);
     }
 
     /// <summary>かかとの点（足裏の後ろの縁。<see cref="FootPoint.Heel"/>）。左右は本人の左右。</summary>

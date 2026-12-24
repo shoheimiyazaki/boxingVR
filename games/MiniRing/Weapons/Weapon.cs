@@ -309,7 +309,7 @@ public sealed class Weapon
         else
         {
             var settled = _motion.Step(target, dt, BoneStrength());
-            var drift = _motion.Pose.MaxDifference(HandState.Pose);
+            var drift = _motion.MaxDifference(HandState.Pose);
             if (drift < ReplaceAngle && !(settled && drift > 1e-6f))
             {
                 if (HandState.Shape != shape)
@@ -321,7 +321,7 @@ public sealed class Weapon
             }
         }
 
-        if (HandState.Shape == shape && _motion.Pose.MaxDifference(HandState.Pose) < 1e-6f)
+        if (HandState.Shape == shape && _motion.MaxDifference(HandState.Pose) < 1e-6f)
         {
             return;
         }

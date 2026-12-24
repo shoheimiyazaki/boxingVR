@@ -708,7 +708,12 @@ public sealed partial class BoxingGame
             }
         }
 
-        foreach (var (worn, hand) in loose ?? [])
+        if (loose is null)
+        {
+            return;
+        }
+
+        foreach (var (worn, hand) in loose)
         {
             KeepHandLedger(fighter, hand, worn);
             Retire(worn);
