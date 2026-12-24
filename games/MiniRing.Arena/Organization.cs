@@ -105,6 +105,9 @@ internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json
     /// <summary>試合で着ける防具（<see cref="BoxingCorners.Armor"/>）。</summary>
     public MiniRing.Voxels.ArmorKind Armor { get; init; }
 
+    /// <summary>選手の服の場（<see cref="MiniRing.Attire.Wardrobe"/> の occasions。描画だけ）。null ならトランクス。</summary>
+    public string? Attire { get; init; }
+
     /// <summary>1 ラウンドの長さ [s]。null なら中継の標準。</summary>
     public float? RoundSeconds { get; init; }
 
@@ -445,6 +448,11 @@ internal static class Organizations
             if (Match.KnockdownLimit < 0)
             {
                 throw new InvalidDataException("match.knockdownLimit は 0 以上にしてください（0 = 無し）。");
+            }
+
+            if (Match.Attire is { } attire && !MiniRing.Attire.Wardrobe.Shipped.Occasions.Contains(attire))
+            {
+                throw new ArgumentException($"match.attire の場 {attire} が wardrobe.json にありません。");
             }
 
             if (Match.RoundSeconds is <= 0f || Match.Rounds is < 1)

@@ -231,6 +231,8 @@ public sealed unsafe partial class HeadlessRenderer
         PrepareDecals(effectiveDecals);
         var effectiveVoxels = voxels ?? [];
         PrepareVoxels(effectiveVoxels);
+        var supersample = effectiveLighting.Environment is { } place && postProcess is not null && eye is not null ? place.Supersample : 1f; // the size the bodies are drawn at (PrepareCinematic)
+        _voxels?.PrepareCloth(instances, viewProjection, Math.Max(1u, (uint)MathF.Round(_width * supersample)), Math.Max(1u, (uint)MathF.Round(_height * supersample)));
 
         // Mesh uploads record buffer copies, so they happen before any render pass opens — the same
         // constraint PrepareOverlayImages and PrepareDecals work under.

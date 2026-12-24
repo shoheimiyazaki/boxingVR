@@ -59,6 +59,7 @@
     "regenVoxelsPerSecond": 0,
     "referee": false,
     "arena": "hexCage",
+    "attire": "cage", // 何でもありの団体は、それぞれの装束で檻に入る（描画だけ）
     "regrowth": { "speed": 0.001259, "tickSeconds": 0.4196, "stuckDoublingSeconds": 5.035 },
     "resupplyWeapons": true,
     // 2026-12-17（ユーザーの指定）: 床に伏した選手を打てないまま時間だけ過ぎる場面をなくす。意識を失って倒れたまま 10 カウント（試合の時間で 16.78 秒。BoxingGame.CountSeconds）続くと負け。

@@ -1,0 +1,711 @@
+{
+ "common": {},
+ "fights": {
+  "run_o": {
+   "card": "run_o",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "legs",
+     "from": 0.1,
+     "to": 2.3,
+     "speed": 0.25,
+     "on": "redLegs",
+     "az": 62,
+     "el": 3,
+     "dist": 3.3
+    },
+    {
+     "name": "front",
+     "from": 0.0,
+     "to": 3.0,
+     "speed": 0.5,
+     "on": "red",
+     "az": 12,
+     "el": 3,
+     "dist": 4.3
+    },
+    {
+     "name": "eyes",
+     "from": 0.0,
+     "to": 3.4,
+     "on": "blueEyes",
+     "fov": 60
+    },
+    {
+     "name": "eyes_slow",
+     "from": 1.3,
+     "to": 3.3,
+     "speed": 0.35,
+     "on": "blueEyes",
+     "fov": 60
+    },
+    {
+     "name": "far",
+     "from": 0.0,
+     "to": 4.0,
+     "eye": [
+      -1,
+      1.35,
+      7
+     ],
+     "look": [
+      -1,
+      0.85,
+      0
+     ],
+     "fov": 60
+    },
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 11.5,
+     "on": "pair",
+     "el": 7,
+     "dist": 5.4
+    },
+    {
+     "name": "hit",
+     "from": 2.3,
+     "to": 5.0,
+     "speed": 0.35,
+     "on": "pair",
+     "az": -28,
+     "el": 4,
+     "dist": 4.2
+    },
+    {
+     "name": "after",
+     "from": 8.0,
+     "to": 15.0,
+     "speed": 0.7,
+     "on": "red",
+     "az": 24,
+     "azTo": 4,
+     "el": 2,
+     "dist": 5.0,
+     "distTo": 3.8
+    }
+   ]
+  },
+  "run_g": {
+   "card": "run_g",
+   "seed": 3,
+   "takes": [
+    {
+     "name": "legs",
+     "from": 0.1,
+     "to": 2.4,
+     "speed": 0.3,
+     "on": "redLegs",
+     "az": 64,
+     "el": 3,
+     "dist": 2.3
+    },
+    {
+     "name": "far",
+     "from": 0.0,
+     "to": 4.0,
+     "eye": [
+      -1,
+      1.35,
+      7
+     ],
+     "look": [
+      -1,
+      0.85,
+      0
+     ],
+     "fov": 60
+    },
+    {
+     "name": "front",
+     "from": 0.0,
+     "to": 2.8,
+     "speed": 0.6,
+     "on": "red",
+     "az": 14,
+     "el": 3,
+     "dist": 2.9
+    },
+    {
+     "name": "A",
+     "from": 1.4,
+     "to": 13.0,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.7
+    },
+    {
+     "name": "cut",
+     "from": 3.3,
+     "to": 6.2,
+     "speed": 0.4,
+     "on": "pair",
+     "az": 24,
+     "el": 4,
+     "dist": 3.0
+    }
+   ]
+  },
+  "run_h": {
+   "card": "run_h",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "far",
+     "from": 0.0,
+     "to": 6.0,
+     "eye": [
+      -1,
+      1.35,
+      7
+     ],
+     "look": [
+      -1,
+      0.85,
+      0
+     ],
+     "fov": 60
+    },
+    {
+     "name": "legs",
+     "from": 0.2,
+     "to": 3.0,
+     "speed": 0.5,
+     "on": "redLegs",
+     "az": 64,
+     "el": 3,
+     "dist": 2.2
+    }
+   ]
+  },
+  "hunt": {
+   "card": "st_ok",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 6.5,
+     "on": "pair",
+     "el": 8,
+     "dist": 5.2
+    },
+    {
+     "name": "slow",
+     "from": 1.7,
+     "to": 3.9,
+     "speed": 0.3,
+     "on": "pair",
+     "az": 26,
+     "el": 5,
+     "dist": 4.0
+    },
+    {
+     "name": "eyes",
+     "from": 0.0,
+     "to": 3.3,
+     "on": "redEyes",
+     "fov": 64
+    }
+   ]
+  },
+  "saber": {
+   "card": "dm_oh",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 6.0,
+     "on": "pair",
+     "el": 10,
+     "dist": 5.0
+    },
+    {
+     "name": "slow",
+     "from": 0.5,
+     "to": 2.6,
+     "speed": 0.35,
+     "on": "pair",
+     "az": -24,
+     "el": 5,
+     "dist": 4.0
+    }
+   ]
+  },
+  "size": {
+   "card": "st_og",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 10.5,
+     "on": "pair",
+     "el": 6,
+     "dist": 5.0
+    },
+    {
+     "name": "slow",
+     "from": 1.4,
+     "to": 4.2,
+     "speed": 0.4,
+     "on": "pair",
+     "az": 22,
+     "el": 4,
+     "dist": 3.9
+    }
+   ]
+  },
+  "armless": {
+   "card": "g_hoe",
+   "seed": 4,
+   "light": {
+    "ambient": 0.32,
+    "key": 0.85,
+    "lamp": 0.35,
+    "window": 0.1,
+    "cageSpotIntensity": 0,
+    "vignette": 0.7,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "a",
+     "from": 1.0,
+     "to": 9.0,
+     "on": "pair",
+     "el": 9,
+     "dist": 3.4
+    },
+    {
+     "name": "a_slow",
+     "from": 2.0,
+     "to": 3.3,
+     "speed": 0.3,
+     "on": "pair",
+     "az": 22,
+     "el": 4,
+     "dist": 2.7
+    },
+    {
+     "name": "b",
+     "from": 24.0,
+     "to": 34.0,
+     "on": "red",
+     "az": 40,
+     "azTo": 15,
+     "el": 8,
+     "dist": 2.9
+    },
+    {
+     "name": "c",
+     "from": 50.0,
+     "to": 60.0,
+     "on": "pair",
+     "el": 7,
+     "dist": 3.4
+    },
+    {
+     "name": "d",
+     "from": 88.0,
+     "to": 107.0,
+     "on": "pair",
+     "az": -16,
+     "el": 9,
+     "dist": 3.4
+    }
+   ]
+  },
+  "fall": {
+   "card": "bd_o",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 18.6,
+     "on": "pair",
+     "el": 10,
+     "dist": 5.6
+    },
+    {
+     "name": "high",
+     "from": 13.0,
+     "to": 23.6,
+     "on": "red",
+     "az": 60,
+     "el": 30,
+     "dist": 5.0
+    },
+    {
+     "name": "slip",
+     "from": 15.4,
+     "to": 19.4,
+     "speed": 0.4,
+     "on": "red",
+     "az": 75,
+     "el": 8,
+     "dist": 4.6
+    },
+    {
+     "name": "ground",
+     "from": 17.6,
+     "to": 25.0,
+     "eye": [
+      6.5,
+      -22.2,
+      -9.0
+     ],
+     "look": [
+      0.5,
+      -18.0,
+      -0.8
+     ],
+     "lookTo": [
+      0.5,
+      -23.2,
+      -0.8
+     ],
+     "fov": 55
+    },
+    {
+     "name": "head",
+     "from": 0.3,
+     "to": 5.0,
+     "speed": 0.6,
+     "on": "red",
+     "az": 20,
+     "el": 2,
+     "dist": 4.4
+    }
+   ]
+  },
+  "fall3": {
+   "card": "bd_o",
+   "seed": 3,
+   "takes": [
+    {
+     "name": "A",
+     "from": 2.0,
+     "to": 9.0,
+     "on": "red",
+     "az": 70,
+     "el": 14,
+     "dist": 5.2
+    }
+   ]
+  },
+  "diner": {
+   "card": "o_diner",
+   "seed": 4,
+   "takes": [
+    {
+     "name": "wide",
+     "from": 0.0,
+     "to": 8.0,
+     "eye": [
+      0.4,
+      2.0,
+      -4.6
+     ],
+     "look": [
+      0.2,
+      0.9,
+      0.6
+     ],
+     "fov": 52
+    },
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 32.6,
+     "on": "pair",
+     "el": 11,
+     "dist": 4.6
+    },
+    {
+     "name": "guns",
+     "from": 0.3,
+     "to": 2.4,
+     "speed": 0.3,
+     "on": "crowd4",
+     "az": 40,
+     "el": 6,
+     "dist": 3.0
+    },
+    {
+     "name": "end",
+     "from": 24.6,
+     "to": 33.4,
+     "on": "red",
+     "az": 30,
+     "azTo": 10,
+     "el": 9,
+     "dist": 4.4
+    }
+   ]
+  },
+  "twins": {
+   "card": "st_oo",
+   "seed": 5,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0.0,
+     "to": 30.5,
+     "on": "pair",
+     "el": 9,
+     "dist": 5.6
+    },
+    {
+     "name": "B",
+     "from": 0.0,
+     "to": 27.0,
+     "on": "pair",
+     "az": -32,
+     "el": 4,
+     "dist": 4.6
+    },
+    {
+     "name": "meet",
+     "from": 0.6,
+     "to": 3.0,
+     "speed": 0.4,
+     "on": "pair",
+     "az": 14,
+     "el": 3,
+     "dist": 4.6
+    },
+    {
+     "name": "tracks",
+     "from": 25.0,
+     "to": 31.0,
+     "eye": [
+      -7.6,
+      1.1,
+      -0.9
+     ],
+     "on": "pair",
+     "fov": 48,
+     "follow": 2
+    },
+    {
+     "name": "train",
+     "from": 27.6,
+     "to": 29.4,
+     "speed": 0.35,
+     "on": "pair",
+     "el": 12,
+     "dist": 5.0
+    }
+   ]
+  },
+  "k_pan": {
+   "card": "k_pan",
+   "seed": 3,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 7,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "k_kasa": {
+   "card": "k_kasa",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 6.5,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "k_guitar": {
+   "card": "k_guitar",
+   "seed": 4,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 6,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9,
+     "az": -24
+    }
+   ]
+  },
+  "k_sign": {
+   "card": "k_sign",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 7.5,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "k_golf": {
+   "card": "k_golf",
+   "seed": 4,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 5,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9,
+     "az": -24
+    }
+   ]
+  },
+  "k_bin": {
+   "card": "k_bin",
+   "seed": 3,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 7,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "k_chochin": {
+   "card": "k_chochin",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 5,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "k_ikari": {
+   "card": "k_ikari",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 5,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9,
+     "az": -24
+    }
+   ]
+  },
+  "k_sasumata": {
+   "card": "k_sasumata",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "A",
+     "from": 1.2,
+     "to": 8,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    }
+   ]
+  },
+  "maguro": {
+   "card": "k_maguro",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 12,
+     "on": "pair",
+     "el": 7,
+     "dist": 4.9
+    },
+    {
+     "name": "slow",
+     "from": 7.4,
+     "to": 9.6,
+     "speed": 0.3,
+     "on": "pair",
+     "az": 26,
+     "el": 5,
+     "dist": 3.8
+    },
+    {
+     "name": "low",
+     "from": 3.5,
+     "to": 9.2,
+     "on": "blue",
+     "az": 40,
+     "el": 8,
+     "dist": 3.2
+    },
+    {
+     "name": "end",
+     "from": 8.6,
+     "to": 15,
+     "on": "blue",
+     "az": 20,
+     "el": 6,
+     "dist": 3.4
+    }
+   ]
+  },
+  "ropes": {
+   "card": "orgud-marcus",
+   "seed": 3,
+   "light": {
+    "ambient": 0.32,
+    "key": 0.85,
+    "lamp": 0.35,
+    "window": 0.1,
+    "cageSpotIntensity": 0,
+    "vignette": 0.7,
+    "exposure": 1.0
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 9,
+     "on": "pair",
+     "el": 9,
+     "dist": 4.8
+    },
+    {
+     "name": "slow",
+     "from": 3.4,
+     "to": 6.6,
+     "speed": 0.4,
+     "on": "red",
+     "az": 60,
+     "el": 8,
+     "dist": 4.4
+    }
+   ]
+  }
+ }
+}

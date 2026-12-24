@@ -1,0 +1,386 @@
+{
+ "common": {},
+ "fights": {
+  "station_q": {
+   "card": "station_q",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "q",
+     "from": 0,
+     "to": 12,
+     "on": "redCam",
+     "pan": 70,
+     "panTo": -6,
+     "tilt": 6,
+     "fov": 66,
+     "dim": 0.12,
+     "lamp": 5,
+     "lampAngle": 20
+    }
+   ]
+  },
+  "station": {
+   "card": "station",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "r",
+     "from": 0,
+     "to": 14.5,
+     "on": "redCam",
+     "fov": 74,
+     "dim": 0.17,
+     "lamp": 4.5,
+     "lampAngle": 32
+    },
+    {
+     "name": "slow",
+     "from": 3.6,
+     "to": 4.7,
+     "on": "redCam",
+     "speed": 0.25,
+     "fov": 74,
+     "dim": 0.17,
+     "lamp": 4.5,
+     "lampAngle": 32
+    },
+    {
+     "name": "b",
+     "from": 0,
+     "to": 7,
+     "on": "blueCam",
+     "fov": 84,
+     "dim": 0.24
+    }
+   ]
+  },
+  "press_q": {
+   "card": "press_q",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "q",
+     "from": 0,
+     "to": 12,
+     "on": "redCam",
+     "pan": 52,
+     "panTo": -3,
+     "fov": 66,
+     "dim": 0.12,
+     "lamp": 5,
+     "lampAngle": 20
+    },
+    {
+     "name": "close",
+     "from": 12,
+     "to": 17,
+     "on": "redCam",
+     "pan": 0,
+     "tilt": -3,
+     "fov": 30,
+     "dim": 0.12,
+     "lamp": 6,
+     "lampAngle": 12
+    }
+   ]
+  },
+  "press": {
+   "card": "press",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "r",
+     "from": 0,
+     "to": 16.2,
+     "on": "redCam",
+     "fov": 74,
+     "dim": 0.17,
+     "lamp": 4.5,
+     "lampAngle": 32
+    },
+    {
+     "name": "cc",
+     "from": 1,
+     "to": 17,
+     "on": "pair",
+     "eye": [
+      -5.0,
+      3.3,
+      -4.2
+     ],
+     "look": [
+      -2.2,
+      1.0,
+      0
+     ],
+     "fov": 50,
+     "dim": 0.5,
+     "fixed": true
+    },
+    {
+     "name": "end",
+     "from": 12,
+     "to": 17,
+     "on": "pair",
+     "eye": [
+      2.6,
+      1.0,
+      -1.9
+     ],
+     "look": [
+      -0.2,
+      0.7,
+      0
+     ],
+     "fov": 42,
+     "dim": 0.55,
+     "fixed": true
+    }
+   ]
+  },
+  "demo": {
+   "card": "demo",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "cc",
+     "from": 0,
+     "to": 8,
+     "on": "pair",
+     "eye": [
+      -6.6,
+      2.7,
+      -3.0
+     ],
+     "look": [
+      -3.0,
+      1.0,
+      0
+     ],
+     "fov": 52,
+     "dim": 0.7,
+     "fixed": true
+    }
+   ]
+  },
+  "diner": {
+   "card": "diner",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "r1",
+     "from": 0,
+     "to": 8,
+     "on": "redCam",
+     "fov": 76,
+     "gaze": 0.5,
+     "tilt": 6,
+     "tiltTo": 40,
+     "dim": 0.3,
+     "lamp": 2.2,
+     "lampAngle": 36
+    },
+    {
+     "name": "r2",
+     "from": 10,
+     "to": 18,
+     "on": "redCam",
+     "fov": 76,
+     "gaze": 0.5,
+     "tilt": 50,
+     "tiltTo": 60,
+     "dim": 0.3,
+     "lamp": 2.2,
+     "lampAngle": 36
+    },
+    {
+     "name": "r3",
+     "from": 25,
+     "to": 32,
+     "on": "redCam",
+     "fov": 76,
+     "gaze": 0.5,
+     "tilt": 20,
+     "tiltTo": 0,
+     "dim": 0.24,
+     "lamp": 2.2,
+     "lampAngle": 36
+    },
+    {
+     "name": "low",
+     "from": 4,
+     "to": 12,
+     "on": "redLegs",
+     "dist": 0.8,
+     "el": 12,
+     "az": 60,
+     "fov": 40,
+     "dim": 0.85
+    },
+    {
+     "name": "low2",
+     "from": 13,
+     "to": 18,
+     "on": "redLegs",
+     "dist": 0.7,
+     "el": 10,
+     "az": -50,
+     "fov": 40,
+     "dim": 0.85
+    },
+    {
+     "name": "cc",
+     "from": 24,
+     "to": 33,
+     "on": "pair",
+     "eye": [
+      0,
+      1.9,
+      -1.7
+     ],
+     "look": [
+      0,
+      0.8,
+      0.4
+     ],
+     "fov": 68,
+     "dim": 0.45,
+     "fixed": true
+    }
+   ]
+  },
+  "surv": {
+   "card": "surv",
+   "seed": 4,
+   "takes": [
+    {
+     "name": "r",
+     "from": 0,
+     "to": 14,
+     "on": "redCam",
+     "fov": 74,
+     "dim": 0.17,
+     "lamp": 4.5,
+     "lampAngle": 32
+    },
+    {
+     "name": "r2",
+     "from": 18,
+     "to": 26,
+     "on": "redCam",
+     "fov": 74,
+     "dim": 0.17,
+     "lamp": 4.5,
+     "lampAngle": 32
+    },
+    {
+     "name": "cc",
+     "from": 0,
+     "to": 14,
+     "on": "pair",
+     "eye": [
+      -7.4,
+      2.6,
+      -1.6
+     ],
+     "look": [
+      -2.0,
+      0.7,
+      0
+     ],
+     "fov": 50,
+     "dim": 0.5,
+     "fixed": true
+    }
+   ]
+  },
+  "last": {
+   "card": "last",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "b",
+     "from": 0,
+     "to": 6.5,
+     "on": "blueCam",
+     "fov": 84,
+     "dim": 0.24
+    }
+   ]
+  },
+  "station2": {
+   "card": "station",
+   "seed": 1,
+   "takes": [
+    {
+     "name": "cc",
+     "from": 0,
+     "to": 14.5,
+     "on": "pair",
+     "eye": [
+      -6.8,
+      2.5,
+      -2.4
+     ],
+     "look": [
+      -0.7,
+      0.6,
+      0.2
+     ],
+     "fov": 45,
+     "dim": 0.45,
+     "fixed": true
+    }
+   ]
+  },
+  "demo2": {
+   "card": "demo",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "r",
+     "from": 0,
+     "to": 7.5,
+     "on": "redCam",
+     "fov": 80,
+     "dim": 0.42,
+     "lamp": 4.5,
+     "lampAngle": 34,
+     "lift": 0.26
+    },
+    {
+     "name": "slow",
+     "from": 2.4,
+     "to": 3.2,
+     "on": "redCam",
+     "speed": 0.25,
+     "fov": 80,
+     "dim": 0.42,
+     "lamp": 4.5,
+     "lampAngle": 34,
+     "lift": 0.26
+    }
+   ]
+  },
+  "demo_q2": {
+   "card": "demo_q",
+   "seed": 2,
+   "takes": [
+    {
+     "name": "q",
+     "from": 0,
+     "to": 8,
+     "on": "redCam",
+     "pan": -60,
+     "panTo": 0,
+     "fov": 74,
+     "dim": 0.36,
+     "lamp": 5,
+     "lampAngle": 20,
+     "lift": 0.3
+    }
+   ]
+  }
+ }
+}

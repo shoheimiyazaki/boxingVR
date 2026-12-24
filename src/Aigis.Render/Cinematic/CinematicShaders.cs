@@ -435,11 +435,23 @@ internal static partial class CinematicShaders
         layout(location = 3) in vec2 vFace;
         layout(location = 5) in float vBright;
         layout(location = 8) flat in float vShade;
+        layout(location = 9) noperspective in float vSunk;
+        layout(location = 10) flat in float vWearer;
+        layout(set = 2, binding = 0) uniform sampler2D clothDepth;
+        layout(set = 2, binding = 1) uniform sampler2D clothWearer;
         layout(location = 0) out vec4 outAlbedo;
         layout(location = 1) out vec4 outNormal;
         layout(location = 2) out vec4 outEmission;
 
         void main() {
+            // A body poking through the cloth it wears: the cloth's outside lies just behind this point of the body. Leave the pixel to the cloth.
+            ivec2 at = ivec2(gl_FragCoord.xy);
+            if (vSunk > 0.0 && all(lessThan(at, textureSize(clothDepth, 0)))) {
+                float cloth = texelFetch(clothDepth, at, 0).r;
+                bool mine = abs(texelFetch(clothWearer, at, 0).r - vWearer) < 0.5;
+                if (mine && cloth > gl_FragCoord.z && cloth < vSunk) discard;
+            }
+
             vec3 n = normalize(vNormal);
             vec2 w = fwidth(vFace);
             vec2 keep = clamp(vec2(1.5) - 3.2 * w, vec2(0.0), vec2(1.0));
@@ -478,12 +490,21 @@ internal static partial class CinematicShaders
             int face = (gl_VertexIndex % 36) / 6;
             ivec3 c = ivec3(cell % size.x, (cell / size.x) % size.y, cell / (size.x * size.y));
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-            if (texelFetch(volume, c, 0).a < 0.5) return;
+            float filled = texelFetch(volume, c, 0).a;
+            if (filled < 0.5) return;
             ivec3 n = c + DIRS[face];
             bool inside = all(greaterThanEqual(n, ivec3(0))) && all(lessThan(n, size));
             if (inside && texelFetch(volume, n, 0).a >= 0.5) return;
             vec4 p = vec4(vec3(c) + CORNERS[face * 4 + TRI[gl_VertexIndex % 6]], 1.0);
-            gl_Position = pc.viewProjection * vec4(dot(pc.cellRow0, p), dot(pc.cellRow1, p), dot(pc.cellRow2, p), 1.0);
+            vec3 world = vec3(dot(pc.cellRow0, p), dot(pc.cellRow1, p), dot(pc.cellRow2, p));
+            gl_Position = pc.viewProjection * vec4(world, 1.0);
+            // Under a cloth (see VoxelVolumeDraw.Under): the body does not shade the cloth it pokes through.
+            if (pc.style.z > 0.0 && filled > 0.98 && filled < 0.995) {
+                vec4 far = inverse(pc.viewProjection) * vec4(0.0, 0.0, 1.0, 0.0);
+                vec3 sight = abs(far.w) > 1e-8 ? world - (far.xyz / far.w) : far.xyz;
+                vec4 deeper = pc.viewProjection * vec4(world + (normalize(sight) * pc.style.z), 1.0);
+                gl_Position.z = deeper.z / deeper.w * gl_Position.w;
+            }
         }
         """;
 

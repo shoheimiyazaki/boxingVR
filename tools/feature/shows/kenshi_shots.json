@@ -1,0 +1,246 @@
+{
+ "common": {},
+ "fights": {
+  "full": {
+   "card": "bout",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 20.3,
+     "on": "pair"
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 20.3,
+     "on": "pair",
+     "zoom": 1.35,
+     "el": 9
+    }
+   ]
+  },
+  "heart": {
+   "card": "bout",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "n",
+     "from": 19.55,
+     "to": 20.0,
+     "speed": 0.1,
+     "on": "red",
+     "dist": 1.25,
+     "el": 38,
+     "az": 40
+    },
+    {
+     "name": "m",
+     "from": 19.55,
+     "to": 20.0,
+     "speed": 0.1,
+     "peel": 1,
+     "peelSeat": 0,
+     "on": "red",
+     "dist": 1.25,
+     "el": 38,
+     "az": 40
+    },
+    {
+     "name": "o",
+     "from": 19.55,
+     "to": 20.0,
+     "speed": 0.1,
+     "peel": 2,
+     "peelSeat": 0,
+     "ghost": 0.08,
+     "on": "red",
+     "dist": 1.1,
+     "el": 38,
+     "az": 40
+    },
+    {
+     "name": "down",
+     "from": 9.0,
+     "to": 19.4,
+     "on": "red",
+     "dist": 1.7,
+     "el": 30,
+     "az": 30,
+     "azTo": 65
+    }
+   ]
+  },
+  "head": {
+   "card": "bout",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "n",
+     "from": 8.3,
+     "to": 8.85,
+     "speed": 0.1,
+     "on": "redHead",
+     "dist": 1.15,
+     "el": 10,
+     "az": 70
+    },
+    {
+     "name": "o",
+     "from": 8.3,
+     "to": 8.85,
+     "speed": 0.1,
+     "peel": 2,
+     "peelSeat": 0,
+     "ghost": 0.12,
+     "on": "redHead",
+     "dist": 1.15,
+     "el": 10,
+     "az": 70
+    },
+    {
+     "name": "fast",
+     "from": 8.0,
+     "to": 9.4,
+     "on": "redHead",
+     "dist": 2.2,
+     "el": 8,
+     "az": 70
+    },
+    {
+     "name": "close",
+     "from": 8.5,
+     "to": 8.66,
+     "speed": 0.03,
+     "on": "redHead",
+     "dist": 0.75,
+     "el": 16,
+     "az": 60
+    }
+   ]
+  },
+  "cuts": {
+   "card": "bout",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "c",
+     "from": 8.42,
+     "to": 8.72,
+     "speed": 0.06,
+     "on": "redHead",
+     "dist": 0.8,
+     "el": 5,
+     "az": 90,
+     "cut": "redHead",
+     "cutAz": 90,
+     "peelSeat": 0
+    },
+    {
+     "name": "fall",
+     "from": 8.45,
+     "to": 9.5,
+     "speed": 0.25,
+     "on": "red",
+     "dist": 2.5,
+     "el": 10,
+     "az": 60,
+     "peel": 1,
+     "peelSeat": 0
+    },
+    {
+     "name": "falln",
+     "from": 8.45,
+     "to": 9.5,
+     "speed": 0.25,
+     "on": "red",
+     "dist": 2.5,
+     "el": 10,
+     "az": 60
+    }
+   ]
+  },
+  "race": {
+   "card": "bout",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "top",
+     "from": 8.2,
+     "to": 8.68,
+     "speed": 0.1,
+     "on": "pair",
+     "el": 62
+    },
+    {
+     "name": "side",
+     "from": 8.2,
+     "to": 8.68,
+     "speed": 0.1,
+     "on": "pair",
+     "el": 8,
+     "zoom": 1.4
+    },
+    {
+     "name": "first",
+     "from": 4.6,
+     "to": 6.9,
+     "speed": 0.5,
+     "on": "pair",
+     "el": 12,
+     "zoom": 1.2
+    },
+    {
+     "name": "arm",
+     "from": 5.0,
+     "to": 5.5,
+     "speed": 0.12,
+     "on": "pair",
+     "el": 10,
+     "zoom": 1.7
+    }
+   ]
+  },
+  "other": {
+   "card": "other",
+   "seed": 6,
+   "takes": [
+    {
+     "name": "A",
+     "from": 18.6,
+     "to": 22.6,
+     "on": "pair"
+    },
+    {
+     "name": "side",
+     "from": 20.35,
+     "to": 20.85,
+     "speed": 0.1,
+     "on": "pair",
+     "el": 8,
+     "zoom": 1.4
+    },
+    {
+     "name": "o",
+     "from": 20.4,
+     "to": 20.95,
+     "speed": 0.1,
+     "on": "blueHead",
+     "dist": 1.15,
+     "el": 10,
+     "az": -70,
+     "peel": 2,
+     "peelSeat": 1,
+     "ghost": 0.12
+    },
+    {
+     "name": "last",
+     "from": 21.4,
+     "to": 24.4,
+     "on": "pair"
+    }
+   ]
+  }
+ }
+}
