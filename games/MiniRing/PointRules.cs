@@ -28,7 +28,7 @@ public readonly record struct StrikeReading(HitZone Zone, BodyPartKind Part, flo
 
 /// <summary>
 /// 有効打突で一本を取り合う決まり（剣道の三本勝負、docs/KENDO.md）。審判の判定の線で、体・当たりの物理は変えない。
-/// 線は竹刀どうしの試合の当たりを測って引いた（KendoStrikeProbe）: 振った打ちは 8〜25 m/s で刃筋 5〜34°、触れただけ・押し当ては 1〜7 m/s で刃筋がばらばら。
+/// 線は竹刀どうしの試合の当たりを測って引き、木刀でも振った打ちが通ることを確かめた（KendoStrikeProbe、docs/KENDO.md）: 振った打ちは 8〜25 m/s で刃筋 5〜34°、触れただけ・押し当ては 1〜7 m/s で刃筋がばらばら。
 /// </summary>
 /// <param name="Targets">一本になる的。</param>
 public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
