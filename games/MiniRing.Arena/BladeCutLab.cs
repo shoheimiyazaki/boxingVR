@@ -363,7 +363,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>刃を円弧の角速度に合わせる（肩のまわりの回転: 剛体の原点の速さ = ω ×（原点 − 肩））。</summary>
-    private static void Impose(Stage s)
+    internal static void Impose(Stage s)
     {
         var id = s.Weapon.Body.BodyId;
         var state = s.Game.World.GetState(id);
