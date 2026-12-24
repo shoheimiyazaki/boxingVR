@@ -116,7 +116,7 @@ internal static class FormTuneSweep
     private static string Calls(WeaponKind kind, PointRules points, string form, FormTune tune, string target)
     {
         var textbook = WeaponCatalog.Textbook(kind);
-        var names = FormSwordsman.Forms(kind).Select(f => f.Name).ToList();
+        var names = FormSwordsman.FormNames(kind, textbook.FlowMoves); // 型のほか、武器の種類ごとの技（木刀の「脛から面」など）も止める: 残すと測る型の代わりにそれが選ばれる
         var still = textbook with { Defense = SwordDefense.None, TechniqueWeights = names.ToDictionary(n => n, _ => 0f) };
         var style = still with
         {
@@ -144,6 +144,7 @@ internal static class FormTuneSweep
             finished = finished == float.MaxValue && sword!.Used.Count > 0 && sword.Current is null ? t : finished;
         }
 
-        return string.Join(' ', calls.Distinct());
+        return sword!.Used.FirstOrDefault() is { } used && used != form
+            ? throw new InvalidOperationException($"{form} を測るはずが {used} が出ました（ほかの技の重みが 0 になっていない）。") : string.Join(' ', calls.Distinct());
     }
 }

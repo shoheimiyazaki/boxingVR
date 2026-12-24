@@ -3,20 +3,37 @@ using MiniRing.Arena.Ranking;
 
 namespace MiniRing.Tests;
 
-/// <summary>剣道の試合を最後まで回す（ヘッドレス物理）: 一本で決まり、誰も壊れない（docs/KENDO.md）。</summary>
+/// <summary>剣道の試合を最後まで回す（ヘッドレス物理）: 決着と審判の宣告が合い、同じ種なら同じ試合（docs/KENDO.md）。</summary>
 [TestClass]
 [TestCategory("slow")]
 public sealed class KendoBoutTests
 {
+    /// <summary>今の決まり（防具なし・木刀）: 一本でも K.O. でも、決着には宣告か K.O. があり、同じ種なら同じ試合。木刀は骨を折りうるので、けがの有無は問わない。</summary>
+    [TestMethod]
+    [DataRow("dongwook-park", "ryo-kurosawa", 647163738)]
+    public void ABoutWithWoodenSwordsEndsByTheCallsOrByAKnockout(string redId, string blueId, int seed) => Fight(Organizations.Get("vkf"), redId, blueId, seed);
+
     /// <summary>
-    /// 決まりどおりの本数で終わり、同じ種なら同じ試合で、腕が落ちない・死なない。最後の組は、竹刀が伸びた肘に 1 本当たって腕が落ち「続けられない」で
-    /// 終わっていた試合（竹刀のしなりに溜まるエネルギーまで体を潰していた。2026-12-23）。
+    /// 竹刀と防具なら、腕が落ちない・死なない（2026-12-25 までの VKF の装備。今は使う団体が無いが、しなり（<see cref="MiniRing.Weapons.WeaponDesign"/>）と防具の材質は残っている）。
+    /// この組は、竹刀が伸びた肘に 1 本当たって腕が落ち「続けられない」で終わっていた試合（竹刀のしなりに溜まるエネルギーまで体を潰していた。2026-12-23）。
     /// </summary>
     [TestMethod]
     [DataRow("dongwook-park", "ryo-kurosawa", 647163738)]
-    public void ABoutIsDecidedOnPointsAndNobodyIsMaimed(string redId, string blueId, int seed)
+    public void WithBambooSwordsAndArmorNobodyIsMaimed(string redId, string blueId, int seed)
     {
-        var org = Organizations.Get("vkf");
+        var vkf = Organizations.Get("vkf");
+        var padded = vkf with
+        {
+            Match = vkf.Match with { Armor = MiniRing.Voxels.ArmorKind.Kendo },
+            Entry = vkf.Entry with { Issue = MiniRing.Weapons.WeaponLibrary.Get("shinai").Kind, WeaponBot = null },
+        };
+        var (result, maimed) = Fight(padded, redId, blueId, seed);
+        Assert.AreEqual("", maimed, "竹刀と防具の試合で骨・手足が壊れた");
+        Assert.IsFalse(result.Ko, result.Finish);
+    }
+
+    private static (TvScoutResult Result, string Maimed) Fight(Organization org, string redId, string blueId, int seed)
+    {
         var (red, blue, division) = OrgBouts.Enter(org, RankedPool.Find(redId)!, RankedPool.Find(blueId)!);
         var maimed = "";
         MiniRing.Audio.Broadcast? broadcast = null;
@@ -24,7 +41,7 @@ public sealed class KendoBoutTests
         var calls = 0;
         var struckInReset = 0;
         var resetting = false;
-        TvScoutResult Fight() => TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+        TvScoutResult Bout() => TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             3, [seed], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
             {
                 (broadcast ??= new MiniRing.Audio.Broadcast("赤", "青") { PointWords = org.Text.PointWords }).Observe(game, time, step++);
@@ -37,13 +54,12 @@ public sealed class KendoBoutTests
                 }
             }).Single();
 
-        var first = Fight();
+        var first = Bout();
         // 中継の記録に、審判の宣告が 1 つずつ載る（実況がこれを読む）。
         Assert.AreEqual(calls, broadcast!.Events.Count(e => e.Type is "point" or "foul"));
         Assert.AreEqual(0, struckInReset, "「やめ」の間の打撃は数えない");
-        Assert.AreEqual("", maimed, "竹刀と防具の試合で骨・手足が壊れた");
-        Assert.IsFalse(first.Ko, first.Finish);
-        Assert.IsTrue(first.Winner == 0 || first.Calls.Count > 0, $"{first.Finish}: 勝ちには一本の宣告が要る");
-        Assert.AreEqual(first.Checksum, Fight().Checksum, "同じ種なら同じ試合");
+        Assert.IsTrue(first.Winner == 0 || first.Ko || first.Calls.Count > 0, $"{first.Finish}: 勝ちには一本の宣告か K.O. が要る");
+        Assert.AreEqual(first.Checksum, Bout().Checksum, "同じ種なら同じ試合");
+        return (first, maimed);
     }
 }

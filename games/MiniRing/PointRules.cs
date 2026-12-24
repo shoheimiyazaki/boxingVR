@@ -15,7 +15,7 @@ public sealed record PointTarget(string Name, IReadOnlyList<HitZone> Zones, bool
     public override int GetHashCode() => HashCode.Combine(Name, Thrust, Zones.Count, Parts?.Count ?? 0, MinFlankDegrees, MaxDownDegrees);
 }
 
-/// <summary>竹刀が相手に触れた 1 回の、審判が見る量。</summary>
+/// <summary>武器が相手に触れた 1 回の、審判が見る量。</summary>
 /// <param name="Zone">当たった所。</param>
 /// <param name="Part">当たった部位。</param>
 /// <param name="Speed">当たった点の速さ [m/s]。</param>
