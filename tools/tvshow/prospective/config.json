@@ -1,14 +1,19 @@
 {
   "_comment": "2 エージェントのプロスペクティブ制の決まり（docs/commentary/styles/prospective.md）。値は手で決めたもの。",
   "seats": {
-    "announcer": { "label": "実況", "sees": ["実況"], "index": "docs/commentary/kb/index-announcer.md" },
-    "commentator": { "label": "解説", "sees": ["実況", "解説"], "index": "docs/commentary/kb/index-analyst.md" }
+    "announcer": { "label": "実況", "sees": ["実況"], "index": "docs/commentary/kb/index-announcer.md", "duty": "起きたことを声にし、隣の解説に話を聞いて、視聴者が知りたいことを引き出すのが仕事です。" },
+    "commentator": { "label": "解説", "sees": ["実況", "解説"], "index": "docs/commentary/kb/index-analyst.md", "duty": "隣の実況に答え、なぜそうなったのか、それで試合がどう変わるのかを、初めて見る人にも分かる言葉で話すのが仕事です。" }
   },
+  "_duty": "席の役目（席の説明の頭に、団体の role に続けて入れる）。役目が無いと、実況が 1 人で画面の説明を続け、解説は 1 試合に 1〜2 回しか話さなかった（2026-12-25）。言い方・話題の例は書かない。",
+  "_prepare": "放送前の準備（取材ノートと打ち合わせ）をするか。呼び出しが 4 回増える。",
+  "prepare": true,
   "_seats": "席の名前・役・人物の説明のファイル・声は、札の団体のファイル（games/MiniRing.Arena/Orgs/<id>.json の cast）から読む。ここには席の見え方（sees）と資料の索引だけ。",
   "_triggers": "話している途中でもマイクを渡し直す出来事（席から見えるものだけ）。数の多い細かい出来事（カメラ・カウント・守り・狙い・体の中の様子）は履歴には入るが、マイクは動かさない。試合の始め・休み・終わりの選手の動作（*_scene・*_action）はマイクを動かす（入場の待ち時間に誰も話さなかった。2026-11-18）。試合の前の場面（団体の番組の型が決める名前。記録に prefight の印が付く）は、名前によらず全部がここに入る。",
   "triggers": ["intro_scene", "start_action", "end_scene", "end_action", "break_action", "round_start", "round_end", "wound_cam", "wound_zoom", "hit", "weapon_hit", "knockdown", "get_up", "fracture", "severed", "eye", "replay", "ko", "decision", "result"],
   "_calls": "実況が必ず声に出す出来事（ダウン・決着）。解説が話している途中に起きたら、解説の言葉をそこで切って実況にマイクを渡す。解説へマイクを戻すと、解説は打撃の説明を続けて「ダウン」を誰も言わなかった（2026-11-24、物理 90 の WVC メインで 2 か所）。",
   "calls": ["knockdown", "ko", "decision"],
+  "_announcerFirst": "話している最中にこの出来事だけが起きたら: 実況なら、いまの言葉を言い終える。解説なら、マイクは戻さず、実況に割り込むかを聞く（ダウン・決着は今までどおり割り込む）。",
+  "announcerFirst": ["hit", "weapon_hit"],
   "_frames": "キーとなるフレーム（画像）を切り出す出来事。出来事の時刻から offset 秒後の 1 枚。試合の前の場面（prefight の印）は全部に 1 枚ずつ。",
   "frames": ["round_start", "knockdown", "fracture", "severed", "replay", "wound_zoom", "ko", "result"],
   "frameOffset": 0.4,
@@ -39,6 +44,19 @@
   "_codex": "先生を Codex にするとき（--driver codex）の推論の深さ。中継は速さが要り、深く考える問いではない（low で 1 回 7〜10 秒、2026-12-19）。",
   "_codexTurns": "Codex の会話を、この回数の問いごとに作り直す。codex exec resume は続けるたびに既定の指示を付け直し、読む量が 1 回ごとに約 2.8 万トークン増えた（6 回目で 16 万、2026-12-19）。毎回作り直す（1）と、話している途中の問いで今の文をもう一度言い直した（corpus-200 b10 で 1 試合に 5 回）。4 回ごとなら 1 回、読む量は平均約 6 万トークン（毎回の 3 倍）。medium の推論でも言い直しは残った。",
   "codex": { "reasoningEffort": "low", "turnsPerSession": 4 },
+  "_kitten": "番組の声（Kitten TTS、run.js --voice と tools/feature/bout）: normal / excited は話す速さ、excitedPitch は熱が入ったときの声の高さの倍率。声の高さ（中央値）は Haruto 114 Hz・Haruka 229 Hz で、席を聞き分けられる（2026-12-25）。",
+  "kitten": {
+    "announcer": { "voice": "Haruto", "normal": 1.12, "excited": 1.3, "excitedPitch": 1.09 },
+    "commentator": { "voice": "Haruka", "normal": 1.08, "excited": 1.2, "excitedPitch": 1.04 }
+  },
+  "_gaugeStep": "スタミナ・意識は、前に伝えてからこの値（100 が満タン）以上変わったときだけ渡す。毎回渡していた時は「スタミナがほぼ空」の読み上げが 1 試合に何度も並んだ（2026-12-25）。",
+  "gaugeStep": 20,
+  "_echo": "echoCount 個以上の台詞に出た言葉は、回数を事実として渡す。もう声になった台詞との近さ（2 字の組の重なり）が echoLikeness 以上で echoLength 字以上なら、その事実を伝えて 1 回だけ聞き直す。",
+  "echoCount": 3,
+  "echoLikeness": 0.5,
+  "_echoSentence": "台詞の中の 1 文だけが、もう声になった文とこれだけ近いときも聞き直す（当たりの報告に、同じ問いを何度も付け足していた）。",
+  "echoSentence": 0.6,
+  "echoLength": 10,
   "gap": 0.15,
   "speech": {
     "_comment": "台詞の長さの見積もり（TvDraft.Duration と同じ式）。rate は声入れの速さ。",

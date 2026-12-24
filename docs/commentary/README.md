@@ -87,7 +87,7 @@ WVC の試合の動画に声の語り（実況・解説・心の声…）を付�
 
 LLM に全部書かせるときは、上の 2〜4 を手順の道具に任せる（`tools/tvshow/write-commentary.ps1`、`docs/TV_BROADCAST.md` §4.4）。プロンプトは型ごと: `open`（既定。実況・解説の役だけ与え、話す中身は自由: `prompts/tv-duo-open.md`）、`free`（役も無い 2 人のフリートーク。話せる時間だけ与える: `prompts/free-talk.md`）、`duo`（前の誘導つき: この README・役・個性を読ませ、味付けを種で選ぶ: `prompts/tv-duo-free.md`）。open・free は、この説明書の役・個性のファイルを読ませない。テイクは `<out>/takes/bN/` に残る。
 
-2 エージェントプロスペクティブ制（[styles/prospective.md](styles/prospective.md)）は、台本を後から書かず、実況と解説の 2 つの LLM が試合の進行に合わせて話す。参照用の文書は [kb/](kb/)（ルール・選手・武器・現実のボクシング・武術・これまでの中継。選手の文書は `node tools/tvshow/kb/build-characters.js` で名簿から作り直す）で、実況と解説には別の索引（`kb/index-announcer.md`・`kb/index-analyst.md`）を渡す。
+2 エージェントプロスペクティブ制（[styles/prospective.md](styles/prospective.md)）は、台本を後から書かず、実況と解説の 2 つの LLM が試合の進行に合わせて話す。参照用の文書は [kb/](kb/)（ルール・選手・武器・現実のボクシング・武術・これまでの中継。選手の文書は `node tools/tvshow/kb/build-characters.js` で名簿から作り直す）で、実況と解説には別の索引（`kb/index-announcer.md`・`kb/index-analyst.md`）を渡す。 1 試合を番組として組む道具（問い・撮り・見直し・画面の字まで）は [BOUT_SHOW.md](BOUT_SHOW.md)。
 
 ## 5. 書く形（bN.extras.json）
 
