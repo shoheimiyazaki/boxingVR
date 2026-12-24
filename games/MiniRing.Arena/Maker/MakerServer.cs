@@ -210,7 +210,7 @@ internal sealed class MakerServer
         return new JsonObject
         {
             ["textbooks"] = new JsonArray([.. BotCatalog.Styles.Select(s => (JsonNode)s.Name)]),
-            ["countries"] = new JsonArray([.. CharacterRoster.Countries.Values.Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["name"] = c.Name })]),
+            ["countries"] = new JsonArray([.. CharacterGenerator.CountryIds.Select(id => CharacterRoster.Countries[id]).Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["name"] = c.Name })]),
             ["wears"] = new JsonArray([.. Enum.GetValues<Weapons.HandWear>().Select(w => (JsonNode)new JsonObject { ["id"] = CharacterFile.WearName(w), ["name"] = FighterCharacter.WearLabel(w) })]),
             ["weapons"] = new JsonArray([.. CharacterFile.Weapons.Select(w => (JsonNode)new JsonObject { ["id"] = CharacterFile.WeaponName(w), ["name"] = FighterCharacter.WeaponLabel(w) })]),
             ["orgs"] = new JsonArray("wvc", "vfc", "ivf"),
