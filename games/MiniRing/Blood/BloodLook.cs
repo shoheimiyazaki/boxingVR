@@ -85,6 +85,21 @@ public sealed record BloodLook
     /// <summary>傷の口の乱れによる、噴く向きのむら（速さに対する横の速さの割合）。</summary>
     public float JetAngleScatter { get; init; } = 0.045f;
 
+    /// <summary>
+    /// 血が肉にぶつかってから出る口（<see cref="WoundMouth.Struck"/> = 1）で、裂けた縁のすき間から同時に出る筋の数。何にもぶつからない口では <see cref="FreeStrands"/>。
+    /// 出血の少ない傷では、1 本が <see cref="StrandFlow"/> を下回らない数まで減る（細い流れは表面張力でまとまる）。
+    /// </summary>
+    public float StruckStrands { get; init; } = 7f;
+
+    /// <summary>何にもぶつからずに出る口の筋の数（裂けた縁が流れを割る分）。</summary>
+    public float FreeStrands { get; init; } = 2f;
+
+    /// <summary>1 本の筋が運ぶ流量の下限 [m³/s]。</summary>
+    public float StrandFlow { get; init; } = 4e-6f;
+
+    /// <summary>1 本の筋が続く時間の平均 [s]: 傷の中で渦巻く血が、すき間を変えながら出る（膨らんで、細って消え、別の縁から出直す）。</summary>
+    public float StrandSeconds { get; init; } = 0.28f;
+
     /// <summary>噴いている間も、傷の縁に付いて体の表面を伝う血の割合（縁を濡らした血は筋に乗らない。残りが空中へ出る）。</summary>
     public float WoundCling { get; init; } = 0.15f;
 
