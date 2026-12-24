@@ -24,7 +24,7 @@ description: 物理・描画の速さを調べる・直すとき（perf・remote
 1. 前の版で `bash tools/remote-perf.sh docs/perf/<名前>.md --rev <前のコミット>`、今の枝で同じく（1 種 1 プロセス）。
    - 最大・p99 は `--warm game`（ホストの起動の暖機と同じ）で見る。付けないと、初めて通るコードの JIT（1 フレーム 10〜30 ms）が山に混ざる。`remote-perf.sh` の既定は付いている。
    - 手元で山を比べるときは、同じ試合を 3 回回して `--frames-csv` のフレームごとの最小を取る（割り込みの山が消える）。
-   - 上限は `docs/perf/budget.json`（`perf --budget`。超えたら終了コード 3）。統合の前に見る。
+   - 上限は `docs/perf/budget.json`（`perf --budget`。超えたら終了コード 3。他の作業と重なった測定は 4 で、時間は比べに使わない）。統合の前に見る。
 2. `perf` の終了コードが 1（計測の有無でチェックサムが違う）なら、計測の枠が試合を変えている。前の版と最終チェックサムが違えば、結果を変えている: diagnose-divergence スキル（`statedump` を両方の版で撮って `statediff`）で最初にずれた歩と体を見る。
 3. 結果を変える単純化を採るなら、版を上げ（bump-version）、試合が壊れていないこと（試合の面白さ・`motionaudit`・`hitlog` の数）を比べて、DEBT に書く。
 4. 前後の表を docs/PERFORMANCE.md の節へ（日付と、山がどう変わったか）。

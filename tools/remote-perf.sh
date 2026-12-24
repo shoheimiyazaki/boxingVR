@@ -11,7 +11,9 @@
 # The default scenes warm up as the hosts do at start (--warm game = GameWarmup): without it the maxima are mostly first-time JIT.
 # Each scene line runs in its own process (one seed per line keeps a crash or a mismatch to that line).
 #
-# Times are only comparable on the same machine with nothing else running (it warns when other dotnet processes run there).
+# Times are only comparable on the same machine with nothing else running. While a scene runs, the CPU time of other dotnet / arena /
+# testhost processes there is sampled; when they used more than half a core the output says so and the exit code is 4 (measure again:
+# a pass or an over-budget result from such a run means nothing).
 # Remote layout: %USERPROFILE%\repos\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
 set -euo pipefail
 
@@ -68,14 +70,49 @@ git branch -D "$SEND" >/dev/null
   echo 'exit /b 0'
 } | sed 's/$/\r/' > "$WORK/run.cmd"
 
+# "<own arena processes> <CPU seconds the other processes used in 2 s>"
+cat > "$WORK/others.ps1" <<PS
+\$own = 'rt-perf-$TREE\\\\'
+\$names = "Name='dotnet.exe' or Name='miniring-arena.exe' or Name='testhost.exe'"
+function Get-All { Get-CimInstance Win32_Process -Filter \$names }
+function Test-Own(\$p) { "\$(\$p.CommandLine) \$(\$p.ExecutablePath)" -match \$own }
+\$before = @{}
+Get-All | Where-Object { -not (Test-Own \$_) } | ForEach-Object { \$before[\$_.ProcessId] = \$_.KernelModeTime + \$_.UserModeTime }
+Start-Sleep -Seconds 2
+\$used = 0.0; \$mine = 0
+Get-All | ForEach-Object {
+  if (Test-Own \$_) { if (\$_.Name -eq 'miniring-arena.exe') { \$mine++ } }
+  else { \$used += \$_.KernelModeTime + \$_.UserModeTime - [double]\$before[\$_.ProcessId] }
+}
+[string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0} {1:F2}', \$mine, \$used / 1e7)
+PS
+
 ssh "$HOST" "if not exist $REMOTE mkdir $REMOTE" >/dev/null
-scp -q "$WORK/run.cmd" "$WORK/rt.bundle" "$HOST:$REMOTE_FWD/"
-BUSY=$(ssh "$HOST" 'tasklist /fo csv /nh' 2>/dev/null | grep -c '^"\(dotnet\|miniring-arena\)\.exe"' || true)
-[ "${BUSY:-0}" -gt 0 ] && echo "remote-perf: warning: $BUSY dotnet / arena process(es) already run on $HOST: times are not comparable" >&2
+scp -q "$WORK/run.cmd" "$WORK/rt.bundle" "$WORK/others.ps1" "$HOST:$REMOTE_FWD/"
 echo "remote-perf: $(git rev-parse --short "$REV") on $HOST ($(date +%H:%M))" >&2
-ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\run.cmd" < /dev/null
+touch "$WORK/running" "$WORK/others.txt"
+(
+  while [ -f "$WORK/running" ]; do
+    ssh -o ConnectTimeout=20 "$HOST" "powershell -NoProfile -ExecutionPolicy Bypass -File $REMOTE\\others.ps1" < /dev/null 2>/dev/null | tr -d '\r' >> "$WORK/others.txt" || true
+    sleep 3
+  done
+) &
+SAMPLER=$!
+RUN=0
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\run.cmd" < /dev/null || RUN=$?
+rm -f "$WORK/running"
+wait "$SAMPLER" || true
+[ "$RUN" -eq 0 ] || { echo "remote-perf: run.cmd failed on $HOST with exit $RUN (6 = build)" >&2; exit 1; }
+# Only the samples taken while a scene ran count (the build of this script itself uses dotnet processes).
+read -r SAMPLES WORST < <(awk '$1 > 0 { n++; if ($2 > w) w = $2 } END { printf "%d %.2f\n", n, w }' "$WORK/others.txt")
+OVERLAP=$(awk -v n="$SAMPLES" -v w="$WORST" 'BEGIN { print (n == 0 || w > 1.0) ? "yes" : "no" }')
 scp -q "$HOST:$REMOTE_FWD/perf.md" "$WORK/perf.md"
+if [ "$OVERLAP" = yes ]; then
+  printf '\n**他の作業と重なった測定（%s 標本、他の dotnet・arena の CPU は 2 秒に最大 %s 秒）。時間は比べに使わない。**\n\n' "$SAMPLES" "$WORST" >> "$WORK/perf.md"
+  echo "remote-perf: other work ran on $HOST while measuring (samples $SAMPLES, worst $WORST CPU s per 2 s): times are not comparable" >&2
+fi
 cat "$WORK/perf.md" >> "$OUT"
 grep -E '^## perf|^\| 物理|^\| 描画|^FAILED|予算超え|^予算' "$WORK/perf.md"
 if grep -q '^FAILED' "$WORK/perf.md"; then exit 1; fi
+if [ "$OVERLAP" = yes ]; then exit 4; fi
 if grep -q '予算超え' "$WORK/perf.md"; then exit 3; fi
