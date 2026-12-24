@@ -240,12 +240,12 @@ add("umbrella", "鉄骨の傘", "ironSword", 0.08, (0, 0.16), (0.92, 0), rod("wo
 
 
 # ── 長柄（六尺棒・杖の振り方） ─────────────────────────────────────────────
-def pole(id, name, length, tip, *head, r=0.0155, handling="staff", grip=None, haft="wood", butt=True, handle_from=0.0, handle_to=None, cell=None):
-    grip = grip or length * 0.62
+def pole(id, name, length, tip, *head, r=0.0155, haft="wood", butt=True, handle_from=0.0, handle_to=None, cell=None):
+    """長柄: 右手が柄の後ろの端（拳 1 つぶん内側）、左手はその 52 cm 前（六尺棒の基本の構えと同じ。WeaponDesign.TwoHandGrips）。"""
     parts = [rod(haft, 0, length, r)]
     if butt:
         parts.append(rod("iron", 0, 0.03, r + 0.002))
-    add(id, name, handling, grip, (handle_from, handle_to or length - 0.14), tip, *parts, *head, cell=cell)
+    add(id, name, "staff", handle_from + 0.03, (handle_from, handle_to or length - 0.14), tip, *parts, *head, cell=cell)
 
 
 def spear(x, length, wide, t=0.0115, bevel=0.018):
@@ -272,15 +272,15 @@ pole("sasumata", "刺又", 1.65, (1.86, 0.10), ferrule(1.65), plate("iron", [(1.
 pole("pitchfork", "ピッチフォーク", 1.48, (1.80, 0.03), ferrule(1.48), box("iron", 1.52, 0, 0.0179, 0.20, 0.0143), *[rod("iron", 1.515, 1.80, 0.0068, 0.0035, y0=y) for y in (-.09, -.03, .03, .09)], rod("iron", 1.47, 1.53, 0.012))
 pole("yuegachan", "月牙杖", 1.62, (1.80, 0.10), ferrule(1.62), plate("iron", [(1.62, .02), (1.68, .06), (1.75, .105), (1.86, .13), (1.80, .085), (1.745, .04), (1.73, 0), (1.745, -.04), (1.80, -.085), (1.86, -.13), (1.75, -.105), (1.68, -.06), (1.62, -.02)], 0.0085, 0.02), plate("iron", [(0.12, .02), (0.05, .05), (-.05, .075), (-.05, -.075), (0.05, -.05), (0.12, -.02)], 0.0085, 0.018), butt=False, handle_from=0.14)
 pole("iron-staff", "鉄の六尺棒", 1.70, (1.68, 0), haft="iron", r=0.0130, butt=False, handle_to=1.60)
-add("bamboo-spear", "竹槍", "staff", 1.15, (0, 1.6), (1.95, 0), rod("bamboo", 0, 1.76, 0.0175), rod("bamboo", 1.75, 1.95, 0.0175, 0.004))
-pole("battle-ram-pole", "丸太杭", 1.50, (1.48, 0), rod("wood", 0.95, 1.38, 0.018, 0.045), rod("wood", 1.38, 1.50, 0.045, 0.012), r=0.018, butt=False, handle_to=0.92, grip=0.80, cell=0.0050)
+add("bamboo-spear", "竹槍", "staff", 0.03, (0, 1.6), (1.95, 0), rod("bamboo", 0, 1.76, 0.0175), rod("bamboo", 1.75, 1.95, 0.0175, 0.004))
+pole("battle-ram-pole", "丸太杭", 1.50, (1.48, 0), rod("wood", 0.95, 1.38, 0.018, 0.045), rod("wood", 1.38, 1.50, 0.045, 0.012), r=0.018, butt=False, handle_to=0.92, cell=0.0050)
 pole("monk-spade-rake", "鉄の熊手", 1.52, (1.60, -0.10), ferrule(1.52), box("iron", 1.545, 0, 0.0215, 0.26, 0.0179), *[rod("iron", 1.545, 1.60, 0.0068, 0.004, y0=y, y1=y) for y in (-.12, -.072, -.024, .024, .072, .12)])
-pole("short-spear", "手槍", 1.10, (1.36, 0), ferrule(1.10), spear(1.10, 0.26, 0.034), handling="jo", grip=0.72)
-pole("boar-spear", "猪槍", 1.42, (1.76, 0), ferrule(1.42), spear(1.42, 0.34, 0.046), box("iron", 1.40, 0, 0.0179, 0.15, 0.0179), handling="staff", grip=0.92)
-pole("cane", "鉄芯のステッキ", 0.95, (0.94, 0), rod("iron", 0, 0.95, 0.0068), rod("iron", 0.91, 0.95, 0.0145), ball("iron", 0.018, 0.028), handling="jo", r=0.0125, grip=0.56, butt=False, handle_to=0.80)
-pole("ankus", "象使いの鉤", 1.05, (1.24, 0), ferrule(1.05), spear(1.05, 0.19, 0.024), plate("iron", [(1.10, 0), (1.13, -.05), (1.09, -.095), (1.02, -.10), (1.065, -.078), (1.095, -.05), (1.07, 0)], 0.0115), handling="jo", grip=0.70)
+pole("short-spear", "手槍", 1.10, (1.36, 0), ferrule(1.10), spear(1.10, 0.26, 0.034))
+pole("boar-spear", "猪槍", 1.42, (1.76, 0), ferrule(1.42), spear(1.42, 0.34, 0.046), box("iron", 1.40, 0, 0.0179, 0.15, 0.0179))
+pole("cane", "鉄芯のステッキ", 0.95, (0.94, 0), rod("iron", 0, 0.95, 0.0068), rod("iron", 0.91, 0.95, 0.0145), ball("iron", 0.018, 0.028), r=0.0125, butt=False, handle_to=0.80)
+pole("ankus", "象使いの鉤", 1.05, (1.24, 0), ferrule(1.05), spear(1.05, 0.19, 0.024), plate("iron", [(1.10, 0), (1.13, -.05), (1.09, -.095), (1.02, -.10), (1.065, -.078), (1.095, -.05), (1.07, 0)], 0.0115))
 pole("torch-pole", "提灯竿", 1.60, (1.58, 0), rod("wood", 1.38, 1.58, 0.032, hollow=0.0085), rod("iron", 1.37, 1.385, 0.032), rod("iron", 1.57, 1.585, 0.032), haft="bamboo", r=0.0155, butt=False, handle_to=1.30)
-pole("quarterstaff-iron", "鉄輪の長杖", 1.55, (1.53, 0), rod("iron", 1.46, 1.55, 0.0195), rod("iron", 0, 0.09, 0.0195), r=0.0165, butt=False, handling="staff", handle_to=1.44, grip=0.98)
+pole("quarterstaff-iron", "鉄輪の長杖", 1.55, (1.53, 0), rod("iron", 1.46, 1.55, 0.0195), rod("iron", 0, 0.09, 0.0195), r=0.0165, butt=False, handle_to=1.44)
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

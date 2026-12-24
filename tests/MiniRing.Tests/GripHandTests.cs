@@ -35,7 +35,8 @@ public sealed class GripHandTests
             var span = Weapon.HandleSpanOf(kind);
             var (back, front) = GripHand.Extent(Weapon.HandleObliqueOf(kind));
             var centers = GripHand.Centers(span, [top.X, bottom.X], Weapon.HandleObliqueOf(kind));
-            Assert.IsGreaterThanOrEqualTo(centers[1] + front - 1e-5f, centers[0] - back, $"{kind}: the top hand is above the bottom hand (back {back} front {front} centers {centers[0]} {centers[1]} grips {top.X} {bottom.X} span {span})");
+            var (upper, lower) = centers[0] >= centers[1] ? (centers[0], centers[1]) : (centers[1], centers[0]); // 六尺棒は左手が +X の側
+            Assert.IsGreaterThanOrEqualTo(lower + front - 1e-5f, upper - back, $"{kind}: the top hand is above the bottom hand (back {back} front {front} centers {centers[0]} {centers[1]} grips {top.X} {bottom.X} span {span})");
             for (var i = 0; i < 2; i++)
             {
                 var grip = i == 0 ? top.X : bottom.X;

@@ -21,9 +21,13 @@ public sealed class GroundFormIngestTests
     // 主張は変えず、標本を 4 → 12 にして揺らぎを平均で消す（以前の 2026-12-16 と同じ直し方）。
     private static readonly int[] Seeds = Enumerable.Range(1, 12).ToArray();
 
+    private static readonly FighterCharacter Victim = CharacterRoster.Get("daichi") with { Weapon = Weapons.WeaponKind.Jo };
+
     private static IReadOnlyList<GroundSwingMeter.Swing> Run(string attackerId, string move, bool forms) =>
     [
-        .. Seeds.Select(seed => GroundSwingMeter.Measure(CharacterRoster.Get(attackerId), CharacterRoster.Get("daichi"), move, seed,
+        // 受け手の大地には杖を持たせる（2026-12-24、体の版 164）: 六尺棒の前の端が右手から 0.79 → 1.67 m に延び、受け手の側の事情で攻め手が 12 種のうち 1 つで倒れた
+        // （konrad の cut）。見たいのは攻め手の振りなので、体は同じまま、構えと型が前と変わらない杖にして、立ち合いを前の形に保つ。
+        .. Seeds.Select(seed => GroundSwingMeter.Measure(CharacterRoster.Get(attackerId), Victim, move, seed,
             corners => corners with
             {
                 // 倒れた相手への型だけを比べる: 倒すまでの立ち合いは振りかぶりながら詰める踏み込み（判断の版 124、SwordLunge.Approach）の前のまま。

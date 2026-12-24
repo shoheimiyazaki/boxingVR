@@ -37,8 +37,8 @@ public sealed class SlideGripTests
         public Rig(Func<int, FighterCommand, Rig, FighterCommand> edit)
         {
             Game = new BoxingGame(RigTuning, seed: 1, corners: new BoxingCorners("slide",
-                _ => new Scripted(s => edit(Step, FormSwordsman.GuardCommand(WeaponKind.Staff, s, Vector3.UnitZ, 1.007f, 0.5f), this)),
-                _ => new StandGuard(), CpuWeapon: WeaponKind.Staff, CpuTwoHanded: true));
+                _ => new Scripted(s => edit(Step, FormSwordsman.GuardCommand(WeaponKind.Jo, s, Vector3.UnitZ, 1.007f, 0.5f), this)),
+                _ => new StandGuard(), CpuWeapon: WeaponKind.Jo, CpuTwoHanded: true));
         }
 
         public Fighter Cpu => Game.Cpu;
@@ -312,14 +312,14 @@ public sealed class SlideGripTests
     [TestMethod]
     public void TheSlideFlags_AreRecorded_AndTheMatchReplaysBitForBit()
     {
-        var corners = BotCatalog.Corners("boxer") with { PlayerWeapon = WeaponKind.Staff, PlayerTwoHanded = true };
+        var corners = BotCatalog.Corners("boxer") with { PlayerWeapon = WeaponKind.Jo, PlayerTwoHanded = true };
         using var game = new BoxingGame(seed: 3, corners: corners);
         using var stream = new MemoryStream();
         using (var recorder = new ReplayRecorder(stream, game, "test"))
         {
             for (var i = 0; i < ReplayRecorder.ChecksumInterval * 3; i++)
             {
-                var guard = FormSwordsman.GuardCommand(WeaponKind.Staff, game.PlayerSense, Vector3.UnitZ, 1.007f, 0.5f);
+                var guard = FormSwordsman.GuardCommand(WeaponKind.Jo, game.PlayerSense, Vector3.UnitZ, 1.007f, 0.5f);
                 var slideLeft = i is >= 70 and < 110;
                 var slideRight = i is >= 130 and < 150;
                 var command = guard with { Left = guard.Left with { Slide = slideLeft }, Right = guard.Right with { Slide = slideRight } };

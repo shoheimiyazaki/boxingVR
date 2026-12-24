@@ -96,8 +96,23 @@ public static class WeaponMovesets
         }).Validated();
     }
 
+    /// <summary>
+    /// 技の表（movesets.json）と経路（moves/&lt;id&gt;.move.json）を、埋め込みの代わりに読むフォルダ（調べ物の道具だけが、最初に読む前に置く: 経路の候補をビルドし直さずに
+    /// 測る <c>weapons --moves yes --dir</c>）。フォルダに無い物は埋め込みから読む。試合・記録では null。
+    /// </summary>
+    internal static string? Folder { get; set; }
+
     private static string Read(string resource)
     {
+        if (Folder is { } folder)
+        {
+            var path = Path.Combine(folder, resource.StartsWith(MovesPrefix, StringComparison.Ordinal) ? Path.Combine("moves", resource[MovesPrefix.Length..]) : "movesets.json");
+            if (File.Exists(path))
+            {
+                return File.ReadAllText(path);
+            }
+        }
+
         using var stream = typeof(WeaponMovesets).Assembly.GetManifestResourceStream(resource) ?? throw new InvalidDataException($"武器の技 {resource} が見つかりません。");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();

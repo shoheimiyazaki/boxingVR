@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 167; // 167: 蹴り出した勢いに足が追いつかないとき、着いた足に体重を預けてもう一方の足を前へ通す（足が体の下で踏み直され続け、体が止まらずに流れていた）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 170; // 170（枝 claude/bojutsu-grip）: 棒・長柄の重さを両手のてこで先に支える・重心の近くで持ち上げて端へ握りを滑らせる・長柄も左手前
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1778,6 +1778,7 @@ public sealed partial class Fighter
         arm.WornLever = glove && clench;
         arm.OneHandHandle = !glove && clench;
         arm.SlideSpan = glove ? null : slideSpan;
+        arm.GripHome = null; // 前に持っていた武器の滑らせ先を残さない
         arm.FromAbove = !glove && slideSpan is null && fromAbove; // 握りの点（Arm.SocketOn）・手首の止めが握り方で決まるので、つなぐ前に
         arm.Oblique = oblique;
         arm.GripRadius = gripRadius;
@@ -1809,6 +1810,7 @@ public sealed partial class Fighter
         arm.WornLever = false;
         arm.OneHandHandle = !twoHandedKind && slideSpan is null;
         arm.SlideSpan = slideSpan;
+        arm.GripHome = null; // 前に持っていた武器の滑らせ先を残さない
         arm.FromAbove = slideSpan is null && fromAbove; // 握りの点（Arm.SocketOn）・手首の止めが握り方で決まるので、つなぐ前に
         arm.Oblique = oblique;
         arm.GripRadius = gripRadius;
@@ -1855,6 +1857,7 @@ public sealed partial class Fighter
             throw new InvalidOperationException($"{hand} の手は {main} の手の武器に添えられません。");
         }
 
+        arm.GripHome = null;
         arm.Support = new SupportGrip(held.Body, gripLocal, main, held.GripLocal, Socket: null, Reaching: true);
         arm.SlideSpan = mainArm.SlideSpan;
         arm.FromAbove = mainArm.FromAbove;
@@ -1862,6 +1865,13 @@ public sealed partial class Fighter
         arm.GripRadius = mainArm.GripRadius;
         arm.GripTurn = turn;
         arm.Bare = true;
+    }
+
+    /// <summary>両手で握れたら、握りを柄に沿って <paramref name="main"/>・<paramref name="support"/>（武器のローカル X）まで滑らせる（重心の近くで持ち上げた長柄）。</summary>
+    internal void SlideGripsTo(Hand mainHand, float main, float support)
+    {
+        _arms[(int)mainHand].GripHome = main;
+        _arms[1 - (int)mainHand].GripHome = support;
     }
 
     /// <summary>握っている武器を放す（関節と手首の筋肉を外す。武器はそのまま落ちる）。添えていた手も放す。</summary>
@@ -4231,6 +4241,12 @@ public sealed partial class Fighter
         /// <summary>拳の先に引いている武器の質量（<see cref="Fighter.CarriedMass"/> が毎歩決める）。</summary>
         public float CarriedMass { get; set; }
 
+        /// <summary>持っている棒・長柄の重さを支えるために先に出す力 [N]（<see cref="Fighter.HeldLoad"/> が毎歩決める。滑らせない武器・素手は 0）。</summary>
+        public Vector3 HeldLoad { get; set; }
+
+        /// <summary>重心をはさんで持ち上げた長柄の、両手で握れた後に滑らせて行く握る所（武器のローカル X。着いたら null）。</summary>
+        public float? GripHome { get; set; }
+
         /// <summary>添える手が握りに届いた: 拳と武器を玉継手でつなぎ、手首の筋肉（今の握りの向きを目標に）を付ける。</summary>
         public void CloseSupport(PhysicsWorld world, FighterTuning tuning)
         {
@@ -4695,7 +4711,7 @@ public sealed partial class Fighter
             var accel = FighterMath.HandAccel(glove, gloveVelocity, target, _targetVelocity, tuning.HandKp, kd);
             // 武器を握っていれば、拳は前腕と一緒に武器の重さも引く（武器の慣性は、この力と手首のトルクで動かす）。
             var chainMass = world.GetMass(UpperArm) + world.GetMass(Forearm) + CarriedMass;
-            var desired = accel * chainMass;
+            var desired = (accel * chainMass) + HeldLoad;
             var bodyEffective = PunchMechanics.BodyEffectiveMass(inertia, torso, glove - centerOfMass, desired);
             var coupling = PunchMechanics.Coupling(glove - shoulder, desired, jointIntegrity: 1f);
             var armForce = tuning.MaxHandForce * tuning.Tissue.MuscleStress * forceScale;

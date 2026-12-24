@@ -459,6 +459,7 @@ public sealed partial class Fighter
             }
 
             arm.CarriedMass = CarriedMass(arm);
+            arm.HeldLoad = HeldLoad(arm) * Math.Clamp(scale * VigorOf(arm.Region), 0f, 1f);
             arm.UpdateLead(_tuning.LeadSpringHz, _tuning.LeadSpringDamping, dt);
             var spring = State == FighterState.Standing && float.IsFinite(hand.Spring) ? Math.Clamp(hand.Spring, 0f, 1f) : 0f; // 倒れている間は移さない
             var armScale = scale * VigorOf(arm.Region); // 疲れはその腕の酸素から（呼吸・循環のモデル）
@@ -652,6 +653,11 @@ public sealed partial class Fighter
             }
 
             var slide = command.For(arm.Hand).Slide;
+            if (slide)
+            {
+                arm.GripHome = null; // 手を滑らせる指令（VR の手など）が出たら、握る所はその指令が決める
+            }
+
             if (arm.Gripping && slide)
             {
                 arm.SlideOff(_world);
@@ -666,8 +672,51 @@ public sealed partial class Fighter
         var b = _arms[1];
         if (a.SlideSpan is { } both && !a.Severed && !b.Severed && a.Gripping && b.Gripping && a.WeaponBody == b.WeaponBody)
         {
+            if (SlideToHome(a, dt) | SlideToHome(b, dt)) // 両手を同じ歩に動かす（短絡しない）
+            {
+                return;
+            }
+
             ResolveGripConflict(a, b, Vector3.Distance(frame.LocalToWorld(command.For(a.Hand).TargetLocal), frame.LocalToWorld(command.For(b.Hand).TargetLocal)), both, dt);
         }
+    }
+
+    /// <summary>
+    /// 重心をはさんで持ち上げた長柄を、両手で握れたら、この手の握る所（<see cref="Arm.GripHome"/>: 右手なら後ろの端）まで滑らせる
+    /// （速さは <see cref="FighterTuning.GripSlideSpeed"/> まで）。滑らせている間は true。
+    /// </summary>
+    private bool SlideToHome(Arm arm, float dt)
+    {
+        if (arm.GripHome is not { } home || arm.GripX is not { } x)
+        {
+            return false;
+        }
+
+        var step = _tuning.GripSlideSpeed * dt;
+        var next = x + Math.Clamp(home - x, -step, step);
+        arm.MoveGrip(_world, next);
+        arm.GripHome = MathF.Abs(home - next) < 1e-4f ? null : home;
+        return true;
+    }
+
+    /// <summary>
+    /// 棒・長柄（<see cref="Arm.SlideSpan"/>）を持つ手が、感じている重さを支えるために先に出す力 [N]（ワールド）。滑る握りの手首は柄を立てるトルクを
+    /// 出さないので、柄の傾きは 2 つの拳の偶力だけで支える: 重心のまわりで釣り合うよう、重さをてこの比で 2 つの手へ分ける（重心が両手より前なら、前の手が
+    /// 重さより大きく持ち上げ、後ろの手が押し下げる）。バネの誤差で支えると、柄の先が重さで垂れたまま止まる（六尺棒で 0.4 m、ハルバードで 0.8 m）。
+    /// 背負った重さを脚が先に足す（<see cref="CarriedLoad"/>）のと同じ。力は腕の筋の上限（<see cref="Arm.Drive"/>）の中で、超える重さは支えられない。
+    /// </summary>
+    private Vector3 HeldLoad(Arm arm)
+    {
+        if (arm.SlideSpan is null || arm.GripX is not { } x || arm.WeaponBody is not { } body)
+        {
+            return Vector3.Zero;
+        }
+
+        var weight = -_world.Gravity * _world.GetMass(body);
+        var other = _arms[1 - (int)arm.Hand];
+        return other.WeaponBody == body && other.GripX is { } ox && MathF.Abs(ox - x) >= 0.5f * _tuning.GripMinSpacing
+            ? weight * (ox / (ox - x)) // 重心は武器のローカルの原点
+            : weight;
     }
 
     /// <summary>滑っていた手が、拳が棒の軸の近く（範囲の中、もう一方の手から <see cref="FighterTuning.GripMinSpacing"/> 以上）に来たら、そこを握る。</summary>

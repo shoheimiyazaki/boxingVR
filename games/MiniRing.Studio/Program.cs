@@ -200,6 +200,7 @@ try
                     input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
         }
         if (input.WasKeyPressed(Key.A)) { studio.ToggleEditTarget(); }
+        if (input.WasKeyPressed(Key.O)) { studio.ToggleOpponent(); }
         for (var slot = 0; slot < 3; slot++) { if (input.WasKeyPressed(new[] { Key.Q, Key.W, Key.E }[slot])) { studio.SelectSlot(slot); } }
         studio.AttackInput(input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V),
             (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0), input.WasKeyPressed(Key.Backspace),

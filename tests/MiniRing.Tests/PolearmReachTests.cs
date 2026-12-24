@@ -24,4 +24,44 @@ public sealed class PolearmReachTests
         var hit = trials.Count(t => t.Hits > 0);
         Assert.IsTrue(hit * 4 >= trials.Count * 3, $"届いた技が {hit}/{trials.Count}");
     }
+
+    /// <summary>
+    /// 刃のある長柄の斬りは、最初の当たりが柄より先（刃の側）で、平でなく刃から入る。手で書いた薙ぎは相手の頭の上を通り過ぎ、構えへ戻る途中の平で触れて「当たり」に
+    /// なっていた（刃筋の角 87〜114°。docs/BOJUTSU.md「長柄も左手前」）。
+    /// </summary>
+    [TestMethod]
+    [DataRow("naginata", "glaive-nagi")]
+    [DataRow("naginata", "glaive-kubi")]
+    [DataRow("naginata", "glaive-oufuku")]
+    [DataRow("su-yari", "spear-kiri")]
+    [DataRow("halberd", "polehook-ono")]
+    public void PolearmCuts_LandWithTheBladeEdgeFirst(string weapon, string move)
+    {
+        var trial = WeaponMoveDrill.One(weapon, move, seed: 1);
+        Console.WriteLine($"{weapon} {move}: {trial.Where}");
+        Assert.IsGreaterThan(0, trial.Hits, "当たる");
+        var first = trial.Where.Split(' ')[0].Split('×', '@');
+        var at = float.Parse(first[0], System.Globalization.CultureInfo.InvariantCulture);
+        var angle = float.Parse(first[2], System.Globalization.CultureInfo.InvariantCulture);
+        var design = MiniRing.Weapons.WeaponDesign.Find(MiniRing.Weapons.WeaponLibrary.Get(weapon).Kind)!;
+        var neck = (design.Handle.Max - design.Grip.X) / (design.Tip.X - design.Grip.X); // 柄の終わり（握り 0・先 1）
+        Assert.IsGreaterThan(neck, at, "柄でなく、その先で当たる");
+        Assert.IsLessThan(45f, angle, "刃筋の角（0 = 刃から、90 = 平）");
+    }
+
+    /// <summary>
+    /// 突きは先から胴に刺さる。前は触れた最初の 1 歩で壊れたセルだけを数えて「刺さらない」に見え、狙いは頭（頭蓋骨で止まる）へ行っていた（docs/BOJUTSU.md「突きは刺さっていた」）。
+    /// </summary>
+    [TestMethod]
+    [DataRow("su-yari", "spear-nidan")]
+    [DataRow("trident", "fork-nidan")]
+    public void PolearmThrusts_PierceTheTrunk(string weapon, string move)
+    {
+        var trial = WeaponMoveDrill.One(weapon, move, seed: 1);
+        Console.WriteLine($"{weapon} {move}: {trial.Zones} {trial.Cells} セル {trial.Where}");
+        var first = trial.Where.Split(' ')[0].Split('×', '@');
+        Assert.IsGreaterThan(0.9f, float.Parse(first[0], System.Globalization.CultureInfo.InvariantCulture), "先から当たる");
+        Assert.IsTrue(trial.Zones.StartsWith("Chest", StringComparison.Ordinal) || trial.Zones.StartsWith("Abdomen", StringComparison.Ordinal), trial.Zones);
+        Assert.IsGreaterThan(50f, trial.Cells, "刺さる");
+    }
 }

@@ -156,7 +156,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample", "chars", "seeds")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "behinds", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "behinds", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series", "behind", "thrust")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -185,7 +185,7 @@ try
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "budget", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
-        "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "weapon", "seconds", "seed", "out", "width", "height")),
+        "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "from-guard", "weapon", "seconds", "seed", "out", "width", "height")),
         "stancelab" => StanceLab.Run(Options.Parse(argv[1..], "seeds", "seed", "seconds", "parallel", "only", "out", "video", "stance", "delay", "downswing", "through", "spring", "lunge", "volley", "target", "standoff", "vvideo", "form", "events", "fresh", "ledger"), SwordLibraryLab.Load("docs/arena/sword_library.json")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
@@ -2321,17 +2321,34 @@ static int BladeCutCommand(Options o)
             return 0;
         }
 
+        case "thrust":
+        {
+            // 突き: 刃を打つ向きへまっすぐ向けて先から当てる。武器 × 部位 × 速さ × 後ろの質量。
+            var kinds = o.List("weapons", ["catalog:su-yari", "catalog:naginata", "katana", "longsword"]).Select(BladeCutLab.ParseBlade).ToList();
+            var targets = o.List("targets", ["torso", "thigh", "neck"]).Select(BladeCutLab.ParseTarget).ToList();
+            var speeds = o.List("speeds", ["4", "6", "8", "12"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var behinds = o.List("behinds", ["0", "4"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var thrusts = kinds.SelectMany(w => targets.SelectMany(t => behinds.SelectMany(b => speeds.Select(v => new BladeCutLab.Case(w, t, v, o.Float("drive", 0f, min: 0f), Behind: b, Thrust: true))))).ToList();
+            foreach (var r in BladeCutLab.RunAll(thrusts, o.Int("parallel", 6, min: 1), TextWriter.Null))
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{r.Case.Label}: {r.Outcome} 深さ {r.Depth * 100f:0.0}/{r.Thickness * 100f:0.0} cm 皮{r.Skin} 肉{r.Muscle} 骨{r.Bone} 臓{r.Organ} 他{r.Other} E {r.Energy:0.0} J 使った {r.Spent:0.0} J {r.FirstPart} {(r.Stopped ? "止" : "抜")}"));
+            }
+
+            return 0;
+        }
+
         case "one" or "film":
         {
             var c = new BladeCutLab.Case(BladeCutLab.ParseBlade(o.Get("weapon") ?? "katana"), BladeCutLab.ParseTarget(o.Get("target") ?? "forearm"), o.Float("speed", 10f, min: 0.1f),
-                o.Float("drive", 0f, min: 0f), o.Float("mass", 1f, min: 0.01f), o.Float("fromtip", 0.12f, min: 0f), o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free, o.Float("tilt", 0f));
+                o.Float("drive", 0f, min: 0f), o.Float("mass", 1f, min: 0.01f), o.Float("fromtip", 0.12f, min: 0f), o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free, o.Float("tilt", 0f), Behind: o.Float("behind", 0f, min: 0f), Thrust: o.Get("thrust") == "on");
             var row = mode == "film" ? BladeCutLab.Film(c, o.Get("out") ?? "videos/bladecut.mp4", o.Float("slow", 20f, min: 1f)) : BladeCutLab.Run(c);
             Console.WriteLine(BladeCutLab.Csv([row]));
             return 0;
         }
 
         default:
-            throw new ArgumentException("--mode は study / edge / one / film / ingame / perf のどれかにしてください。");
+            throw new ArgumentException("--mode は study / edge / thrust / one / film / ingame / perf のどれかにしてください。");
     }
 }
 

@@ -1,4 +1,4 @@
-{"format": 1, "name": "竹槍", "handling": "staff", "grip": 1.15, "handle": {"from": 0, "to": 1.6}, "tip": [1.95, 0],
+{"format": 1, "name": "竹槍", "handling": "staff", "grip": 0.03, "handle": {"from": 0, "to": 1.6}, "tip": [1.95, 0],
   "parts": [
     {"shape": "rod", "material": "bamboo", "from": [0, 0.0, 0.0], "to": [1.76, 0.0, 0.0], "radius": 0.0175},
     {"shape": "rod", "material": "bamboo", "from": [1.75, 0.0, 0.0], "to": [1.95, 0.0, 0.0], "radius": 0.0175, "endRadius": 0.004}

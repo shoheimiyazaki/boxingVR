@@ -63,7 +63,7 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
         var g = Pose is { } target ? target.Blend(guard, weight, spacing) : guard;
         var blade = Vector3.Normalize(Vector3.Transform(Vector3.Transform(g.Blade, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Tilt * weight)), Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw * weight)));
         var right = g.Right + (new Vector3(-Inward, Raise, Forward) * weight);
-        var left = g.LeftFacing == default && spacing > 0f
+        var left = g.LeftFacing == default && spacing != 0f
             ? right - (blade * spacing)
             : g.Left + (right - g.Right);
         var edge = SwordMotion.Perpendicular(g.Edge, blade);

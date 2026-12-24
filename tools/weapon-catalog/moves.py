@@ -129,7 +129,8 @@ OSHI = cut(facing([k(.16, -.07, -.10, .36, .05, .15, 1), k(.28, -.08, -.12, .30,
            [(.28, 0, -.30), (.42, .35, .05), (.90, .42, .05)], [(.28, -.15), (.42, .18), (.90, .18)], [(.28, .06, -.05), (.42, .14, .40), (.90, .16, 1.6)], [.42])
 
 
-# ── 長柄（六尺棒の握り: 右手の後ろにも柄が 1 m ほどある）── 柄の線が体の右側を通るように、手を体の右、先を少し左へ（StaffForms と同じ書き方・同じ単位）。
+# ── 長柄（右手が柄の後ろの端、左手がその 52 cm 前: 六尺棒の基本の構え、StaffForms.BoChudan）──
+# 打つのは前の端だけ。右手は右の腰のわきで支点になり、左手が柄を上下左右へ運ぶ。左手は左の肩から腕の長さまでなので、柄を右へ大きく倒すときは先を立てる。
 def sample(keys, t):
     xs = [(0.0, LEAN0)] + [(a, b) for a, b, *_ in keys]
     if t >= xs[-1][0]:
@@ -142,7 +143,7 @@ def sample(keys, t):
     return a * (2 * u**3 - 3 * u**2 + 1) + slope(i - 1) * s * (u**3 - 2 * u**2 + u) + b * (3 * u**2 - 2 * u**3) + slope(i) * s * (u**3 - u**2)
 
 
-def pole(keys, strikes):
+def pole(keys, strikes, edge=None):
     """keys: (時刻, 右手 (x, y, z) [腕の長さ、肩の中心から], 方位角（左が正）, 仰角, 前傾 [頭のずれ], ねじれ, 足 [m]（構えからの進み）, 沈み [m])。"""
     torso = [(t, LEAN0 + math.atan(lean / TORSO), TWIST0 + twist) for t, _, _, _, lean, twist, _, _ in keys]
     hand = []
@@ -161,26 +162,51 @@ def pole(keys, strikes):
         along = sum(p * q for p, q in zip(d, ax))
         d = tuple(p - along * q for p, q in zip(d, ax))
         h[3] = norm(d) if math.sqrt(sum(c * c for c in d)) > .25 else DOWN
+    if edge:  # 刃の向きを決めた技（突き・引き斬り・引っ掛け）: 軸に直交する分だけ使う
+        for h in hand:
+            h[3] = edge
     return cut(hand, torso, [(keys[-1][0], 0.0)], [(t, sink, step / .25) for t, _, _, _, _, _, step, sink in keys], strikes)
 
 
-READY = ((-.3, 0, .85), .4, .1)
-P_TSUKI = pole([(.30, (-.40, 0, .50), .36, .14, 0, -.2, -.04, .02), (.50, (-.26, .09, .92), .25, .08, .18, .25, .16, .06), (.66, (-.27, .08, .88), .26, .08, .14, .2, .18, .06)], [.5])
-P_TSUKI2 = pole([(.24, (-.40, .06, .55), .36, .14, .05, -.15, .02, .04), (.42, (-.25, .16, .93), .24, .16, .20, .25, .22, .06), (.62, (-.27, .12, .85), .28, .14, .12, .15, .22, .05)], [.42])
-P_LONG = pole([(.40, (-.42, -.05, .42), .34, .12, -.10, -.3, -.10, .06), (.66, (-.24, .10, .98), .22, .06, .32, .35, .34, .14), (.90, (-.25, .08, .94), .23, .05, .30, .3, .38, .14)], [.66])
-P_PRESS = pole([(.30, (-.40, 0, .52), .36, .10, 0, -.2, -.04, .04), (.52, (-.26, .05, .90), .26, .05, .18, .2, .14, .10), (.80, (-.26, .05, .92), .26, .05, .22, .2, .34, .12),
-                (1.15, (-.27, .05, .90), .27, .05, .22, .15, .60, .12)], [.52])
-P_HOOK = pole([(.34, (-.36, .22, .70), .22, .28, .05, 0, 0, 0), (.54, (-.26, .22, .96), .16, .14, .26, .2, .22, .06), (.66, (-.30, .12, .88), .32, .02, .16, .05, .16, .10),
-               (.90, (-.46, -.06, .46), .42, .06, -.12, -.35, -.14, .12), (1.05, (-.44, -.04, .52), .42, .08, -.08, -.3, -.14, .10)], [.56, .72])
-P_NAGI = pole([(.42, (-.78, .16, .22), -.80, .14, -.02, -.5, -.02, .02), (.62, (-.42, .14, .62), .05, .10, .08, 0, .10, .06), (.76, (-.08, .10, .74), .90, .10, .10, .45, .16, .08),
-               (.96, (.02, .06, .62), 1.15, .12, .05, .45, .16, .06)], [.7])
-P_NAGI_BACK = pole([(.18, (-.02, .22, .62), 1.10, .30, .02, .40, .04, .04), (.40, (-.24, .18, .86), .30, .18, .12, 0, .14, .06), (.56, (-.52, .14, .68), -.35, .12, .06, -.35, .16, .06),
-                    (.76, (-.66, .12, .46), -.62, .12, 0, -.40, .14, .04)], [.42])
-P_LOW = pole([(.40, (-.75, -.55, .34), -.62, -.36, .10, -.35, 0, .10), (.62, (-.32, -.60, .68), .35, -.52, .20, .20, .10, .18), (.80, (-.16, -.56, .56), .84, -.46, .16, .35, .12, .16)], [.62])
-P_OROSHI = pole([(.44, (-.47, .50, .40), .36, 1.42, -.08, -.2, -.02, 0), (.66, (-.36, .36, .78), .32, .55, .10, .05, .10, .04), (.80, (-.30, 0, .90), .30, -.15, .20, .2, .20, .10),
-                 (1.0, (-.30, -.20, .85), .30, -.32, .16, .15, .20, .10)], [.76])
-P_AGE = pole([(.36, (-.52, -.45, .40), .20, -.75, .14, -.2, 0, .14), (.56, (-.34, -.12, .84), .30, -.10, .10, .1, .14, .06), (.70, (-.32, .24, .80), .34, .60, .02, .2, .16, 0),
-              (.90, (-.36, .36, .66), .36, .95, -.02, .15, .16, 0)], [.6])
+P_TSUKI = pole([(.29, (-.427, -.521, -.509), .093, .227, .016, -.294, -.089, .014), (.561, (-.302, -.44, .022), .193, .283, .154, .167, .175, .111),
+                (.733, (-.288, -.355, -.084), .14, .244, .05, .086, .097, .117)], [.513], DOWN)
+P_TSUKI2 = pole([(.201, (-.415, -.481, -.429), .089, .158, .057, .066, .046, .046), (.417, (-.297, -.368, -.058), .24, .213, .154, -.099, .166, .06),
+                 (.619, (-.294, -.396, -.085), .279, .299, .096, -.038, .232, .058)], [.47], DOWN)
+P_LONG = pole([(.444, (-.438, -.539, -.575), .005, .158, -.088, -.264, -.098, .048), (.663, (-.367, -.437, -.081), .178, .341, .229, .31, .382, .122),
+               (.858, (-.335, -.319, -.015), .409, .282, .281, .312, .39, .128)], [.712], DOWN)
+P_PRESS = pole([(.30, (-.42, -.52, -.40), .14, .28, 0, -.2, -.04, .04), (.52, (-.32, -.42, -.06), .16, .24, .18, .2, .14, .10), (.80, (-.32, -.42, -.05), .16, .24, .22, .2, .34, .12),
+                (1.15, (-.32, -.42, -.06), .16, .24, .22, .15, .60, .12)], [.52], DOWN)
+# 引っ掛け: 先を首・肩の向こうへ上から落とし、右手を腰の後ろへ引き、足ごと下がる。
+P_HOOK = pole([(.34, (-.34, -.44, -.08), .10, .62, .05, .1, 0, 0), (.54, (-.32, -.42, -.03), .14, .36, .24, .2, .22, .06), (.66, (-.36, -.48, -.18), .16, .28, .14, 0, .16, .10),
+               (.90, (-.46, -.56, -.52), .16, .30, -.12, -.35, -.14, .12), (1.05, (-.44, -.56, -.46), .14, .31, -.08, -.3, -.14, .10)], [.56, .72], DOWN)
+# 右上から左への薙ぎと、左上から右への返し。左手の届きのため、右へ引くときは先を立て、斜め上から回し込む。
+P_NAGI = pole([(.493, (-.512, -.242, -.248), -.032, 1.229, .003, -.28, .025, .018), (.736, (-.369, -.597, -.154), -.196, .892, .019, -.35, .012, .026),
+               (.936, (-.489, -.422, -.049), .661, -.109, .077, -.112, .152, .058), (1.123, (-.529, -.413, .022), .768, -.024, -.019, -.114, .25, .038)], [.796])
+P_NAGI_BACK = pole([(.24, (-.42, -.42, .02), .80, .72, .02, .35, .04, .04), (.44, (-.38, -.42, -.05), .40, .44, .12, .05, .14, .06), (.58, (-.34, -.44, -.12), .10, .24, .10, -.25, .16, .06),
+                    (.76, (-.34, -.48, -.20), -.02, .10, .02, -.35, .14, .04)], [.52])
+# 脛の払い: 右手を胸の高さへ上げて柄を立て下ろし、先で膝から下を右から左へ払う。
+P_LOW = pole([(.40, (-.44, -.02, -.16), .12, -.55, .10, -.3, 0, .06), (.62, (-.46, -.08, -.02), .40, -.60, .20, .15, .10, .12), (.80, (-.48, -.12, .08), .74, -.52, .16, .35, .12, .10)], [.58])
+P_OROSHI = pole([(.41, (-.375, -.434, .097), .29, 1.381, -.033, .044, .003, .063), (.628, (-.396, -.258, -.03), -.02, .613, .074, -.174, .086, .034),
+                 (.742, (-.31, -.643, -.087), .503, .271, .203, .014, .139, .095), (.893, (-.322, -.358, -.176), .23, -.089, .32, .305, .164, .132)], [.765])
+# 下からの斬り上げ: 先を右下へ下げ、刃を返して左上へ跳ね上げる。
+P_AGE = pole([(.425, (-.387, -.034, -.064), -.02, -.452, .157, -.465, .077, .091), (.707, (-.356, -.332, -.127), .302, .011, .166, .269, .075, .047),
+              (.881, (-.393, -.377, -.132), .147, .007, .052, -.5, .153, .004), (.993, (-.383, -.252, .037), .745, .83, .062, .409, .268, .015)], [.886])
+# P_KESA・P_HIDARI・P_KUBI・P_NAGI・P_AGE・P_OROSHI・P_HIKI・P_HOSAKI の鍵は、立つ相手へのドリル（weapons --moves yes --dir）で候補から選んだ値: 体は経路を横に約 0.1 s、縦に
+# 約 0.2 s 遅れて追うので、手で書いた横薙ぎは先が下りる前に相手の頭の上を通り過ぎ、戻りの平で触れていた（docs/BOJUTSU.md「長柄も左手前」）。
+# ── 刃のある長柄だけの斬り ── 刃は、いつも先が進む向きの前。斬り終わりは右手を腰の後ろへ引いて、刃を滑らせて抜く（引き斬り）。
+P_KESA = pole([(.378, (-.338, -.326, -.047), -.479, 1.496, -.138, -.052, -.1, 0), (.545, (-.335, -.402, .081), .131, 1.049, .167, -.267, .128, .009),
+               (.691, (-.391, -.537, -.244), .116, .17, .141, .061, .097, .105), (.906, (-.457, -.376, -.343), .194, -.11, .113, -.183, .25, .16)], [.712])
+P_HIDARI = pole([(.304, (-.441, -.515, .111), .984, 1.037, .036, -.052, .041, .013), (.517, (-.386, -.498, .041), .605, 1.007, .065, .178, .089, .051),
+                 (.658, (-.333, -.485, -.094), .054, .078, .181, -.5, .253, .087), (.923, (-.366, -.562, -.315), .189, .279, .121, -.465, .288, .095)], [.622])
+# 首の高さの薙ぎ: 腰と胴のひねりで、先を水平に近く回す。
+P_KUBI = pole([(.366, (-.29, -.384, .1), -.478, .636, -.011, -.5, 0, 0), (.507, (-.355, -.351, -.217), .136, -.235, .287, -.04, .031, .046),
+               (.612, (-.322, -.284, .157), .611, .308, .249, .181, .181, .142), (.841, (-.402, -.417, -.04), .662, -.293, .007, -.069, .154, .103)], [.509])
+# 突いた先を、刃を下にしたまま腰の後ろへ引いて斬り抜く。
+P_HIKI = pole([(.264, (-.41, -.498, -.407), .055, .177, -.049, -.226, -.029, .042), (.475, (-.296, -.451, -.031), .141, .58, .196, .5, .162, .064),
+               (.616, (-.338, -.422, -.209), .182, .207, .181, -.027, .221, .093), (.897, (-.474, -.583, -.484), .2, .092, -.013, -.241, .048, .132)], [.481, .641], DOWN)
+# 穂先の斬り: 刃が先の 30 cm だけなので、遠くから先を大きく振り下ろして穂先で当てる。
+P_HOSAKI = pole([(.357, (-.292, -.276, .004), -.38, 1.652, -.119, .039, -.059, .017), (.479, (-.383, -.339, .057), .068, .878, .178, -.17, .086, .016),
+                 (.606, (-.32, -.525, -.413), .139, .169, .116, .036, .08, .078), (.8, (-.445, -.373, -.355), .196, .191, .186, -.157, .249, .133)], [.658])
 
 
 # ── 技の表 ── (id, 日本語の名前, 英語の名前, 斬りの列, つなぎの間)
@@ -287,18 +313,26 @@ move("spear-nidan", "二段突き", "Double Thrust", [P_TSUKI, P_TSUKI2], [.10])
 move("spear-sandan", "三段突き", "Triple Thrust", [P_TSUKI, P_TSUKI2, P_TSUKI2], [.08, .08])
 move("spear-naga", "大身の突き", "Long Lunge", [P_LONG])
 move("spear-harai-tsuki", "払って突き", "Sweep and Thrust", [P_LOW, P_TSUKI2], [.14])
-move("spear-ma", "待ち突き", "Broken-time Thrust", [hold(P_TSUKI, .30, .32)])
+move("spear-ma", "待ち突き", "Broken-time Thrust", [hold(P_TSUKI, P_TSUKI["hand"][0][0], .32)])
+move("spear-kiri", "穂先の払い斬り", "Spearhead Slash", [P_HOSAKI])
+move("spear-tsuki-kiri", "突いて引き斬り", "Thrust and Draw", [P_HIKI])
 # 薙刀・偃月刀
 move("glaive-nagi", "大薙ぎ", "Great Sweep", [P_NAGI])
-move("glaive-oufuku", "往復薙ぎ", "Sweep and Return", [P_NAGI, P_NAGI_BACK], [.14])
+move("glaive-oufuku", "往復の袈裟", "Crossing Cuts", [P_KESA, P_HIDARI], [.12])
 move("glaive-ashi-men", "脛から面", "Shin to Crown", [P_LOW, P_OROSHI], [.16])
 move("glaive-age", "斬り上げ", "Rising Cut", [P_AGE])
-move("glaive-damashi", "上段の誘い脛", "High Feint, Shin Cut", [feint(P_OROSHI, .44, P_LOW, 0, .34)])
+move("glaive-damashi", "上段の誘い脛", "High Feint, Shin Cut", [feint(P_OROSHI, P_OROSHI["hand"][0][0], P_LOW, 0, .34)])
+move("glaive-kubi", "首薙ぎ", "Neck Sweep", [P_KUBI])
+move("glaive-kesa-hiki", "袈裟から突いて引き斬り", "Diagonal, Thrust and Draw", [P_KESA, P_HIKI], [.14])
+move("glaive-wari", "面から脛", "Crown to Shin", [P_OROSHI, P_LOW], [.18])
 # 鉤・斧の付いた長柄
 move("polehook-hiki", "引き倒し", "Drag Down", [P_HOOK])
 move("polehook-hiki-tsuki", "引いて突き", "Pull and Thrust", [P_HOOK, P_TSUKI2], [.10])
-move("polehook-oroshi", "溜め打ち下ろし", "Held Overhead", [hold(P_OROSHI, .44, .34)])
+move("polehook-oroshi", "溜め打ち下ろし", "Held Overhead", [hold(P_OROSHI, P_OROSHI["hand"][0][0], .34)])
 move("polehook-ashi", "脚を刈る", "Leg Reap", [P_LOW])
+move("polehook-ono", "斧の袈裟割り", "Axe Diagonal", [P_KESA])
+move("polehook-tsuki-ono", "突いて斧の打ち割り", "Thrust and Axe", [P_TSUKI, P_OROSHI], [.14])
+move("polehook-hiki-kiri", "引き倒して斬り下ろし", "Drag and Cleave", [P_HOOK, P_OROSHI], [.14])
 # 刺又・熊手・ピッチフォーク
 move("fork-osae", "押さえ込み", "Pin and Drive", [P_PRESS])
 move("fork-ashi-osae", "脚を払って押さえ", "Sweep and Pin", [P_LOW, P_PRESS], [.16])
@@ -307,7 +341,7 @@ move("fork-nidan", "上下の突き", "High-Low Fork", [P_TSUKI, P_TSUKI2], [.12
 # 棒・杖・丸太
 move("pole-oufuku", "棒の往復", "Side to Side", [P_NAGI, P_NAGI_BACK], [.12])
 move("pole-tsuki-uchi", "突いて打ち下ろし", "Thrust and Smash", [P_TSUKI, P_OROSHI], [.14])
-move("pole-tame", "溜め打ち", "Held Smash", [hold(P_OROSHI, .44, .30)])
+move("pole-tame", "溜め打ち", "Held Smash", [hold(P_OROSHI, P_OROSHI["hand"][0][0], .30)])
 move("pole-oshi", "棒の押し込み", "Battering Drive", [P_PRESS])
 
 # ── 武器の種類 ── moves は新しい技の重み、base は残す組み込みの型の重み（書かない組み込みの型は使わない = 種類ごとに手が違って見える）。style は武器の教科書への差分（間・間合い）。
@@ -374,9 +408,9 @@ family("mace", "メイスと鎚", "Mace and hammer", "mace morningstar war-hamme
 family("household", "身近な鈍器", "Household weapon", "frying-pan glass-bottle rolling-pin wrench crowbar baton jitte", {"brawl-renda": 2.5, "brawl-kachi": 1.5, "brawl-tsuki": 1.5, "brawl-damashi": 1.5}, {"flow-men": 1}, {"Rest": .7})
 family("heavy", "重い鈍器", "Heavy bludgeon", "anchor great-hammer kanabo kizuchi sledgehammer tetsubo kine electric-guitar iron-pipe", {"heavy-tame": 1.5, "heavy-ashi": 1.5, "heavy-kachiage": 1.5, "heavy-oufuku": 1.5}, {"flow-bat-swing": 1, "flow-men": 1}, {"Rest": 1.35})
 family("swinger", "振る棒", "Swinging stick", "cricket-bat golf-club hockey-stick metal-bat nail-bat oar", {"swing-golf": 2, "swing-ashi": 1.5, "swing-oufuku": 1.5, "swing-ma": 1.5, "swing-damashi": 1.5}, {"flow-bat-swing": 1.5, "flow-kesa": .7})
-family("spear", "槍", "Spear", "bamboo-spear boar-spear su-yari partisan short-spear", {"spear-nidan": 2, "spear-sandan": 1.5, "spear-naga": 1.5, "spear-harai-tsuki": 1.5, "spear-ma": 1.5}, {"tsuki": 1.5, "ashi-barai": .5}, {"Rest": .85})
-family("glaive", "薙刀", "Glaive", "glaive guandao naginata", {"glaive-nagi": 1.5, "glaive-oufuku": 1.5, "glaive-ashi-men": 1.5, "glaive-age": 1.5, "glaive-damashi": 1.5}, {"uchi-oroshi": 1, "yoko-uchi": 1, "gaeshi": 1})
-family("polehook", "鉤の長柄", "Hooked polearm", "bill-hook fangtian-ji halberd jumonji-yari lucerne-hammer yuegachan ankus", {"polehook-hiki": 2, "polehook-hiki-tsuki": 2, "polehook-oroshi": 1.5, "polehook-ashi": 1.5}, {"tsuki": 1, "uchi-oroshi": 1}, {"Rest": 1.1})
+family("spear", "槍", "Spear", "bamboo-spear boar-spear su-yari partisan short-spear", {"spear-nidan": 2, "spear-sandan": 1.5, "spear-naga": 1.5, "spear-harai-tsuki": 1.5, "spear-ma": 1.5, "spear-kiri": 1.5, "spear-tsuki-kiri": 1.5}, {"tsuki": 1.5, "ashi-barai": .5}, {"Rest": .85})
+family("glaive", "薙刀", "Glaive", "glaive guandao naginata", {"glaive-nagi": 1.5, "glaive-oufuku": 2, "glaive-ashi-men": 1.5, "glaive-age": 1.5, "glaive-damashi": 1.5, "glaive-kubi": 1.5, "glaive-kesa-hiki": 1.5, "glaive-wari": 1.5}, {"tsuki": .7, "uchi-oroshi": 1})
+family("polehook", "鉤の長柄", "Hooked polearm", "bill-hook fangtian-ji halberd jumonji-yari lucerne-hammer yuegachan ankus", {"polehook-hiki": 2, "polehook-hiki-tsuki": 2, "polehook-oroshi": 1.5, "polehook-ashi": 1, "polehook-ono": 1.5, "polehook-tsuki-ono": 1.5, "polehook-hiki-kiri": 1.5}, {"tsuki": 1}, {"Rest": 1.1})
 family("fork", "叉の長柄", "Fork", "sasumata pitchfork trident monk-spade-rake", {"fork-osae": 2.5, "fork-ashi-osae": 1.5, "fork-age": 1.5, "fork-nidan": 1.5}, {"tsuki": 1})
 family("pole", "棒", "Pole", "iron-staff quarterstaff-iron battle-ram-pole torch-pole", {"pole-oufuku": 2, "pole-tsuki-uchi": 1.5, "pole-tame": 1.5, "pole-oshi": 1}, {"gaeshi": 1.5, "ashi-barai": 1, "yoko-uchi": 1})
 # ステッキ: 棒の技から、長い棒で押す「押し込み」を除いた組。間合いは型の「柄から先まで 8 割の所が届く距離」から出すので、腕が型に遅れる分（10〜15 cm）を呑む余りが、2 m の棒で 20 cm・90 cm のステッキで 8 cm しか無く、
