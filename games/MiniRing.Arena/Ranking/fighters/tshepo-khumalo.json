@@ -8,7 +8,7 @@
   "hudName": "ツェポ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「袈裟斬り」",
+  "tagline": "木刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.09, 0.082, 0.078],
@@ -79,7 +79,7 @@
       "muscle": 0.8738
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -94,13 +94,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.911,
+      "Rest": 0.724,
       "Defense": {
         "Counter": false,
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-kesa": 4
+        "flow-kirikaeshi": 4
       }
     }
   },

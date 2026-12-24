@@ -8,7 +8,7 @@
   "hudName": "クリスチャン",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「胴」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手面」",
   "look": {
     "skin": [0.659, 0.443, 0.282],
     "hair": [0.137, 0.11, 0.09],
@@ -76,7 +76,7 @@
       "muscle": 0.9139
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -91,13 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.246,
+      "Rest": 0.99,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-do": 4
+        "flow-kote-men": 2
       }
     }
   },

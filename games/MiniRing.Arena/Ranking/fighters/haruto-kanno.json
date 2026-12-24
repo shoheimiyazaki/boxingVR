@@ -8,7 +8,7 @@
   "hudName": "はると",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「突き」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 1.2336
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -92,13 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.006,
+      "Rest": 0.799,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-tsuki": 4
+        "flow-kote": 4
       }
     }
   },

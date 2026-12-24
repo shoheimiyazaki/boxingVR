@@ -1,6 +1,6 @@
 {
-  // VKF（Voxel Kendo Federation、ボクセル剣道連盟。2026-12-23 ユーザーの指定。架空の団体）: 竹刀と防具の三本勝負。藍・朱・白、板の間の試合場。
-  // 決まりは全日本の剣道の試合をなぞる: 面・小手・胴・突きの有効打突で一本、先に 2 本。竹刀を落とす・場外で反則、2 回で相手に一本。本戦が同数なら延長（先に 1 本）。docs/KENDO.md
+  // VKF（Voxel Kendo Federation、ボクセル剣道連盟。2026-12-23 ユーザーの指定。架空の団体）: 防具なし・木刀の三本勝負（2026-12-25 ユーザーの指定。それまでは竹刀と防具）。藍・朱・白、板の間の試合場。
+  // 決まりは全日本の剣道の試合をなぞる: 面・小手・胴・突きの有効打突で一本、先に 2 本。木刀を落とす・場外で反則、2 回で相手に一本。本戦が同数なら延長（先に 1 本）。docs/KENDO.md
   "id": "vkf",
   "name": "Voxel Kendo Federation",
   "logoText": "VKF",
@@ -57,7 +57,8 @@
     "judgesDecision": false, "regenVoxelsPerSecond": 0, "referee": true, "arena": "openFloor",
     "roundSeconds": 60, "rounds": 3,
     "ring": { "size": 10.1, "startGap": 2.817, "shape": "openFloor", "court": 7.5 },
-    "armor": "kendo",
+    // 下は道着の袴・素足、上は裸が基本（T シャツの人もいる）。描画だけ（Characters/wardrobe.json の kendo、docs/CLOTHING.md）。
+    "attire": "kendo",
     "points": {
       "points": 2,
       "targets": [
@@ -70,12 +71,12 @@
       "aiuchiSeconds": 0.1, "readySeconds": 2.5, "resetSeconds": 10, "foulLimit": 2
     }
   },
-  // 出場: 竹刀と防具は団体が渡すので、誰でも出られる（ボクサーも、刀の選手も）。型は竹刀で一本になる 面・小手・胴・突き とその連続だけ（袈裟・体当たり・投げは使わない）。
+  // 出場: 木刀は団体が渡すので、誰でも出られる（ボクサーも、刀の選手も）。型は木刀で一本になる 面・小手・胴・突き とその連続だけ（袈裟・体当たり・投げは使わない）。
   "entry": {
     "gear": null,
     "weapons": true,
     "weighIn": false,
-    "issue": "catalog:shinai",
+    "issue": "catalog:bokken",
     "forms": ["flow-men", "flow-kote", "flow-do", "flow-gyaku-do", "flow-tsuki", "flow-katate-tsuki", "flow-kirikaeshi", "flow-kote-men", "flow-men-do", "flow-men-tsuki",
       "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-hiki-do"]
   },
@@ -84,17 +85,17 @@
   // ランキング: 所属の選手だけ。勝ち 3・引き分け 1。
   "ranking": { "membersOnly": true, "win": 3, "draw": 1, "finishBonus": 0 },
   "text": {
-    "openingRule": "竹刀と防具の三本勝負　・　先に2本　・　本戦{seconds}秒、同数なら延長",
-    "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "竹刀落とし 反則", "AIUCHI": "相打ち" },
+    "openingRule": "防具なし・木刀の三本勝負　・　先に2本　・　本戦{seconds}秒、同数なら延長",
+    "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "木刀落とし 反則", "AIUCHI": "相打ち" },
     "finishWord": "勝負あり",
     "decisionLine": "延長終了　・　引き分け"
   },
   "rulesSheet": [
-    "この記録は VKF（Voxel Kendo Federation）の大会のテレビ中継のためのもの。竹刀と防具で戦う剣道の三本勝負。",
+    "この記録は VKF（Voxel Kendo Federation）の大会のテレビ中継のためのもの。防具を着けず、上半身は裸か T シャツ、下は袴で、木刀で打ち合う剣道の三本勝負。",
     "\"for\" が 実況 の出来事は画面で見えること（誰がどこを打った・一本・反則・開始線へ戻る・延長）。解説 の出来事は選手の狙いと体の中で起きていること。",
     "実況は見えたことを伝えて解説に問いを振り、解説は間合いと機会の言葉で答える。数字は本数と時間と順位だけ言う。",
-    "面・小手・胴・突きを、刃筋を立てて、竹刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
-    "竹刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
+    "面・小手・胴・突きを、刃筋を立てて、木刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
+    "木刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
     "倒れて 10 カウントで立てなければ、そこで負け。"
   ],
   "draft": {
@@ -123,7 +124,7 @@
     "drawPenalty": 1
   },
   "commentary": {
-    "intro": "VKF（Voxel Kendo Federation）は竹刀と防具の剣道の団体。面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。",
+    "intro": "VKF（Voxel Kendo Federation）は防具なし・木刀の剣道の団体。面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。",
     "announcerTone": "静かに間合いを伝え、一本の瞬間に声を張る。",
     "analystTone": "間合いと機会の解説。なぜその打ちが届いたか・なぜ一本にならなかったかを一言にまとめる。",
     "callThing": "一本・決着",
@@ -133,8 +134,8 @@
   "locales": {
     "en": {
       "text": {
-        "openingRule": "Shinai and armour  ·  First to two points  ·  {seconds} sec, then overtime",
-        "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SHINAI", "AIUCHI": "SIMULTANEOUS" },
+        "openingRule": "Wooden swords, no armour  ·  First to two points  ·  {seconds} sec, then overtime",
+        "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SWORD", "AIUCHI": "SIMULTANEOUS" },
         "finishWord": "MATCH",
         "decisionLine": "Overtime complete  ·  Draw"
       },

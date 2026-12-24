@@ -8,7 +8,7 @@
   "hudName": "ボー",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「面」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
   "look": {
     "skin": [0.494, 0.333, 0.208],
     "hair": [0.102, 0.09, 0.078],
@@ -75,7 +75,7 @@
       "muscle": 0.9086
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -95,7 +95,7 @@
         "Patience": 3.5
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-tsuki": 4
       }
     }
   },

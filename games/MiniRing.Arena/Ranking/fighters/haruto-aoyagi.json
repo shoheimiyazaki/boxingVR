@@ -8,7 +8,7 @@
   "hudName": "はると",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「面」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -79,7 +79,7 @@
       "muscle": 0.8448
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -95,12 +95,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.859,
+      "Rest": 0.683,
       "HitAndAway": {
         "Circle": 1
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-men": 4
       }
     }
   },

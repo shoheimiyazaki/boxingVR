@@ -8,7 +8,7 @@
   "hudName": "リース",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「小手」",
+  "tagline": "木刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「切り返し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -73,7 +73,7 @@
       "muscle": 0.8615
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -88,14 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.176,
+      "Rest": 0.934,
       "HitAndAway": {
         "Patience": 7,
         "Margin": 0.3,
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-kirikaeshi": 4
       }
     }
   },

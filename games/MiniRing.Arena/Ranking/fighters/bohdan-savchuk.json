@@ -8,7 +8,7 @@
   "hudName": "ボフダン",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「突き」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
@@ -73,7 +73,7 @@
       "muscle": 0.9325
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -88,12 +88,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.978,
+      "Rest": 0.777,
       "Defense": {
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-gyaku-do": 4
+        "flow-tsuki": 4
       }
     }
   },

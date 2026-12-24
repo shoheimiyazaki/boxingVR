@@ -8,7 +8,7 @@
   "hudName": "ディエゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「袈裟斬り」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「逆胴」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 0.9668
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -95,7 +95,7 @@
         "Patience": 3.5
       },
       "TechniqueWeights": {
-        "flow-kesa": 4
+        "flow-gyaku-do": 4
       }
     }
   },

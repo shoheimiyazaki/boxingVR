@@ -304,27 +304,51 @@ internal static class OrgBouts
         ArgumentNullException.ThrowIfNull(org);
         ArgumentNullException.ThrowIfNull(character);
         character = org.Entry.Gear is { } gear ? character with { Wear = gear } : character;
-        return org.Entry.Issue is { } issue ? Issued(character, issue, org.Entry.Forms) : character;
+        return org.Entry.Issue is { } issue ? Issued(character, issue, org) : character;
+    }
+
+    private const string TechniqueWeights = nameof(MiniRing.Bots.WeaponStyle.TechniqueWeights);
+
+    /// <summary>団体が渡す武器の、使ってよい型の重み（選手の教育を重ねる前。使えない型は 0）。渡す武器か型の決まりが無ければ null。</summary>
+    public static IReadOnlyDictionary<string, float>? IssuedWeights(Organization org)
+    {
+        ArgumentNullException.ThrowIfNull(org);
+        if (org.Entry is not { Issue: { } issue, Forms: { } forms })
+        {
+            return null;
+        }
+
+        // 型のほかに、武器の種類ごとの技（木刀の「脛から面」など、Weapons/movesets.json）も数える。
+        var (own, textbook) = (org.Entry.WeaponBot?[TechniqueWeights]?.AsObject(), MiniRing.Bots.WeaponCatalog.Textbook(issue).TechniqueWeights);
+        float Weight(string name) => own?[name]?.GetValue<float>() ?? textbook?.GetValueOrDefault(name, 1f) ?? 1f;
+        return MiniRing.Bots.FormSwordsman.FormNames(issue).Concat(textbook?.Keys ?? []).Concat(own?.Select(p => p.Key) ?? []).Distinct(StringComparer.Ordinal)
+            .ToDictionary(name => name, name => !forms.Contains(name) ? 0f : Weight(name) is > 0f and var w ? w : 1f, StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// 団体の武器 <paramref name="issue"/> を両手で持った選手。自分の武器が同じ扱い（刀と竹刀）なら武器の教育はそのまま、違う武器の教育は置いて来る（型の名前が違う）。
-    /// <paramref name="forms"/> があれば、ほかの型の重みを 0 にする（使ってよい型だけから、いつもの判断で選ぶ）。
+    /// 団体の武器 <paramref name="issue"/> を両手で持った選手。自分の武器が同じ扱い（刀と木刀）なら武器の教育はそのまま、違う武器の教育は置いて来る（型の名前が違う）。
+    /// 団体の差分（<see cref="OrgEntry.WeaponBot"/>）の上に、選手の教育を重ねる。使ってよい型（<see cref="OrgEntry.Forms"/>）があれば、ほかの型と技の重みを 0 にする（使ってよい型だけから、いつもの判断で選ぶ）。
     /// </summary>
-    private static FighterCharacter Issued(FighterCharacter character, MiniRing.Weapons.WeaponKind issue, IReadOnlyList<string>? forms)
+    private static FighterCharacter Issued(FighterCharacter character, MiniRing.Weapons.WeaponKind issue, Organization org)
     {
         var same = character.Weapon is { } own && MiniRing.Weapons.Weapon.HandlingOf(own) == MiniRing.Weapons.Weapon.HandlingOf(issue);
-        var bot = same && character.Education.WeaponBot is { } mine ? mine.DeepClone().AsObject() : [];
-        if (forms is not null)
+        var bot = org.Entry.WeaponBot?.DeepClone().AsObject() ?? [];
+        if (same && character.Education.WeaponBot is { } mine)
         {
-            var taught = (same ? character.WeaponStyle : null)?.TechniqueWeights ?? MiniRing.Bots.WeaponCatalog.Textbook(issue).TechniqueWeights;
-            var weights = new System.Text.Json.Nodes.JsonObject();
-            foreach (var name in MiniRing.Bots.FormSwordsman.FormNames(issue))
+            EducationResolver.Merge(bot, mine);
+        }
+
+        if (IssuedWeights(org) is { } allowed)
+        {
+            // 選手の重みは、使ってよい型の分だけ取る（選手の新しい技も、名前が無ければ使わせない）。
+            var weights = bot[TechniqueWeights]?.AsObject() ?? [];
+            foreach (var name in allowed.Keys.Concat(weights.Select(p => p.Key)).Distinct(StringComparer.Ordinal).ToList())
             {
-                weights[name] = forms.Contains(name) ? taught?.GetValueOrDefault(name, 1f) is > 0f and var w ? w : 1f : 0f;
+                var weight = allowed.GetValueOrDefault(name);
+                weights[name] = weight > 0f && weights[name]?.GetValue<float>() is > 0f and var taught ? taught : weight;
             }
 
-            bot[nameof(MiniRing.Bots.WeaponStyle.TechniqueWeights)] = weights;
+            bot[TechniqueWeights] = weights;
         }
 
         return character with

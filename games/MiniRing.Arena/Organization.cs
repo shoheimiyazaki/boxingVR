@@ -129,10 +129,17 @@ internal sealed record OrgRegrowth(float Speed, float TickSeconds, float StuckDo
 /// <param name="Textbooks">出られる教科書（スタイル）の名前。null なら何でも。</param>
 /// <param name="WeighIn">前日計量をするか。true なら、大会の階級の上限を計量の体重が超えた選手は失格（<c>CampaignLadder.Check</c>）。false なら体重は発表だけ。</param>
 /// <param name="Wears">出られるはめる物の一覧（<paramref name="Gear"/> を着けさせない団体で、硬い物を断つとき）。null なら何でも。</param>
-/// <param name="Issue">団体が全員に渡す武器（剣道の竹刀）。選手の武器は置いて来るので、武器の選手も素手の選手も出られる。null なら渡さない。</param>
+/// <param name="Issue">団体が全員に渡す武器（剣道の木刀）。選手の武器は置いて来るので、武器の選手も素手の選手も出られる。null なら渡さない。</param>
 /// <param name="Forms">使ってよい武器の型の名前（<paramref name="Issue"/> の武器の教科書の型。ほかの型は選ばない）。null なら教科書のまま。</param>
 internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, IReadOnlyList<string>? Textbooks, bool WeighIn = false,
-    IReadOnlyList<MiniRing.Weapons.HandWear>? Wears = null, MiniRing.Weapons.WeaponKind? Issue = null, IReadOnlyList<string>? Forms = null);
+    IReadOnlyList<MiniRing.Weapons.HandWear>? Wears = null, MiniRing.Weapons.WeaponKind? Issue = null, IReadOnlyList<string>? Forms = null)
+{
+    /// <summary>
+    /// 渡す武器 <see cref="Issue"/> の教科書への差分（型の重み <c>TechniqueWeights</c>・狙いの補正 <c>Forms</c>。入力の側だけ）。同じ武器をほかの団体で握る選手には効かない。
+    /// null なら武器の教科書のまま。
+    /// </summary>
+    public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
+}
 
 /// <summary>階級か部門（団体のファイルの <c>divisions</c>。体重の階級は軽い順、部門は並びの先が本籍: <see cref="OrgBouts.DivisionOf"/>）。</summary>
 /// <param name="Id">階級の id（王座の記録が引く）。</param>

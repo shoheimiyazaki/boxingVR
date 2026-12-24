@@ -8,7 +8,7 @@
   "hudName": "ティムール",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手面」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -73,7 +73,7 @@
       "muscle": 0.9322
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -93,7 +93,7 @@
         "Enabled": false
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kote-men": 2
       }
     }
   },

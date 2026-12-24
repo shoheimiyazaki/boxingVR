@@ -8,7 +8,7 @@
   "hudName": "ミンジュン",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「小手面」",
+  "tagline": "木刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆胴」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -79,7 +79,7 @@
       "muscle": 1.0098
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -94,12 +94,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.95,
+      "Rest": 0.755,
       "Defense": {
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-kote-men": 2
+        "flow-gyaku-do": 4
       }
     }
   },

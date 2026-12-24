@@ -8,7 +8,7 @@
   "hudName": "アンデルソン",
   "origin": "ブラジル",
   "country": "brazil",
-  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手面」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 0.8659
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -95,7 +95,7 @@
         "Enabled": false
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-kote-men": 2
       }
     }
   },

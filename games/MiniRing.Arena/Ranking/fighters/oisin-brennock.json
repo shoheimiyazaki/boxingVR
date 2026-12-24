@@ -8,7 +8,7 @@
   "hudName": "オシーン",
   "origin": "アイルランド",
   "country": "ireland",
-  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手面」",
+  "tagline": "木刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「逆胴」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.318, 0.22, 0.165],
@@ -73,7 +73,7 @@
       "muscle": 1.1058
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -93,7 +93,7 @@
         "Enabled": false
       },
       "TechniqueWeights": {
-        "flow-kote-men": 2
+        "flow-gyaku-do": 4
       }
     }
   },

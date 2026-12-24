@@ -208,7 +208,7 @@ else
         ladderDirectory: MiniRing.Arena.Campaign.ClimbStore.DefaultDirectory(Path.Combine(Environment.CurrentDirectory, "ladder")));
     // ゲームモード（練習試合・団体の大会）の決まりと場は選びから（団体の大会は中継と同じ決まり・会場の歓声つき）。
     using var menuGame = new MenuGame(menu, selection => OpenMatch((selection with { RedGun = gun }).Corners, selection.Mode,
-        selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament, pointWords: selection.Event.Org?.Text.PointWords), OpenReplay);
+        selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament, pointWords: selection.Event.Org?.Text.PointWords, attire: selection.Event.Org?.Match.Attire), OpenReplay);
     menuGameRef = menuGame;
     GameHost.Run(profiler, options with
     {
@@ -238,7 +238,7 @@ MatchSession OpenReplay(ReplayData data)
     }
 }
 
-MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules = null, bool crowd = false, IReadOnlyDictionary<string, string>? pointWords = null)
+MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules = null, bool crowd = false, IReadOnlyDictionary<string, string>? pointWords = null, string? attire = null)
 {
     rules ??= tv ? MatchRules.Tv : null;
     crowd |= tv;
@@ -248,7 +248,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
         ? FighterTuning.AdaptivePunch
         : args.Contains("--dynamic-punch") ? FighterTuning.DynamicPunch
         : args.Contains("--compact-punch") ? FighterTuning.CompactPunch : FighterTuning.Default;
-    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords, Occasion = Option("--attire"), Dressed = true }; // 試合はコーナーから
+    var game = new BoxingGame(tuning, corners: corners.StartingAtCorners(), rules: rules) { FaceCam = faceCam, Speed = speed, PointWords = pointWords, Occasion = Option("--attire") ?? attire, Dressed = true }; // 試合はコーナーから
     ReplayRecorder? recorder = null;
     try
     {

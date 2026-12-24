@@ -8,7 +8,7 @@
   "hudName": "グレイディ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「燕返し」",
+  "tagline": "木刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「胴」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.094, 0.082, 0.071],
@@ -77,7 +77,7 @@
       "muscle": 0.9075
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -98,7 +98,7 @@
         "Counter": true
       },
       "TechniqueWeights": {
-        "flow-tsubame": 4
+        "flow-do": 4
       }
     }
   },

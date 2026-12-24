@@ -8,7 +8,7 @@
   "hudName": "ヒョヌ",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.09, 0.11, 0.133],
@@ -79,7 +79,7 @@
       "muscle": 1.0496
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -95,13 +95,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.086,
+      "Rest": 0.863,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kote": 4
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "グレイディ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「突き」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -77,7 +77,7 @@
       "muscle": 1.0042
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -94,7 +94,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-tsuki": 25
+        "flow-kote": 25
       }
     }
   },

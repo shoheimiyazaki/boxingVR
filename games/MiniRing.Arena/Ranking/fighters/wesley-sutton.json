@@ -8,7 +8,7 @@
   "hudName": "ウェズリー",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「胴」",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.129, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 1.0411
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -90,12 +90,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.082,
+      "Rest": 0.86,
       "Defense": {
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-do": 4
       }
     }
   },

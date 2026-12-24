@@ -8,7 +8,7 @@
   "hudName": "ガストン",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -75,7 +75,7 @@
       "muscle": 1.0457
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {

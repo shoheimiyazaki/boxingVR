@@ -8,7 +8,7 @@
   "hudName": "てつお",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「袈裟斬り」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 1.1235
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -92,13 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.047,
+      "Rest": 0.832,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-kesa": 4
+        "flow-kote": 4
       }
     }
   },

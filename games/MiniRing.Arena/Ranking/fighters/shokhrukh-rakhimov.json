@@ -8,7 +8,7 @@
   "hudName": "ショフルフ",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「突き」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -79,7 +79,7 @@
       "muscle": 0.8727
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -101,7 +101,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-tsuki": 4
       }
     }
   },

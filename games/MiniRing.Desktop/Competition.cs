@@ -109,7 +109,7 @@ internal sealed record Competition(Organization? Org, bool Tournament)
             var entry = org.Entry;
             if (entry.Issue is { } issue)
             {
-                lines.Add($"{FighterCharacter.WeaponLabel(issue)}と防具は団体が渡す（誰でも出られる）");
+                lines.Add($"{FighterCharacter.WeaponLabel(issue)}{(match.Armor == Voxels.ArmorKind.None ? "は団体が渡す・防具なし" : "と防具は団体が渡す")}（誰でも出られる）");
                 return lines;
             }
 

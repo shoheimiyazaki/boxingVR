@@ -8,7 +8,7 @@
   "hudName": "ウィチャイ",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「胴」",
   "look": {
     "skin": [0.718, 0.502, 0.325],
     "hair": [0.137, 0.11, 0.09],
@@ -76,7 +76,7 @@
       "muscle": 1.0398
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -97,7 +97,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-do": 4
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ピチャイ",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「面」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.137, 0.11, 0.09],
@@ -76,7 +76,7 @@
       "muscle": 1.1407
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -91,13 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.024,
+      "Rest": 0.813,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-men": 4
       }
     }
   },

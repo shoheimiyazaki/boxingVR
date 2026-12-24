@@ -8,7 +8,7 @@
   "hudName": "トマス",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「突き」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「胴」",
   "look": {
     "skin": [0.773, 0.624, 0.506],
     "hair": [0.204, 0.157, 0.129],
@@ -75,7 +75,7 @@
       "muscle": 1.1863
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -96,7 +96,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-tsuki": 4
+        "flow-do": 4
       }
     }
   },
