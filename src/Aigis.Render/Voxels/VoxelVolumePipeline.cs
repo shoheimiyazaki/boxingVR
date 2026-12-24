@@ -7,7 +7,7 @@ namespace Aigis.Render.Voxels;
 
 /// <summary>
 /// Draws <see cref="VoxelVolume"/>s by building their surface ON THE GPU from the 3D texture alone: no vertex buffer, no
-/// CPU mesh. Owned in one place and composed by both renderers (headless and windowed), like
+/// CPU mesh (only a list of which faces can be seen, <see cref="VoxelSurfaceFaces"/>). Owned in one place and composed by both renderers (headless and windowed), like
 /// <see cref="WorldDecalPipeline"/>, whose residency and upload pattern it follows.
 /// <para>
 /// <b>How the surface is made.</b> One draw per volume of <c>cells × 6 faces × 6 vertices</c>. The vertex shader turns
@@ -210,6 +210,11 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
     private readonly Dictionary<VoxelVolume, Resident> _resident = new(ReferenceEqualityComparer.Instance);
     private readonly Stack<DescriptorSet> _spareSets = new();
     private readonly List<VoxelVolume> _leaving = [];
+    private readonly List<(Resident Resident, int Start, int Count)> _indexCopies = [];
+    private uint[] _indexScratch = new uint[4096];
+    private Silk.NET.Vulkan.Buffer _indexStaging;
+    private DeviceMemory _indexStagingMemory;
+    private ulong _indexStagingCapacity;
     private long _sequence;
     private bool _ready;
     private ClothDepth? _cloth;
@@ -268,7 +273,23 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         public DeviceMemory StagingMemory;
         public int UploadedRevision = -1;
         public long LastUsed;
+
+        /// <summary>The faces that can be seen; null = the volume is too large for 24-bit indices and draws every cell.</summary>
+        public VoxelSurfaceFaces? Faces;
+        public Silk.NET.Vulkan.Buffer Indices;
+        public DeviceMemory IndexMemory;
+        public ulong IndexCapacity;
+        public uint IndexCount;
     }
+
+    /// <summary>The largest index every Vulkan device must accept (<c>maxDrawIndexedIndexValue</c> without <c>fullDrawIndexUint32</c>).</summary>
+    private const long MaxIndex = (1L << 24) - 1;
+
+    /// <summary>
+    /// Draw only the faces that can be seen (<see cref="VoxelSurfaceFaces"/>). Off = run the vertex stage for every cell, which the shaders
+    /// then sort out themselves: the same picture, slower (the test compares the two).
+    /// </summary>
+    internal bool DrawsSeenFacesOnly { get; set; } = true;
 
     /// <summary>
     /// Creates the pipeline on first use and uploads every volume whose texels the GPU does not hold at its current
@@ -523,7 +544,15 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, layout, 0, 1, &set, 0, null);
         var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity, draw.Shade, draw.Under, draw.Wearer);
         _vk.CmdPushConstants(cmd, layout, ShaderStageFlags.VertexBit, 0, (uint)sizeof(Push), &push);
-        _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * 36), 1, 0, 0);
+        if (resident.Faces is null || !DrawsSeenFacesOnly)
+        {
+            _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * VoxelSurfaceFaces.VerticesPerCell), 1, 0, 0);
+        }
+        else if (resident.IndexCount > 0)
+        {
+            _vk.CmdBindIndexBuffer(cmd, resident.Indices, 0, IndexType.Uint32);
+            _vk.CmdDrawIndexed(cmd, resident.IndexCount, 1, 0, 0, 0);
+        }
     }
 
     /// <summary>
@@ -582,7 +611,10 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
 
     private Resident Create(VoxelVolume volume)
     {
-        var resident = new Resident();
+        var resident = new Resident
+        {
+            Faces = (long)volume.CellCount * VoxelSurfaceFaces.VerticesPerCell <= MaxIndex + 1 ? new VoxelSurfaceFaces(volume.Width, volume.Height, volume.Depth) : null,
+        };
         var size = (ulong)volume.Rgba.Length;
         var stagingInfo = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = size, Usage = BufferUsageFlags.TransferSrcBit, SharingMode = SharingMode.Exclusive };
         Check(_vk.CreateBuffer(_device, in stagingInfo, null, out resident.Staging), "CreateBuffer(voxelStaging)");
@@ -650,6 +682,20 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
     /// </summary>
     private void Upload(Dictionary<Resident, VoxelVolume> pending)
     {
+        // The index lists first: a list that outgrew its buffer replaces it, which must happen before anything is recorded.
+        _indexCopies.Clear();
+        var written = 0;
+        foreach (var (resident, volume) in pending)
+        {
+            if (resident.Faces is { } faces && faces.Update(volume.Rgba, volume.GetUploadBounds(resident.UploadedRevision)))
+            {
+                var start = written;
+                written = faces.Append(ref _indexScratch, start);
+                _indexCopies.Add((resident, start, written - start));
+            }
+        }
+
+        PrepareIndexBuffers(written);
         var allocInfo = new CommandBufferAllocateInfo { SType = StructureType.CommandBufferAllocateInfo, CommandPool = _commandPool, Level = CommandBufferLevel.Primary, CommandBufferCount = 1 };
         Check(_vk.AllocateCommandBuffers(_device, in allocInfo, out var cmd), "AllocateCommandBuffers(voxelUpload)");
         var begin = new CommandBufferBeginInfo { SType = StructureType.CommandBufferBeginInfo, Flags = CommandBufferUsageFlags.OneTimeSubmitBit };
@@ -659,6 +705,8 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         {
             RecordUpload(cmd, resident, volume);
         }
+
+        RecordIndexCopies(cmd);
         Check(_vk.EndCommandBuffer(cmd), "EndCommandBuffer(voxelUpload)");
 
         var fenceInfo = new FenceCreateInfo { SType = StructureType.FenceCreateInfo };
@@ -671,6 +719,103 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         foreach (var (resident, volume) in pending)
         {
             resident.UploadedRevision = volume.Revision;
+        }
+    }
+
+    /// <summary>Gives every list in <see cref="_indexCopies"/> a buffer it fits in, and puts all of them in the shared staging buffer.</summary>
+    private void PrepareIndexBuffers(int written)
+    {
+        var waited = false;
+        foreach (var (resident, _, count) in _indexCopies)
+        {
+            resident.IndexCount = (uint)count;
+            var needed = (ulong)count * sizeof(uint);
+            if (needed <= resident.IndexCapacity)
+            {
+                continue;
+            }
+
+            if (resident.Indices.Handle != 0)
+            {
+                if (!waited)
+                {
+                    _vk.DeviceWaitIdle(_device); // a frame in flight may still read the buffer about to go
+                    waited = true;
+                }
+
+                DestroyBuffer(ref resident.Indices, ref resident.IndexMemory);
+            }
+
+            // Damage opens new faces: leave room, so a body that is being cut does not get a new buffer at every blow.
+            resident.IndexCapacity = needed + (needed / 2);
+            (resident.Indices, resident.IndexMemory) = CreateBuffer(resident.IndexCapacity, BufferUsageFlags.IndexBufferBit | BufferUsageFlags.TransferDstBit, MemoryPropertyFlags.DeviceLocalBit);
+        }
+
+        if (written == 0)
+        {
+            return;
+        }
+
+        var bytes = (ulong)written * sizeof(uint);
+        if (bytes > _indexStagingCapacity)
+        {
+            // Every upload waits for its own copies (the fence in Upload), so nothing reads the old one.
+            DestroyBuffer(ref _indexStaging, ref _indexStagingMemory);
+            _indexStagingCapacity = bytes + (bytes / 2);
+            (_indexStaging, _indexStagingMemory) = CreateBuffer(_indexStagingCapacity, BufferUsageFlags.TransferSrcBit, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit);
+        }
+
+        void* mapped = null;
+        Check(_vk.MapMemory(_device, _indexStagingMemory, 0, bytes, 0, ref mapped), "MapMemory(voxelIndices)");
+        _indexScratch.AsSpan(0, written).CopyTo(new Span<uint>(mapped, written));
+        _vk.UnmapMemory(_device, _indexStagingMemory);
+    }
+
+    /// <summary>Copies the lists up; an earlier frame's draws finish reading first, and the draws after this wait for the copy.</summary>
+    private void RecordIndexCopies(CommandBuffer cmd)
+    {
+        if (_indexCopies.All(c => c.Count == 0))
+        {
+            return;
+        }
+
+        var before = new MemoryBarrier { SType = StructureType.MemoryBarrier, SrcAccessMask = AccessFlags.IndexReadBit, DstAccessMask = AccessFlags.TransferWriteBit };
+        _vk.CmdPipelineBarrier(cmd, PipelineStageFlags.VertexInputBit, PipelineStageFlags.TransferBit, 0, 1, in before, 0, null, 0, null);
+        foreach (var (resident, start, count) in _indexCopies)
+        {
+            if (count > 0)
+            {
+                var region = new BufferCopy((ulong)start * sizeof(uint), 0, (ulong)count * sizeof(uint));
+                _vk.CmdCopyBuffer(cmd, _indexStaging, resident.Indices, 1, in region);
+            }
+        }
+
+        var after = new MemoryBarrier { SType = StructureType.MemoryBarrier, SrcAccessMask = AccessFlags.TransferWriteBit, DstAccessMask = AccessFlags.IndexReadBit };
+        _vk.CmdPipelineBarrier(cmd, PipelineStageFlags.TransferBit, PipelineStageFlags.VertexInputBit, 0, 1, in after, 0, null, 0, null);
+    }
+
+    private (Silk.NET.Vulkan.Buffer Buffer, DeviceMemory Memory) CreateBuffer(ulong size, BufferUsageFlags usage, MemoryPropertyFlags properties)
+    {
+        var info = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = size, Usage = usage, SharingMode = SharingMode.Exclusive };
+        Check(_vk.CreateBuffer(_device, in info, null, out var buffer), "CreateBuffer(voxelIndices)");
+        _vk.GetBufferMemoryRequirements(_device, buffer, out var requirements);
+        var memory = AllocateMemory(requirements, properties);
+        Check(_vk.BindBufferMemory(_device, buffer, memory, 0), "BindBufferMemory(voxelIndices)");
+        return (buffer, memory);
+    }
+
+    private void DestroyBuffer(ref Silk.NET.Vulkan.Buffer buffer, ref DeviceMemory memory)
+    {
+        if (buffer.Handle != 0)
+        {
+            _vk.DestroyBuffer(_device, buffer, null);
+            buffer = default;
+        }
+
+        if (memory.Handle != 0)
+        {
+            _vk.FreeMemory(_device, memory, null);
+            memory = default;
         }
     }
 
@@ -898,6 +1043,9 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             _vk.FreeMemory(_device, r.StagingMemory, null);
             r.StagingMemory = default;
         }
+
+        DestroyBuffer(ref r.Indices, ref r.IndexMemory);
+        r.IndexCapacity = 0;
     }
 
     private static void Check(Result result, string what)
@@ -916,6 +1064,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         }
 
         _resident.Clear();
+        DestroyBuffer(ref _indexStaging, ref _indexStagingMemory);
         _cloth?.Dispose();
         if (_pool.Handle != 0)
         {
