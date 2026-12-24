@@ -1431,7 +1431,27 @@ public sealed partial class BoxingGame
     /// </summary>
     private float MassBehind(Weapon weapon)
     {
-        if (!Weapon.IsWorn(weapon.Kind) || HolderOf(weapon) is not { } holder || !UseLegacyWornImpact(holder, weapon.Kind))
+        if (!Weapon.IsWorn(weapon.Kind))
+        {
+            return 0f;
+        }
+
+        // 体の姿勢・速度・つながりだけで決まり、接触が何かを動かす（_contactStamp が進む）まで変わらない: 同じ拳と複数の物の組で、関節の木を畳み直さない。
+        if (!SkipsPeopleOutOfReach || !_massBehind.TryGetValue(weapon, out var known) || known.Stamp != _contactStamp)
+        {
+            known = (_contactStamp, SolveMassBehind(weapon));
+            _massBehind[weapon] = known;
+        }
+
+        return known.Mass;
+    }
+
+    /// <summary><see cref="MassBehind"/> の答えと、出したときの <see cref="_contactStamp"/>。</summary>
+    private readonly Dictionary<Weapon, (int Stamp, float Mass)> _massBehind = [];
+
+    private float SolveMassBehind(Weapon weapon)
+    {
+        if (HolderOf(weapon) is not { } holder || !UseLegacyWornImpact(holder, weapon.Kind))
         {
             return 0f;
         }
@@ -1856,7 +1876,7 @@ public sealed partial class BoxingGame
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {
-                    if (BothAsleep(weapon, clashBefore, other, otherBefore))
+                    if (BothAsleep(weapon, clashBefore, other, otherBefore) || !MayReach(weapon, clashBefore, other, otherBefore))
                     {
                         continue;
                     }
@@ -1905,6 +1925,11 @@ public sealed partial class BoxingGame
                             }
                         }
 
+                        if (pairs.Count == 0)
+                        {
+                            break;
+                        }
+
                         var (touchedAt, clash) = ResolveFirstProfiled(pairs, ContactKind.Clash);
                         if (clash is null)
                         {
@@ -1931,7 +1956,6 @@ public sealed partial class BoxingGame
 
             var carry = CarriesArm(weapon);
             var drive = Drive(weapon);
-            var behind = MassBehind(weapon);
             // 部位は 1 つずつ解くので、ある部位の接触が刃を押し戻すと、その先で別の部位（すでに解いた部位）の中へ入ることがある（肩の上腕と胸のつなぎ目など、
             // 部位が接している所）。そのまま歩を終えると、刃が体の中にあるのに何も起きない 1 歩になる。刃が動いたら、まだ触れていない相手の部位だけを、
             // 握りの押す力（drive・massBehind）を数えずに掃き直す（同じ部位を 2 度打たない・腕の力を 2 度払わない。<see cref="MaxContactPasses"/> まで。握った本人の体は 1 回だけ）。
@@ -1943,7 +1967,7 @@ public sealed partial class BoxingGame
             for (var pass = 0; pass < passes; pass++)
             {
                 var poseBefore = _world.GetState(weapon.Body.BodyId);
-                ResolveBodies(weapon, before, pass == 0 ? drive : default, pass == 0 ? behind : 0f, pass == 0 && carry, includeHolder: pass == 0, touched, weaponPoses);
+                ResolveBodies(weapon, before, pass == 0 ? drive : default, behind: pass == 0 ? null : 0f, pass == 0 && carry, includeHolder: pass == 0, touched, weaponPoses);
                 var poseNow = _world.GetState(weapon.Body.BodyId);
                 if (poseNow.Position == poseBefore.Position && poseNow.Orientation == poseBefore.Orientation)
                 {
@@ -1953,8 +1977,11 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>武器 <paramref name="weapon"/> を、全ての体の部位に対して歩の前の姿勢から今の姿勢まで掃く（1 回）。</summary>
-    private void ResolveBodies(Weapon weapon, BodyState before, Vector3 drive, float behind, bool carry, bool includeHolder, HashSet<VoxelPart> touched, Dictionary<int, BodyState> poses)
+    /// <summary>
+    /// 武器 <paramref name="weapon"/> を、全ての体の部位に対して歩の前の姿勢から今の姿勢まで掃く（1 回）。<paramref name="behind"/> は後ろの質量で、
+    /// null なら <see cref="MassBehind"/> を最初の組ができたときに 1 度だけ出す（組ができるまで何も動かないので、掃きの始めに出すのと同じ値。相手に届かない拳では出さない）。
+    /// </summary>
+    private void ResolveBodies(Weapon weapon, BodyState before, Vector3 drive, float? behind, bool carry, bool includeHolder, HashSet<VoxelPart> touched, Dictionary<int, BodyState> poses)
     {
         foreach (var fighter in Fighters)
         {
@@ -2074,12 +2101,13 @@ public sealed partial class BoxingGame
                         var selfPair = holds || deadHand is not null;
                         var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && (!_holderPushOnSelf || carry)); // 腕の質量を足す武器は、握った本人の体へ押す力も無し（腕が自分の体を押す力は内力。深く斬れるようになった分、振り抜きの自傷が 107 → 533 セルに増えた）
                         var carried = carry && !noPush && !selfPair ? CarriedBehind(weapon, weaponBefore, part.Body.BodyId, partBefore) : 0f; // 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なり: その有効質量は意味を持たない）
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried, WholeCellEdge: selfPair, GripA: selfPair ? null : GripOf(weapon, weaponBefore, partBefore.Position))); // 自分の体への当たりは刃先の楔を使わない（DEBT「刃先の幅と刃の後ろの腕の質量」(8)）
+                        behind ??= MassBehind(weapon);
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind.Value, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried, WholeCellEdge: selfPair, GripA: selfPair ? null : GripOf(weapon, weaponBefore, partBefore.Position))); // 自分の体への当たりは刃先の楔を使わない（DEBT「刃先の幅と刃の後ろの腕の質量」(8)）
                         pairAt.Add((pi, gi));
                     }
                 }
 
-                var (touchedAt, hit) = ResolveFirstProfiled(pairs, holds || deadHand is not null ? ContactKind.Self : includeHolder ? ContactKind.Other : ContactKind.Repass);
+                var (touchedAt, hit) = pairs.Count == 0 ? (-1, null) : ResolveFirstProfiled(pairs, holds || deadHand is not null ? ContactKind.Self : includeHolder ? ContactKind.Other : ContactKind.Repass);
                 var solvedThrough = hit is null ? int.MaxValue : pairAt[touchedAt].A;
                 foreach (var (pi, body) in spawnCleared)
                 {
@@ -2092,6 +2120,7 @@ public sealed partial class BoxingGame
                 if (through is { } passed)
                 {
                     Cut(weapon, passed.Grid, fighter, passed.Part, passed.Hit);
+                    _contactStamp++; // 後始末は、触れた印（NoteBodyTouch）より後に体を動かす
                     through = null;
                 }
 
@@ -2121,7 +2150,8 @@ public sealed partial class BoxingGame
             if (JointBridges && !holds && deadHand is null && UsesBladeSweep(weapon.Kind))
             {
                 var bridgesStart = StepProfile.Begin();
-                ResolveBridges(weapon, before, drive, behind, carry, fighter, includeHolder, poses);
+                behind ??= MassBehind(weapon);
+                ResolveBridges(weapon, before, drive, behind.Value, carry, fighter, includeHolder, poses);
                 StepProfile.End(StepProfile.Slot.Bridges, bridgesStart);
             }
         }
