@@ -110,7 +110,45 @@ def maai(bpm=60, bars=20, root=38, seed=6, drive=False):
     return s, bars * 4 * s.beat, .3
 
 
-CUES = {"toro": toro, "toro_thin": lambda: toro(96, 40, 40, 5, True), "count": count, "adios": adios, "maai": maai, "maai_drive": lambda: maai(112, 40, 38, 9, True)}
+MAJOR = [0, 2, 4, 7, 9]   # クイズの明るい五音
+
+
+def quiz(bpm=116, bars=32, root=36, seed=11, thin=False):
+    """出題: 木琴と低音の跳ねる刻み。thin なら語りの下に敷く薄い版。"""
+    s, local = Score(bpm, bars * 4 * 60 / bpm), np.random.default_rng(seed)
+    riffs = [[(0, 5), (.75, 7), (1.5, 6), (2.5, 8), (3, 7)], [(0, 9), (.75, 8), (1.5, 7), (2, 5), (3.25, 6)], [(0, 7), (.5, 8), (1.5, 10), (2.5, 9), (3.5, 7)], [(0, 8), (.75, 6), (1.5, 5), (3, 5)]]
+    for bar in range(bars):
+        c, b0 = (0, 0, 3, 1)[bar // 2 % 4], bar * 4
+        for b, d in ((0, 0), (1.5, 0), (2, 2), (3.5, 1)):
+            s.add(b0 + b, MM.bass(hz(root, MAJOR, c + d), .5), .42 if not thin else .30)
+        for b, d in riffs[(bar + bar // 8) % 4]:
+            if not thin or b in (0, 1.5):
+                s.add(b0 + b, MM.marimba(hz(root + 24, MAJOR, c % 2 + d), .9), .26 if not thin else .15, .25)
+        for b in (1, 3):
+            s.add(b0 + b, clap(), .12 if not thin else .05, local.uniform(-.3, .3))
+        for k in range(8):
+            s.add(b0 + k / 2 + (.06 if k % 2 else 0), shaker(), .10 if not thin else .06, -.4)
+        if not thin and bar % 8 == 7:
+            for k in range(4):
+                s.add(b0 + 2 + k / 2, cajon(k % 2 == 0), .4)
+    return s, bars * 4 * s.beat, .16
+
+
+def hush(bpm=54, bars=16, root=33):
+    """最後の問題: 明るさを消して、低い弦と遠い鐘だけ。"""
+    s = Score(bpm, bars * 4 * 60 / bpm)
+    for bar in range(bars):
+        s.add(bar * 4, pad(hz(root, M.MIYAKO, (0, 0, 1, 0)[bar % 4]), 4 * s.beat + 1.5, 420, 1.6), .24)
+        s.add(bar * 4 + 2, MM.vibes(hz(root + 36, M.MIYAKO, (4, 3, 6, 1)[bar % 4]), 3.2), .10, .35)
+        if bar >= 4:
+            for b in (0, .5):
+                s.add(bar * 4 + b * 1.0, taiko(48, .8, .25), .5 if b == 0 else .3)
+        if bar >= 8:
+            s.add(bar * 4, pad(hz(root + 12, M.MIYAKO, (2, 3, 4, 2)[bar % 4]), 4 * s.beat + 1, 1200, 1.8), .09, -.3)
+    return s, bars * 4 * s.beat, .4
+
+
+CUES = {"quiz": quiz, "quiz_thin": lambda: quiz(100, 40, 36, 12, True), "hush": hush, "toro": toro, "toro_thin": lambda: toro(96, 40, 40, 5, True), "count": count, "adios": adios, "maai": maai, "maai_drive": lambda: maai(112, 40, 38, 9, True)}
 
 if __name__ == "__main__":
     for name in sys.argv[2].split(",") if len(sys.argv) > 2 else CUES:

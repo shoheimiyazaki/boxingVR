@@ -169,6 +169,12 @@ def sfx(name):
     elif name == "sting":  # 気づいた瞬間の、低い一打と不協和な弦
         t = np.arange(int(3.2 * SR)) / SR
         x = np.sin(2 * np.pi * (38 * t + 20 * (1 - np.exp(-t * 9)) / 9)) * np.exp(-t * 1.6) * .8 + sum(np.sin(2 * np.pi * f * t + f) for f in (207, 220, 233, 311, 329)) * np.minimum(1, t / .02) * np.exp(-t * 1.9) * .07
+    elif name == "ding":  # 正解（二つの鈴）
+        t = np.arange(int(1.4 * SR)) / SR
+        x = sum(np.where(t >= d, np.sin(2 * np.pi * f * (t - d)) + .3 * np.sin(2 * np.pi * 2.76 * f * (t - d)), 0) * np.exp(-np.maximum(0, t - d) * 5) for d, f in ((0, 1319), (.13, 1760))) * .22
+    elif name == "buzz":  # 外れ（濁った低い二つ）
+        t = np.arange(int(.62 * SR)) / SR
+        x = _low(sum(np.sign(np.sin(2 * np.pi * f * t)) for f in (147, 156)), 1400) * (np.abs(t - .29) > .035) * np.minimum(1, (.62 - t) / .05) * .11
     elif name == "projector":
         t = np.arange(int(2.0 * SR)) / SR
         x = _band(_noise(len(t), 7), 900, 5000) * (.25 + .75 * (np.sin(2 * np.pi * 18 * t) > .55)) * .05
