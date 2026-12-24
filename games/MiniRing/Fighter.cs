@@ -163,6 +163,7 @@ public sealed partial class Fighter
         Name = name;
         Parts = parts;
         HalfExtents = halfExtents;
+        _wholeChestHalfY = tuning.HalfExtents.Chest.Y;
         _all = [.. parts.All, toes.AigisLeft, toes.AigisRight, .. (rear?.Bodies ?? [])];
         _plusXSide = [parts.RightUpperArm, parts.RightForearm, parts.RightThigh, parts.RightShin, parts.RightFoot, toes.AigisRight, .. (rear?.PlusX ?? [])];
         _facingYaw = yaw;
@@ -318,6 +319,9 @@ public sealed partial class Fighter
     public string Name { get; }
     public HumanoidRagdoll.Parts Parts { get; }
     public HumanoidRagdoll.HalfExtents HalfExtents { get; }
+
+    /// <summary>腹と胸に分ける前の胴の高さの半分 [m]（<see cref="FighterTuning.HalfExtents"/> は聞くたびに体格を検証して計算するので、作るときに 1 度だけ）。</summary>
+    private readonly float _wholeChestHalfY;
     public float TotalMass { get; private set; }
 
     /// <summary>
@@ -2533,7 +2537,7 @@ public sealed partial class Fighter
         var h = HalfExtents;
         var p = Parts;
         return part == p.Pelvis ? h.Pelvis
-            : part == p.Abdomen ? h.Chest with { Y = _tuning.HalfExtents.Chest.Y - h.Chest.Y }
+            : part == p.Abdomen ? h.Chest with { Y = _wholeChestHalfY - h.Chest.Y }
             : part == p.Chest ? h.Chest
             : part == p.Head ? h.Head
             : part == p.LeftUpperArm || part == p.RightUpperArm ? h.UpperArm

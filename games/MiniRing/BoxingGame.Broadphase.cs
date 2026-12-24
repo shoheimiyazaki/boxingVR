@@ -1,5 +1,6 @@
 using System.Numerics;
 using Aigis.Physics;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing;
@@ -76,19 +77,26 @@ public sealed partial class BoxingGame
     {
         var center = _world.GetState(fighter.Parts.Pelvis).Position;
         var radius = float.NegativeInfinity;
-        var parts = _partScratch;
-        parts.Clear();
-        fighter.Voxels?.AddContactParts(parts);
-        foreach (var part in parts)
+        if (fighter.Voxels is { } body)
         {
-            if (partsBefore.TryGetValue(part.Body.BodyId, out var before))
-            {
-                var now = _world.GetState(part.Body.BodyId).Position;
-                radius = MathF.Max(radius, Vector3.Distance(center, now) + SphereOf(part.Body) + (2f * Vector3.Distance(before.Position, now)));
-            }
+            Widen(body.Layers);
+            Widen(body.Fragments);
         }
 
         return new Envelope(center, radius, _contactStamp, partsBefore);
+
+        void Widen(IReadOnlyList<VoxelPart> parts)
+        {
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                if (partsBefore.TryGetValue(part.Body.BodyId, out var before))
+                {
+                    var now = _world.GetState(part.Body.BodyId).Position;
+                    radius = MathF.Max(radius, Vector3.Distance(center, now) + SphereOf(part.Body) + (2f * Vector3.Distance(before.Position, now)));
+                }
+            }
+        }
     }
 
     /// <summary>剛体の位置から見た、格子を囲む球の半径（<see cref="Aigis.Physics.Voxels.VoxelContact.MayTouch"/> と同じ量）。</summary>
