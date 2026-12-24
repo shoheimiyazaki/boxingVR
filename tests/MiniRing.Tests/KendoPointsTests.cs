@@ -111,6 +111,30 @@ public sealed class KendoPointsTests
         Assert.AreEqual((0, 0), (game.PlayerWins, game.CpuWins));
     }
 
+    /// <summary>
+    /// ダウンを数える間、立っている側は審判の指示で白線の外のコーナーへ下がる。それを場外の反則に取らず、立ち直ったら両者が開始線へ戻って始める
+    /// （2026-12-25: 相手を 2 度倒した側が場外 2 回で、倒された側に一本を取られていた）。
+    /// </summary>
+    [TestMethod]
+    public void WaitingOutADownIsNoFoul_AndBothReturnToTheirLinesAfterIt()
+    {
+        using var game = Bout();
+        Run(game, 1f);
+        game.Cpu.Concussion = 0.95f;
+        var outside = false;
+        Run(game, 15f, () =>
+        {
+            outside |= game.Counting && game.Layout.EdgeDistance(game.Player.PelvisPosition) < game.Layout.Half - game.Layout.PlayHalf;
+            return game.InReset || game.RoundOver;
+        });
+        Assert.IsTrue(outside, "立っている側が白線の外のコーナーまで下がっていない（この試合では確かめられない）");
+        Assert.IsFalse(game.PointCalls.Any(c => c.Name is "OUT" or "HANSOKU"), string.Join(", ", game.PointCalls.Select(c => c.Name)));
+        Assert.AreEqual(0, game.FoulsOf(game.Player));
+        Assert.IsTrue(game.InReset, game.Message);
+        Run(game, 12f, () => !game.InReset);
+        Assert.IsFalse(game.PointCalls.Any(c => c.Name is "OUT" or "HANSOKU"), "開始線へ戻った後に反則が付いた");
+    }
+
     /// <summary>同じ歩に両者が竹刀を落とせば、両者に反則。片方だけなら片方に付き、2 回で相手の一本。</summary>
     [TestMethod]
     public void Fouls_AreGivenToEveryoneWhoCommitsThem_AndTwoMakeAPoint()

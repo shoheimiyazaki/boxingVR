@@ -6,7 +6,7 @@ using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
-/// <summary>剣道の団体（VKF、docs/KENDO.md）: 有効打突の線、竹刀のしなり、防具を着た体の関節、試合の決まりの記録への往復。</summary>
+/// <summary>剣道の団体（VKF、docs/KENDO.md）: 有効打突の線、防具なし・木刀の決まり、竹刀のしなり、防具を着た体の関節、試合の決まりの記録への往復。</summary>
 [TestClass]
 public sealed class KendoTests
 {
@@ -64,12 +64,50 @@ public sealed class KendoTests
         }
     }
 
+    /// <summary>VKF は防具を着けず、全員が木刀を両手で持つ（2026-12-25、ユーザーの指定）。</summary>
+    [TestMethod]
+    public void TheBoutIsFoughtWithWoodenSwordsAndNoArmor()
+    {
+        var corners = Corners(3);
+        Assert.AreEqual(Voxels.ArmorKind.None, corners.Armor);
+        Assert.AreEqual(WeaponLibrary.Get("bokken").Kind, corners.PlayerWeapon);
+        Assert.AreEqual(WeaponLibrary.Get("bokken").Kind, corners.CpuWeapon);
+        Assert.IsTrue(corners.PlayerTwoHanded && corners.CpuTwoHanded);
+    }
+
+    /// <summary>使うのは団体が許した型だけ: 武器の種類ごとの技（木刀の「脛から面」など）も、刀の選手が自分で鍛えた型（袈裟など）も重み 0。</summary>
+    [TestMethod]
+    [DataRow("jin", DisplayName = "刀の選手")]
+    [DataRow("yoandry", DisplayName = "ボクサー")]
+    public void OnlyTheAllowedFormsAreUsed(string id)
+    {
+        var (fighter, _, _) = OrgBouts.Enter(Vkf, CharacterRoster.Get(id), CharacterRoster.Get("konrad"));
+        var style = fighter.WeaponStyle!;
+        var used = style.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
+        CollectionAssert.AreEquivalent(Vkf.Entry.Forms!.ToList(), used);
+        var unlisted = Bots.FormSwordsman.FormNames(fighter.Weapon!.Value).Concat(style.FlowMoves?.Keys ?? []).Where(n => !style.TechniqueWeights!.ContainsKey(n)).ToList();
+        Assert.AreEqual(0, unlisted.Count, $"重みの無い技は選ばれうる: {string.Join(", ", unlisted)}");
+    }
+
+    /// <summary>ランキングの選手は全員が木刀で、得意技は使ってよい型から選ばれている。</summary>
+    [TestMethod]
+    public void EveryRankedSwordsmanHasASignatureTheRulesAllow()
+    {
+        foreach (var fighter in RankedPool.Ids.Select(id => RankedPool.Find(id)!).Where(f => f.Org == "vkf"))
+        {
+            Assert.AreEqual(Vkf.Entry.Issue, fighter.Weapon, fighter.Id);
+            foreach (var (name, _) in fighter.Education.WeaponBot?["TechniqueWeights"]?.AsObject() ?? [])
+            {
+                CollectionAssert.Contains(Vkf.Entry.Forms!.ToList(), name, fighter.Id);
+            }
+        }
+    }
+
     /// <summary>防具は関節を弱くしない: 着た体の肩・肘・膝の保持力は、同じ選手の裸の体と同じ。</summary>
     [TestMethod]
     public void ArmorDoesNotWeakenTheJoints()
     {
-        var corners = Corners(3);
-        Assert.AreEqual(Voxels.ArmorKind.Kendo, corners.Armor, "VKF の試合は防具を着ける");
+        var corners = Corners(3) with { Armor = Voxels.ArmorKind.Kendo };
         using var armored = new BoxingGame(seed: 3, corners: corners);
         using var bare = new BoxingGame(seed: 3, corners: corners with { Armor = Voxels.ArmorKind.None });
         var (a, b) = (armored.Player, bare.Player);
@@ -89,7 +127,7 @@ public sealed class KendoTests
     [TestMethod]
     public void TheReplayKeepsTheRulesTheCourtAndTheArmor()
     {
-        var corners = Corners(4);
+        var corners = Corners(4) with { Armor = Voxels.ArmorKind.Kendo }; // 今の団体は着けないが、防具の記録も再生できる
         var rules = TvShowRules.Rules(3, 10f, Vkf);
         using var game = new BoxingGame(seed: 4, corners: corners, rules: rules);
         using var stream = new MemoryStream();

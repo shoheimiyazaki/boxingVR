@@ -151,6 +151,17 @@ public sealed partial class BoxingGame
         }
 
         (Fighter Fighter, string Why)[] fouls = [.. new[] { Player, Cpu }.Select(f => (f, FoulOf(f))).Where(f => f.Item2 is not null).Select(f => (f.f, f.Item2!))];
+        if (Counting)
+        {
+            return; // 数えている間に立っている側が居る所は、審判が下がらせたコーナー（白線の外）: 反則ではない
+        }
+
+        if (_resumeHold > 0f)
+        {
+            BeginReset("YAME", "HAJIME"); // ダウンから立ち直った: 一本の後と同じく、両者を開始線へ戻してから始める
+            return;
+        }
+
         if (fouls.Length > 0)
         {
             GiveFouls(fouls, rules);
