@@ -4,6 +4,7 @@
   つかみ     誰かが倒れる直前で映像を止める（結末は見せない）。どの場面かは演出役が選び、語りが問いを置く
   題名・比較  2 人の体と戦績
   試合       ラウンドごと。カメラは手の止まった所で切り替え、倒れたら倒れた選手へ寄る。何も起きない長い間は切る
+  決着       最後の 1 コマを止めて、勝った側を出す
   見直し     ラウンドの終わりと決着の後に、倒れた理由になった当たりをスローで（理由は record.cause）
   答え       当てた場所の図と、問いの答え
 
@@ -80,6 +81,8 @@ def program(bout, opening=0, tall=180):
                 clip(f"round{n + 1}", name, c0, c1, role="live", round=n + 1)
         if n + 1 < len(b.rounds):
             again(b, f"rest{n + 1}", [d for d in b.downs if start <= d["t"] <= stop][-1:], (start, stop), shown, take, clip)
+    # --- 決着: 最後の 1 コマを止めて、勝った側の名前を出す。すぐに見直しへ移ると、実況が結果を言う間が無く、見る側にも終わったことが伝わらない ---
+    screen("verdict", "verdict", 4.0)
     # --- 決着の後: まだ見直していない倒れ方と、大きかった当たり ---
     again(b, "after", [d for d in b.downs if d["t"] not in shown], (0, b.end), shown, take, clip)
     screen("map", "map", 11.0)

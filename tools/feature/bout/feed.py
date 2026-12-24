@@ -41,6 +41,8 @@ def program(bout, segs, card, people):
         now = lambda t, s=s: s["at"] + (t - s["a"]) / s["speed"]
         if s["part"] == "tape":
             ev(s["at"], "実況", "tape", f"選手の比較（{s['dur']:.0f} 秒）: {names[s['who']]}の姿と、体と戦績の表", names[s["who"]], prefight=True)
+        elif s["kind"] == "verdict":
+            ev(s["at"], "実況", "verdict", f"決着の画面（{s['dur']:.0f} 秒）: 止めた映像に、勝った側の名前が出る")
         elif s["kind"] == "map":
             ev(s["at"], "実況", "result", f"当てた場所の図（{s['dur']:.0f} 秒）: 2 人の体の図に、試合を通して当たった所が点で出る")
         elif s.get("role") == "live":

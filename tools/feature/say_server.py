@@ -52,11 +52,16 @@ def number(m):
     return kana(n) + name
 
 
+LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット".split()))
+
+
 def spoken(text):
     """字幕の文 → 読ませる文: 数を読みに直し、名前の中の「・」と記号を落とす。"""
     text = re.sub(r"[一二三四五六七八九]{1}(?=[発回秒度本歳勝敗戦つ割分歩])", lambda m: str(DIGITS.index(m[0])), text)
     text = text.replace("十", "10") if re.search(r"十(?=[発回秒度本歳勝敗戦割])", text) else text
     text = re.sub(r"K\.?O\.?", "ケーオー", text)
+    text = re.sub(r"Voxing", "ボクシング", text)
+    text = re.sub(r"[A-Z]{2,}", lambda m: "".join(LETTERS[c] for c in m[0]), text)  # 団体の略称。英字のままだと声にならない
     text = re.sub(r"(\d+)(\.\d+)?\s*(発|回|秒|度|本|歳|センチ|キロ|勝|敗|戦|年|ラウンド|つ|人|割|分|歩)?", number, text)
     return re.sub(r"[・「」『』（）()]", "", text).replace("……", "、").replace("…", "、").replace("—", "、")
 

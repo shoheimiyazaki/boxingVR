@@ -200,6 +200,21 @@ def dot(r, color):
     return _dots[r, color]
 
 
+def verdict(b):
+    """決着の画面: K.O. の字と、勝った側の名前。"""
+    how = "K.O." if "K.O" in b.finish else "判定" if b.winner else "引き分け"
+    name = f"勝者　{b.names[b.winner]}" if b.winner else ""
+
+    def over(f, t, dur):
+        k, q = ease((t - .15) / .25), ease((t - .7) / .35)
+        dim(f, 1 - .35 * k)
+        blend(f, text(how, 250, GOLD, SERIF, 900, stroke=6, stroke_color=BACK, shadow=10), W / 2, 460 - 30 * (1 - k), k, "mm")
+        if name:
+            blend(f, text(name, 78, WHITE, SANS, 800, shadow=6), W / 2, 660, q, "mm")
+            box(f, W / 2 - 300 * q, 722, W / 2 + 300 * q, 730, SIDE[b.winner], q)
+    return over
+
+
 def title(name, still_, sub):
     base = still_.copy()
     dim(base, .3)

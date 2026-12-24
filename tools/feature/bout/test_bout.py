@@ -41,6 +41,30 @@ def bout():
     return Bout(line, hits, body(57, {"red": ("breath", 18, 20, 33), "blue": ("head", 39.6, 40, 99)}), NAMES)
 
 
+PERSON = {"name": "x", "hudName": "x", "tagline": "", "profile": dict(age=1, heightCm=1, weightKg=1, stance="", birthplace="", hometown="", trainer="", nicknameStory="", fightingStyle="", personality="", family="", quote="", fightRecord=dict(wins=1, losses=1, kos=1))}
+
+
+def duel():
+    """数えの無い剣の試合。アカの刃が前腕に当たり、同じ振りの .1 秒後にも触れ直す。アオの刃が 20 秒に頭へ入り、アカが倒れたまま終わる。"""
+    def cut(t, by, to, zone, conc=0.0):
+        return hit(t, by, to, zone, conc, tool="longsword") | {"kind": "WeaponHit"}
+    hits = [cut(8, "red", "blue", "Guard"), cut(8.1, "red", "blue", "Guard"), cut(19.8, "blue", "red", "Chin", .9)]
+    line = {"time": 26.0, "finish": "K.O.", "winner": "アオ", "seat": 1, "events": [[0, "round", "", 0, ""], [20, "down", "アカ", 0, ""]]}
+    return Bout(line, hits, body(26, {"red": ("head", 19.8, 20, 99)}), NAMES, counted=False)
+
+
+class WeaponTest(unittest.TestCase):
+    def test_a_blade_on_the_arm_is_a_hit_and_one_swing_counts_once(self):
+        arm = [h for h in duel().hits if h["where"] == "前腕"]
+        self.assertEqual(len(arm), 1)
+        self.assertTrue(arm[0]["clean"])
+
+    def test_no_count_and_no_round_when_the_rules_have_none(self):
+        b = duel()
+        e, _ = feed.program(b, plan.program(b)[0], {}, {"red": PERSON, "blue": PERSON})
+        self.assertFalse([x for x in e["events"] if x["type"] in ("count", "round_end") or "ラウンド" in x["text"]])
+
+
 class BoutTest(unittest.TestCase):
     def setUp(self):
         self.b = bout()
@@ -79,12 +103,18 @@ class BoutTest(unittest.TestCase):
 
     def test_only_the_analyst_hears_the_cause_and_replays_are_not_counted(self):
         segs, _ = plan.program(self.b)
-        person = {"name": "x", "hudName": "x", "tagline": "", "profile": dict(age=1, heightCm=1, weightKg=1, stance="", birthplace="", hometown="", trainer="", nicknameStory="", fightingStyle="", personality="", family="", quote="", fightRecord=dict(wins=1, losses=1, kos=1))}
-        e, t = feed.program(self.b, segs, {}, {"red": person, "blue": person})
+        e, t = feed.program(self.b, segs, {}, {"red": PERSON, "blue": PERSON})
         self.assertEqual({x["for"] for x in e["events"] if x["type"] == "cause"}, {"解説"})
         self.assertEqual(sum(not h.get("replay") for h in t["hits"]), len(self.b.hits))
         ko = next(x["t"] for x in e["events"] if x["type"] == "ko")
         self.assertFalse(any("勝ち" in x["text"] for x in e["events"] if x["t"] < ko))  # 結末は、決着まで渡さない
+
+    def test_the_result_is_on_the_screen_before_the_replays(self):
+        for b in (self.b, duel()):
+            kinds = [(s["kind"], s.get("role"), s.get("a")) for s in plan.program(b)[0]]
+            at = next(i for i, k in enumerate(kinds) if k[0] == "verdict")
+            self.assertFalse([k for k in kinds[at:] if k[1] == "live"])
+            self.assertTrue([k for k in kinds[at:] if k[1] == "again"])
 
     def test_numbers_in_the_words(self):
         self.assertEqual(director.numbers("九つで立ち、一発。15.2秒"), {"9", "1", "15.2"})

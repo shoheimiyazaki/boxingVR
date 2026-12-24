@@ -13,6 +13,9 @@ import subprocess
 import sys
 import time
 import urllib.request
+import wave
+
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(f"{HERE}/../../..")
@@ -222,6 +225,11 @@ def show(root, talk=False):
                 s.sound("whoosh", gain=-4)
                 s.music("hush", gain=-15, fade_in=.6)
             s.clip(take(g), g["from"], g["from"] + g["dur"], look=S.LOOK + ",eq=saturation=.82", over=[S.slow(b, g)], gain=0)
+        elif g["kind"] == "verdict":
+            back = segs[i - 1]
+            s.stop(at=0, fade=.3)
+            s.freeze(take(back), min(back["from"] + back["dur"] - .1, s.length(take(back)) - .1), g["dur"], look=S.LOOK, zoom=.05, over=[S.verdict(b)])
+            s.sound("boom", at=0, gain=-3)
         elif g["kind"] == "map":
             s.music("toro_thin", skip=20, gain=-17, fade_in=.6)
             s.card(g["dur"], S.body_map(b))
@@ -235,10 +243,30 @@ def show(root, talk=False):
     s.place("answer", words["answer"], words["voices"]["answer"], end["at"] + .4)
     if talk:
         a, _ = feed.talk_span(segs)
-        for i, x in enumerate(read(f"{root}/b1.extras.json")["lines"]):
-            s.place(f"t{i}", x["text"], x["voice"], a + x["at"], x["speaker"], sub=not x.get("overlap"))
+        lines = read(f"{root}/b1.extras.json")["lines"]
+        if not re.search(r"[。！？!?]$", lines[-1]["text"]):  # 番組の終わりで切れた切れ端
+            lines.pop()
+        for i, x in enumerate(lines):
+            voice, line = (stopped(root, x), x["text"] + "――") if x.get("stopped") else (x["voice"], x["text"])
+            s.place(f"t{i}", line, voice, a + x["at"], x["speaker"], sub=not x.get("overlap"))
     s.says.sort(key=lambda x: x[1])
     return s
+
+
+def stopped(root, x):
+    """遮られた台詞: 全文の声を、遮られた所で短く絞って終える。"""
+    v, out = x["whole"], f"{root}/build/stopped_{int(x['at'] * 10):05d}.wav"
+    with wave.open(v["wav"]) as f:  # 16 ビットの 1 本（say_server.py）
+        rate = f.getframerate()
+        audio = np.frombuffer(f.readframes(int((x["stopped"] + .06) * rate)), np.int16).astype(np.float64)
+    end = len(audio)
+    fade = min(end, int(.08 * rate))
+    audio[end - fade:] *= np.linspace(1, 0, fade)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with wave.open(out, "wb") as f:
+        f.setparams((1, 2, rate, 0, "NONE", ""))
+        f.writeframes(audio.astype(np.int16).tobytes())
+    return {"wav": out, "seconds": end / rate, "cuts": [c for c in v["cuts"] if c < end / rate - .1]}
 
 
 def closing(name):

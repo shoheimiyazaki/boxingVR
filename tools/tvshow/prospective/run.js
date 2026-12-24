@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const { spawnSync, spawn } = require('child_process');
 
 const repo = path.resolve(__dirname, '..', '..', '..');
+const orgs = require('./orgs');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const pacing = require('./pacing');
 const { stakesOf } = require('./stakes');
@@ -43,7 +44,7 @@ function parseArgs(argv) {
 }
 
 // 試合の前以外の画面の出来事の種類（試合の前の場面は prefight の印で見分ける）。
-const SCREEN = ['round_start', 'replay', 'cut', 'wound_cam', 'result', 'end'];
+const SCREEN = ['round_start', 'verdict', 'replay', 'cut', 'wound_cam', 'result', 'end'];
 
 // 記録の置き場所（見せる物ごとに分ける: 画像なしの記録で本番の記録を上書きしない）。
 // 先生（書き手）が Claude 以外なら、記録を別のフォルダに置く（混ぜるのは比べた後。docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。
@@ -56,7 +57,7 @@ const workDir = (out, args) => path.join(out, (args.vision === 'state' ? 'prospe
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
 // 団体のファイル（games/MiniRing.Arena/Orgs/<id>.json）。// の行コメントがあるので、行ごと外してから読む。
-const readOrg = (id) => JSON.parse(fs.readFileSync(path.join(repo, 'games', 'MiniRing.Arena', 'Orgs', `${id}.json`), 'utf8').replace(/^﻿/, '').replace(/^\s*\/\/.*$/gm, ''));
+const readOrg = (id) => orgs.parse(fs.readFileSync(path.join(repo, 'games', 'MiniRing.Arena', 'Orgs', `${id}.json`), 'utf8'));
 // 言語の上書き（団体のファイルの "locales": { "en": {...} }）を元の値に重ねる: 物は中まで重ね、配列・値は置き換える（ゲームの読み込みと同じ決まり）。
 function overlay(base, top) {
   if (!top || typeof top !== 'object' || Array.isArray(top) || !base || typeof base !== 'object' || Array.isArray(base)) return top === undefined ? base : top;
@@ -161,6 +162,7 @@ function extractJson(text) {
   return null;
 }
 
+const round2 = (x) => Math.round(x * 100) / 100;
 const VOICED = /[\p{L}\p{N}]/u; // 声になる字があるか（「……」だけの言葉は読み上げられない）
 
 function validate(kind, reply) {
@@ -720,7 +722,13 @@ async function main() {
     // 同じ問いに何度も戻ると、答えの無い同じやりとりが並ぶ（2026-12-25）。戻った回数を事実として見せ、続けるか片づけるかは話し手が決める。
     const back = (n) => { const k = memory.returned(n, lines.filter((l) => l.start > n.t + 1e-6 && l.start <= T + 1e-6).map((l) => l.said || l.text), names); return k ? `（その後 ${k} 回、この話に戻った）` : ''; };
     const spoke = seats.map((s) => `${s === seat ? 'あなた' : config.seats[s].label} ${Math.round(lines.filter((l) => l.seat === s && l.start <= T + 1e-6).reduce((x, l) => x + (Math.min(l.end, T) - l.start), 0))} 秒`);
+    // 倒れた理由は、この席に見えるなら試合の終わりまで見せる。届いた 1 回だけでは、会話を作り直した後の問いに残らず、解説が別の理由を話した（2026-12-25）。
+    const talked = (from) => Math.round(lines.filter((l) => l.seat === seat && l.end > from).reduce((x, l) => x + Math.max(0, Math.min(l.end, T) - Math.max(l.start, from)), 0));
+    const causes = all.filter((e) => e.type === 'cause' && e.t <= T + 1e-6 && sees(seat, e))
+      .filter((e, i, list) => list.findIndex((x) => x.text === e.text) === i) // 見直しの映像で、同じ理由がもう一度届く
+      .map((e) => `- ${fmt(e.t)}s ${e.text}（届いてから、あなたが話したのは ${talked(e.t)} 秒）`);
     const kept = [
+      causes.length ? `ここまでに倒れた理由（あなたにだけ見える体の記録）:\n${causes.join('\n')}` : '',
       lines.length ? `ここまでに話した時間: ${spoke.join('・')}` : '',
       counted.length ? `ここまでの集計:\n${counted.join('\n')}` : '',
       open.length ? `まだ答えの出ていない、2 人が残した問いと見立て:\n${open.map((n) => `- ${n.n}: ${fmt(n.t)}s ${n.seat === seat ? 'あなた' : config.seats[n.seat].label}「${n.text}」${back(n)}`).join('\n')}` : '',
@@ -1105,7 +1113,9 @@ async function main() {
   for (const g of leftover) console.warn(`${key}: ${fmt(g.from)}〜${fmt(g.to)} 秒に ${fmt(g.seconds)} 秒の無音が残りました`);
 
   const out_lines = lines.map((l) => ({ l, text: fitted(l) })).filter((x) => x.text.trim().length >= LANG.minSaid)
-    .map(({ l, text }) => ({ at: round1(l.start), speaker: l.seat, text, excited: l.excited }))
+    // 途中で遮られた台詞は、切れた所までを読み直すと別の読みになる（「離れて待」）。全文の声と、遮られた秒を渡し、使う側がそこで絞る。
+    .map(({ l, text }) => ({ at: round1(l.start), speaker: l.seat, text, excited: l.excited,
+      ...(args.voice && l.cutBy && !/[。！？!?]$/.test(text) ? { text: l.said, stopped: round2(l.end - l.start), whole: kittenVoice(args.voice, l.seat, l.text, !!l.excited) } : {}) }))
     .concat(overlaps.map((o) => ({ at: round1(o.start), speaker: o.seat, text: o.text, excited: true, overlap: true })))
     .map((x) => (args.voice ? { ...x, voice: kittenVoice(args.voice, x.speaker, x.text, !!x.excited) } : x))
     .sort((a, b) => a.at - b.at);
