@@ -30,7 +30,7 @@ public sealed class HeadWoundTests
     {
         var grid = new VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.02f), 0.01f, (_, _) => BoxerAnatomy.Bone);
         var volume = VoxelVolume.For(grid);
-        var (shallow, deep, whole) = (grid.Index(1, 1, 1), grid.Index(2, 1, 1), grid.Index(1, 2, 1));
+        var (shallow, deep, whole, stained) = (grid.Index(1, 1, 1), grid.Index(2, 1, 1), grid.Index(1, 2, 1), grid.Index(2, 2, 1));
         int Brightness(int cell) => volume.Rgba[(4 * cell)..((4 * cell) + 3)].Sum(b => (int)b);
         var before = Brightness(shallow);
         var untouched = Brightness(whole);
@@ -38,7 +38,9 @@ public sealed class HeadWoundTests
         grid.Wear(shallow, 0.3f, broken);
         grid.Wear(deep, 0.8f, broken);
         Assert.IsEmpty(broken, "both cells are still there");
+        grid.SetCellState(stained, grid.CellState(stained) with { Stain = 1f });
         volume.Sync(grid);
+        Assert.AreEqual(untouched, Brightness(stained), "blood does not stain bone");
         Assert.IsLessThan(before, Brightness(shallow), "a notch in the bone shows");
         Assert.IsLessThan(Brightness(shallow), Brightness(deep), "the deeper the cut the darker");
         Assert.AreEqual(untouched, Brightness(whole), "the bone beside it keeps its colour");

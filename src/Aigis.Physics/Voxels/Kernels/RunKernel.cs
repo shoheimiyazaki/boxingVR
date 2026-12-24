@@ -101,9 +101,9 @@ public static class RunKernel
         public int EdgeCutAxis, EdgeCutSign;
         public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
 
-        /// <summary>An edge that went in (EdgeSection.Resisted): on (1) for a blow the edge leads, the speed it resists, the mass along that way and the way (world).</summary>
+        /// <summary>An edge that went in (EdgeSection.Resisted): on (1) for a blow the edge leads, the speed it resists, the mass along that way, the share the edge leads (EdgeSection.Lead) and the way (world).</summary>
         public int CutOn;
-        public float CutInto, CutMass;
+        public float CutInto, CutMass, CutLead;
         public KVec3 CutWay;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
@@ -471,6 +471,7 @@ public static class RunKernel
                 var into = ((face * approach) + (lead * (speed * MathF.Abs(ahead)))) / length;
                 energy = 0.5f * (c.BlowBehindProbe > 0f || c.BlowBehindField > 0f ? BlowMass(c, point, direction, c.BlowBehindProbe, c.BlowBehindField) : mass) * into * into;
                 rc.CutOn = 1;
+                rc.CutLead = lead;
                 rc.CutInto = into;
                 rc.CutWay = KMath.Sub(KMath.Scale(normal, face / length), KMath.Scale(way, lead / length));
                 rc.CutMass = EffectiveMass(c, point, rc.CutWay);
@@ -489,11 +490,12 @@ public static class RunKernel
         rc.FaceProbe = faceProbe;
         rc.FaceField = faceField;
         var r = Run(rc, ref v, g);
-        if (r.StoppedAt == first && r.HasImpulse != 0 && !(rc.CutOn != 0 && r.Left < rc.Energy))
+        if (r.StoppedAt == first && r.HasImpulse != 0)
         {
             // The push across the face as Finish worked it out (the same product as VoxelContact's, not read back off the impulse: bit for bit).
             var j = rc.NormalMass * (1f + rc.Restitution) * rc.Approach;
-            r.Impulse = KMath.Add(r.Impulse, FrictionImpulse(c, point, normal, relative, j));
+            var friction = FrictionImpulse(c, point, normal, relative, j);
+            r.Impulse = KMath.Add(r.Impulse, rc.CutOn != 0 && r.Left < rc.Energy ? KMath.Scale(friction, 1f - rc.CutLead) : friction);
         }
 
         b.Kind = Struck;

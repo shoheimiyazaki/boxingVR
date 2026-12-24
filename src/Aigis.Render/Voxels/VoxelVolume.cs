@@ -101,11 +101,11 @@ public sealed class VoxelVolume
     /// <summary>How far a heat-sealed cell goes from its own colour toward <see cref="ScorchColor"/> (0..1; a trace of the material is left).</summary>
     public float ScorchAmount { get; init; } = 0.85f;
 
-    /// <summary>What a bone cell looks like where it is all but cut through: blood in the cut. A bone keeps its own colour under a stain
+    /// <summary>How dark the blood (<see cref="StainColor"/>, whatever this body bleeds) is in a cut that all but severs a bone cell. A bone keeps its own colour under a stain
     /// (<see cref="VoxelMaterial.Stainable"/> 0), but a blade that stopped partway into it left a notch finer than the cell, and this shows it.</summary>
-    public Vector4 NotchColor { get; init; } = new(0.20f, 0.015f, 0.02f, 1f);
+    public float NotchShade { get; init; } = 0.67f;
 
-    /// <summary>How far a bone cell goes toward <see cref="NotchColor"/> by the time it is cut through (0..1), in proportion to how much of it is cut.</summary>
+    /// <summary>How far a bone cell goes toward that by the time it is cut through (0..1), in proportion to how much of it is cut.</summary>
     public float NotchAmount { get; init; } = 0.9f;
 
     /// <summary>What a fully stained cell looks like (dried blood by default) — see <see cref="VoxelGrid.Stain"/>.</summary>
@@ -268,6 +268,18 @@ public sealed class VoxelVolume
         return material.Tissue == VoxelTissue.Bone ? Math.Clamp(1f - (grid.HealthAt(cell) / MathF.Max(1e-6f, material.Toughness)), 0f, 1f) : 0f;
     }
 
+    /// <summary>
+    /// The colour <paramref name="own"/> of a cell of <paramref name="material"/> with its stain and its cut on it: what the texels show, for a caller that needs the
+    /// same colour without reading them.
+    /// </summary>
+    public Vector4 Damaged(Vector4 own, VoxelMaterial material, VoxelGrid grid, int cell, float stain) => Damaged(own, material, stain, Notch(grid, grid.MaterialAt(cell), cell));
+
+    private Vector4 Damaged(Vector4 own, VoxelMaterial material, float stain, float notch)
+    {
+        var color = Vector4.Lerp(own, StainColor, 0.85f * material.Stainable * stain);
+        return Vector4.Lerp(color, StainColor * NotchShade, NotchAmount * notch) with { W = color.W };
+    }
+
     private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, bool scorched, float notch, VoxelRecolor? recolor, int x, int y, int z)
     {
         if (m == 0)
@@ -285,8 +297,7 @@ public sealed class VoxelVolume
             return;
         }
 
-        color = Vector4.Lerp(color, StainColor, 0.85f * material.Stainable * stain);
-        color = Vector4.Lerp(color, NotchColor, NotchAmount * notch) with { W = color.W };
+        color = Damaged(color, material, stain, notch);
         if (scorched)
         {
             // A cut sealed by heat (a plasma blade's, VoxelGrid.IsSealed) is charred: look-only, the match never reads it.

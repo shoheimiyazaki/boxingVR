@@ -511,6 +511,45 @@ public sealed class VoxelContactTests
         Assert.IsGreaterThanOrEqualTo(carried.Spent, carriedMore.Spent);
     }
 
+    /// <summary>回転の運動エネルギー [J]。</summary>
+    private static float Spin(PhysicsWorld world, VoxelBody body)
+    {
+        var s = world.GetState(body.BodyId);
+        var w = Vector3.Transform(s.AngularVelocity, Quaternion.Conjugate(s.Orientation));
+        return 0.5f * Vector3.Dot(w * w, world.GetLocalInertiaDiagonal(body.BodyId));
+    }
+
+    /// <summary>板がゲルを打った後の、壊れた数・使ったエネルギーと、2 つの位置・速度（力積の違いまで見る）。</summary>
+    private static (int, float, Vector3, Vector3, Vector3, Vector3) After(EdgeSection? edge, float speed, float slant, float tilt, byte block, float behind, bool reference)
+    {
+        var saved = VoxelContact.ReferencePath;
+        VoxelContact.ReferencePath = reference;
+        try
+        {
+            using var world = World();
+            var gel = Box(world, block, new Vector3(0.03f), 0.005f, new Vector3(0f, 0f, slant == 0f ? 0f : -0.012f * MathF.Sign(slant)), Quaternion.CreateFromAxisAngle(Vector3.UnitX, slant));
+            var plate = Box(world, Steel, new Vector3(0.04f, 0.015f, 0.00125f), 0.00125f, new Vector3(0f, 0.05f, 0f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, tilt));
+            world.SetLinearVelocity(plate.BodyId, new Vector3(0f, -speed, 0f));
+            plate.Edge = edge;
+            world.SetPairCollisionEnabled(plate.BodyId, gel.BodyId, false);
+            var (removed, spent) = (0, 0f);
+            for (var i = 0; i < 20; i++)
+            {
+                var (sp, sg) = (world.GetState(plate.BodyId), world.GetState(gel.BodyId));
+                world.Step(Dt);
+                var r = VoxelContact.Resolve(plate, sp, gel, sg, blowBehindA: behind);
+                (removed, spent) = (removed + r.RemovedB.Count, spent + r.EnergySpent);
+            }
+
+            var (a, b) = (world.GetState(plate.BodyId), world.GetState(gel.BodyId));
+            return (removed, spent, a.Position, a.LinearVelocity, b.LinearVelocity, b.AngularVelocity);
+        }
+        finally
+        {
+            VoxelContact.ReferencePath = saved;
+        }
+    }
+
     /// <summary>向きの分かっている刃: 板の幅（Y）の、打つ側（−Y）だけが刃。</summary>
     private static readonly EdgeSection Facing = Wedge with { CutAxis = 1, CutSign = -1 };
 
@@ -536,7 +575,10 @@ public sealed class VoxelContactTests
         var back = Struck(4f, edgeOn: true, edge: Wedge with { CutAxis = 1, CutSign = 1 }, slant: Slant);
         Assert.IsGreaterThan(plain.Removed, led.Removed, "the slant of the face does not turn a true edge aside");
         Assert.AreEqual(plain, back, "the back of the blade is a face like any other");
-        Assert.AreEqual(Struck(8f, edgeOn: false, edge: null, slant: Slant).Removed, Struck(8f, edgeOn: false, edge: Facing, slant: Slant).Removed, "nor does the flat cut");
+        foreach (var speed in new[] { 8f, 20f })
+        {
+            Assert.AreEqual(After(Wedge, speed, Slant, MathF.PI / 2f, Gel, 0f, reference: false), After(Facing with { CutSign = 1 }, speed, Slant, MathF.PI / 2f, Gel, 0f, reference: false), "nor does the flat cut");
+        }
     }
 
     [TestMethod]
@@ -551,7 +593,7 @@ public sealed class VoxelContactTests
             var brought = 0.5f * world.GetState(plate.BodyId).LinearVelocity.LengthSquared() * world.GetMass(plate.BodyId);
             var (_, removed, results) = Run(world, plate, gel);
             Assert.IsGreaterThan(0, removed);
-            var left = 0.5f * ((world.GetState(plate.BodyId).LinearVelocity.LengthSquared() * world.GetMass(plate.BodyId)) + (world.GetState(gel.BodyId).LinearVelocity.LengthSquared() * world.GetMass(gel.BodyId)));
+            var left = Spin(world, plate) + Spin(world, gel) + (0.5f * ((world.GetState(plate.BodyId).LinearVelocity.LengthSquared() * world.GetMass(plate.BodyId)) + (world.GetState(gel.BodyId).LinearVelocity.LengthSquared() * world.GetMass(gel.BodyId))));
             Assert.IsLessThanOrEqualTo(brought * 1.02f, left + results.Sum(r => r.EnergySpent), $"{speed} m/s, slant {slant}: brought {brought} J, left {left} J");
         }
 
@@ -560,24 +602,16 @@ public sealed class VoxelContactTests
     [TestMethod]
     public void ALedEdge_GivesTheSameAnswerOnTheKernelAndTheReferencePath()
     {
-        (int, float) Once(bool reference, float slant, byte block)
+        // 正しい刃筋・斜めの面・傾いた刃（平に近い物まで）、片刃と両刃、薄い所だけの刃、後ろの質量つき。
+        foreach (var edge in new[] { Facing, Wedge with { CutAxis = 1 }, Facing with { ThinPartsOnly = true } })
         {
-            var saved = VoxelContact.ReferencePath;
-            VoxelContact.ReferencePath = reference;
-            try
+            foreach (var (slant, tilt, behind) in new[] { (0f, 0f, 0f), (Slant, 0f, 0f), (-Slant, 0.35f, 3f), (Slant, 1.4f, 0f), (0f, 1.5f, 3f) })
             {
-                return Struck(4f, edgeOn: true, edge: Facing, slant: slant, block: block);
+                foreach (var block in new[] { Gel, Strands })
+                {
+                    Assert.AreEqual(After(edge, 6f, slant, tilt, block, behind, reference: true), After(edge, 6f, slant, tilt, block, behind, reference: false), $"slant {slant}, tilt {tilt}, behind {behind}, block {block}");
+                }
             }
-            finally
-            {
-                VoxelContact.ReferencePath = saved;
-            }
-        }
-
-        foreach (var slant in new[] { 0f, Slant, -Slant })
-        {
-            Assert.AreEqual(Once(true, slant, Gel), Once(false, slant, Gel));
-            Assert.AreEqual(Once(true, slant, Strands), Once(false, slant, Strands));
         }
     }
 

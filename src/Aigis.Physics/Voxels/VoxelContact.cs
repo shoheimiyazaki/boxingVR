@@ -2900,7 +2900,9 @@ public static class VoxelContact
                 if (lead > 0f && left < energy)
                 {
                     // An edge that went in is held by the cut: it stops along the way the cut resisted it (what its energy was counted along).
-                    Push(point, resist * (EffectiveMass(point, resist) * (1f + Restitution) * into));
+                    // The part of the motion the edge does not lead still meets a face, which grips where it held at the first touch.
+                    var held = resist * (EffectiveMass(point, resist) * (1f + Restitution) * into);
+                    Push(point, stoppedAt == first ? held + (FrictionImpulse(point, normal, relative, j) * (1f - lead)) : held);
                 }
                 else
                 {
