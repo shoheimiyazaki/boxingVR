@@ -247,7 +247,7 @@ def show(root, talk=False):
         if not re.search(r"[。！？!?]$", lines[-1]["text"]):  # 番組の終わりで切れた切れ端
             lines.pop()
         for i, x in enumerate(lines):
-            voice, line = (stopped(root, x), x["text"] + "――") if x.get("stopped") else (x["voice"], x["text"])
+            voice, line = (stopped(root, x), x["text"].strip() + ("" if re.search(r"[。！？!?]$", x["text"].strip()) else "――")) if x.get("stopped") else (x["voice"], x["text"])
             s.place(f"t{i}", line, voice, a + x["at"], x["speaker"], sub=not x.get("overlap"))
     s.says.sort(key=lambda x: x[1])
     return s

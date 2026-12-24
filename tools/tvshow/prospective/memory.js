@@ -61,12 +61,14 @@ function echoes(texts, names, min, most = 6) {
 const pairs = (s) => { const t = s.replace(/[\s、。！？!?…「」・]/g, ''); const out = new Map(); for (let i = 0; i + 1 < t.length; i++) { const p = t.slice(i, i + 2); out.set(p, (out.get(p) || 0) + 1); } return out; };
 
 /** いちばん近い、もう声になった台詞 {text, score}（score は 2 字の組の重なり、0〜1）。無ければ null。 */
-function nearest(text, said) {
-  const a = pairs(text);
+function nearest(text, said, names = []) {
+  // 選手の名前は比べない: 同じ 2 人の名前が出るだけで、別の当たりの報告が「同じ台詞」になった（2026-12-25）。
+  const bare = (s) => names.reduce((x, n) => x.split(n).join(''), s);
+  const a = pairs(bare(text));
   const size = (m) => [...m.values()].reduce((x, y) => x + y, 0);
   let best = null;
   for (const s of said) {
-    const b = pairs(s);
+    const b = pairs(bare(s));
     let both = 0;
     for (const [p, n] of a) both += Math.min(n, b.get(p) || 0);
     const score = (2 * both) / Math.max(1, size(a) + size(b));
@@ -79,11 +81,11 @@ function nearest(text, said) {
 const sentences = (s) => (s.match(/[^。！？!?]+[。！？!?]?/g) || []).map((x) => x.trim()).filter((x) => x.length > 10);
 
 /** 台詞の中の 1 文ずつを、もう声になった文と比べて、いちばん近い組 {text, mine, score}。当たりの報告に同じ問いを付け足した台詞は、全文どうしでは似て見えない。 */
-function nearestSentence(text, said) {
+function nearestSentence(text, said, names = []) {
   const old = said.flatMap(sentences);
   let best = null;
   for (const mine of sentences(text)) {
-    const n = nearest(mine, old);
+    const n = nearest(mine, old, names);
     if (n && (!best || n.score > best.score)) best = { ...n, mine };
   }
   return best;

@@ -57,6 +57,8 @@ LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "エー ビー シー ディー
 
 def spoken(text):
     """字幕の文 → 読ませる文: 数を読みに直し、名前の中の「・」と記号を落とす。"""
+    text = re.sub(r"[〇一二三四五六七八九]{3,4}(?=年)", lambda m: "".join(str(DIGITS.index(c)) for c in m[0]), text)  # 二〇二四年
+    text = text.replace("目のあたり", "めのあたり")  # 「まのあたり」と読まれる
     text = re.sub(r"[一二三四五六七八九]{1}(?=[発回秒度本歳勝敗戦つ割分歩])", lambda m: str(DIGITS.index(m[0])), text)
     text = text.replace("十", "10") if re.search(r"十(?=[発回秒度本歳勝敗戦割])", text) else text
     text = re.sub(r"K\.?O\.?", "ケーオー", text)
@@ -87,9 +89,11 @@ class Voice:
         parts = [[x] for x in sentences(spoken(text))] or [[spoken(text)]]
         path = f"{self.out}/{hashlib.sha1(f'{parts}|{voice}|{speed}|{pitch}'.encode()).hexdigest()[:14]}.wav".replace("\\", "/")
         if not os.path.exists(path + ".json"):
-            audio, cuts = joined(lambda x: raised(np.clip(self.model.generate(x, voice=voice, language="ja", speed=speed / pitch), -1, 1), pitch), parts, self.model.sample_rate)
+            made = {x: raised(np.clip(self.model.generate(x, voice=voice, language="ja", speed=speed / pitch), -1, 1), pitch) for p in parts for x in p}
+            loud = [[x] for p in parts for x in p if np.abs(made[x]).max(initial=0) > .01]  # 声にならない文（1 文字だけ・記号だけの切れ端）は飛ばす
+            audio, cuts = joined(made.get, loud, self.model.sample_rate) if loud else (np.zeros(int(.1 * self.model.sample_rate)), [0])
             sf.write(path, audio, self.model.sample_rate, subtype="PCM_16")
-            json.dump({"wav": path, "seconds": round(len(audio) / self.model.sample_rate, 3), "cuts": cuts, "phonemes": " | ".join(phonemize_v2.phonemize_lang(self.g2p, x, "ja") for p in parts for x in p)},
+            json.dump({"wav": path, "seconds": round(len(audio) / self.model.sample_rate, 3), "cuts": cuts, "silent": len(loud) < len(parts), "phonemes": " | ".join(phonemize_v2.phonemize_lang(self.g2p, x, "ja") for p in parts for x in p)},
                       open(path + ".json", "w", encoding="utf-8"), ensure_ascii=False)
         return json.load(open(path + ".json", encoding="utf-8"))
 

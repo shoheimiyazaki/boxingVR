@@ -101,6 +101,7 @@ function kittenVoice(url, seat, text, excited) {
     let j;
     try { j = JSON.parse(r.stdout); } catch { j = { error: r.stderr || r.stdout }; }
     if (!j.wav) throw new Error(`声を作れません（${url}）: ${j.error}`);
+    if (j.silent) console.warn(`声にならない言葉: 「${text}」`);
     kittenWavs[key] = j;
   }
   return kittenWavs[key];
@@ -461,6 +462,7 @@ async function main() {
   const notebook = new memory.Notebook();
   const gauges = Object.fromEntries(seats.map((s) => [s, new memory.Gauge(config.gaugeStep)]));
   const names = [events.red, events.blue, ...seats.map((s) => config.seats[s].name)];
+  const spokenNames = [...new Set(names.flatMap((n) => [n, ...n.split(/[・\s]/)]))].filter((n) => n.length > 1).sort((x, y) => y.length - x.length);
   const saidTexts = () => lines.filter((l) => l.start <= T + 1e-6).map((l) => l.said || l.text);
   const log = [];
   // 席ごとに、何をもう伝えたか。heard: 台詞ごとに、伝えた時点の「言った所」（あとで切れたら、切れたことを伝え直す）。
@@ -810,10 +812,17 @@ async function main() {
   const PAUSE = LANG.pause;
   const SENTENCE = LANG.sentence;
   // 今の言葉を終えられる所: いま止める（言葉の途中のことがある）・次の区切り・文の終わり・最後まで。時刻は字の割合で見積もる。
+  // 声があるなら、文の終わりは次の文の声が始まる所（cuts）から分かる。字の割合の見積もりは 0.5 秒ほどずれ、次の文の頭まで聞こえた。
+  function voicedEnd(line, idx) {
+    if (!args.voice || !/[。！？!?]$/.test(line.text.slice(0, idx))) return null;
+    const next = kittenVoice(args.voice, line.seat, line.text, !!line.excited).cuts[line.text.slice(0, idx).split(/(?<=[。？！?!])/).filter((x) => VOICED.test(x)).length];
+    return next ? line.start + next - 0.08 : null;
+  }
+
   function stopOptions(line) {
     const len = Math.max(1, line.text.length);
     const i = Math.min(len, Math.floor(len * Math.min(1, Math.max(0, (T - line.start) / line.full))));
-    const at = (idx) => Math.max(T, line.start + (line.full * idx / len));
+    const at = (idx) => Math.max(T, voicedEnd(line, idx) ?? line.start + (line.full * idx / len));
     const upTo = (re) => { for (let j = i; j < len; j++) if (breakAt(line.text, j, re)) return j + 1; return len; };
     const comma = upTo(PAUSE);
     const sentence = upTo(SENTENCE);
@@ -853,7 +862,8 @@ async function main() {
 
   function finish(line, at, cutBy) {
     line.end = at;
-    line.said = cutBy ? spokenPart(line.text, (at - line.start) / (line.full || 1e-6)) : line.text; // 言い終えた台詞は全文（割り算の丸めで 1 字欠けた）
+    const whole = cutBy && args.voice ? [...line.text].map((_, i) => i + 1).find((i) => Math.abs((voicedEnd(line, i) ?? -9) - at) < 0.15) : 0; // 文の終わりで切った
+    line.said = whole ? line.text.slice(0, whole) : cutBy ? spokenPart(line.text, (at - line.start) / (line.full || 1e-6)) : line.text; // 言い終えた台詞は全文（割り算の丸めで 1 字欠けた）
     line.cutBy = cutBy || '';
     line.ended = true;
     log.push(`${fmt(at)}s ${line.seat} の台詞が${cutBy ? cutBy + 'で切れた' : '終わった'}`);
@@ -864,8 +874,8 @@ async function main() {
     let r = await drivers.ask(seat, kind, prompt(seat, situation, format), mock);
     const text = typeof r.text === 'string' ? r.text : '';
     const before = saidTexts().filter((x) => x !== cur?.text);
-    const whole = text ? memory.nearest(text, before) : null;
-    const part = text ? memory.nearestSentence(text, before) : null;
+    const whole = text ? memory.nearest(text, before, spokenNames) : null;
+    const part = text ? memory.nearestSentence(text, before, spokenNames) : null;
     const close = whole && whole.score >= config.echoLikeness ? { ...whole, mine: text } : part && part.score >= config.echoSentence ? part : null;
     if (close && text.length >= config.echoLength) {
       log.push(`${fmt(T)}s ${seat} へ聞き直し（近さ ${close.score.toFixed(2)}）: 「${close.mine}」 ≒ 「${close.text}」`);
@@ -974,6 +984,12 @@ async function main() {
       T = Math.max(T, g.t);
       const text = (s) => g.events.filter((e) => sees(s, e)).map((e) => e.text).join(' / ');
       const call = g.events.some((e) => calls.has(e.type) && sees('announcer', e));
+      if (pending && pending.kind === 'reply' && pending.seat === 'commentator' && (!cur || cur.seat === 'announcer') && g.events.every((e) => (config.screenEvents || []).includes(e.type))) {
+        // 画面が変わっただけなら、解説がもう決めた返事を取り消さない（変わったことは、話す前に渡して聞き直す）。決着の後は画面が次々に変わり、
+        // 解説が用意した「なぜ倒れたか」が 3 回続けて取り消されて、試合の終わりまで声にならなかった（2026-12-25）。
+        log.push(`${fmt(T)}s 画面が変わった（${g.events.map((e) => e.type).join('・')}）。解説の返事を待つ`);
+        continue;
+      }
       if (cur && cur.seat !== 'announcer' && call) {
         // ダウン・決着は実況がコールする: 解説の言葉はそこで切り、実況にマイクを渡す（config.calls）。
         finish(cur, T, '実況のコール');
@@ -991,15 +1007,22 @@ async function main() {
         // 言葉が切れ端になり、隣に聞いた所と解説の返事が、声になる前に全部消えた（2026-12-25、解説は第1ラウンドで 1 度も話せなかった）。
         log.push(`${fmt(T)}s 実況は言い終える（${g.events.map((e) => e.type).join('・')} は次に渡す）`);
       }
+      else if (cur && cur.seat === 'commentator' && pending && pending.seat === 'announcer' && g.events.every((e) => (config.announcerFirst || []).includes(e.type))) {
+        log.push(`${fmt(T)}s 実況はもう次に話すと決めている（${g.events.map((e) => e.type).join('・')} は、話す前に渡す）`);
+      }
       else if (cur && cur.seat === 'commentator' && g.events.some((e) => sees('announcer', e)) && g.events.every((e) => (config.announcerFirst || []).includes(e.type))) {
         // 解説が話している最中の当たり: 解説にマイクを戻すと、解説が当たりの報告を始めて、2 人とも同じ仕事になった（2026-12-25）。
         // 本物の放送席と同じく、報告する役の実況に、割り込むか、解説に言い終えさせるかを聞く。
         const speaking = cur;
         const said = spokenPart(speaking.text, (T - speaking.start) / speaking.full);
-        const r = await ask('announcer', 'mic', `相方が「${speaking.text}」と話しています（いま「${said}」まで）。その最中に出来事がありました: ${text('announcer')}\n割り込むなら speak（相方の言葉はそこで切れます）、言い終わるのを待つなら pass。`, FIGHT_FORMAT, () => ({ action: 'pass' }));
+        const r = await ask('announcer', 'mic', `相方が「${speaking.text}」と話しています（いま「${said}」まで）。その最中に出来事がありました: ${text('announcer')}\n話すなら speak（相方がいまの文を言い終えた所で、あなたの声になります）、最後まで話してもらうなら pass。`, FIGHT_FORMAT, () => ({ action: 'pass' }));
         log.push(`${fmt(T)}s 解説の話の最中の当たり: 実況は ${r.action}`);
         addExclaim('announcer', r);
-        if (r.action === 'speak') { pending = null; finish(speaking, T, '実況の割り込み'); cur = null; await start('announcer', r); }
+        // 入るのは、いまの文の終わり。聞かれた解説が、答えの 1 語目で何度も切られていた（2026-12-25）。ダウンと決着は今までどおりその場で入る。
+        if (r.action === 'speak') {
+          const o = stopOptions(speaking).sentence;
+          pending = { seat: 'announcer', at: o.idx >= speaking.text.length ? speaking.end + config.gap : o.at, kind: 'reply', reply: r, decidedAt: T };
+        }
       }
       else if (cur && g.events.some((e) => sees(cur.seat, e))) {
         const holder = cur.seat;
@@ -1075,6 +1098,10 @@ async function main() {
   function fitted(l) {
     if (l.end >= length - 1e-3 && (l.cutBy || l.start + measure(l.text, l.seat, l.excited) > length)) return wholeSentences(l);
     if (!l.cutBy) return l.said;
+    if (l.cutBy === '次の台詞') { // 無音を埋めた台詞は、言い切れる文までにする。1 文も入らなければ区切りまで
+      const parts = [...l.text].map((_, i) => i + 1).filter((i) => i < l.text.length && i >= LANG.minSaid && breakAt(l.text, i - 1, LANG.pause)).reverse().map((i) => l.text.slice(0, i));
+      return wholeSentences(l, l.end) || parts.find((t) => measure(t, l.seat, l.excited) <= l.end - l.start) || '';
+    }
     const slot = l.end - l.start - config.gap;
     let text = l.said;
     while (text.length >= LANG.minSaid && measure(text, l.seat, l.excited) > slot) text = text.slice(0, Math.floor(text.length * 0.8));
@@ -1082,8 +1109,8 @@ async function main() {
   }
   // 番組の終わりで切れる台詞は、割り込んだ相手がいないので、切れ端は言いさしでなく途切れた音に聞こえた（「ご覧いただき、ありがとうござ」、
   // 2026-11-24 物理 90 の番組）。番組の終わりまでに言い切れる文（。！？ で終わる所）までにし、1 文も入らなければ声に出さない。
-  function wholeSentences(l) {
-    const slot = length - l.start - config.gap;
+  function wholeSentences(l, until = length) {
+    const slot = until - l.start - config.gap;
     const ends = [...l.text.matchAll(LANG.sentenceAll)].filter((m) => breakAt(l.text, m.index, LANG.sentence)).map((m) => m.index + 1).reverse();
     return ends.map((i) => l.text.slice(0, i)).find((t) => measure(t, l.seat, l.excited) <= slot) || '';
   }
@@ -1091,8 +1118,9 @@ async function main() {
   // 進行中に警告しても、切れた台詞を枠に縮めた・短すぎて捨てた台詞のぶん、声に出る台本には無音が残ることがある。
   // 声に出る長さで無音を探し（pacing.findSilences）、maxSilenceSeconds 以上なら、その頭の時刻で「ここで N 秒の無音があります」と
   // 警告して埋める台詞を書かせる（席は交互。埋まらなかった無音は transcript と標準エラーに残す）。
+  const stoppedVoice = (l) => !!args.voice && !!l.cutBy && l.cutBy !== '次の台詞' && l.end < length - 1e-3; // 全文の声を途中で絞って使う台詞
   const voiced = () => lines.map((l) => ({ l, text: fitted(l) })).filter((x) => x.text.trim().length >= LANG.minSaid)
-    .map(({ l, text }) => ({ start: l.start, end: l.start + (text === l.text ? l.full : measure(text, l.seat, l.excited)) }));
+    .map(({ l, text }) => ({ start: l.start, end: stoppedVoice(l) ? l.end : l.start + (text === l.text ? l.full : measure(text, l.seat, l.excited)) }));
   for (const gap of pacing.findSilences(voiced(), length, config.maxSilenceSeconds)) {
     if (gap.to - gap.from - (2 * config.gap) < 0.6) continue; // 台詞を置く隙間が無い
     const seat = silenceSeat;
@@ -1115,7 +1143,7 @@ async function main() {
   const out_lines = lines.map((l) => ({ l, text: fitted(l) })).filter((x) => x.text.trim().length >= LANG.minSaid)
     // 途中で遮られた台詞は、切れた所までを読み直すと別の読みになる（「離れて待」）。全文の声と、遮られた秒を渡し、使う側がそこで絞る。
     .map(({ l, text }) => ({ at: round1(l.start), speaker: l.seat, text, excited: l.excited,
-      ...(args.voice && l.cutBy && !/[。！？!?]$/.test(text) ? { text: l.said, stopped: round2(l.end - l.start), whole: kittenVoice(args.voice, l.seat, l.text, !!l.excited) } : {}) }))
+      ...(stoppedVoice(l) ? { text: l.said, stopped: round2(l.end - l.start), whole: kittenVoice(args.voice, l.seat, l.text, !!l.excited) } : {}) }))
     .concat(overlaps.map((o) => ({ at: round1(o.start), speaker: o.seat, text: o.text, excited: true, overlap: true })))
     .map((x) => (args.voice ? { ...x, voice: kittenVoice(args.voice, x.speaker, x.text, !!x.excited) } : x))
     .sort((a, b) => a.at - b.at);

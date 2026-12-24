@@ -64,3 +64,11 @@ test('問いと見立ては、話し手が片づけるまで残る', () => {
   n.take({ settle: [2] }, 'announcer', 10);
   assert.equal(n.open().length, 0);
 });
+
+test('同じ 2 人の名前が出るだけの、別の当たりの報告は、近いとしない', () => {
+  const said = ['エドガーの剣がコンラートの頭に入りました'];
+  const names = ['エドガー', 'コンラート'];
+  assert.ok(nearestSentence('コンラートの剣はエドガーの肩へ。', said, names).score < 0.6);
+  assert.ok(nearestSentence('コンラートの剣がエドガーの腹に入った！', said, names).score < 0.6);
+  assert.ok(nearestSentence('エドガーの剣が、コンラートの頭に入りました。', said, names).score > 0.6);
+});
