@@ -220,7 +220,7 @@ def why(n, line, t_from, t_to):
     return draw
 
 
-def rewind(a, b, dur):
+def rewind(a, b, dur, say=None):
     """試合を b から a へ、速く巻き戻す。"""
     def make(show, it):
         n = int(round(it.dur * FPS))
@@ -237,7 +237,7 @@ def rewind(a, b, dur):
             y = int((i * 47) % H)
             f[y:y + 26] = np.roll(f[y:y + 26], 40, axis=1)
             yield f
-    s.put(dur, make, over=[lambda f, t, d: strip(f, b + (a - b) * t / d), lambda f, t, d: blend(f, text("◀◀", 70, WHITE, SANS, 700, shadow=5), 120, 70, .9, "mm")], name="巻き戻し")
+    s.put(dur, make, say=say, over=[lambda f, t, d: strip(f, b + (a - b) * t / d), lambda f, t, d: blend(f, text("◀◀", 70, WHITE, SANS, 700, shadow=5), 120, 70, .9, "mm")], name="巻き戻し")
     s.sound("static", 0, -16)
 
 
@@ -285,7 +285,7 @@ s.freeze("heart/o", 3.2, None, look=DIM, over=[clock(19.87, stopped=True)], say=
 s.freeze("heart/n", 3.2, None, look=DIM, over=[clock(19.87, stopped=True), caption("40 kg", "刃を押した力（いちばん強い所）", .4, 900, 420, WHITE, 150), caption("18 km/h", "剣の速さ", 3.6, 1640, 420, WHITE, 150)], say=[("a7", .2)], pad=.4, zoom=.02)
 s.freeze("heart/n", 3.2, None, look=DIM, over=[clock(19.87, stopped=True)], say=[("a8", .1)], pad=.3, zoom=.06)
 s.freeze("heart/o", 3.4, None, look=DIM, over=[clock(19.94, stopped=True), caption("11 t ／ cm²", "刃先の、狭い所にかかった圧力", 1.6, W / 2 + 430, 430, GOLD, 170)], say=[("a9", .1)], pad=1.0, zoom=.04)
-s.sound("boom", 1.6, -6)
+s.sound("boom", 1.6, -14, last=True)
 
 # ==== 二 なぜ、よけなかった ====
 s.chapter("2down")
@@ -327,7 +327,7 @@ s.freeze("head/close", 5.2, None, look=LAB, over=[grains((3.0, 4.6, 5.9, 99, 99)
 s.card(None, grains((-9, -9, -9, .2, 1.4)), say=[("c5", .2)], pad=.7)
 s.card(None, None, say=[("c6", .2)], pad=.8)
 s.items[-1].make = lambda show, it: _run(vitals(8.0, 9.2, .2, it.dur - 1.2), it)
-s.sound("boom", 2.0, -8)
+s.sound("boom", 1.6, -15, last=True)
 s.freeze("cuts/c", 1.8, None, look=LAB, over=[clock(8.53, stopped=True)], say=[("c7", .2)], pad=.3, zoom=.03)
 s.clip("cuts/c", 1.0, None, look=LAB, over=[clock(8.48, .06), spin(8.48, 8.62, 0, 2.4)], say=[("c8", .3)], pad=.2, gain=0, fill=True)
 s.clip("head/o", 2.0, None, look=LAB, over=[clock(8.5, .1), spin(8.5, 8.66, 0, 1.6)], say=[("c9", .2)], pad=.3, gain=0, fill=True)
@@ -361,7 +361,7 @@ s.freeze("race/side", 3.5, None, look=DIM, over=[clock(8.55, stopped=True)], say
 # ==== 結び ====
 s.chapter("6again")
 s.stop(-.2, .5)
-s.card(None, lab, over=[lambda f, t, d: strip(f, 8.55 * (1 - ease(t / 1.6)))], say=[("f1", .4)], pad=.5)
+rewind(0, 8.55, 4.7, say=[("f1", .4)])
 s.music("rewind", at=0, gain=-12, fade_in=.5)
 
 
@@ -370,6 +370,7 @@ def beats(f, t, dur):
     for at, line in ((5.12, "腕を打たれ、打ち返す"), (8.55, "頭を打たれる。ここで、終わっていた"), (19.87, "心臓が、止まる")):
         a = min(ease((t - at) / .2), 1 - ease((t - at - 2.6) / .4))
         if a > 0:
+            box(f, 0, 836, W, 924, BACK, .62 * a)
             blend(f, text(line, 56, GOLD if at == 8.55 else WHITE, SANS, 700, shadow=6), W / 2, 880, a, "mm")
 
 
