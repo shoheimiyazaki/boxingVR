@@ -141,6 +141,13 @@ internal sealed class ClothGarment
 
     private const int Iterations = 5;
 
+    /// <summary>
+    /// 布が体にこれだけ食い込んでいても、布を前に描く深さ [m]（描画だけ。<see cref="Aigis.Render.Voxels.VoxelVolumeDraw.Under"/>）。一辺 3 cm の荒い面は曲がった所で体に食い込み、
+    /// 速い動きでは布が遅れて <see cref="Slack"/> まで食い込む。深くし過ぎると、胴の前へ出した腕の肌が、すぐ後ろの上着に負けて消える。
+    /// </summary>
+    public const float Sink = 0.05f;
+
+
     private static readonly Vector3 FreshBlood = new(0.42f, 0.02f, 0.03f);
 
     private readonly List<ClothBone> _bones;
@@ -169,6 +176,9 @@ internal sealed class ClothGarment
     private readonly List<int> _used = [];
     private readonly uint[] _near;
 
+    /// <summary>粒ごとの、着せたときの体の表からの高さ [m]。</summary>
+    private readonly float[] _height;
+
     private ClothGarment(List<ClothBone> bones, Pattern p, float skin)
     {
         _bones = [.. bones];
@@ -192,12 +202,65 @@ internal sealed class ClothGarment
         _previous = [.. _goal];
         _support = [.. _local.Select((l, i) => NearestSurface(bones[_bone[i]].Part.Body.Grid, l))];
         _material = [.. _support.Select((s, i) => s < 0 ? (byte)0 : bones[_bone[i]].Part.Body.Grid.AtIndex(s))];
+        _height = [.. _support.Select((s, i) => s < 0 ? Cell : HeightOver(bones[_bone[i]].Part.Body.Grid, s, _local[i]))];
         _links = Links(p);
         _near = new uint[_position.Length];
     }
 
+    private static float HeightOver(VoxelGrid grid, int cell, Vector3 at)
+    {
+        var (x, y, z) = grid.Coordinates(cell);
+        return Vector3.Distance(grid.CellCenter(x, y, z), at);
+    }
+
     /// <summary>まだ残っている四角の数。</summary>
     public int Whole => _whole.Count(w => w);
+
+    /// <summary>残っている布の形が変わった（破れた・切れた手足に付いて行った）。<see cref="Shelter"/> を取り直すと、使う側が偽にする。</summary>
+    public bool Changed { get; set; } = true;
+
+    /// <summary>体のセルのうち、上に布が残っている物に印を付ける。破れた口の縁の粒は、口の中へはみ出さないよう狭く付ける。</summary>
+    public void Shelter(Dictionary<VoxelPart, bool[]> parts)
+    {
+        var (whole, all) = (new int[_position.Length], new int[_position.Length]);
+        for (var q = 0; q < _quads.Length; q++)
+        {
+            var (a, b, c, d) = _quads[q];
+            foreach (var i in (ReadOnlySpan<int>)[a, b, c, d])
+            {
+                all[i]++;
+                whole[i] += _whole[q] ? 1 : 0;
+            }
+        }
+
+        for (var i = 0; i < _position.Length; i++)
+        {
+            if (whole[i] == 0 || !_held[i] || !parts.TryGetValue(_bones[_bone[i]].Part, out var cells))
+            {
+                continue;
+            }
+
+            var grid = _bones[_bone[i]].Part.Body.Grid;
+            var wide = (whole[i] == all[i] ? 1.5f : 0.7f) * Cell; // 布は着せた所からずれるので、四角より広く
+            var reach = MathF.Sqrt((_height[i] * _height[i]) + (wide * wide));
+            var (nx, ny, nz) = grid.Dimensions;
+            var first = (_local[i] - new Vector3(reach) - grid.CellCenter(0, 0, 0)) / grid.CellSize;
+            var last = (_local[i] + new Vector3(reach) - grid.CellCenter(0, 0, 0)) / grid.CellSize;
+            for (var z = Math.Max(0, (int)first.Z); z <= Math.Min(nz - 1, (int)last.Z); z++)
+            {
+                for (var y = Math.Max(0, (int)first.Y); y <= Math.Min(ny - 1, (int)last.Y); y++)
+                {
+                    for (var x = Math.Max(0, (int)first.X); x <= Math.Min(nx - 1, (int)last.X); x++)
+                    {
+                        if (Vector3.DistanceSquared(grid.CellCenter(x, y, z), _local[i]) < reach * reach)
+                        {
+                            cells[grid.Index(x, y, z)] = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// <summary>粒の数（調べ用）。</summary>
     internal int Points => _position.Length;
@@ -342,9 +405,10 @@ internal sealed class ClothGarment
             }
 
             var color = ColorOf(q);
+            var covers = _held[a] ? _bones[_bone[a]].Part.Worn : 0;
             foreach (var model in _triangles)
             {
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Mesh: RightTriangles.UnitMesh, Finish: new SurfaceFinish(0.92f, 0f)));
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Mesh: RightTriangles.UnitMesh, Finish: new SurfaceFinish(0.92f, 0f)) { Covers = covers });
             }
         }
     }
@@ -679,6 +743,7 @@ internal sealed class ClothGarment
 
         _torn = false;
         var used = new bool[_position.Length];
+        Changed = true;
         for (var q = 0; q < _quads.Length; q++)
         {
             if (_whole[q])
@@ -785,6 +850,12 @@ internal sealed class ClothGarment
                     centers[parent] = centers[child] + onChild - onParent;
                 }
             }
+        }
+
+        var wearer = 4 * (1 + parts.First(p => p.Value.Kind == BodyPartKind.Chest).Key);
+        foreach (var (id, center) in centers)
+        {
+            parts[id].Worn = wearer + (parts[id].Kind is BodyPartKind.UpperArm or BodyPartKind.Forearm ? (center.X < 0f ? 1 : 2) : 0);
         }
 
         return [.. centers.Select(c => new ClothBone(parts[c.Key], c.Value))];

@@ -41,7 +41,10 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>試作: 体に沿う所も殻でなく布（PBD、<see cref="ClothGarment"/>）で作るか。<see cref="Dressed"/> の前に決める（描画だけ）。</summary>
+    /// <summary>
+    /// 上着とズボンを、体に沿うボクセルの殻（<see cref="ClothCover"/>）でなく布（PBD、<see cref="ClothGarment"/>）で作るか。<see cref="Dressed"/> の前に決める（描画だけ）。
+    /// 遊ぶときは偽（布は 1 コマに約 20 ms 掛かる）。撮影の道具は真が既定（docs/CLOTHING.md §6）。
+    /// </summary>
     public bool AllCloth { get; set; }
 
     /// <summary>全部が布の服（調べ用）。</summary>
@@ -74,6 +77,7 @@ public sealed partial class BoxingGame
         foreach (var part in AllFighters.SelectMany(f => f.Voxels?.Layers ?? []))
         {
             part.Cover = null;
+            part.Shelter = null;
         }
 
         if (!_dressed || Occasion is not { } occasion || _corners.Armor != ArmorKind.None)
@@ -157,6 +161,8 @@ public sealed partial class BoxingGame
                 garment.Step(wearer, ClothStep, wearer.Voxels!.Fragments, _sweeps, Terrain.GroundAt, ClothWind, Scrap);
             }
 
+            ShelterBodies();
+
             foreach (var group in _panels.GroupBy(p => p.Wearer))
             {
                 _clothBody.Clear();
@@ -220,6 +226,36 @@ public sealed partial class BoxingGame
         Vector3 Loose(int k) => new Vector3(ClothCover.Noise(_scraps, k, 1), ClothCover.Noise(_scraps, k, 2), ClothCover.Noise(_scraps, k, 3)) - new Vector3(0.5f);
         _debris.Spawn(at, (velocity * 0.5f) + (Loose(0) * 1.2f), Quaternion.CreateFromYawPitchRoll(6f * Loose(1).X, 6f * Loose(1).Y, 0f), new Vector3(MathF.Min(size.X, 0.08f), 0.005f, MathF.Min(size.Y, 0.08f)),
             Loose(2) * 9f, color, life: 9f, tag: BoxerAnatomy.WhiteShirt, trail: 0f);
+    }
+
+    /// <summary>布の掛かっているセルを奥へ沈めて描く深さ [m]（布の服の試合だけ）。印の付いていないセルには効かない。</summary>
+    internal float UnderCloth => _garments.Count > 0 ? ClothGarment.Sink : 0f;
+
+    /// <summary>布が破れたら、体のどのセルの上に布が残っているかを取り直す。</summary>
+    private void ShelterBodies()
+    {
+        foreach (var group in _garments.GroupBy(g => g.Wearer))
+        {
+            if (!group.Any(g => g.Garment.Changed))
+            {
+                continue;
+            }
+
+            var parts = group.Key.Voxels!.Layers.Concat(group.Key.Voxels.Fragments).ToDictionary(p => p, p => new bool[p.Body.Grid.CellCount]);
+            foreach (var (_, garment) in group)
+            {
+                garment.Shelter(parts);
+                garment.Changed = false;
+            }
+
+            foreach (var (part, cells) in parts)
+            {
+                if (part.Shelter is not { } before || !before.Cells.AsSpan().SequenceEqual(cells))
+                {
+                    part.Shelter = (cells, (part.Shelter?.Revision ?? 0) + 1);
+                }
+            }
+        }
     }
 
     /// <summary>体に沿う布の殻を足す（<see cref="BoxingRenderer.FillVoxels"/>）。</summary>

@@ -53,7 +53,7 @@ internal static class RoyaleCommand
         var corners = RoyaleCorners.From(seats) with { SettleSeconds = 0.5f, BreakActions = false, Teams = teams, Packages = FighterPackageRef.Seats([.. characters]) };
         var teamNames = o.List("team-names", []);
         using var game = new BoxingGame(FighterTuning.Default, seed, corners, rules, org.ArenaMood);
-        VideoMaker.Dress(game, o.Get("attire"), org);
+        VideoMaker.Dress(game, o.Get("attire"), org, VideoMaker.PbdCloth(o.Get("cloth")));
         ReplayRecorder? recorder = null;
         Stream? replayStream = null;
         if (o.Get("replay") is { } replayPath)

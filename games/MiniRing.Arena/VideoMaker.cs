@@ -142,9 +142,24 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>選手の服の場（--attire。<see cref="MiniRing.Attire.Wardrobe"/>）。null なら会場・団体の決まり、"none" なら今までのトランクス。</summary>
     internal string? Attire { get; init; }
 
-    /// <summary>服を着せる（描画だけ）: <paramref name="attire"/> → 会場の見せ方 → 団体 の順に場を決める。</summary>
-    internal static void Dress(BoxingGame game, string? attire, Organization org)
+    /// <summary>上着とズボンの作り（--cloth。<see cref="PbdCloth"/>）。</summary>
+    internal bool AllCloth { get; init; } = true;
+
+    /// <summary>
+    /// 上着とズボンの作り: "pbd" = 布（撮影の既定）、"voxel" = 体に沿うボクセルの殻（遊ぶときと同じ）。生配信は 1 コマの時間が決まっているので、書かなければ殻。
+    /// </summary>
+    internal static bool PbdCloth(string? kind, bool live = false) => kind switch
     {
+        null => !live,
+        "pbd" => true,
+        "voxel" => false,
+        _ => throw new ArgumentException($"服の作り '{kind}' はありません（pbd か voxel）。"),
+    };
+
+    /// <summary>服を着せる（描画だけ）: <paramref name="attire"/> → 会場の見せ方 → 団体 の順に場を決める。</summary>
+    internal static void Dress(BoxingGame game, string? attire, Organization org, bool allCloth)
+    {
+        game.AllCloth = allCloth;
         game.Occasion = attire is "none" ? null : attire ?? game.Occasion ?? org.Match.Attire;
         game.Dressed = attire is not "none" && !game.FlatBodies;
     }
@@ -222,7 +237,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         using var game = new BoxingGame(Tuning, seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
         game.StageSupersample = StageSupersample;
         game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
-        Dress(game, Attire, _org);
+        Dress(game, Attire, _org, AllCloth);
         setup?.Invoke(game);
         // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
         var testHud = Plain ? new TestVideoHud(width, height) : null;
@@ -247,7 +262,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         if (stage is not null)
         {
             stage.StageSupersample = StageSupersample;
-            Dress(stage, Attire, _org);
+            Dress(stage, Attire, _org, AllCloth);
             setup?.Invoke(stage);
         }
 
@@ -520,7 +535,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             var replayCorners = Staged(WithCharacters(Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, s => blue.Create(s), s => red.Create(s), referee), redCharacter, blueCharacter));
                             replayGame = new BoxingGame(Tuning, seed: seed, corners: replayCorners, rules: _rules, mood: _org.ArenaMood);
                             replayGame.StageSupersample = StageSupersample;
-                            Dress(replayGame, Attire, _org);
+                            Dress(replayGame, Attire, _org, AllCloth);
                             setup?.Invoke(replayGame);
                         }
                     }

@@ -314,7 +314,7 @@ public static class BoxingRenderer
                     continue; // 一人称: 自分の頭は目の描画に入れない（カメラが頭の中にある）
                 }
 
-                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
+                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)) with { Under = game.UnderCloth, Wearer = part.Worn }; // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
                 voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw); // 一人称: 自分の体は半透明
                 game.AddCover(part, ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f, voxels); // 着ている布
             }
@@ -329,7 +329,7 @@ public static class BoxingRenderer
                     continue;
                 }
 
-                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
+                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()) with { Under = game.UnderCloth, Wearer = fragment.Worn });
                 game.AddCover(fragment, 1f, voxels);
             }
 
@@ -345,13 +345,18 @@ public static class BoxingRenderer
                     && !(((game.HidePlayerHead && ReferenceEquals(fighter, game.Player)) || ReferenceEquals(fighter, game.EyesOf)) && bridge.Child.Kind == BodyPartKind.Head))
                 {
                     var view = bridge.View();
+                    if (game.UnderCloth > 0f && view.Shelter is null && bridge.Parent.Shelter is not null && bridge.Child.Shelter is { } sheltered && sheltered.Cells.Contains(true))
+                    {
+                        view.Shelter = (Enumerable.Repeat(true, view.Body.Grid.CellCount).ToArray(), 1); // 袖と裾の中の関節のつなぎ
+                    }
+
                     if (anatomy is not null)
                     {
                         voxels.Add(anatomy.Draw(view.Body));
                         continue;
                     }
 
-                    var draw = Flatten(game, fighter, view, view.Draw());
+                    var draw = Flatten(game, fighter, view, view.Draw()) with { Under = game.UnderCloth, Wearer = bridge.Child.Worn };
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
                     if (!game.FlatBodies && bridge.Cloth is { } cloth)
                     {

@@ -35,7 +35,7 @@ internal static class FeatureCommand
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
     /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, bool AllCloth = false);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -672,8 +672,7 @@ internal static class FeatureCommand
         var watch = Stopwatch.StartNew();
         using var game = Create(card);
         game.StageSupersample = o.Float("supersample", 1f, min: 0.25f);
-        game.AllCloth = card.AllCloth;
-        VideoMaker.Dress(game, card.Attire, card.Org is { } host ? Organizations.Get(host) : Organization.Default);
+        VideoMaker.Dress(game, card.Attire, card.Org is { } host ? Organizations.Get(host) : Organization.Default, VideoMaker.PbdCloth(card.Cloth));
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
         var ledger = new Ledger(game, card.Seconds);
         var reels = new List<Reel>();

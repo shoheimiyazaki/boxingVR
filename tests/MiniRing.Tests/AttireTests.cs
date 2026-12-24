@@ -105,6 +105,43 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void 布の服の下のセルだけに印が付き_腕と胴の布は別の番号_破れると印が減る()
+    {
+        using var shell = Bout("jin", "konrad", dressed: true);
+        shell.Step(default, Dt);
+        Assert.IsTrue(shell.UnderCloth == 0f && shell.Player.Voxels!.Layers.All(p => p.Shelter is null && p.Worn == 0), "殻の服では、体の描き方を変えない");
+
+        using var game = Bout("jin", "konrad", dressed: true, allCloth: true);
+        for (var i = 0; i < 4; i++)
+        {
+            game.Step(default, Dt); // 布は 120 Hz
+        }
+
+        Assert.IsGreaterThan(0f, game.UnderCloth);
+        int Marked(BodyPartKind kind) => game.AllFighters.Sum(f => f.Voxels!.Layers.Where(p => p.Kind == kind).Sum(p => p.Shelter?.Cells.Count(c => c) ?? 0));
+        Assert.IsGreaterThan(0, Marked(BodyPartKind.Chest));
+        Assert.IsGreaterThan(0, Marked(BodyPartKind.Thigh));
+        Assert.AreEqual(0, Marked(BodyPartKind.Head), "頭には服が掛からない");
+        foreach (var fighter in game.AllFighters)
+        {
+            var arms = fighter.Voxels!.Layers.Where(p => p.Kind == BodyPartKind.UpperArm).Select(p => p.Worn).ToArray();
+            var trunk = fighter.Voxels!.Layers.First(p => p.Kind == BodyPartKind.Chest).Worn;
+            Assert.AreEqual(2, arms.Distinct().Count(), "左右の腕の布は別");
+            Assert.IsFalse(arms.Contains(trunk), "腕と胴の布は別");
+        }
+
+        Assert.AreEqual(2, game.AllFighters.Select(f => f.Voxels!.Layers.First(p => p.Kind == BodyPartKind.Chest).Worn).Distinct().Count(), "二人の布は別");
+        int All() => game.AllFighters.Sum(f => f.Voxels!.Layers.Sum(p => p.Shelter?.Cells.Count(c => c) ?? 0));
+        var before = All();
+        for (var i = 0; i < 6 * 240; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        Assert.IsLessThan(before, All(), "6 秒の斬り合いで、布の下のセルが減っていない");
+    }
+
+    [TestMethod]
     public void 会場の見せ方が服の場を決め_多足の体と防具の人は着ない()
     {
         var wardrobe = Wardrobe.Shipped;

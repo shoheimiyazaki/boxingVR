@@ -254,6 +254,12 @@ public sealed class VoxelVolume
     /// </summary>
     public static Vector4 Hidden => Vector4.Zero;
 
+    /// <summary>
+    /// The alpha a <see cref="VoxelRecolor"/> gives an ordinary cell that lies under a separately drawn cloth (<see cref="VoxelVolumeDraw.Under"/>).
+    /// 252/255: apart from an ordinary cell's 1 and from the bright cells' range, and read by the vertex shaders as the mark alone.
+    /// </summary>
+    public const float Sheltered = 252f / 255f;
+
     private Snapshot? _snapshot;
 
     private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, bool scorched, VoxelRecolor? recolor, int x, int y, int z)
@@ -317,7 +323,11 @@ public delegate Vector4 VoxelRecolor(byte material, Vector4 color, int x, int y,
 /// (<see cref="VoxelVolumePipeline"/>). Clamped to 0..1 when drawn.</param>
 /// <param name="Shade">How much of the surface's fixed stage light it gets (1 = as lit; below 1 for a dim room). Bright cells (eye whites, glowing
 /// plasma) keep reading near their own colour. Clamped to 0..1 when drawn.</param>
-public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f, float Shade = 1f)
+/// <param name="Under">How deep a separately drawn cloth (<see cref="PrimitiveInstance.Covers"/>) may have dipped into this body and still cover it
+/// [world units along the line of sight]. A pixel of a cell marked <see cref="VoxelVolume.Sheltered"/> is left out where the cloth's outside lies less than this
+/// behind it; unmarked cells (a wound in a tear) always show. 0 = never. Headless rendering only (<see cref="ClothDepth"/>).</param>
+/// <param name="Wearer">Which cloth covers this body: only triangles with the same <see cref="PrimitiveInstance.Covers"/> count for <paramref name="Under"/>, so an arm held in front of a coat is not eaten by the coat.</param>
+public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f, float Shade = 1f, float Under = 0f, int Wearer = 0)
 {
     /// <summary>Drawn in the translucent passes (<see cref="Opacity"/> below 1).</summary>
     public bool IsTranslucent => Opacity < 1f;
