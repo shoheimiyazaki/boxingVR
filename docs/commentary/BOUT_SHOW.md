@@ -8,7 +8,7 @@ ARENA=<miniring-arena.exe> py -3 -X utf8 tools/feature/bout/bout.py <場所> [re
 ```
 
 `<場所>/card.json` は `{"fighters":["dmitri","yoandry"],"seed":15,"org":"wvc","rounds":3,"seconds":400,"referee":true}` のような札。段を省くと全部を順に回す。
-武器の試合は `"rules":"death"`（ラウンドと数えの無い試合）を付ける。実況と解説の LLM は `TALK_MODEL`（既定 haiku、下の「モデル」）。
+武器の試合は `"rules":"death"`（ラウンドと数えの無い試合）を付ける。実況と解説の LLM は `TALK_MODEL`（既定 sonnet、下の「モデル」）。
 大きな素材が出るので、`<場所>` はリポジトリの外に置く。
 
 ## なぜこの形か
@@ -82,13 +82,14 @@ ARENA=<miniring-arena.exe> py -3 -X utf8 tools/feature/bout/bout.py <場所> [re
 
 同じ入力で Haiku と Sonnet に話させて比べた（ドミトリー対ヨアンドリ、2026-12-25、1 試合ずつ）。
 
-| | Haiku（既定） | Sonnet（`TALK_MODEL=sonnet`） |
+| | Haiku（`TALK_MODEL=haiku`） | Sonnet（この番組の既定） |
 |---|---|---|
 | 費用（API の単価で換算） | 約 0.2〜0.3 ドル | 約 4 ドル |
 | 台詞 | 距離や出来事の報告が中心で、理由が浅い | 「腹の積み重ねで倒れた側と、頭の一発で倒れた側」のように試合をまとめ、前の見立てを自分で直す |
 | 弱い所 | 回ごとの出来の揺れが大きい | 1 回の言葉が長く、打ち合いでは途中で切れやすい |
 
-普段の中継は Haiku、見せ物の 1 本は Sonnet にする。
+この番組の既定は Sonnet（ユーザーの判断、2026-12-25）。普段の中継（`tools/tvshow`）は Haiku のまま。
+道具の通しを安く確かめるだけなら `TALK_MODEL=haiku` を付ける。
 
 ## 確かめ方
 

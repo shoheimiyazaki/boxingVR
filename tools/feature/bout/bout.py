@@ -4,7 +4,7 @@
 
 段（省けば全部、上から順）: record 試合の記録 / words 番組の語り（演出役が、冒頭の場面・題名・問い・答えを決める）/ shoot 計画と本撮り / picture 絵だけの下見（話し手が見る画面）/
 talk 実況と解説（tools/tvshow/prospective/run.js）/ build 本書き出し。できあがりは <場所>/<場所の名前>.mp4。
-環境変数 ARENA で撮りに使う exe、TALK_MODEL で実況と解説を書く LLM（既定 haiku）。説明は docs/commentary/BOUT_SHOW.md。
+環境変数 ARENA で撮りに使う exe、TALK_MODEL で実況と解説を書く LLM（既定 sonnet）。説明は docs/commentary/BOUT_SHOW.md。
 """
 import json
 import os
@@ -115,7 +115,7 @@ def do_talk(root):
     voices(root)
     b, card, people = record.load(root)
     feed.write(root, b, read(f"{root}/plan.json"), card, people)
-    subprocess.run(["node", f"{REPO}/tools/tvshow/prospective/run.js", "--card", f"{root}/talk.card.json", "--bout", "b1", "--voice", URL, "--model", os.environ.get("TALK_MODEL", "haiku")], check=True, cwd=REPO)
+    subprocess.run(["node", f"{REPO}/tools/tvshow/prospective/run.js", "--card", f"{root}/talk.card.json", "--bout", "b1", "--voice", URL, "--model", os.environ.get("TALK_MODEL", "sonnet")], check=True, cwd=REPO)
 
 
 def do_build(root):
