@@ -421,7 +421,7 @@ public sealed class FlowFormsTests
     [DataRow(WeaponKind.Bat)]
     public void TwoFightersWithTheWeaponsFlowForms_SwingAndHit_AndTheBoutKeepsGoing(WeaponKind weapon)
     {
-        // 片手剣と盾は互いに受けて、90 秒のあいだ 1 つも削れない試合が、体の版 164 で 16 種に 1 つ・167 で 3 つある。「当たって削れる」は 3 試合の合計で見る（ほかの主張は 1 試合ずつ）。
+        // 片手剣と盾は互いに受けて、90 秒のあいだ 1 つも削れない試合が、体の版 164 で 16 種に 1 つ・168 で 3 つある。「当たって削れる」は 3 試合の合計で見る（ほかの主張は 1 試合ずつ）。
         int[] seeds = weapon == WeaponKind.IronSword ? [3, 4, 5] : [3];
         Assert.IsGreaterThan(0, seeds.Sum(seed => FlowBout(weapon, seed)), "当たって削れる・潰れる");
     }

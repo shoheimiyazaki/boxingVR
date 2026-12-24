@@ -174,7 +174,7 @@ public sealed class FighterKitTrainRunTests
     [TestMethod]
     public void TrainBag_Short_IsDeterministic_TouchesOnlyEducation_AndStillPassesCheck()
     {
-        // 6 歩・8 試合の短い練習で一歩が持ちこたえるのは、種の 3 つに 1 つほど（体の版 167 の種 1〜10 で 3 つ。比べる試合を 16・24 に増やしても 4 つ）で、どの種かは体の版で変わる。
+        // 6 歩・8 試合の短い練習で一歩が持ちこたえるのは、種の 3 つに 1 つほど（体の版 168 の種 1〜10 で 3 つ。比べる試合を 16・24 に増やしても 4 つ）で、どの種かは体の版で変わる。
         // 前は版のたびに種と教科書を手で選び直していた。持ちこたえる種まで順に練習し、その種でもう一度回して同じ結果になることを見る。
         var kept = Enumerable.Range(1, 12).Select(seed => (Seed: seed, Result: TrainBag(seed))).FirstOrDefault(r => r.Result.Changes > 0);
         Assert.IsNotNull(kept.Result.File, "種 1〜12 のどれかで、持ちこたえた一歩が教育に入る");
