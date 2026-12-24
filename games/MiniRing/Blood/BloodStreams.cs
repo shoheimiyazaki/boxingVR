@@ -73,6 +73,21 @@ internal sealed class BloodStreams
         return sum;
     }
 
+    /// <summary>傷口 <paramref name="key"/> からつながったままの筋の長さ [m]（調べもの・テスト用）。</summary>
+    public float UnbrokenLength(object key)
+    {
+        var length = 0f;
+        if (_streams.TryGetValue(key, out var stream))
+        {
+            for (var i = stream.Items.Count - 1; i > 0 && stream.Items[i].Linked; i--)
+            {
+                length += Vector3.Distance(stream.Items[i].Position, stream.Items[i - 1].Position);
+            }
+        }
+
+        return length;
+    }
+
     /// <summary>勝手に飛ぶ塊（飛沫・刃から飛んだ血・跳ね返り）を足す。</summary>
     public void AddLoose(Vector3 position, Vector3 velocity, float volume, BloodKind kind, float copper = 0f)
     {
@@ -126,7 +141,8 @@ internal sealed class BloodStreams
         // 噴くかどうかは、血圧（血の残り × 心臓）・傷の口の太さ・出口の開きで決まる（血を失って圧が下がる・傷が塞がって細くなる・口が埋まれば、噴流は流れと滴りに変わる）。
         var onset = look.JetOnsetSpeed(outlet.MouthRadius > 0f ? outlet.MouthRadius : BloodFluid.WoundMouthRadius);
         var share = Smooth((speed - onset) / (0.6f * onset));
-        var volume = stream.Owed * share;
+        // 噴いている間も、傷の縁を濡らした分は体の表面を伝う（BloodLook.WoundCling）。
+        var volume = stream.Owed * share * (1f - Math.Clamp(look.WoundCling, 0f, 1f));
         var surface = stream.Owed - volume;
         stream.Owed = 0f;
         if (volume <= 0f || _count >= Capacity)
@@ -139,7 +155,6 @@ internal sealed class BloodStreams
         stream.Wobble = Vector3.Lerp(stream.Wobble, _noise.Jitter(), 0.12f); // ゆっくり揺れる向き（毎歩ばらばらだと糸がちぎれて見える）
         var spread = outlet.Artery ? JetSpread : WellSpread;
         var direction = Vector3.Normalize(outlet.Outward + (stream.Wobble * spread));
-        speed *= 1f + (0.02f * _noise.Signed());
         var linked = stream.Items.Count > 0 && stream.Gap <= 1.5f * h;
         stream.Gap = 0f;
         stream.Idle = 0f;
@@ -149,18 +164,27 @@ internal sealed class BloodStreams
             // 新しい区間: 波長ごとに 1 つの塊になる。体積 = 筋の断面 × 波長、切れる時間は粘性で伸びる（区間ごとに少しずらす）。
             stream.Seg++;
             stream.SegVolume = 0f;
-            stream.SegTarget = MathF.PI * radius * radius * BloodFluid.SegmentLength(radius, viscosity) * (0.8f + (0.4f * _noise.Unit()));
-            // 区間ごとに切れる時間が大きくばらつく: 早く切れた所は途切れ、遅い所はつながったまま（ところどころ途切れるひも）。
-            var unit = _noise.Unit();
-            stream.SegBreak = BloodFluid.BreakupTime(radius, viscosity) * (0.2f + (0.9f * unit * unit));
+            // 大小の塊が混ざるように、体積は波長 1 つ分の 1/3〜3 倍（対数で一様）にばらつく。
+            // 細い傷の筋も、描く下限（BloodLook.MinDropVolume）の 4 割より細かい粒には切らない（霧に見せない）。
+            stream.SegTarget = MathF.Max(0.4f * look.MinDropVolume,
+                MathF.PI * radius * radius * BloodFluid.SegmentLength(radius, viscosity) * MathF.Exp(1.1f * _noise.Signed()));
+            // 切れる時間は区間ごとに 0.5〜1.5 倍ばらつく: 傷口の近くはつながった流れ、離れるほど切れた塊が増える。
+            stream.SegBreak = BloodFluid.BreakupTime(radius, viscosity) * BloodFluid.BreakupHaste(look.JetRoughness) * (0.5f + _noise.Unit());
+            // 傷の口の乱れ: 速さと向きのむらを区間の端で決め、間はなめらかにつなぐ（塊ごとに飛び方が違い、間の筋が引き伸ばされて切れる）。
+            (stream.PuffFrom, stream.PuffTo) = (linked ? stream.PuffTo : Puff(look), Puff(look));
         }
 
         var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);
         stream.SegVolume += volume;
-        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part?.BloodCopper ?? 0f));
+        var puff = Vector4.Lerp(stream.PuffFrom, stream.PuffTo, along);
+        var velocity = ((direction * (1f + puff.W)) + new Vector3(puff.X, puff.Y, puff.Z)) * speed;
+        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + velocity, volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part?.BloodCopper ?? 0f, speed * h));
         _count++;
         return surface;
     }
+
+    /// <summary>傷の口の乱れの 1 つ（X・Y・Z = 向きのむら、W = 速さのむら。噴く速さに対する割合）。</summary>
+    private Vector4 Puff(BloodLook look) => new(_noise.Jitter() * look.JetAngleScatter, _noise.Signed() * look.JetSpeedScatter);
 
     private static float Smooth(float x)
     {
@@ -225,8 +249,14 @@ internal sealed class BloodStreams
                 continue;
             }
 
-            // 区間の中のひもはつながったまま。区間の境（くびれ）は、切れる時間が来たら切れる。
-            var linked = p.Linked && previousKept && (p.Seg == previousSeg || age < p.BreakAge);
+            // 区間の中のひもはつながったまま。区間の境（くびれ）は、切れる時間が来たら切れる。引き伸ばされて細くなった筋ほど早い（時間 ∝ 半径^1.5、体積は同じなので 半径² ∝ 1 / 長さ）。
+            var linked = p.Linked && previousKept;
+            if (linked && p.Seg != previousSeg)
+            {
+                var stretched = Vector3.Distance(position, items[write - 1].Position) / MathF.Max(1e-5f, p.Rest);
+                linked = age < p.BreakAge * MathF.Pow(MathF.Max(1f, stretched), -0.75f);
+            }
+
             items[write++] = p with { Position = position, Velocity = velocity, Age = age, Linked = linked };
             previousKept = true;
             previousSeg = p.Seg;
@@ -335,9 +365,9 @@ internal sealed class BloodStreams
             var length = axis.Length();
             if (length > 1e-5f)
             {
-                // 表面張力で両端が縮み合う（細いひもほど速く、粘いほど遅い）。
+                // 表面張力で両端がそれぞれこの速さで縮み合う（細いひもほど速く、粘いほど遅い）。
                 var thread = MathF.Sqrt(s.Volume / (MathF.PI * MathF.Max(length, 2f * s.Radius)));
-                var shift = MathF.Min(0.5f * BloodFluid.RetractionSpeed(thread, viscosity) * h, 0.5f * length);
+                var shift = MathF.Min(BloodFluid.RetractionSpeed(thread, viscosity) * h, 0.5f * length);
                 var unit = axis / length;
                 s.Head -= unit * shift;
                 s.Tail += unit * shift;
@@ -502,8 +532,8 @@ internal sealed class BloodStreams
         _count = 0;
     }
 
-    /// <summary>空中の 1 つの塊。<paramref name="Linked"/> のとき、列の 1 つ前の塊と液体の糸でつながっている。</summary>
-    internal readonly record struct Parcel(Vector3 Position, Vector3 Velocity, float Volume, float Age, float BreakAge, bool Linked, BloodKind Kind, int Seg = 0, float Phase = 0f, float Copper = 0f);
+    /// <summary>空中の 1 つの塊。<paramref name="Linked"/> のとき、列の 1 つ前の塊と液体の糸でつながっている（<paramref name="Rest"/> は出たときの糸の長さ）。</summary>
+    internal readonly record struct Parcel(Vector3 Position, Vector3 Velocity, float Volume, float Age, float BreakAge, bool Linked, BloodKind Kind, int Seg = 0, float Phase = 0f, float Copper = 0f, float Rest = 0f);
 
     private sealed class Stream
     {
@@ -516,6 +546,7 @@ internal sealed class BloodStreams
         public float SegVolume; // 今の区間に入った体積
         public float SegTarget; // 今の区間の体積（π r² × 波長）
         public float SegBreak; // 今の区間の筋が切れる時間
+        public Vector4 PuffFrom, PuffTo; // 今の区間の始めと終わりの、速さと向きのむら
         public float Idle; // 最後に血を出してからの時間（出なくなれば、最後の区間も閉じる）
     }
 

@@ -11,6 +11,7 @@ namespace MiniRing;
 /// <item>入る所: 傷の口（滴りの出血は飛ばずに傷の周りの面を濡らす）と、飛んできて当たった滴（<see cref="Catch"/>）。</item>
 /// <item>流れ: 薄い膜が重力で斜面を下る速さ u = ρ g h² sinθ / (3 μ)（粘性の薄膜）で、体の姿勢が変われば、局所の重力の向きが変わって流れる向きも変わる。
 /// セルの膜が保てる厚さ（<see cref="Retain"/>）を超えた分だけ流れる。</item>
+/// <item>重ねた格子: 頭には、皮膚を持つ顔の層が重なっている。外から見えないセル（重なった層の下・体の中）には置かず、いちばん近い見えるセルへ移す。</item>
 /// <item>滴り: 流れの行き止まりで下が空いているセルに <see cref="BloodFluid.DripVolume"/> 以上溜まると、1 滴が離れて落ちる。</item>
 /// <item>壊れたボクセル: セルが空になればそのセルの血は消える。露出しなくなったセル（周りが埋まった）も消す。</item>
 /// <item>見た目: 濡れたセルを、体の組織の色とは別に決めた血の膜の色（厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）で覆う。
@@ -49,6 +50,7 @@ internal sealed class BodyBlood
     private readonly Dictionary<(VoxelPart, int), (int Version, int Cell)> _woundCells = [];
     private readonly List<Bound> _bounds = [];
     private readonly Dictionary<VoxelPart, Reservoir> _reservoirs = [];
+    private readonly Dictionary<VoxelPart, Overlap> _overlaps = []; // 同じ剛体に重なった、もう一方の格子（頭 ↔ 顔の層）
     private readonly List<Move> _moves = [];
     private readonly List<int> _gone = [];
     private float _flowClock;
@@ -57,10 +59,17 @@ internal sealed class BodyBlood
     /// <summary>濡れているセルの数。</summary>
     public int WetCells => _total;
 
+    /// <summary>1 つの部位の、濡れているセルの数（調べもの・テスト用）。</summary>
+    public int WetCellsOn(VoxelPart part) => _wet.TryGetValue(part, out var cells) ? cells.Count : 0;
+
+    /// <summary>1 つの部位の表面にある血の体積 [m³]（見た目の倍率を掛けた後。調べもの・テスト用）。</summary>
+    public float VolumeOn(VoxelPart part) => _wet.TryGetValue(part, out var cells) ? cells.Values.Sum(c => c.Volume) : 0f;
+
     /// <summary>この歩で体の位置を読む（滴が当たるか調べるための、部位ごとの外接球と世界 → 格子の変換）。</summary>
     public void Prepare(IEnumerable<Fighter> fighters)
     {
         _bounds.Clear();
+        _overlaps.Clear();
         foreach (var fighter in fighters)
         {
             if (fighter.Voxels is not { } body)
@@ -68,7 +77,20 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            foreach (var part in body.Parts)
+            if (body.Face is { } face)
+            {
+                foreach (var part in body.Parts)
+                {
+                    if (part.Body.BodyId == face.Body.BodyId && Matrix4x4.Invert(face.Body.GridToWorld(), out var toFace)
+                        && Matrix4x4.Invert(part.Body.GridToWorld(), out var toPart))
+                    {
+                        _overlaps[part] = new Overlap(face, part.Body.GridToWorld() * toFace);
+                        _overlaps[face] = new Overlap(part, face.Body.GridToWorld() * toPart);
+                    }
+                }
+            }
+
+            foreach (var part in body.Layers)
             {
                 var grid = part.Body.Grid;
                 var toWorld = part.Body.GridToWorld();
@@ -206,7 +228,9 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            Deposit(b.Part, grid.Index(x, y, z), volume * VolumeScale, copper);
+            // 体の中・重なった層の下に当たった血は、いちばん近い見える面へ出る（中のセルに置くと、描かれないまま消える）。
+            var cell = Open(b.Part, x, y, z) ? grid.Index(x, y, z) : NearestSurfaceCell(b.Part, local);
+            Deposit(b.Part, cell >= 0 ? cell : grid.Index(x, y, z), volume * VolumeScale, copper);
             return true;
         }
 
@@ -216,18 +240,30 @@ internal sealed class BodyBlood
     /// <summary>傷の口（<paramref name="part"/> の局所の <paramref name="wound"/>）の周りの面に、体積 <paramref name="volume"/> の血を足す。</summary>
     public void DepositAtWound(VoxelPart part, Vector3 wound, float volume)
     {
-        var grid = part.Body.Grid;
-        var key = (part, (int)MathF.Round(wound.X * 1e4f) ^ ((int)MathF.Round(wound.Y * 1e4f) << 10) ^ ((int)MathF.Round(wound.Z * 1e4f) << 20));
-        if (!_woundCells.TryGetValue(key, out var found) || found.Version != grid.Version)
+        // 皮膚が重なった細かい層にある部位（頭）では、まずその層の傷の縁へ。
+        var fine = _overlaps.TryGetValue(part, out var over) && over.Other.Body.Grid.CellSize.X < part.Body.Grid.CellSize.X;
+        if (fine && WoundCell(over.Other, Vector3.Transform(wound, over.ToOther)) is var skin and >= 0)
         {
-            found = (grid.Version, NearestSurfaceCell(grid, wound));
+            Deposit(over.Other, skin, volume * VolumeScale, part.BloodCopper);
+        }
+        else if (WoundCell(part, wound) is var cell and >= 0)
+        {
+            Deposit(part, cell, volume * VolumeScale, part.BloodCopper);
+        }
+    }
+
+    /// <summary>傷の口にいちばん近い見えるセル（格子が変わるまで覚えておく）。無ければ -1。</summary>
+    private int WoundCell(VoxelPart part, Vector3 wound)
+    {
+        var version = part.Body.Grid.Version;
+        var key = (part, (int)MathF.Round(wound.X * 1e4f) ^ ((int)MathF.Round(wound.Y * 1e4f) << 10) ^ ((int)MathF.Round(wound.Z * 1e4f) << 20));
+        if (!_woundCells.TryGetValue(key, out var found) || found.Version != version)
+        {
+            found = (version, NearestSurfaceCell(part, wound));
             _woundCells[key] = found;
         }
 
-        if (found.Cell >= 0)
-        {
-            Deposit(part, found.Cell, volume * VolumeScale, part.BloodCopper);
-        }
+        return found.Cell;
     }
 
     private void Deposit(VoxelPart part, int cell, float volume, float copper)
@@ -298,18 +334,26 @@ internal sealed class BodyBlood
         var retain = Retain * _look.SurfaceAdhesion * area; // 付着しやすいほど厚い膜が流れずに残る
         // 体から滴る血は、濡れたセルの面（幅 size.X。濡れた筋は隣のセルへも広がるので、接触の半径はセル 1 つ分）で支えられてぶら下がり、1 つの大きな滴に育ってから離れる（傷の口より広いので、細かい点にならない）。
         var dripVolume = MathF.Max(BloodFluid.DripVolume, BloodFluid.DripVolumeAt(size.X));
+        Span<(float Fall, float Reach)> falls = stackalloc (float, float)[Neighbours.Length]; // 隣の向きごとの、重力の向きの下がりと距離
+        for (var n = 0; n < falls.Length; n++)
+        {
+            var step = new Vector3(Neighbours[n].X, Neighbours[n].Y, Neighbours[n].Z) * size;
+            falls[n] = (Vector3.Dot(step, down) / step.Length(), step.Length());
+        }
+
         _moves.Clear();
         _gone.Clear();
         foreach (var (index, cell) in cells)
         {
             var (x, y, z) = grid.Coordinates(index);
-            if (grid.AtIndex(index) == 0 || !Exposed(grid, x, y, z))
+            if (grid.AtIndex(index) == 0 || !Open(part, x, y, z))
             {
                 _gone.Add(index); // 削れた・埋まった: そのセルの血は消える
                 continue;
             }
 
-            var excess = cell.Volume - retain;
+            var held = retain * (1f + (_look.SkinUnevenness * Uneven(index)));
+            var excess = cell.Volume - held;
             if (excess <= 0f)
             {
                 continue;
@@ -317,35 +361,45 @@ internal sealed class BodyBlood
 
             var best = -1;
             var bestSlope = MinSlope;
-            foreach (var (nx, ny, nz) in Neighbours)
+            var downhill = false; // 重力だけで下れる先があるか（無ければ、そこにぶら下がって滴る）
+            for (var n = 0; n < Neighbours.Length; n++)
             {
-                var ax = x + nx;
-                var ay = y + ny;
-                var az = z + nz;
-                if (!Inside(grid, ax, ay, az) || grid.At(ax, ay, az) == 0 || !Exposed(grid, ax, ay, az))
+                var (fall, reach) = falls[n];
+                if (fall < -MinSlope)
+                {
+                    continue; // 上へは流れない
+                }
+
+                var (nx, ny, nz) = Neighbours[n];
+                if (!Inside(grid, x + nx, y + ny, z + nz))
                 {
                     continue;
                 }
 
-                var step = new Vector3(nx * size.X, ny * size.Y, nz * size.Z);
-                var slope = Vector3.Dot(step, down) / step.Length();
-                if (slope > bestSlope)
+                var to = grid.Index(x + nx, y + ny, z + nz);
+                if (grid.AtIndex(to) == 0)
                 {
-                    (bestSlope, best) = (slope, grid.Index(ax, ay, az));
+                    continue;
+                }
+
+                // 膜を動かすのは面の下がりと、厚い所から薄い所へ押す膜の厚さの差（薄膜の潤滑近似）。平らな肩にも溜まり続けず、広がって縁から流れ落ちる。
+                var there = cells.TryGetValue(to, out var next) ? next.Volume : 0f;
+                var slope = fall + (0.5f * _look.SkinUnevenness * Uneven(to)) + ((cell.Volume - there) / area / reach);
+                // 見えるかどうかは重いので、選ばれうる先だけ最後に調べる。
+                if ((slope > bestSlope || (!downhill && fall > MinSlope)) && Open(part, x + nx, y + ny, z + nz))
+                {
+                    downhill |= fall > MinSlope;
+                    if (slope > bestSlope)
+                    {
+                        (bestSlope, best) = (slope, to);
+                    }
                 }
             }
 
-            if (best >= 0)
-            {
-                var h = excess / area;
-                var speed = _look.SurfaceFlowSpeed * BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
-                var moved = excess * MathF.Min(1f, speed * dt / size.X);
-                _moves.Add(new Move(index, best, moved));
-            }
-            else if (cell.Volume >= dripVolume + retain && AirBelow(grid, x, y, z, down))
+            if (!downhill && cell.Volume >= dripVolume + held && AirBelow(grid, x, y, z, down))
             {
                 // 溜まった分だけ続けて離れる（多く出る傷では、1 歩に複数の滴。上限 <see cref="MaxDripsPerStep"/>）
-                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - retain) / dripVolume));
+                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - held) / dripVolume));
                 var at = Vector3.Transform(grid.CellCenter(x, y, z) + (down * size.X * 0.5f), toWorld);
                 for (var i = 0; i < drops; i++)
                 {
@@ -353,6 +407,12 @@ internal sealed class BodyBlood
                 }
 
                 _moves.Add(new Move(index, -1, drops * dripVolume));
+            }
+            else if (best >= 0)
+            {
+                var h = excess / area;
+                var speed = _look.SurfaceFlowSpeed * BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
+                _moves.Add(new Move(index, best, excess * MathF.Min(1f, speed * dt / size.X)));
             }
         }
 
@@ -375,6 +435,16 @@ internal sealed class BodyBlood
                 _total--;
             }
         }
+    }
+
+    /// <summary>セルの場所で決まる皮膚のむら（-1〜1。同じ場所はいつも同じ）。</summary>
+    private static float Uneven(int index)
+    {
+        var h = (uint)index * 2654435761u;
+        h ^= h >> 15;
+        h *= 2246822519u;
+        h ^= h >> 13;
+        return ((h & 0xFFFF) / 32767.5f) - 1f;
     }
 
     /// <summary>混ざった血の銅の割合（体積の重み）。</summary>
@@ -428,8 +498,10 @@ internal sealed class BodyBlood
         _total = 0;
     }
 
-    private static int NearestSurfaceCell(VoxelGrid grid, Vector3 local)
+    /// <summary><paramref name="part"/> の局所の <paramref name="local"/> にいちばん近い、外から見えるセル（無ければ -1）。</summary>
+    private int NearestSurfaceCell(VoxelPart part, Vector3 local)
     {
+        var grid = part.Body.Grid;
         var size = grid.CellSize;
         var cx = (int)MathF.Round(((local.X + grid.HalfExtents.X) / size.X) - 0.5f);
         var cy = (int)MathF.Round(((local.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
@@ -447,7 +519,7 @@ internal sealed class BodyBlood
                     var y = cy + dy;
                     var z = cz + dz;
                     var distance = (dx * dx) + (dy * dy) + (dz * dz);
-                    if (distance < bestDistance && Inside(grid, x, y, z) && grid.At(x, y, z) != 0 && Exposed(grid, x, y, z))
+                    if (distance < bestDistance && Inside(grid, x, y, z) && grid.At(x, y, z) != 0 && Open(part, x, y, z))
                     {
                         (bestDistance, best) = (distance, grid.Index(x, y, z));
                     }
@@ -462,6 +534,33 @@ internal sealed class BodyBlood
     {
         var (w, h, d) = grid.Dimensions;
         return x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
+    }
+
+    /// <summary>外から見えるセル: 6 面のどれかの先が、この格子でも重なった格子でも空いている。</summary>
+    private bool Open(VoxelPart part, int x, int y, int z)
+    {
+        var grid = part.Body.Grid;
+        if (!_overlaps.TryGetValue(part, out var over))
+        {
+            return Exposed(grid, x, y, z);
+        }
+
+        var center = grid.CellCenter(x, y, z);
+        var size = grid.CellSize;
+        return Free(1, 0, 0) || Free(-1, 0, 0) || Free(0, 1, 0) || Free(0, -1, 0) || Free(0, 0, 1) || Free(0, 0, -1);
+
+        bool Free(int dx, int dy, int dz)
+        {
+            if (Inside(grid, x + dx, y + dy, z + dz) && grid.At(x + dx, y + dy, z + dz) != 0)
+            {
+                return false;
+            }
+
+            var other = over.Other.Body.Grid;
+            var p = (Vector3.Transform(center + (new Vector3(dx, dy, dz) * size), over.ToOther) + other.HalfExtents) / other.CellSize;
+            var (ox, oy, oz) = ((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y), (int)MathF.Floor(p.Z));
+            return !Inside(other, ox, oy, oz) || other.At(ox, oy, oz) == 0;
+        }
     }
 
     /// <summary>6 面のどれかが空いている（格子の外を含む）セル。</summary>
@@ -506,6 +605,9 @@ internal sealed class BodyBlood
     }
 
     private readonly record struct Reservoir(float Volume, int Version, int[] CutCells);
+
+    /// <summary>同じ剛体に重なった格子と、こちらの局所の座標をその局所へ移す変換。</summary>
+    private readonly record struct Overlap(VoxelPart Other, Matrix4x4 ToOther);
 
     private readonly record struct WetCell(float Volume, float Fed, float Copper);
 

@@ -129,6 +129,18 @@ public sealed class BleedingTests
         Assert.AreEqual(2, map.TubesOf(head).Count(), "左右の頸動脈");
         Assert.IsTrue(cells.All(i => head.Body.Grid.AtIndex(i) == BoxerAnatomy.Muscle), "頸動脈の壁は肉の材質");
         Assert.AreEqual(0, head.Body.Grid.Initial(BoxerAnatomy.Artery), "頭の格子に動脈の材質を塗らない");
+
+        // 首の前（頸椎より前・気管の両脇）を、縦につながって通る（2026-12-25、ユーザーの指定「前に吹き出しやすい位置に」）。
+        var grid = head.Body.Grid;
+        var spine = Enumerable.Range(0, grid.CellCount).Where(i => grid.AtIndex(i) == BoxerAnatomy.Cord).Select(i => grid.Coordinates(i)).ToList();
+        var middle = (grid.Dimensions.X - 1) / 2f;
+        for (var tube = 0; tube < 2; tube++)
+        {
+            var wall = map.CellsOf(head, tube).Select(i => grid.Coordinates(i)).ToList();
+            Assert.IsTrue(wall.All(c => c.Z > spine.Max(s => s.Z)), "脊髄より前");
+            Assert.AreEqual(1, wall.Select(c => Math.Sign(c.X - middle)).Distinct().Count(), "左右のどちらかの側だけを通る");
+            Assert.AreEqual(BoxerSpine.NeckRows, wall.Select(c => c.Y).Distinct().Count(), "首のどの高さで断たれても切れる");
+        }
     }
 
     [TestMethod]
@@ -334,7 +346,9 @@ public sealed class BleedingTests
         var outlets = new List<BleedOutlet>();
         cpu.WriteBleedOutlets(outlets);
         Assert.HasCount(2, outlets, "左右に 1 つずつの口");
-        Assert.IsTrue(Vector3.Dot(outlets[0].Outward, outlets[1].Outward) < 0f, $"反対の側へ: {outlets[0].Outward}・{outlets[1].Outward}");
+        Assert.IsTrue(Vector3.Dot(outlets[0].Outward - outlets[1].Outward, Vector3.Normalize(outlets[0].Point - outlets[1].Point)) > 0.5f, $"それぞれの側へ離れていく: {outlets[0].Outward}・{outlets[1].Outward}");
+        var ahead = Vector3.Normalize((game.Player.ChestPosition - cpu.ChestPosition) with { Y = 0f });
+        Assert.IsTrue(outlets.All(o => Vector3.Dot(o.Outward, ahead) > 0f), "首の前を通るので、前（向き合う相手の側）へ噴く");
         Assert.IsTrue(outlets.All(o => o.Outward.Y > -0.2f), "胸の中へは噴かない");
 
         Run(game, 1f);

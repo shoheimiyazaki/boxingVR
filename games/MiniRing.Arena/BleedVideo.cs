@@ -212,7 +212,7 @@ internal static class BleedVideo
             grid.SetCellState(i, (0, 0f, false, 0f));
         }
 
-        from += Vector3.UnitX * (MathF.Sign(from.X) * grid.CellSize.X); // 頸椎の隣の列は残す（1 セル外から掘る）
+        from += Vector3.UnitX * (MathF.Sign(from.X) * grid.CellSize.X); // 気管と反対側の管は残す（1 セル外から掘る）
         Carve(grid, toWorld, from, opening);
         if (body.Face is { } face)
         {
