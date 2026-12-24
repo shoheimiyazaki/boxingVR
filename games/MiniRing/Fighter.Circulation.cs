@@ -93,6 +93,12 @@ public sealed partial class Fighter
         /// <summary>傷の口の向き（格子の局所）: 傷の周りの空いたセルの向きの和。ゼロなら口の向きが読めない。</summary>
         public Vector3 Opening { get; set; }
 
+        /// <summary>描画用の口の形の控え（<see cref="MouthOf"/>）と、数えたときの格子の版・部位。</summary>
+        public WoundMouth? Mouth { get; set; }
+        public (int, int) MouthVersion { get; set; }
+        public Vector3 MouthAt { get; set; }
+        public VoxelPart? MouthPart { get; set; }
+
         /// <summary>傷の口がどれだけ外へ開いているか（0 = 周りが埋まっていて出口が無い、1 = 一方へ大きく開いている。描画用）。</summary>
         public float Openness { get; set; }
 
@@ -854,7 +860,7 @@ public sealed partial class Fighter
             outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
             outward = Vector3.Normalize(outward + (AxisShare * Vector3.TransformNormal(source.Axis, toWorld)) + new Vector3(0f, 1e-5f, 0f));
             var state = _world.GetState(part.Body.BodyId);
-            into.Add(new BleedOutlet(point, outward, rate, pressure, source.Part is not null, state.LinearVelocity, phase, beats, part, local, MathF.Sqrt(MathF.Max(0f, source.OpenArea) / MathF.PI), source.Openness, source.Release, source));
+            into.Add(new BleedOutlet(point, outward, rate, pressure, source.Part is not null, state.LinearVelocity, phase, beats, part, local, MathF.Sqrt(MathF.Max(0f, source.OpenArea) / MathF.PI), source.Openness, source.Release, source, MouthOf(source, part, body, local), toWorld));
         }
 
         foreach (var source in _bleeds)
@@ -1093,26 +1099,7 @@ public sealed partial class Fighter
     {
         var (w, h, d) = grid.Dimensions;
         var size = grid.CellSize;
-        bool Solid(int x, int y, int z) => grid.At(x, y, z) != 0 || (over is not null && Covered(over, x, y, z));
-
-        // 格子の外のセルの所を、隣の部位の肉が埋めているか（首の下は胸・上腕の付け根の先は胸: 格子の端は体の外ではない）。
-        bool Neighbour(int x, int y, int z)
-        {
-            var local = (new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * size) - grid.HalfExtents;
-            foreach (var (other, fromPart) in neighbours)
-            {
-                var at = (Vector3.Transform(local, fromPart) + other.HalfExtents) / other.CellSize;
-                var (ox, oy, oz) = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
-                var (ow, oh, od) = other.Dimensions;
-                if (ox >= 0 && oy >= 0 && oz >= 0 && ox < ow && oy < oh && oz < od && other.At(ox, oy, oz) != 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
+        var flesh = new Flesh(grid, over, neighbours);
         var cx = (int)MathF.Round(((center.X + grid.HalfExtents.X) / size.X) - 0.5f);
         var cy = (int)MathF.Round(((center.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
         var cz = (int)MathF.Round(((center.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
@@ -1124,7 +1111,7 @@ public sealed partial class Fighter
                 for (var x = cx - OpeningReach; x <= cx + OpeningReach; x++)
                 {
                     var inside = x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
-                    if (inside && Solid(x, y, z))
+                    if (inside && flesh.Solid(x, y, z))
                     {
                         continue;
                     }
@@ -1169,7 +1156,7 @@ public sealed partial class Fighter
                             break; // 格子の外へ抜けた
                         }
 
-                        free = !(outside ? Neighbour(x, y, z) : Solid(x, y, z) || Neighbour(x, y, z));
+                        free = !(outside ? flesh.Neighbour(x, y, z) : flesh.Solid(x, y, z) || flesh.Neighbour(x, y, z));
                     }
 
                     if (free)
@@ -1188,6 +1175,54 @@ public sealed partial class Fighter
         }
 
         return sum.LengthSquared() > 1e-10f ? Vector3.Normalize(sum) : Vector3.Zero;
+    }
+
+    /// <summary>
+    /// 傷の周りの肉: 部位の格子（頭なら重ねた顔の層も）と、関節でつながった隣の部位。格子の外のセルの所を、隣の部位の肉が埋めているか
+    /// （首の下は胸・上腕の付け根の先は胸: 格子の端は体の外ではない）まで見る。
+    /// </summary>
+    private readonly record struct Flesh(VoxelGrid Grid, VoxelGrid? Over, List<(VoxelGrid Grid, Matrix4x4 FromPart)> Neighbours)
+    {
+        public bool Solid(int x, int y, int z) => Grid.At(x, y, z) != 0 || (Over is not null && Covered(Over, x, y, z));
+
+        public bool Neighbour(int x, int y, int z)
+        {
+            var local = (new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * Grid.CellSize) - Grid.HalfExtents;
+            foreach (var (other, fromPart) in Neighbours)
+            {
+                var at = (Vector3.Transform(local, fromPart) + other.HalfExtents) / other.CellSize;
+                var (ox, oy, oz) = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
+                var (ow, oh, od) = other.Dimensions;
+                if (ox >= 0 && oy >= 0 && oz >= 0 && ox < ow && oy < oh && oz < od && other.At(ox, oy, oz) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool Filled(int x, int y, int z)
+        {
+            var (w, h, d) = Grid.Dimensions;
+            return (x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d && Solid(x, y, z)) || Neighbour(x, y, z);
+        }
+    }
+
+    /// <summary>描画用の傷の口の形（<see cref="WoundMouth"/>）。格子か管の口の場所が変わったときだけ数え直す。試合の値（<c>Opening</c>・<c>Openness</c>）には触れない。</summary>
+    private WoundMouth MouthOf(BleedSource source, VoxelPart part, BoxerBody body, Vector3 local)
+    {
+        var grid = part.Body.Grid;
+        var over = part.Kind == BodyPartKind.Head ? body.Face?.Body.Grid : null;
+        var version = (grid.Version, over?.Version ?? 0);
+        if (source.Mouth is not { } mouth || source.MouthVersion != version || source.MouthAt != local || !ReferenceEquals(source.MouthPart, part))
+        {
+            var flesh = new Flesh(grid, over, NeighboursOf(part, body));
+            mouth = WoundMouth.Of(((local + grid.HalfExtents) / grid.CellSize) - new Vector3(0.5f), grid.CellSize, OpeningReach, source.Axis, flesh.Filled);
+            (source.Mouth, source.MouthVersion, source.MouthAt, source.MouthPart) = (mouth, version, local, part);
+        }
+
+        return mouth;
     }
 
     /// <summary>部位 <paramref name="part"/> に関節でつながっている（体から外れていない）隣の部位・破片の格子と、この部位の局所から隣の局所への変換。</summary>
@@ -1250,5 +1285,5 @@ public sealed partial class Fighter
     }
 }
 
-/// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。<c>Release</c> は縮まず外へ開いた口の倍率、<c>Key</c> は歩をまたいで同じ口を指す物（他の口が増減しても、筋の続きを取り違えない）。</summary>
-internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound, float MouthRadius, float Openness, float Release = 1f, object? Key = null);
+/// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。<c>Release</c> は縮まず外へ開いた口の倍率、<c>Key</c> は歩をまたいで同じ口を指す物（他の口が増減しても、筋の続きを取り違えない）、<c>Mouth</c> は裂けた口の形（無ければ丸い 1 つの穴）。</summary>
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound, float MouthRadius, float Openness, float Release = 1f, object? Key = null, WoundMouth? Mouth = null, Matrix4x4 ToWorld = default);

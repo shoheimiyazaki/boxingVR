@@ -182,6 +182,92 @@ public sealed class BloodLookTests
         Assert.AreEqual(evenFar, far, 0.15f * evenFar, "飛距離は保つ");
     }
 
+    /// <summary>
+    /// 裂けた口から出る血は、1 点からのきれいな 1 本でなく、縁のあちこちから、向き・太さのまちまちな何本もの筋になる（2026-12-25、ユーザーの指摘「ホースの先端からでるような綺麗な流路」）。
+    /// 管の先が肉（あごなど）で塞がっているほど広く割れる。何本に割れても、出る血の量は同じ。
+    /// </summary>
+    [TestMethod]
+    public void ATornMouth_SplitsTheJet_AndMoreSoWhenTheVesselFacesFlesh()
+    {
+        // 肉に掘った深さ 2 セルの穴で、前（+X）だけが開いている。管は、前を向く（ぶつからない）か、肉で埋まった上（+Y）を向く（ぶつかる）。
+        static WoundMouth Mouth(Vector3 axis) => WoundMouth.Of(Vector3.Zero, new Vector3(0.014f), 5, axis, (x, y, z) => x < 0 || (x < 2 && (Math.Abs(y) > 1 || Math.Abs(z) > 2)));
+        var open = Mouth(Vector3.UnitX);
+        var struck = Mouth(Vector3.UnitY);
+        Assert.IsTrue(open.Struck < 0.35f && struck.Struck > 0.9f, $"管の先が肉で塞がっているかを読む（{open.Struck:F2}・{struck.Struck:F2}）");
+        Assert.IsTrue(struck.Lips.Length > 5 && struck.Lips.All(l => l.Direction.X > -0.2f), "血は開いた側へだけ抜ける");
+
+        var (free, freeVolume) = Spread(open);
+        var (split, splitVolume) = Spread(struck);
+        var (single, singleVolume) = Spread(null);
+        Console.WriteLine($"筋の数 {single.Count:F1}・{free.Count:F1}・{split.Count:F1}、向きの散らばり {single.Angle:F0}°・{free.Angle:F0}°・{split.Angle:F0}°、縁の幅 {split.Width * 1000f:F0} mm、量 {singleVolume * 1e6f:F1}・{freeVolume * 1e6f:F1}・{splitVolume * 1e6f:F1} ml");
+        Assert.AreEqual(1f, single.Count, 0.01f, "口の形が無ければ 1 本");
+        Assert.IsTrue(split.Count >= 4f && split.Count > free.Count, "ぶつかるほど多くの筋に割れる");
+        Assert.IsTrue(split.Angle > 1.5f * free.Angle, "ぶつかるほど広く散る");
+        Assert.IsTrue(split.Width is > 0.01f and < 0.06f, "1 点でなく、縁のあちこちから出る");
+        Assert.AreEqual(singleVolume, splitVolume, 0.01f * singleVolume, "何本に割れても量は同じ");
+        Assert.AreEqual(singleVolume, freeVolume, 0.01f * singleVolume);
+    }
+
+    /// <summary>
+    /// 出た血が全部落ちれば、空中の塊の数は 0 に戻る（付随滴を二重に数えていて、長い出血では上限に届き、血が出なくなった）。
+    /// 途中で流れが細って 1 本になり、また増えても、筋は固まらずに複数本へ戻る。
+    /// </summary>
+    [TestMethod]
+    public void WhenAllTheBloodHasLanded_NothingIsLeftInTheCount_AndTheStrandsComeBack()
+    {
+        var look = BloodLook.Default with { ThreadViscosityScale = 1f, MinDropVolume = 2e-8f }; // 粘りが小さく、細かい滴まで描くほど付随滴が出る
+        var mouth = WoundMouth.Of(Vector3.Zero, new Vector3(0.014f), 5, Vector3.UnitY, (x, y, z) => x < 0 || (x < 2 && (Math.Abs(y) > 1 || Math.Abs(z) > 2)));
+        var streams = new BloodStreams(new BloodNoise());
+        var landed = new List<BloodStreams.Parcel>();
+        var shares = new List<float>();
+        for (var i = 0; i < 960; i++)
+        {
+            var phase = i / 240f * 1.2f;
+            var rate = i is > 240 and < 480 ? 3e-6f : 4e-5f;
+            var outlet = Outlet(1f, phase) with { Point = Vector3.UnitY, Rate = rate, Release = 2.45f, Mouth = mouth, ToWorld = Matrix4x4.Identity };
+            streams.Emit("k", outlet, phase, 1f / 240f, look);
+            streams.Step(1f / 240f, 0f, landed, null, look);
+            if (i > 600)
+            {
+                shares.Add(streams.StrandShares("k")[0]);
+            }
+        }
+
+        for (var i = 0; i < 1200; i++)
+        {
+            streams.Step(1f / 240f, 0f, landed, null, look);
+        }
+
+        Assert.AreEqual(0f, streams.AirborneVolume(), 1e-12f, "全部落ちた");
+        Assert.AreEqual(0, streams.Count, "空中に何も無ければ数も 0");
+        Assert.IsTrue(shares.Max() > 0.1f, $"1 本だった筋も、また膨らむ（最大の割合 {shares.Max():F3}）");
+    }
+
+    private static ((float Count, float Angle, float Width) Shape, float Volume) Spread(WoundMouth? mouth)
+    {
+        var streams = new BloodStreams(new BloodNoise());
+        var landed = new List<BloodStreams.Parcel>();
+        var (count, angle, width, surface) = (0f, 0f, 0f, 0f);
+        const int steps = 480;
+        for (var i = 0; i < steps; i++)
+        {
+            var phase = i / 240f * 1.2f;
+            var outlet = Outlet(1f, phase) with { Rate = 3e-5f, Release = 2.45f, Mouth = mouth, ToWorld = Matrix4x4.Identity };
+            surface += streams.Emit("k", outlet, phase, 1f / 240f, BloodLook.Default);
+            streams.Step(1f / 240f, -50f, landed, null, BloodLook.Default);
+            var strands = streams.Strands("k").ToList();
+            count += strands.Count / (float)steps;
+            var mean = strands.Aggregate(Vector3.Zero, (a, s) => a + s.Direction);
+            foreach (var (offset, direction) in strands)
+            {
+                angle += mean == Vector3.Zero ? 0f : float.RadiansToDegrees(MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(mean), direction), -1f, 1f))) / strands.Count / steps;
+                width = MathF.Max(width, Vector3.Distance(offset, strands[0].Offset));
+            }
+        }
+
+        return ((count, angle, width), surface + streams.AirborneVolume());
+    }
+
     /// <summary>首から噴いている間も、傷の縁を濡らした血が首の皮膚を伝い、胸へ流れ落ちる。</summary>
     [TestMethod]
     public void ACutNeck_AlsoRunsDownTheSkinToTheChest()
