@@ -218,8 +218,8 @@ public sealed partial class BoxingGame
         _chunks.Clear();
         var strength = Math.Clamp(crushed.Cells.Count / 80f, 0.15f, 1f);
         AddChips(body, crushed.Cells, outward, Vector3.Zero, _tuning.ChipSpeed * (0.5f + (1.3f * strength)));
-        SpawnDebris(_chips, state.Position, outward, strength, attacker: null, recoil: Vector3.Zero);
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnDebris(_chips, state.Position, outward, strength, attacker: null, recoil: Vector3.Zero, from: body);
+        SpawnChunks(_chunks, Vector3.Zero, body);
         var fatal = false;
         if (crushed.Victim.Voxels is { } voxels)
         {

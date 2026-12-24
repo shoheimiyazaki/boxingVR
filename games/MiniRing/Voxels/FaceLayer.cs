@@ -321,6 +321,29 @@ public static class FaceLayer
 /// </summary>
 public sealed record FaceCellColors(Vector4[] Color, byte[] Material)
 {
+    /// <summary>色の W（0.5〜1 未満 = 明るい面）をそのまま使う（多足の体色の発光）。偽なら材質の W。</summary>
+    public bool OwnBrightness { get; init; }
+
+    /// <summary>体 <paramref name="from"/> から分かれた破片 <paramref name="piece"/> の格子へ、同じ場所のセルの色を写す（分かれた直後に呼ぶ: 2 つの格子はまだ重なっている）。</summary>
+    internal FaceCellColors Carry(Aigis.Physics.Voxels.VoxelBody from, Aigis.Physics.Voxels.VoxelBody piece)
+    {
+        var (source, target) = (from.Grid, piece.Grid);
+        Matrix4x4.Invert(from.GridToWorld(), out var toSource);
+        var transform = piece.GridToWorld() * toSource;
+        var colors = new Vector4[target.CellCount];
+        var materials = new byte[target.CellCount];
+        for (var i = 0; i < target.CellCount; i++)
+        {
+            var (x, y, z) = target.Coordinates(i);
+            if (target.AtIndex(i) != 0 && source.CellAt(Vector3.Transform(target.CellCenter(x, y, z), transform)) is var j and >= 0)
+            {
+                (colors[i], materials[i]) = (Color[j], Material[j]);
+            }
+        }
+
+        return new FaceCellColors(colors, materials) { OwnBrightness = OwnBrightness };
+    }
+
     /// <summary>セル <paramref name="index"/>（材質 <paramref name="material"/>）の色。決まった色が無ければ null。</summary>
     public Vector4? At(int index, byte material) => index >= 0 && index < Color.Length && Color[index].W > 0f && Material[index] == material ? Color[index] : null;
 }

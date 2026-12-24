@@ -663,13 +663,15 @@ public static class CharacterRoster
 
         public int ExtraLegPairs { get; init; }
 
+        public System.Text.Json.Nodes.JsonObject? Form { get; init; }
+
         public BodyBuild ToBuild()
         {
             try
             {
-                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs).Validate();
+                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs) { Form = Form?.Deserialize<MiniRing.Body.Morphology>(MiniRing.Body.Morphology.FileOptions) }.Validate();
             }
-            catch (ArgumentOutOfRangeException ex)
+            catch (Exception ex) when (ex is ArgumentOutOfRangeException or JsonException)
             {
                 throw new InvalidDataException(ex.Message, ex);
             }

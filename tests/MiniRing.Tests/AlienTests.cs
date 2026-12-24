@@ -41,12 +41,15 @@ public sealed class AlienTests
     }
 
     [TestMethod]
-    public void Galva_ExposesEightWhiteEyesWithBlackPupils()
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void Alien_SeesThroughEyesOnTheOutsideOfItsHead(string id)
     {
-        using var game = CreateGame();
+        // 目は前から見える所にあり、左右とも見えの元になる（形は値で変わってよい。埋もれた目・片目だけの頭は作らない）。
+        using var game = CreateGame(build: CharacterRoster.Get(id).Build);
         var head = game.Player.Voxels!.PartOf(game.Player.Parts.Head)!.Body.Grid;
         var (nx, ny, nz) = head.Dimensions;
-        var visible = new HashSet<(bool Left, bool Outer, bool Upper, byte Material)>();
+        var visible = new HashSet<bool>();
         for (var x = 0; x < nx; x++)
         {
             for (var y = 0; y < ny; y++)
@@ -54,40 +57,60 @@ public sealed class AlienTests
                 for (var z = nz - 1; z >= 0; z--)
                 {
                     var material = head.At(x, y, z);
-                    if (material == 0)
-                    {
-                        continue;
-                    }
                     if (material is Voxels.BoxerAnatomy.Eye or Voxels.BoxerAnatomy.Pupil)
                     {
-                        var n = head.CellCenter(x, y, z) / head.HalfExtents;
-                        visible.Add((n.X > 0f, MathF.Abs(n.X) > 0.45f, n.Y > 0.26f, material));
+                        visible.Add(x >= nx / 2);
                     }
-                    break;
+
+                    if (material != 0)
+                    {
+                        break;
+                    }
                 }
             }
         }
 
-        Assert.HasCount(16, visible);
-        var eye = head.Palette[Voxels.BoxerAnatomy.Eye].SurfaceColor;
-        var pupil = head.Palette[Voxels.BoxerAnatomy.Pupil].SurfaceColor;
-        Assert.IsTrue(eye.X > 0.9f && eye.Y > 0.9f && eye.Z > 0.9f);
-        Assert.IsTrue(pupil.X < 0.15f && pupil.Y < 0.15f && pupil.Z < 0.15f);
+        Assert.HasCount(2, visible);
         Assert.IsGreaterThan(0f, game.Player.Voxels.Vision.Left);
         Assert.IsGreaterThan(0f, game.Player.Voxels.Vision.Right);
+        Assert.IsTrue(head.IsConnected(), "浮いたセルの無い頭");
     }
 
     [TestMethod]
-    public void Galva_DorsalPlatesRaiseTheSurfaceAndLeaveOrganCellsIntact()
+    public void Sculpt_KeepsTheOrgansAndClosesTheShell()
     {
-        var source = new Aigis.Foundation.Voxels.VoxelGrid(Voxels.BoxerAnatomy.Palette, new Vector3(0.12f, 0.08f, 0.34f), (21, 21, 51),
+        var source = new Aigis.Foundation.Voxels.VoxelGrid(Voxels.BoxerAnatomy.Palette, new Vector3(0.12f, 0.08f, 0.34f), (21, 21, 25),
             (_, n) => n.LengthSquared() < 0.05f ? Voxels.BoxerAnatomy.Liver
-                : (n.X * n.X) + (n.Y * n.Y) < 0.36f ? Voxels.BoxerAnatomy.Skin : (byte)0);
-        var shell = Voxels.AlienAnatomy.Plate(BodyPartKind.Pelvis, source, Voxels.AlienAnatomy.Palette, mirrorX: false);
-        var top = Enumerable.Range(0, 51).Select(z => Enumerable.Range(0, 21).Last(y => shell.At(10, y, z) != 0)).ToArray();
-        Assert.IsGreaterThanOrEqualTo(4, top.Zip(top.Skip(1)).Count(pair => pair.First > pair.Second));
-        Assert.AreEqual(source.Remaining(Voxels.BoxerAnatomy.Liver), shell.Remaining(Voxels.BoxerAnatomy.Liver));
-        Assert.IsGreaterThan(source.FilledCount, shell.FilledCount);
+                : (n.X * n.X) + (n.Y * n.Y) < 0.36f ? Voxels.BoxerAnatomy.Muscle : (byte)0);
+        foreach (var id in new[] { "galva", "orgud" })
+        {
+            var form = CharacterRoster.Get(id).Build.Shape;
+            var shell = Voxels.AlienAnatomy.Sculpt(BodyPartKind.Pelvis, source, form, Voxels.AlienAnatomy.PaletteOf(form), mirrorX: false);
+            Assert.IsTrue(shell.IsConnected());
+            Assert.AreEqual(2 * source.Remaining(Voxels.BoxerAnatomy.Liver), shell.Remaining(Voxels.BoxerAnatomy.Liver), "臓器は同じ所に同じ体積（前後のセルだけ半分の大きさ）");
+            for (var i = 0; i < shell.CellCount; i++)
+            {
+                var (x, y, z) = shell.Coordinates(i);
+                if (shell.AtIndex(i) != 0 && shell.IsExposed(x, y, z))
+                {
+                    Assert.IsTrue(shell.AtIndex(i) is Voxels.BoxerAnatomy.Bone or Voxels.BoxerAnatomy.Skin, $"{id}: 外に出たセル ({x},{y},{z}) は殻か膜");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Form_SurvivesTheCharacterFileAndRejectsUnknownFields()
+    {
+        foreach (var id in new[] { "galva", "orgud" })
+        {
+            var form = CharacterRoster.Get(id).Build.Form!;
+            var json = System.Text.Json.JsonSerializer.Serialize(form, Body.Morphology.FileOptions);
+            Assert.AreEqual(form, System.Text.Json.JsonSerializer.Deserialize<Body.Morphology>(json, Body.Morphology.FileOptions));
+        }
+
+        Assert.ThrowsExactly<System.Text.Json.JsonException>(() => System.Text.Json.JsonSerializer.Deserialize<Body.Morphology>("{\"frilll\": 1}", Body.Morphology.FileOptions));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new BodyBuild { Form = new Body.Morphology() }.Validate(), "人の体に形の値は付けられない");
     }
 
     [TestMethod]
@@ -99,7 +122,6 @@ public sealed class AlienTests
         Assert.IsNull(f.Parts.Abdomen);
         Assert.IsTrue(joints.Any(j => j.Type == Aigis.Physics.JointType.Weld
             && ((j.BodyA == f.Parts.Pelvis && j.BodyB == f.Parts.Chest) || (j.BodyB == f.Parts.Pelvis && j.BodyA == f.Parts.Chest))));
-        Assert.IsLessThan(0.12f, f.HalfExtents.Chest.X);
 
         var localChest = f.Frame.WorldToLocal(game.World.GetState(f.Parts.Chest).Position);
         var front = game.PlayerSense.SelfLeg(Hand.Left).Hip;

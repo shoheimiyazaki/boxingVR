@@ -74,14 +74,14 @@ internal sealed class BloodStreams
     }
 
     /// <summary>勝手に飛ぶ塊（飛沫・刃から飛んだ血・跳ね返り）を足す。</summary>
-    public void AddLoose(Vector3 position, Vector3 velocity, float volume, BloodKind kind)
+    public void AddLoose(Vector3 position, Vector3 velocity, float volume, BloodKind kind, float copper = 0f)
     {
         if (_count >= Capacity)
         {
             return;
         }
 
-        _loose.Items.Add(new Parcel(position, velocity, volume, 0f, 0f, false, kind));
+        _loose.Items.Add(new Parcel(position, velocity, volume, 0f, 0f, false, kind, Copper: copper));
         _count++;
     }
 
@@ -154,7 +154,7 @@ internal sealed class BloodStreams
 
         var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);
         stream.SegVolume += volume;
-        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along));
+        stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part.BloodCopper));
         _count++;
         return surface;
     }
@@ -207,7 +207,7 @@ internal sealed class BloodStreams
             var velocity = p.Velocity + (((Vector3.UnitY * -BloodFluid.Gravity) - (p.Velocity * drag)) * h);
             var position = p.Position + (velocity * h);
             var age = p.Age + h;
-            if (body is not null && age > CatchAfter && body.Catch(position, p.Volume))
+            if (body is not null && age > CatchAfter && body.Catch(position, p.Volume, p.Copper))
             {
                 _count--; // 体に当たって付いた（体の表面の血になる）
                 previousKept = false;
@@ -295,7 +295,7 @@ internal sealed class BloodStreams
             volume -= satellite;
             radius = BloodFluid.SphereRadius(volume);
             var spread = velocity.Length() * BreakScatter;
-            _satellites.Add(new Parcel(center, velocity + (_noise.Jitter() * spread * 2.5f), satellite, 0f, 0f, false, BloodKind.Body));
+            _satellites.Add(new Parcel(center, velocity + (_noise.Jitter() * spread * 2.5f), satellite, 0f, 0f, false, BloodKind.Body, Copper: items[first].Copper));
             _count++;
         }
 
@@ -304,11 +304,11 @@ internal sealed class BloodStreams
         _count -= last - first; // n 個の塊が 1 つになる
         if (Vector3.Distance(head, tail) <= radius)
         {
-            _loose.Items.Add(new Parcel(center, velocity, volume, 0f, 0f, false, BloodKind.Body)); // もう丸い
+            _loose.Items.Add(new Parcel(center, velocity, volume, 0f, 0f, false, BloodKind.Body, Copper: items[first].Copper)); // もう丸い
             return;
         }
 
-        _slugs.Add(new Slug { Head = head, HeadVelocity = items[first].Velocity, Tail = tail, TailVelocity = items[last].Velocity, Volume = volume, Radius = radius });
+        _slugs.Add(new Slug { Head = head, HeadVelocity = items[first].Velocity, Tail = tail, TailVelocity = items[last].Velocity, Volume = volume, Radius = radius, Copper = items[first].Copper });
     }
 
     private void AdvanceSlugs(float h, float floor, List<Parcel> landed, BodyBlood? body, BloodLook look)
@@ -342,7 +342,7 @@ internal sealed class BloodStreams
             }
 
             var middle = 0.5f * (s.Head + s.Tail);
-            if (body is not null && (body.Catch(middle, s.Volume) || body.Catch(s.Head, s.Volume)))
+            if (body is not null && (body.Catch(middle, s.Volume, s.Copper) || body.Catch(s.Head, s.Volume, s.Copper)))
             {
                 _count--;
                 continue;
@@ -350,14 +350,14 @@ internal sealed class BloodStreams
 
             if (MathF.Min(s.Head.Y, s.Tail.Y) <= floor)
             {
-                landed.Add(new Parcel(middle with { Y = floor }, mean, s.Volume, 0f, 0f, false, BloodKind.Body));
+                landed.Add(new Parcel(middle with { Y = floor }, mean, s.Volume, 0f, 0f, false, BloodKind.Body, Copper: s.Copper));
                 _count--;
                 continue;
             }
 
             if (length <= 0.4f * s.Radius)
             {
-                _loose.Items.Add(new Parcel(middle, mean, s.Volume, 0f, 0f, false, BloodKind.Body)); // 縮みきって丸い滴になった
+                _loose.Items.Add(new Parcel(middle, mean, s.Volume, 0f, 0f, false, BloodKind.Body, Copper: s.Copper)); // 縮みきって丸い滴になった
                 continue;
             }
 
@@ -429,7 +429,7 @@ internal sealed class BloodStreams
         var radius = MathF.Max(look.MinRadius, MathF.Sqrt(p.Volume / (MathF.PI * length)) * look.RadiusGain);
         radius = MathF.Max(0.3f * look.MinRadius, radius * bead);
         var half = MathF.Max(0f, (length * 0.5f) - radius + (radius * 0.5f)); // 隣のカプセルと少し重ねて、切れ目を見せない
-        var color = new Vector4(look.WetColor(radius / look.RadiusGain), 1f);
+        var color = new Vector4(BloodLook.Metal(look.WetColor(radius / look.RadiusGain), p.Copper), 1f);
         into.Add(new PrimitiveInstance(PrimitiveKind.Capsule, Along((from + p.Position) * 0.5f, span / length), new Vector3(radius, half, 0f), color, Finish: finish));
     }
 
@@ -447,7 +447,7 @@ internal sealed class BloodStreams
         var round = 1f / (1f + (length / (2f * s.Radius)));
         var gain = float.Lerp(look.RadiusGain, look.DropGain, round); // 細長いうちはひもの倍率、丸くなれば滴の倍率
         var drawn = MathF.Max(look.MinRadius, radius * gain);
-        var color = new Vector4(look.WetColor(radius), 1f);
+        var color = new Vector4(BloodLook.Metal(look.WetColor(radius), s.Copper), 1f);
         var center = 0.5f * (s.Head + s.Tail);
         if (length < 1e-4f)
         {
@@ -464,7 +464,7 @@ internal sealed class BloodStreams
         var r0 = MathF.Max(look.MinRadius, BloodFluid.SphereRadius(p.Volume) * look.DropGain);
         var speed = p.Velocity.Length();
         var stretch = Math.Min(look.MaxStretch, 1f + (speed * look.StretchPerSpeed));
-        var color = new Vector4(look.WetColor(r0 / look.DropGain), 1f);
+        var color = new Vector4(BloodLook.Metal(look.WetColor(r0 / look.DropGain), p.Copper), 1f);
         if (stretch < 1.05f || speed < 1e-3f)
         {
             into.Add(new PrimitiveInstance(PrimitiveKind.Sphere, Matrix4x4.CreateTranslation(p.Position), new Vector3(r0, 0f, 0f), color, Finish: finish));
@@ -500,7 +500,7 @@ internal sealed class BloodStreams
     }
 
     /// <summary>空中の 1 つの塊。<paramref name="Linked"/> のとき、列の 1 つ前の塊と液体の糸でつながっている。</summary>
-    internal readonly record struct Parcel(Vector3 Position, Vector3 Velocity, float Volume, float Age, float BreakAge, bool Linked, BloodKind Kind, int Seg = 0, float Phase = 0f);
+    internal readonly record struct Parcel(Vector3 Position, Vector3 Velocity, float Volume, float Age, float BreakAge, bool Linked, BloodKind Kind, int Seg = 0, float Phase = 0f, float Copper = 0f);
 
     private sealed class Stream
     {
@@ -522,6 +522,7 @@ internal sealed class BloodStreams
         public Vector3 Head, HeadVelocity, Tail, TailVelocity;
         public float Volume;
         public float Radius; // 同じ体積の球の半径
+        public float Copper; // 銅の血の割合（色だけ）
     }
 }
 

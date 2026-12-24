@@ -1443,8 +1443,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく
         }
 
-        SpawnDebris(_chips, point, direction, strength, attacker, recoil);
-        SpawnChunks(_chunks, recoil);
+        var from = body.PartOf(victimBody)?.Body;
+        SpawnDebris(_chips, point, direction, strength, attacker, recoil, from);
+        SpawnChunks(_chunks, recoil, from);
         if (result?.Break is { } broken)
         {
             BreakBone(victim, broken, strength, "carve");
