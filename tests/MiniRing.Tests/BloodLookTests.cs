@@ -128,6 +128,82 @@ public sealed class BloodLookTests
         Assert.AreEqual(emitted, streams.AirborneVolume(), emitted * 0.02f, "ひもが塊になっても体積は保たれる");
     }
 
+    /// <summary>首の片側（30 ml/s、縮まない口）の噴流を、高さ 1 m から 3 秒噴かせて床に落とす。落ちた塊（体積・落ちた距離）と、各瞬間の「つながった筋の長さ」。</summary>
+    private static (List<(float Volume, float Reach)> Landed, List<float> Unbroken) NeckJet(BloodLook look)
+    {
+        var streams = new BloodStreams(new BloodNoise());
+        var landed = new List<BloodStreams.Parcel>();
+        var all = new List<(float, float)>();
+        var unbroken = new List<float>();
+        const float h = 1f / 240f;
+        for (var i = 0; i < 240 * 3; i++)
+        {
+            var phase = i * h * 1.2f;
+            var outlet = Outlet(1f, phase) with { Point = Vector3.UnitY, Rate = 3e-5f, Release = 2.45f };
+            streams.Emit("k", outlet, phase, h, look);
+            landed.Clear();
+            streams.Step(h, 0f, landed, null, look);
+            all.AddRange(landed.Select(p => (p.Volume, p.Position.X)));
+            if (i > 240)
+            {
+                unbroken.Add(streams.UnbrokenLength("k"));
+            }
+        }
+
+        return (all, unbroken);
+    }
+
+    private static float At(IEnumerable<float> values, float share)
+    {
+        var sorted = values.Order().ToList();
+        return sorted[(int)((sorted.Count - 1) * share)];
+    }
+
+    /// <summary>
+    /// 噴流は傷口の近くだけつながっていて、着地する前に大小の滴に切れる（2026-12-25、ユーザーの指摘「血液が長い一本のひものように見える」）。
+    /// 落ちる所もばらつくが、いちばん遠くへ届く距離は、むらも深い脈も無い噴流と同じくらい（「飛距離は一旦維持」）。
+    /// </summary>
+    [TestMethod]
+    public void TheNeckJet_IsAStreamOnlyNearTheWound_ThenDropsOfManySizes()
+    {
+        var (landed, unbroken) = NeckJet(BloodLook.Default);
+        var (even, _) = NeckJet(BloodLook.Default with { JetSpeedScatter = 0f, JetAngleScatter = 0f, PulseDepthScale = 0.6f, PulseSmoothing = 0.15f });
+        var far = At(landed.Select(l => l.Reach), 0.9f);
+        var evenFar = At(even.Select(l => l.Reach), 0.9f);
+        var near = At(landed.Select(l => l.Reach), 0.1f);
+        var stream = At(unbroken, 0.5f);
+        var small = At(landed.Select(l => l.Volume), 0.1f);
+        var big = At(landed.Select(l => l.Volume), 0.9f);
+        Console.WriteLine($"つながった筋 {stream:F2} m（10〜90 % {At(unbroken, 0.1f):F2}〜{At(unbroken, 0.9f):F2}）、着地 {near:F2}〜{far:F2} m（むら無し {At(even.Select(l => l.Reach), 0.1f):F2}〜{evenFar:F2}）、滴 {small * 1e6f:F2}〜{big * 1e6f:F2} ml、数 {landed.Count}");
+        Assert.IsTrue(stream > 0.05f, $"傷口の近くは連続した流れ（{stream:F2} m）");
+        Assert.IsTrue(At(unbroken, 0.9f) < 0.6f * far, $"着地の前に切れている（つながった筋 {At(unbroken, 0.9f):F2} m、着地 {far:F2} m）");
+        Assert.IsTrue(big > 3f * small, $"大小の滴が混ざる（{small:E1}〜{big:E1} m³）");
+        Assert.IsTrue(far - near > 0.25f * far, $"落ちる所がばらつく（{near:F2}〜{far:F2} m）");
+        Assert.AreEqual(evenFar, far, 0.15f * evenFar, "飛距離は保つ");
+    }
+
+    /// <summary>首から噴いている間も、傷の縁を濡らした血が首の皮膚を伝い、胸へ流れ落ちる。</summary>
+    [TestMethod]
+    public void ACutNeck_AlsoRunsDownTheSkinToTheChest()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.OpenCarotid(cpu, 0);
+        for (var t = 0f; t < 6f; t += 1f / 60f)
+        {
+            game.Step(default, 1f / 60f);
+        }
+
+        var body = cpu.Voxels!;
+        foreach (var part in body.Layers)
+        {
+            Console.WriteLine($"{part.Kind} cell {part.Body.Grid.CellSize.X * 1000f:F1} mm: {game.Spill.WetCellsOn(part)} セル、{game.Spill.BloodOn(part) * 1e6f:F2} ml");
+        }
+
+        Assert.IsTrue(game.Spill.WetCellsOn(body.Face!) >= 5, "首の皮膚（顔の層）が濡れる");
+        Assert.IsTrue(game.Spill.WetCellsOn(body.PartOf(cpu.Parts.Chest)!) >= 10, "胸へ流れ落ちる");
+    }
+
     [TestMethod]
     public void TheFilm_TakeMovesBloodOffTheFloor_AndTheTotalIsKept()
     {
