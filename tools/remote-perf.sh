@@ -146,7 +146,7 @@ for round in $(seq 1 "$ROUNDS"); do
     done
     cat "$WORK/perf.md" >> "$OUT"
     echo "$(date +%H:%M) round $round $item"
-    grep -E '^\| 物理|^\| 描画|^FAILED|予算超え|^予算|^\*\*他の作業' "$WORK/perf.md" || true
+    grep -E '^\| (\*\*)?物理|^\| 描画|^FAILED|予算超え|^予算|^\*\*他の作業' "$WORK/perf.md" || true
     case "$rc" in 0) ;; 4) OVERLAPPED=1 ;; *) FAILED=1 ;; esac
     if [ "$rc" -eq 0 ] && grep -q '予算超え' "$WORK/perf.md"; then OVER=1; fi
   done
