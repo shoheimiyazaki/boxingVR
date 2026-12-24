@@ -48,7 +48,7 @@ public sealed class CharacterFileTests
             Assert.IsTrue(kinds.All(k => k is "generated" or "education"), $"{c.Id}: {string.Join(",", kinds)}");
         }
 
-        Assert.HasCount(13, CharacterRoster.Countries.Keys.Where(k => all.Any(c => c.Country.Id == k)).ToList());
+        Assert.HasCount(14, CharacterRoster.Countries.Keys.Where(k => all.Any(c => c.Country.Id == k)).ToList()); // 2026-12-24: 多足の 2 体の出身（turga）
         // 多足の 2 体（galva・orgud）は、鎌の経路と前脚の蹴りを練習した教育と、その育ちの記録（record: claw-plane）を持つ（docs/plans/SIX_LIMBED_ALIEN_PLAN.md）。
         foreach (var c in all.Where(c => c.Id is not ("galva" or "orgud")))
         {
