@@ -203,7 +203,8 @@ internal static class BleedWound
             {
                 var (x, y, z) = g.Coordinates(i);
                 var (hx, hy, hz) = (x / sub, y / sub, z / sub);
-                if ((left ? hx <= cx : hx >= cx) && Math.Abs(hy - cy) <= 1 && Math.Abs(hz - cz) <= 1 && g.AtIndex(i) != 0)
+                if ((left ? hx <= cx : hx >= cx) && Math.Abs(hy - cy) <= 1 && Math.Abs(hz - cz) <= 1
+                    && g.AtIndex(i) != 0 && (sub != 1 || g.AtIndex(i) is not (BoxerAnatomy.Bone or BoxerAnatomy.Cord))) // 頸椎と脊髄は残す
                 {
                     g.SetCellState(i, (0, 0f, false, 0f));
                 }

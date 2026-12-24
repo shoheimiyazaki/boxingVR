@@ -9,16 +9,51 @@ namespace MiniRing.Tests;
 [TestCategory("Probe")]
 public sealed class WoundCoverProbe
 {
+    /// <summary>名簿の体（人・四足・六足）ごとの、頸動脈の管の数・場所（真ん中からの列）・表面までの深さ。</summary>
+    [TestMethod]
+    [DataRow("jin")]
+    [DataRow("dmitri")]
+    [DataRow("albert")]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void CarotidsOfTheRoster(string id)
+    {
+        var c = Characters.CharacterRoster.Get(id);
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard())
+        {
+            PlayerBody = c.Build, PlayerWear = c.Wear, PlayerLook = c.Look, PlayerFaceSpec = c.Face, Referee = false,
+        });
+        for (var f = 0; f < 30; f++)
+        {
+            game.Step(default, 1f / 60f);
+        }
+
+        Console.WriteLine($"== {id}");
+        Cover(game.Player, headOnly: true);
+        var body = game.Player.Voxels!;
+        var head = body.PartOf(game.Player.Parts.Head)!;
+        var map = Vasculature.Of(body);
+        for (var t = 0; t < map.TubeCount(head); t++)
+        {
+            Console.WriteLine($"   tube {t}: {string.Join(" ", map.CellsOf(head, t).Select(i => head.Body.Grid.Coordinates(i)))}");
+        }
+    }
+
     [TestMethod]
     public void CoverTable()
     {
         using var game = BleedWound.Match();
-        var body = game.Cpu.Voxels!;
+        Cover(game.Cpu, headOnly: false);
+    }
+
+    private static void Cover(Fighter fighter, bool headOnly)
+    {
+        var body = fighter.Voxels!;
         var map = Vasculature.Of(body);
         foreach (var part in body.Parts)
         {
             var cells = map.CellsOf(part).ToList();
-            if (cells.Count == 0)
+            if (cells.Count == 0 || (headOnly && part.Kind != BodyPartKind.Head))
             {
                 continue;
             }
