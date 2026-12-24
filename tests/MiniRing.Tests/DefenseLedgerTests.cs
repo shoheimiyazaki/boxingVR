@@ -61,11 +61,26 @@ public sealed class DefenseLedgerTests
     [TestMethod]
     public void EveryHit_BelongsToExactlyOneStrike_AndOutcomesAgreeWithTheEvents()
     {
-        var (_, _, strikes, ledger) = Run(withLedger: true);
+        // 頭へ上から決まる打ちは 8 秒の試合の 3 つに 1 つほどにしか無く、どの種かは体の版で変わる（種 9001〜9016 で 6 つ）。出る種まで順に見る。どの試合でも区切りと結果を確かめる。
+        DefenseStrike? head = null;
+        for (var seed = 9001; seed <= 9016 && head is null; seed++)
+        {
+            head = CheckBout(seed);
+        }
+
+        Assert.IsNotNull(head, "種 9001〜9016 のどれかに、頭へ上から入る打ちがある");
+        Assert.IsNotNull(head.Hit, "体への当たりを含む試合を見た");
+        Assert.IsNotNull(head.AtContact);
+        Assert.IsTrue(head.AtContact.Path is DefenseSample.PathTechnique or DefenseSample.PathBlock or DefenseSample.PathEvade or DefenseSample.PathStance);
+    }
+
+    /// <summary>1 試合の打ちの区切りと結果が出来事と食い違わないことを確かめ、頭へ上から決まった最後の打ち（無ければ null）を返す。</summary>
+    private static DefenseStrike? CheckBout(int seed)
+    {
+        var (_, _, strikes, ledger) = Run(withLedger: true, seed);
         Assert.IsNotNull(strikes);
         Assert.IsNotNull(ledger);
         var hits = ledger.Events.Where(e => e.Kind == DefenseEvent.Hit).ToList();
-        Assert.IsTrue(hits.Count > 0, "この試合には体への当たりがある");
         // 体への当たりは、どれもちょうど 1 つの打ちに入る（数え落とさない・2 度数えない。同じ打ちの 2 本目からも Hits に残る）。
         var assigned = strikes.SelectMany(s => s.Hits).ToList();
         Assert.AreEqual(assigned.Count, assigned.Distinct().Count(), "同じ当たりを 2 つの打ちに数えた");
@@ -102,11 +117,7 @@ public sealed class DefenseLedgerTests
             }
         }
 
-        // 頭へ上から決まった打ちがあり、その時の受け手の経路が記録にある（9005: jin は自分の技の最中）
-        var head = strikes.LastOrDefault(s => s.ToHead && s.FromAbove);
-        Assert.IsNotNull(head, "種 9005 では頭へ上から入る打ちがある");
-        Assert.IsNotNull(head.AtContact);
-        Assert.IsTrue(head.AtContact.Path is DefenseSample.PathTechnique or DefenseSample.PathBlock or DefenseSample.PathEvade or DefenseSample.PathStance);
+        return strikes.LastOrDefault(s => s.ToHead && s.FromAbove);
     }
 
     [TestMethod]

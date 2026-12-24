@@ -28,7 +28,7 @@ public sealed class GlideCatchTests
                     var (drift, speed) = Drift(walk, kick, 0.6f + (phase * 0.07f));
                     Console.WriteLine($"walk {walk:0} kick {kick:0} phase {phase}: drift {drift:0.00} m, speed left {speed:0.00} m/s");
                     worst = MathF.Max(worst, drift);
-                    stillMoving += speed > 0.6f ? 1 : 0;
+                    stillMoving += speed > 0.25f ? 1 : 0;
                 }
             }
         }
@@ -61,5 +61,53 @@ public sealed class GlideCatchTests
         Run(idle, 2f);
         Assert.AreEqual(FighterState.Standing, f.State, "it stays on its feet");
         return (((f.PelvisPosition - start) with { Y = 0f }).Length(), (f.CenterOfMassVelocity with { Y = 0f }).Length());
+    }
+
+    /// <summary>
+    /// 足の運びだけを見る: 体が惰性で一定の速さで流れ続けている（受け止めるまで止まらない）とき、向き・速さによらず、数歩のうちに足が体より前に着く。
+    /// 遅い惰性（0.3 m/s）では、足が構えの位置（体の少し後ろ）へ戻るだけで受け止めに出ず、11 秒で 2.5 m 流れた試合があった。
+    /// </summary>
+    [TestMethod]
+    public void AFootLandsAheadOfACoastingBody_AtAnySpeedAndDirection()
+    {
+        const float Leg = 0.97f;
+        var tuning = FighterTuning.Default.Footwork;
+        var late = new List<string>();
+        foreach (var speed in (float[])[0.15f, 0.28f, 0.6f, 1.2f, 2f])
+        {
+            for (var degrees = 0; degrees < 360; degrees += 30)
+            {
+                var way = new Vector2(MathF.Sin(degrees * MathF.PI / 180f), MathF.Cos(degrees * MathF.PI / 180f));
+                var feet = new Footwork(tuning);
+                var body = Vector2.Zero;
+                FootworkInput Input(Vector2 coast) => new(0f, body, coast, 3.813f, Vector2.Zero, 0f, 0f, Leg, Coast: coast);
+                var stance = new Vector2(0.5f * tuning.StanceWidth * Leg, 0.5f * tuning.StanceLength * Leg);
+                feet.Reset(stance, tuning.LeadYawDegrees * MathF.PI / 180f, -stance, tuning.RearYawDegrees * MathF.PI / 180f);
+                var (caught, time, steps) = (-1f, 0f, feet.Steps);
+                var swung = new bool[2];
+                for (; time < 2f && caught < 0f; time += Dt)
+                {
+                    body += way * speed * Dt;
+                    feet.Update(Input(way * speed), Dt);
+                    for (var foot = 0; foot < 2; foot++)
+                    {
+                        var pose = feet.Pose(foot);
+                        swung[foot] |= pose.Swinging;
+                        if (swung[foot] && !pose.Swinging && Vector2.Dot(new Vector2(pose.Ball.X, pose.Ball.Z) - body, way) > 0f)
+                        {
+                            caught = time;
+                        }
+                    }
+                }
+
+                Console.WriteLine($"coast {speed:0.00} m/s to {degrees}: caught at {caught:0.00} s after {feet.Steps - steps} steps");
+                if (caught < 0f)
+                {
+                    late.Add($"{speed:0.00} m/s {degrees}°");
+                }
+            }
+        }
+
+        Assert.IsEmpty(late, "足が体の前に着かず流れ続ける: " + string.Join(", ", late));
     }
 }

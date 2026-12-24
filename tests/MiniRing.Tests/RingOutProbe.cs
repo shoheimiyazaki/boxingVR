@@ -25,7 +25,7 @@ public sealed class RingOutProbe
         var dbg = float.Parse(Environment.GetEnvironmentVariable("RINGOUT_DBG") ?? "1e9", CultureInfo.InvariantCulture);
         var glide = typeof(Fighter).GetField("_glide", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var org = MiniRing.Arena.Organizations.Get("vkf");
-        foreach (var line in File.ReadLines(Path.Combine(root, "league/ranking/vkf/bouts.jsonl")))
+        foreach (var line in File.ReadLines(Path.Combine(root, Environment.GetEnvironmentVariable("RINGOUT_LEAGUE") ?? "league/ranking/vkf/bouts.jsonl")))
         {
             var b = JsonDocument.Parse(line).RootElement;
             var id = b.GetProperty("id").GetString()!;
