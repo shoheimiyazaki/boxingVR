@@ -1290,7 +1290,7 @@ public sealed partial class BoxingGame
     private Fighter? OwnerOf(Weapon weapon) => HolderOf(weapon) ?? (_wielders.TryGetValue(weapon, out var f) && f.DeadHandOn(weapon.Body.BodyId) is not null ? f : null);
 
     /// <summary>今その武器を手に握っているファイター（腕ごと落ちた・放した武器なら null）。</summary>
-    private Fighter? HolderOf(Weapon weapon) =>
+    internal Fighter? HolderOf(Weapon weapon) =>
         _wielders.TryGetValue(weapon, out var holder) && holder.WieldedBody(HandOf(weapon)) == weapon.Body.BodyId ? holder : null;
 
     /// <summary>その武器を握る（グローブをはめる）手。</summary>
@@ -1370,9 +1370,9 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ + 握りから打たれた点までは片持ち梁の硬さ）で調べるか。
+    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ。しなりも同じモーメントの分布から出る）で調べるか。
     /// 既定は false（物が自由に飛んでいる前提。体の版 153 までと同じ）: 入れると折れる回数が増えた（VFC 3 組 × 種 8 × 2 ラウンドで武器の折れ 15 → 24、
-    /// 硬さだけなら 32。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
+    /// しなりを平均の断面から出していた頃（材料の版 7 まで）の測り。材料の版 8 の式では測り直していない。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
     /// </summary>
     public bool HeldSupport { get; set; }
 

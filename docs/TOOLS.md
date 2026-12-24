@@ -9,7 +9,7 @@ CLAUDE.md §5 にはよく使う物だけを置き、ここに全部を書く。
 |---|---|---|
 | 体の支えと動き | diagnose-body | `balance`・`motionaudit`・`motioncard`・`balancecard.py --compare` |
 | ボットと技 | diagnose-bot | `bottrace`・ドリル（`attacklab`・`drill`・`basics`…）・`league`・`rosterleague` |
-| 当たりと壊れ方 | diagnose-hits | `hitlog`・`bladecut`・`selfcuts`・`jointlab`・Probe |
+| 当たりと壊れ方 | diagnose-hits | `hitlog`・`tools/swordsnap/`（武器の折れと刃こぼれを組 × 種で数える）・`bladecut`・`selfcuts`・`jointlab`・Probe |
 | 速さ | diagnose-perf | `perf`（重いフレームと出来事）・`remote-perf.sh`・`ladder` |
 | 試合のずれ | diagnose-divergence | `statedump`・`statediff.py`・`CharacterSamenessProbe`・`run.cmd verify` |
 | 見た目 | verify-visual | `video`・`sheet.py`・visual テスト |

@@ -93,7 +93,32 @@ public static class VoxelBending
         lock (model)
         {
             model.Sync();
-            return model.Worst(point, force, candidates, tieActivation, tensileScale, minRatio, hold);
+            return model.Worst(point, force, candidates, tieActivation, tensileScale, minRatio, hold, out _);
+        }
+    }
+
+    /// <summary>
+    /// 打撃の点を <paramref name="direction"/>（単位の向き）へ押したときの、曲げのたわみやすさ [m/N]: 折れの判定（<see cref="FindBreak"/>）が使うのと同じ断面ごとの
+    /// 曲げモーメント M（単位の力あたり）と曲げの剛性 ΣEI から、Σ M² / ΣEI · Δx。力 F のとき梁に貯まる弾性エネルギーは ½ F² × これ。
+    /// 細い断面・モーメントの大きい所がほとんどのたわみを受け持つ（直列のばね）。<paramref name="worst"/> は単位の力での最も厳しい断面（比は力に比例する）。
+    /// 何も曲げを受けない・折れない材料があるときは null。
+    /// </summary>
+    public static float? Compliance(VoxelGrid grid, Vector3 point, Vector3 direction, out VoxelBreak? worst, BeamHold? hold = null)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        worst = null;
+        var axis = AxisOf(grid, null);
+        if (SlicesAlong(grid, axis) < 3 || !(direction.LengthSquared() > 0f))
+        {
+            return null;
+        }
+
+        var model = BeamModel.For(grid, axis, false);
+        lock (model)
+        {
+            model.Sync();
+            worst = model.Worst(point, direction, null, 0f, 1f, 0f, hold, out var compliance);
+            return compliance > 0.0 ? (float)compliance : null;
         }
     }
 
@@ -101,16 +126,14 @@ public static class VoxelBending
     /// How stiff the body is against a push along <paramref name="direction"/> (grid-local) in the middle of its longest
     /// axis, as a beam [N/m]: <c>48 E I / L³</c>, with E the mean Young's modulus of its cells, I the mean second moment of
     /// area of its cross-sections about the bending axis, and L its filled length. Null if a material has no stiffness,
-    /// or the push runs along the length (no bending).
+    /// or the push runs along the length (no bending). Only for bodies of about the same section all along (a limb's bone): a thick grip in the mean
+    /// makes a thin blade many times too stiff, so weapons use <see cref="Compliance"/>.
     /// </summary>
     /// <param name="grid">The body's cells.</param>
     /// <param name="direction">The push (grid-local).</param>
     /// <param name="beamAxis">The axis the body runs along as a beam (null: its longest axis).</param>
     /// <param name="loadBearingOnly">Whether only the cells with a stiffness carry the bending (a limb's bone; see <see cref="FindBreak"/>).</param>
-    /// <param name="heldAt">Where a hand holds the body (grid-local), with <paramref name="pushedAt"/> where the blow presses: the part between them is a cantilever
-    /// (stiffness 3 E I / l³ with l the distance along the length) instead of the free beam's 48 E I / L³ (null: free).</param>
-    /// <param name="pushedAt">Where the blow presses (grid-local), with <paramref name="heldAt"/>.</param>
-    public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis = null, bool loadBearingOnly = false, Vector3? heldAt = null, Vector3? pushedAt = null)
+    public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis = null, bool loadBearingOnly = false)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var axis = AxisOf(grid, beamAxis);
@@ -125,7 +148,7 @@ public static class VoxelBending
         lock (model)
         {
             model.Sync();
-            return model.Stiffness(Vector3.Normalize(across), heldAt, pushedAt);
+            return model.Stiffness(Vector3.Normalize(across));
         }
     }
 
@@ -570,8 +593,9 @@ public static class VoxelBending
                 0f, 0f, 0f, 1f);
         }
 
-        public VoxelBreak? Worst(Vector3 point, Vector3 force, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio, BeamHold? hold = null)
+        public VoxelBreak? Worst(Vector3 point, Vector3 force, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio, BeamHold? hold, out double compliance)
         {
+            compliance = 0.0;
             if (!_invertible || _totalCarrying == 0 || (!_loadBearingOnly && _noTensile > 0))
             {
                 return null; // nothing carries a section, or (a weapon) a material that never snaps
@@ -645,6 +669,7 @@ public static class VoxelBending
 
             var below = loads[0];
             VoxelBreak? worst = null;
+            compliance = 0.0;
             for (var s = 1; s < slices - 1; s++)
             {
                 var far = pointSlice > s ? above[s] : below;
@@ -702,6 +727,7 @@ public static class VoxelBending
                 // セルごとに σ = M·y·E / ΣEI（ヤング率の高い鉄の芯ほど大きく受け持つ）。どのセルも自分の引張強さを超えたら折れる: 比 = 最大の σ / 引張。
                 // 最大は E / 引張 の同じセルの凸包の角にある（Extreme）。
                 var flexural = (float)(sectionCellArea * (section.Bending.Quadratic(e) + (section.StiffnessSum * depth * depth / 12.0)));
+                compliance += (double)magnitude * magnitude / flexural * cellAlong;
                 var ratio = 0f;
                 for (var c = 0; c < section.Extreme.Length; c++)
                 {
@@ -720,7 +746,7 @@ public static class VoxelBending
         }
 
         /// <summary>See <see cref="BeamStiffness"/>; <paramref name="e"/> is the unit push across the length.</summary>
-        public float? Stiffness(Vector3 e, Vector3? heldAt = null, Vector3? pushedAt = null)
+        public float? Stiffness(Vector3 e)
         {
             if ((!_loadBearingOnly && _noStiffness > 0) || _totalCount == 0)
             {
@@ -759,16 +785,7 @@ public static class VoxelBending
 
             var secondMoment = momentSum / filled;
             var length = filled * (double)cellAlong;
-            var free = 48.0 * (modulus / count) * secondMoment / (length * length * length);
-            if (heldAt is { } grip && pushedAt is { } push)
-            {
-                // 握られた物: 握りから打たれた点までは片持ち梁（3 E I / l³ = 自由な梁の 48 E I / L³ の (L / l)³ / 16 倍）。l は長さの向きの距離で、
-                // 点が握りに近いほど硬い（l は全長の 1/10 まで）。
-                var l = Math.Max(Math.Abs(Vector3.Dot(push - grip, Unit(_axis))), 0.1 * length);
-                return (float)(free * Math.Pow(length / l, 3) / 16.0);
-            }
-
-            return (float)free;
+            return (float)(48.0 * (modulus / count) * secondMoment / (length * length * length));
         }
     }
 }

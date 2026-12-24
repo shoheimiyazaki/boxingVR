@@ -191,10 +191,11 @@ public sealed class VoxelContactTests
         static VoxelContactResult? Strike(byte material)
         {
             using var world = World();
-            // 細い棒（長さ 20cm × 5mm 角、1.25mm のセル）を X に寝かせ、真ん中を上から重い鋼の塊の平らな面で25m/s で叩く（硬く重い鋼は、同じ打撃で木の約 15 倍の曲げ応力を受けるので、鋼の引張強さは焼き入れ鋼の 1.5GPa）。
+            // 細い棒（長さ 20cm × 5mm 角、1.25mm のセル）を X に寝かせ、真ん中を上から重い鋼の塊の平らな面で 10 m/s で叩く。
+            // 真ん中を打たれた自由な棒が折れるまでに貯めるエネルギーは σ² h² L / 30E（h は厚さ）: 鋼は 10 m/s の打撃を貯めきれ、木は貯めきれない。25 m/s では鋼の棒も越える。
             var stick = Box(world, material, new Vector3(0.1f, 0.0025f, 0.0025f), 0.00125f, Vector3.Zero);
             var hammer = Box(world, Steel, new Vector3(0.01f), 0.0025f, new Vector3(0f, 0.03f, 0f));
-            world.SetLinearVelocity(hammer.BodyId, new Vector3(0f, -25f, 0f));
+            world.SetLinearVelocity(hammer.BodyId, new Vector3(0f, -10f, 0f));
             return Run(world, hammer, stick, steps: 20).Results.FirstOrDefault(r => r.SnappedB is not null);
         }
 
