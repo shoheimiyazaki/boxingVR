@@ -32,6 +32,9 @@ public sealed class Vasculature
 
     private sealed record Tube(int[][] Slices, float Weight)
     {
+        /// <summary>管の壁のセルの番号（薄切りをまとめて番号の順）。</summary>
+        public int[] Walls { get; } = [.. Slices.SelectMany(slice => slice).Order()];
+
         public int Cells => Slices.Sum(slice => slice.Length);
 
         public int Thickest => Slices.Max(slice => slice.Length);
@@ -122,6 +125,25 @@ public sealed class Vasculature
         {
             yield return (artery.Tubes[i].Weight / total, artery.Open[i]);
         }
+    }
+
+    /// <summary>部位 <paramref name="part"/> の動脈の管の数（動脈の無い部位は 0）。</summary>
+    public int TubeCount(VoxelPart part) => _arteries.TryGetValue(part, out var artery) ? artery.Tubes.Length : 0;
+
+    /// <summary>部位 <paramref name="part"/> の <paramref name="tube"/> 番目の管の、流れに占める割合と開き（<see cref="Openings"/> の 1 本分）。</summary>
+    public (float Share, float Open) Opening(VoxelPart part, int tube)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        var artery = _arteries[part];
+        Refresh(part, artery);
+        return (artery.Tubes[tube].Weight / artery.Tubes.Sum(t => t.Weight), artery.Open[tube]);
+    }
+
+    /// <summary>部位 <paramref name="part"/> の <paramref name="tube"/> 番目の管の壁のセルの番号（作ったときの位置）。</summary>
+    public IReadOnlyList<int> CellsOf(VoxelPart part, int tube)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        return _arteries[part].Tubes[tube].Walls;
     }
 
     /// <summary>

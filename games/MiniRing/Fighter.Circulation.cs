@@ -38,7 +38,7 @@ public sealed partial class Fighter
     /// 出血する所: 動脈の部位（<c>Part</c>。<c>Flow</c> はその部位の動脈が養う下流の安静の流れ [m³/s]）か臓器（<c>Organ</c>。<c>Area</c> は通り道の断面 [m²]、Murray の法則）。
     /// <c>PressureShare</c> は体の動脈の圧に対する、そこの圧の割合（肺の循環は低い）。<c>Plug</c> は固まって塞がった断面 [m²]。
     /// </summary>
-    private sealed class BleedSource(VoxelPart? part, byte organ, float area, float pressureShare, float flow = 0f, int child = -1, Vector3 anchor = default, Vector3 childAnchor = default)
+    private sealed class BleedSource(VoxelPart? part, byte organ, float area, float pressureShare, float flow = 0f, int child = -1, Vector3 anchor = default, Vector3 childAnchor = default, int tube = -1, float elastic = 0f, Vector3 axis = default)
     {
         public VoxelPart? Part { get; } = part;
 
@@ -49,6 +49,21 @@ public sealed partial class Fighter
         public int Child { get; } = child;
 
         public Vector3 Anchor { get; } = anchor;
+
+        /// <summary>部位の中の動脈なら、その部位の何番目の管か（左右の頸動脈は別の口になる）。つなぎ目を越える管・臓器は −1。</summary>
+        public int Tube { get; } = tube;
+
+        /// <summary>管の壁の弾性の割合（0 = 筋性の壁、1 = 弾性の壁。<see cref="FighterTuning.ElasticArteryReach"/>）。臓器は 0（押さえられ方を変えない）。</summary>
+        public float Elastic { get; } = elastic;
+
+        /// <summary>管の中を血が流れる向き（心臓から遠い側へ、格子の局所の単位ベクトル。描画だけ）: 断たれた管の血は、この向きの勢いを持って傷の口から出る。臓器はゼロ。</summary>
+        public Vector3 Axis { get; } = axis;
+
+        /// <summary>縮まない口・外へ開いた傷で、深い筋性の動脈の傷より速く出る倍率（1 以上。<see cref="OpenWoundRelease"/>）。</summary>
+        public float Release { get; set; } = 1f;
+
+        /// <summary>死んだ後に、残った圧で出る速さ [m³/s]（描画だけ。<see cref="DrainAfterDeath"/>）。</summary>
+        public float Afterflow { get; set; }
 
         /// <summary>関節の中心の、子の格子の局所（焼いて塞ぐ: 刃が管の通る関節の近くを焼いたか）。</summary>
         public Vector3 ChildAnchor { get; } = childAnchor;
@@ -84,7 +99,7 @@ public sealed partial class Fighter
         /// <summary>今の開いた（塞がっていない）断面 [m²]（描画用。傷の口の太さ = √(断面/π)）。</summary>
         public float OpenArea { get; set; }
 
-        public int WoundVersion { get; set; } = -1;
+        public (int Part, int Over) WoundVersion { get; set; } = (-1, -1);
         public VoxelPart? WoundPart { get; set; }
     }
 
@@ -172,17 +187,18 @@ public sealed partial class Fighter
                 source.Rate = 0f;
             }
 
+            DrainAfterDeath(body, dt);
             return;
         }
 
+        _afterPressure = -1f;
         if (!_circulationReady)
         {
             BuildCirculation(body);
         }
 
         var t = _tuning;
-        var heartLeft = BoxerBody.BrainFunctionOf(body.OrganLoss(BoxerAnatomy.Heart), t.OrganHalvingLoss);
-        var pressure = heartLeft * PressureOfLoss(BloodLoss, t);
+        var pressure = PumpedPressure(body);
         ArterialPressure = pressure;
 
         // 心臓の筋肉の酸素: 冠動脈の流れ（圧の自己調節の下限より下では圧に比例）で入り、押し出す仕事（圧）に応じて使う。圧が落ちて心臓が自分を
@@ -202,16 +218,9 @@ public sealed partial class Fighter
         var total = 0f;
         foreach (var source in _bleeds)
         {
-            var open = WithHoles(source, OpenAreaOf(source, body));
-            if (source.Seal)
-            {
-                source.Plug = open; // 焼いて固めた口（この後に別の傷で開いた分は塞がっていない）
-                source.Seal = false;
-            }
-
-            source.Plug = MathF.Min(source.Plug, open);
-            source.OpenArea = open - source.Plug;
-            var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
+            var open = OpenMouth(source, body);
+            source.Release = OpenWoundRelease(source, body, t.WoundDischarge * jet * open);
+            var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug) * source.Release;
             // 固まる: 細い流れほど早く塞がる（時定数 = ClotSeconds × (1 + 流れ / ClotFlow)）。
             var clot = 1f - MathF.Exp(-dt / (MathF.Max(1e-3f, t.ClotSeconds) * (1f + (rate / MathF.Max(1e-12f, t.ClotFlow)))));
             source.Plug += (open - source.Plug) * clot;
@@ -241,16 +250,152 @@ public sealed partial class Fighter
         }
     }
 
-    /// <summary>血の通り道を持つ材質か（弾の穴が出血になる: 動脈と、胴の臓器）。</summary>
-    internal static bool Bleeds(byte material) =>
-        material is BoxerAnatomy.Artery or BoxerAnatomy.Heart or BoxerAnatomy.Lung or BoxerAnatomy.Liver or BoxerAnatomy.Gut;
+    /// <summary>今の心臓の残りと血の量で出せる動脈の圧（無傷の平均動脈圧に対する割合）。</summary>
+    private float PumpedPressure(BoxerBody body) =>
+        BoxerBody.BrainFunctionOf(body.OrganLoss(BoxerAnatomy.Heart), _tuning.OrganHalvingLoss) * PressureOfLoss(BloodLoss, _tuning);
+
+    /// <summary>口の今の断面 [m²]（弾の穴を含む、塞がりを引く前）。焼いて塞ぐ印・塞がりの上限・塞がっていない断面（<see cref="BleedSource.OpenArea"/>）を今の傷に合わせる。</summary>
+    private float OpenMouth(BleedSource source, BoxerBody body)
+    {
+        var open = WithHoles(source, OpenAreaOf(source, body));
+        if (source.Seal)
+        {
+            source.Plug = open; // 焼いて固めた口（この後に別の傷で開いた分は塞がっていない）
+            source.Seal = false;
+        }
+
+        source.Plug = MathF.Min(source.Plug, open);
+        source.OpenArea = open - source.Plug;
+        return open;
+    }
+
+    /// <summary>
+    /// 縮まない口・外へ開いた傷で、深い筋性の動脈の傷（<see cref="FighterTuning.WoundDischarge"/>・<see cref="FighterTuning.ArteryRetraction"/> を合わせた所）より速く出る倍率（1 以上）:
+    /// 弾性の壁の分だけ、断たれた管の縮みが減り（<see cref="ArteryOpening"/>）、傷が外へ開いている分だけ押さえる物が無くなる（<see cref="FighterTuning.OpenWoundGain"/>）。
+    /// 増えた分は心臓が送り出せる速さ（<see cref="CardiacOutput"/>）を越えない: <paramref name="deep"/> はこの口の無傷の圧での元の速さ [m³/s]。
+    /// </summary>
+    private float OpenWoundRelease(BleedSource source, BoxerBody body, float deep)
+    {
+        if (source.Elastic <= 0f || deep <= 0f || source.Part is not { } part)
+        {
+            return 1f;
+        }
+
+        WoundCentroid(source, part, body); // 傷の開きを、格子が変わっていれば読み直す
+        var cut = source.Child >= 0 ? 1f : _vasculature!.Opening(part, source.Tube).Open;
+        return Release(cut, source.Openness, source.Elastic, CardiacOutput / deep, _tuning);
+    }
+
+    /// <summary><see cref="OpenWoundRelease"/> の式: 断たれた割合 <paramref name="cut"/>・傷の開き <paramref name="openness"/>・弾性の割合 <paramref name="elastic"/>・心臓が送り出せる速さの、元の速さに対する比 <paramref name="supply"/>。</summary>
+    internal static float Release(float cut, float openness, float elastic, float supply, FighterTuning tuning)
+    {
+        var held = cut > 0f ? ArteryOpening(cut, tuning.ArteryRetraction * (1f - elastic)) / ArteryOpening(cut, tuning.ArteryRetraction) : 1f;
+        return MathF.Max(1f, MathF.Min(held * (1f + (tuning.OpenWoundGain * openness * elastic)), supply));
+    }
+
+    /// <summary>心臓からの道のり <paramref name="path"/> [m] にある動脈の壁の、弾性の割合（0..1、<see cref="FighterTuning.ElasticArteryReach"/>）。</summary>
+    internal static float ElasticShare(float path, FighterTuning tuning) => 1f / (1f + MathF.Pow(MathF.Max(0f, path) / MathF.Max(1e-3f, tuning.ElasticArteryReach), 6f));
+
+    /// <summary>死んだ後の動脈に残った圧（無傷の平均動脈圧に対する割合、描画だけ）。生きている間は負。</summary>
+    private float _afterPressure = -1f;
+
+    /// <summary>死んだ後の拍の位相・速さ [拍/秒]（描画だけ。死んだ体の <see cref="HeartRate"/> は 0）。</summary>
+    private float _afterPhase;
+    private float _afterBeats;
+
+    /// <summary>動脈に残った圧が抜ける時定数 [s]（描画だけ）: 心臓から血が来なくなった動脈は、細い血管へ抜けて数秒で空になる。</summary>
+    private const float AfterPressureSeconds = 2.5f;
+
+    /// <summary>この圧の割合より下では、死んだ体の口を進めない（にじみも出ない）。</summary>
+    private const float AfterPressureFloor = 0.02f;
+
+    /// <summary>
+    /// 死んだ後の出血（描画だけ。血の量・<see cref="BleedRate"/>・試合の結果には効かない）: 首をはねられた体の動脈には圧が残っていて、心臓も自分の拍子で少しの間打つ。
+    /// 残った圧（<see cref="AfterPressureSeconds"/> の時定数で抜ける）が、生きている間と同じ口・同じ式で血を押し出し、拍も圧と一緒に弱って止まる。
+    /// 心臓・失血で死んだ体は、死んだ時の圧がもう低いので、ほとんど出ない。
+    /// </summary>
+    private void DrainAfterDeath(BoxerBody body, float dt)
+    {
+        if (!_circulationReady)
+        {
+            return;
+        }
+
+        if (_afterPressure < 0f)
+        {
+            _afterPressure = MathF.Min(ArterialPressure, PumpedPressure(body)); // 死んだ歩の傷（心臓を壊した一撃）も数える
+            _afterPhase = HeartPhase;
+            _afterBeats = (RestPulse + ((MaxPulse - RestPulse) * Math.Clamp(_heartLoad, 0f, 1f))) / 60f;
+        }
+
+        _afterPressure *= MathF.Exp(-dt / AfterPressureSeconds);
+        _afterPhase += dt * _afterBeats * _afterPressure;
+        var pressing = _afterPressure > AfterPressureFloor;
+        var jet = MathF.Sqrt(2f * _tuning.MeanArterialPressure / _tuning.BloodDensity);
+        foreach (var source in _bleeds)
+        {
+            source.Afterflow = 0f;
+            if (pressing)
+            {
+                var open = OpenMouth(source, body);
+                source.Release = OpenWoundRelease(source, body, _tuning.WoundDischarge * jet * open);
+                source.Afterflow = _tuning.WoundDischarge * jet * MathF.Sqrt(_afterPressure * source.PressureShare) * source.OpenArea * source.Release;
+            }
+        }
+
+        DrainPieces(body, dt);
+    }
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> のセル <paramref name="index"/>（材質 <paramref name="material"/>）が血の通り道か（弾の穴が出血になる: 動脈と、胴の臓器）。
+    /// 首の頸動脈は肉の材質のまま（<see cref="BoxerSpine.CarotidCells"/>）なので、材質でなく管の壁かどうかで見る。
+    /// </summary>
+    internal bool Bleeds(VoxelPart part, byte material, int index) => PathwayOf(part, material, index) != 0;
+
+    /// <summary>
+    /// <see cref="Bleeds"/> の、どの血の通り道か（同じ部位の中で比べる番号）: 臓器は材質、動脈は管ごとに負の番号、通り道でなければ 0。
+    /// 弾が同じ通り道の中を進む間は、新しい壁を破っていない（<see cref="BoxingGame"/> の弾の穴）。
+    /// </summary>
+    internal int PathwayOf(VoxelPart part, byte material, int index)
+    {
+        if (material is BoxerAnatomy.Heart or BoxerAnatomy.Lung or BoxerAnatomy.Liver or BoxerAnatomy.Gut)
+        {
+            return material;
+        }
+
+        if (Voxels is not { } body || IsDead)
+        {
+            return 0;
+        }
+
+        if (!_circulationReady)
+        {
+            BuildCirculation(body);
+        }
+
+        return VesselAt(part, index) is { } vessel ? -(vessel.Tube + 1) : 0;
+    }
+
+    /// <summary>部位 <paramref name="part"/> の作ったときのセル <paramref name="index"/> が壁である管の口（管の壁でなければ null）。</summary>
+    private BleedSource? VesselAt(VoxelPart part, int index)
+    {
+        foreach (var source in _bleeds)
+        {
+            if (source.Tube >= 0 && ReferenceEquals(source.Part, part) && _vasculature!.CellsOf(part, source.Tube).Contains(index))
+            {
+                return source;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// 弾が臓器・動脈を通った（2026-12-23、docs/FIREARMS.md §3）。体のセル（14 mm）は弾の穴より太いので、失ったセルの割合だけでは、心臓を撃ち抜いても毎秒数 ml しか出なかった。
     /// 血の詰まった袋と管（心臓・動脈）は、壁に開いた穴 <paramref name="hole"/> [m²] がそのまま口になる。細い血管の詰まった臓器（肺・肝臓・腸）は、一瞬の空洞に巻き込まれて
     /// 血管が切れた体積 <paramref name="stretched"/> [m³] の、臓器に対する割合だけ通り道が開く。どちらも元の通り道の断面を越えない。
     /// </summary>
-    internal void Puncture(VoxelPart part, byte material, float hole, float stretched)
+    internal void Puncture(VoxelPart part, byte material, int cell, float hole, float stretched)
     {
         if (Voxels is not { } body || IsDead)
         {
@@ -262,16 +407,18 @@ public sealed partial class Fighter
             BuildCirculation(body);
         }
 
+        if (VesselAt(part, cell) is { } vessel)
+        {
+            vessel.Hole += hole;
+            vessel.WoundVersion = (-1, -1); // 失ったセルが無くても、口の場所を数え直す
+            return;
+        }
+
         foreach (var source in _bleeds)
         {
-            if (source.Child >= 0)
+            if (source.Part is null && source.Organ == material)
             {
-                continue;
-            }
-
-            if (material == BoxerAnatomy.Artery ? ReferenceEquals(source.Part, part) : source.Part is null && source.Organ == material)
-            {
-                var volume = material is BoxerAnatomy.Artery or BoxerAnatomy.Heart ? 0f : body.Parts.Sum(p => p.Body.Grid.Initial(material) * p.Body.Grid.CellVolume);
+                var volume = material is BoxerAnatomy.Heart ? 0f : body.Parts.Sum(p => p.Body.Grid.Initial(material) * p.Body.Grid.CellVolume);
                 source.Hole += volume > 0f ? source.Area * MathF.Min(1f, stretched / volume) : hole;
             }
         }
@@ -352,13 +499,7 @@ public sealed partial class Fighter
                 return ArteryOpening(1f, _tuning.ArteryRetraction) * LumenArea(source.Flow) * (1f - upstream);
             }
 
-            var area = 0f;
-            foreach (var (share, open) in _vasculature!.Openings(part))
-            {
-                area += ArteryOpening(open, _tuning.ArteryRetraction) * LumenArea(source.Flow * share);
-            }
-
-            return area;
+            return ArteryOpening(_vasculature!.Opening(part, source.Tube).Open, _tuning.ArteryRetraction) * LumenArea(source.Flow);
         }
 
         return body.OrganLoss(source.Organ) * source.Area;
@@ -393,11 +534,24 @@ public sealed partial class Fighter
                 continue;
             }
 
-            var material = source.Part is null ? source.Organ : BoxerAnatomy.Artery;
-            if ((source.Part is null || ReferenceEquals(source.Part, part)) && Burned(burned, material))
+            if (source.Part is null ? Burned(burned, source.Organ) : ReferenceEquals(source.Part, part) && BurnedWall(burned, part.Body.Grid, _vasculature!.CellsOf(part, source.Tube)))
             {
                 source.Seal = true;
             }
+        }
+
+        static bool BurnedWall(IReadOnlyList<RemovedVoxel> cells, VoxelGrid grid, IReadOnlyList<int> walls)
+        {
+            for (var i = 0; i < cells.Count; i++)
+            {
+                var at = (cells[i].LocalCenter + grid.HalfExtents) / grid.CellSize;
+                if (walls.Contains(grid.Index((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z))))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         static bool BurnedNear(IReadOnlyList<RemovedVoxel> cells, Vector3 at, float reach)
@@ -535,7 +689,22 @@ public sealed partial class Fighter
                 down += partFlow.GetValueOrDefault(id);
             }
 
-            _bleeds.Add(new BleedSource(part, 0, 0f, 1f, down));
+            // 管ごとに別の口（左右の頸動脈・腸骨動脈）。運ぶ流れは管の割合で分ける。
+            var toWorld = part.Body.GridToWorld();
+            for (var tube = 0; tube < _vasculature.TubeCount(part); tube++)
+            {
+                var walls = _vasculature.CellsOf(part, tube);
+                var middle = Vector3.Zero;
+                foreach (var index in walls)
+                {
+                    var (x, y, z) = part.Body.Grid.Coordinates(index);
+                    middle += part.Body.Grid.CellCenter(x, y, z) / walls.Count;
+                }
+
+                var (path, along) = HeartPathTo(part.Body.BodyId, Vector3.Transform(middle, toWorld));
+                var elastic = ElasticShare(path, _tuning);
+                _bleeds.Add(new BleedSource(part, 0, 0f, 1f, down * _vasculature.Opening(part, tube).Share, tube: tube, elastic: elastic, axis: Matrix4x4.Invert(toWorld, out var toPart) ? Vector3.TransformNormal(along, toPart) : default));
+            }
         }
 
         // つなぎ目を越える動脈: 関節ごとに、子の側の下流を養う管（流れは子の側の下流の組織の流れ、太さは Murray の法則）。関節がちぎれて子が外れれば、
@@ -558,7 +727,12 @@ public sealed partial class Fighter
                 down += partFlow.GetValueOrDefault(id);
             }
 
-            _bleeds.Add(new BleedSource(parent, 0, 0f, 1f, down, joint.ChildPart, Vector3.Transform(anchor, toGrid), childAnchor));
+            // 壁の性質は、この管が続く先（子の部位の動脈）と同じ: 肩で落ちた腕も、上腕の真ん中で断たれた腕も、同じ 1 本の管の口。
+            var (_, heading) = HeartPathTo(joint.ParentPart, anchor);
+            var wall = _bleeds.Where(s => s.Tube >= 0 && s.Part!.Body.BodyId == joint.ChildPart).Select(s => s.Elastic)
+                .DefaultIfEmpty(ElasticShare(HeartPathTo(joint.ChildPart, _world.GetState(joint.ChildPart).Position).Path, _tuning)).Average();
+            _bleeds.Add(new BleedSource(parent, 0, 0f, 1f, down, joint.ChildPart, Vector3.Transform(anchor, toGrid), childAnchor,
+                elastic: wall, axis: Vector3.TransformNormal(heading, toGrid)));
         }
 
         foreach (var organ in BoxerBody.TrunkOrgans)
@@ -574,6 +748,39 @@ public sealed partial class Fighter
                 _bleeds.Add(new BleedSource(null, organ, LumenArea(flow), share));
             }
         }
+    }
+
+    /// <summary>
+    /// 心臓（胸の部位の中心）から、部位 <paramref name="part"/> の世界の点 <paramref name="to"/> までの、体の中の道のり [m] と、その点での流れの向き（世界の単位ベクトル。部位の入り口の関節から点へ）: 道のりは関節の中心をつないだ折れ線の長さ
+    /// （関節から関節までは同じ剛体の中なので、姿勢によらない）。胸へつながらない部位は無限遠。
+    /// </summary>
+    private (float Path, Vector3 Along) HeartPathTo(int part, Vector3 to)
+    {
+        var from = new Dictionary<int, (float Path, Vector3 Entry)> { [Parts.Chest] = (0f, _world.GetState(Parts.Chest).Position) };
+        var queue = new Queue<int>([Parts.Chest]);
+        while (queue.Count > 0 && !from.ContainsKey(part))
+        {
+            var at = queue.Dequeue();
+            foreach (var joint in _joints)
+            {
+                var next = joint.ParentPart == at ? joint.ChildPart : joint.ChildPart == at ? joint.ParentPart : -1;
+                if (next < 0 || from.ContainsKey(next) || StructuralAnchor(joint) is not { } anchor)
+                {
+                    continue;
+                }
+
+                from[next] = (from[at].Path + Vector3.Distance(from[at].Entry, anchor), anchor);
+                queue.Enqueue(next);
+            }
+        }
+
+        if (!from.TryGetValue(part, out var found))
+        {
+            return (float.PositiveInfinity, Vector3.Zero);
+        }
+
+        var last = to - found.Entry;
+        return (found.Path + last.Length(), last.LengthSquared() > 1e-10f ? Vector3.Normalize(last) : Vector3.Zero);
     }
 
     /// <summary>体の組織の安静の血の流れの和 [m³/s]（作ったときのボクセルから。調べもの・出血の断面の元）。</summary>
@@ -617,14 +824,17 @@ public sealed partial class Fighter
     internal void WriteBleedOutlets(List<BleedOutlet> into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        if (Voxels is not { } body || IsDead)
+        if (Voxels is not { } body)
         {
             return;
         }
 
+        // 死んだ体は、動脈に残った圧で数秒だけ出る（DrainAfterDeath）。
+        var (pressure, phase, beats) = IsDead ? (MathF.Max(0f, _afterPressure), _afterPhase, _afterBeats * MathF.Max(0f, _afterPressure)) : (ArterialPressure, HeartPhase, HeartRate / 60f);
         foreach (var source in _bleeds)
         {
-            if (source.Rate <= 0f)
+            var rate = IsDead ? source.Afterflow : source.Rate;
+            if (rate <= 0f)
             {
                 continue;
             }
@@ -635,14 +845,16 @@ public sealed partial class Fighter
                 continue;
             }
 
-            var local = WoundCentroid(source, part, body);
+            // 動脈の傷の開きは試合の値（OpenWoundRelease）なので、数え直すのは物理の歩だけ。描画はその控えを読む（いつ描くかで試合が変わらない）。
+            var local = source.Elastic > 0f ? source.Wound : WoundCentroid(source, part, body);
             var toWorld = part.Body.GridToWorld();
             var point = Vector3.Transform(local, toWorld);
             var center = Vector3.Transform(Vector3.Zero, toWorld);
             var outward = source.Opening.LengthSquared() > 1e-8f ? Vector3.TransformNormal(source.Opening, toWorld) : point - center;
             outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
+            outward = Vector3.Normalize(outward + (AxisShare * Vector3.TransformNormal(source.Axis, toWorld)) + new Vector3(0f, 1e-5f, 0f));
             var state = _world.GetState(part.Body.BodyId);
-            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity, HeartPhase, HeartRate / 60f, part, local, MathF.Sqrt(MathF.Max(0f, source.OpenArea) / MathF.PI), source.Openness));
+            into.Add(new BleedOutlet(point, outward, rate, pressure, source.Part is not null, state.LinearVelocity, phase, beats, part, local, MathF.Sqrt(MathF.Max(0f, source.OpenArea) / MathF.PI), source.Openness, source.Release, source));
         }
 
         foreach (var source in _bleeds)
@@ -655,7 +867,7 @@ public sealed partial class Fighter
             var grid = drain.Piece.Body.Grid;
             if (drain.OpeningVersion != grid.Version)
             {
-                drain.Opening = OpeningDirection(grid, drain.Local, out var openness);
+                drain.Opening = OpeningDirection(grid, null, [], drain.Local, out var openness);
                 drain.Openness = openness;
                 drain.OpeningVersion = grid.Version;
             }
@@ -663,11 +875,16 @@ public sealed partial class Fighter
             var toWorld = drain.Piece.Body.GridToWorld();
             var point = Vector3.Transform(drain.Local, toWorld);
             var outward = drain.Opening.LengthSquared() > 1e-8f ? Vector3.Normalize(Vector3.TransformNormal(drain.Opening, toWorld)) : -Vector3.UnitY;
-            var pressure = DrainPressure(drain);
             var velocity = _world.GetState(drain.Piece.Body.BodyId).LinearVelocity;
-            into.Add(new BleedOutlet(point, outward, drain.Rate, pressure, false, velocity, 0f, 0f, drain.Piece, drain.Local, MathF.Sqrt(drain.Area / MathF.PI), drain.Openness));
+            into.Add(new BleedOutlet(point, outward, drain.Rate, DrainPressure(drain), false, velocity, 0f, 0f, drain.Piece, drain.Local, MathF.Sqrt(drain.Area / MathF.PI), drain.Openness, Key: drain));
         }
     }
+
+    /// <summary>
+    /// 噴き出す向きに残る、管の中の流れの向きの割合（傷の口の向きを 1 として、描画だけ）: 断たれた管から出た血は管の向きの勢いを持っていて、傷の壁に当たって口の向きへ曲がる。
+    /// 首の傷はあごに塞がれて口が下へ開くが、頸動脈の血は上へ流れているので、横から斜め上へ噴く。
+    /// </summary>
+    private const float AxisShare = 0.8f;
 
     /// <summary>口が開いてから外れた側を探す時間 [s]（つながりで分かれるのは同じ歩か数歩後。描画だけ）。</summary>
     private const float DrainSeekSeconds = 0.1f;
@@ -700,7 +917,7 @@ public sealed partial class Fighter
                 continue;
             }
 
-            if (source.Drain is null && source.Rate > 0f && source.DrainSought < DrainSeekSeconds)
+            if (source.Drain is null && (source.Rate > 0f || source.Afterflow > 0f) && source.DrainSought < DrainSeekSeconds)
             {
                 source.DrainSought += dt;
                 source.Drain = FindDrain(source, body);
@@ -713,7 +930,7 @@ public sealed partial class Fighter
                     : 0f;
                 drain.Blood = MathF.Max(0f, drain.Blood - (drain.Rate * dt));
             }
-            else if (source.Rate <= 0f)
+            else if (source.Rate <= 0f && source.Afterflow <= 0f)
             {
                 source.DrainSought = 0f; // 傷が閉じていれば、次に開いた時に探し直す
             }
@@ -808,7 +1025,9 @@ public sealed partial class Fighter
     private Vector3 WoundCentroid(BleedSource source, VoxelPart part, BoxerBody body)
     {
         var grid = part.Body.Grid;
-        if (source.WoundVersion == grid.Version && ReferenceEquals(source.WoundPart, part))
+        var over = part.Kind == BodyPartKind.Head ? body.Face?.Body.Grid : null; // 頭の外側の肉は顔の層にある
+        var version = (grid.Version, over?.Version ?? 0);
+        if (source.WoundVersion == version && ReferenceEquals(source.WoundPart, part))
         {
             return source.Wound;
         }
@@ -823,7 +1042,7 @@ public sealed partial class Fighter
         }
         else if (source.Part is not null)
         {
-            foreach (var index in _vasculature!.CellsOf(part))
+            foreach (var index in _vasculature!.CellsOf(part, source.Tube))
             {
                 if (_vasculature.Lost(part, index))
                 {
@@ -843,11 +1062,22 @@ public sealed partial class Fighter
             }
         }
 
+        if (n == 0 && source.Hole > 0f && source.Tube >= 0)
+        {
+            // 弾の穴だけで、失ったセルが無い: 口は管の壁の真ん中（格子の中心ではない）。
+            foreach (var index in _vasculature!.CellsOf(part, source.Tube))
+            {
+                var (x, y, z) = grid.Coordinates(index);
+                sum += grid.CellCenter(x, y, z);
+                n++;
+            }
+        }
+
         source.Wound = n > 0 ? sum / n : Vector3.Zero;
         var openness = 0f;
-        source.Opening = n > 0 ? OpeningDirection(grid, source.Wound, out openness) : Vector3.Zero;
+        source.Opening = n > 0 ? OpeningDirection(grid, over, NeighboursOf(part, body), source.Wound, out openness) : Vector3.Zero;
         source.Openness = openness;
-        source.WoundVersion = grid.Version;
+        source.WoundVersion = version;
         source.WoundPart = part;
         return source.Wound;
     }
@@ -856,13 +1086,33 @@ public sealed partial class Fighter
     private const int OpeningReach = 5;
 
     /// <summary>
-    /// 傷の口の向き（描画用、試合に効かない）: 傷の重心の周り <see cref="OpeningReach"/> セルの中の、空いたセル（格子の外を含む）の重心への向き。
+    /// 傷の口の向き（描画用）と開き（弾性の壁の動脈の出血の速さにも効く: <see cref="OpenWoundRelease"/>）: 傷の重心の周り <see cref="OpeningReach"/> セルの中の、空いたセル（格子の外を含む）の重心への向き。
     /// 血は体の中を通らず、傷が外へ開いている側へ出る。周りが埋まっていて読めなければゼロ（呼ぶ側は部位の中心からの向きで代える）。
     /// </summary>
-    private static Vector3 OpeningDirection(VoxelGrid grid, Vector3 center, out float openness)
+    private static Vector3 OpeningDirection(VoxelGrid grid, VoxelGrid? over, List<(VoxelGrid Grid, Matrix4x4 FromPart)> neighbours, Vector3 center, out float openness)
     {
         var (w, h, d) = grid.Dimensions;
         var size = grid.CellSize;
+        bool Solid(int x, int y, int z) => grid.At(x, y, z) != 0 || (over is not null && Covered(over, x, y, z));
+
+        // 格子の外のセルの所を、隣の部位の肉が埋めているか（首の下は胸・上腕の付け根の先は胸: 格子の端は体の外ではない）。
+        bool Neighbour(int x, int y, int z)
+        {
+            var local = (new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * size) - grid.HalfExtents;
+            foreach (var (other, fromPart) in neighbours)
+            {
+                var at = (Vector3.Transform(local, fromPart) + other.HalfExtents) / other.CellSize;
+                var (ox, oy, oz) = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
+                var (ow, oh, od) = other.Dimensions;
+                if (ox >= 0 && oy >= 0 && oz >= 0 && ox < ow && oy < oh && oz < od && other.At(ox, oy, oz) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         var cx = (int)MathF.Round(((center.X + grid.HalfExtents.X) / size.X) - 0.5f);
         var cy = (int)MathF.Round(((center.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
         var cz = (int)MathF.Round(((center.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
@@ -874,7 +1124,7 @@ public sealed partial class Fighter
                 for (var x = cx - OpeningReach; x <= cx + OpeningReach; x++)
                 {
                     var inside = x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
-                    if (inside && grid.At(x, y, z) != 0)
+                    if (inside && Solid(x, y, z))
                     {
                         continue;
                     }
@@ -913,12 +1163,13 @@ public sealed partial class Fighter
                         var x = (int)MathF.Round(cx + (direction.X * t));
                         var y = (int)MathF.Round(cy + (direction.Y * t));
                         var z = (int)MathF.Round(cz + (direction.Z * t));
-                        if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d)
+                        var outside = x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d;
+                        if (outside && neighbours.Count == 0)
                         {
                             break; // 格子の外へ抜けた
                         }
 
-                        free = grid.At(x, y, z) == 0;
+                        free = !(outside ? Neighbour(x, y, z) : Solid(x, y, z) || Neighbour(x, y, z));
                     }
 
                     if (free)
@@ -939,11 +1190,52 @@ public sealed partial class Fighter
         return sum.LengthSquared() > 1e-10f ? Vector3.Normalize(sum) : Vector3.Zero;
     }
 
+    /// <summary>部位 <paramref name="part"/> に関節でつながっている（体から外れていない）隣の部位・破片の格子と、この部位の局所から隣の局所への変換。</summary>
+    private List<(VoxelGrid Grid, Matrix4x4 FromPart)> NeighboursOf(VoxelPart part, BoxerBody body)
+    {
+        var id = part.Body.BodyId;
+        var toWorld = part.Body.GridToWorld();
+        var found = new List<(VoxelGrid, Matrix4x4)>();
+        foreach (var joint in _joints)
+        {
+            var other = joint.ParentPart == id ? joint.ChildPart : joint.ChildPart == id ? joint.ParentPart : -1;
+            if (other < 0 || _detached.Contains(other))
+            {
+                continue;
+            }
+
+            foreach (var layer in body.Layers.Concat(body.Fragments))
+            {
+                if (layer.Body.BodyId == other && Matrix4x4.Invert(layer.Body.GridToWorld(), out var toOther))
+                {
+                    found.Add((layer.Body.Grid, toWorld * toOther));
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>頭の格子のセルの所を、重ねた顔の層 <paramref name="over"/>（同じ箱を <see cref="FaceLayer.Subdivision"/> 倍に細かく切った格子）の肉が半分以上埋めているか。</summary>
+    private static bool Covered(VoxelGrid over, int x, int y, int z)
+    {
+        const int sub = FaceLayer.Subdivision;
+        var (w, h, d) = over.Dimensions;
+        var filled = 0;
+        for (var i = 0; i < sub * sub * sub; i++)
+        {
+            var (fx, fy, fz) = ((x * sub) + (i % sub), (y * sub) + (i / sub % sub), (z * sub) + (i / (sub * sub)));
+            filled += fx < w && fy < h && fz < d && over.At(fx, fy, fz) != 0 ? 1 : 0;
+        }
+
+        return 2 * filled >= sub * sub * sub;
+    }
+
     /// <summary>出口の開きが 1 になる、抜ける方向の割合（26 方向のうちこれだけ抜ければ全開）。</summary>
     private const float OpenFullShare = 0.35f;
 
     /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開いた断面 [m²]・塞がった断面 [m²]。</summary>
-    internal IEnumerable<(string Name, float Rate, float Open, float Plug)> BleedSources()
+    internal IEnumerable<(string Name, float Rate, float Open, float Plug, float Elastic, float Release)> BleedSources()
     {
         if (Voxels is not { } body)
         {
@@ -952,11 +1244,11 @@ public sealed partial class Fighter
 
         foreach (var s in _bleeds)
         {
-            var name = s.Part is { } p ? (s.Child >= 0 ? $"{p.Kind}#{p.Body.BodyId}>{s.Child}" : $"{p.Kind}#{p.Body.BodyId}") : BoxerAnatomy.Palette[s.Organ].Name;
-            yield return (name, s.Rate, OpenAreaOf(s, body), s.Plug);
+            var name = s.Part is { } p ? (s.Child >= 0 ? $"{p.Kind}#{p.Body.BodyId}>{s.Child}" : $"{p.Kind}#{p.Body.BodyId}{(_vasculature!.TubeCount(p) > 1 ? $"/{s.Tube}" : "")}") : BoxerAnatomy.Palette[s.Organ].Name;
+            yield return (name, s.Rate, OpenAreaOf(s, body), s.Plug, s.Elastic, s.Release);
         }
     }
 }
 
-/// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。</summary>
-internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound, float MouthRadius, float Openness);
+/// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。<c>Release</c> は縮まず外へ開いた口の倍率、<c>Key</c> は歩をまたいで同じ口を指す物（他の口が増減しても、筋の続きを取り違えない）。</summary>
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound, float MouthRadius, float Openness, float Release = 1f, object? Key = null);

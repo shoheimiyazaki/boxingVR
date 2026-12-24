@@ -102,8 +102,9 @@ internal sealed class BloodStreams
         {
             // 脈の深さ: 血圧が高いほど拍ごとの差が大きい（血を失って圧が下がれば、弱く細い脈になる）。
             var depth = Math.Clamp(0.25f + (0.4f * pressure), 0.25f, 0.65f) * look.PulseDepthScale * look.PulseRetention(outlet.BeatsPerSecond);
-            pulse = BloodFluid.Pulse(phase, depth);
-            speed = look.JetSpeedScale * MathF.Sqrt(2f * FighterTuning.Default.MeanArterialPressure * pressure * pulse / BloodFluid.Density);
+            pulse = outlet.BeatsPerSecond > 0f ? BloodFluid.Pulse(phase, depth) : 1f;
+            // 傷の通り道で失う速さは、縮まず外へ開いた口ほど少ない（出血の量と同じ倍率。圧で決まる速さ √(2P/ρ) は越えない）。
+            speed = MathF.Min(1f, look.JetSpeedScale * outlet.Release) * MathF.Sqrt(2f * FighterTuning.Default.MeanArterialPressure * pressure * pulse / BloodFluid.Density);
         }
         else
         {
@@ -114,7 +115,9 @@ internal sealed class BloodStreams
         var flow = outlet.Rate * pulse; // 平均が Rate（脈は平均を保つ）
         speed = MathF.Max(0.05f, speed);
         stream.Age += h;
-        speed *= look.JetFadeFloor + ((1f - look.JetFadeFloor) * MathF.Exp(-stream.Age / MathF.Max(0.01f, look.JetFadeSeconds))); // 切られた直後が最も強い
+        // 切られた直後が最も強い。落ちるのは管が縮んで口が細る分なので、縮まない口ほど落ちない。
+        var floor = MathF.Pow(look.JetFadeFloor, 1f / MathF.Max(1f, outlet.Release));
+        speed *= floor + ((1f - floor) * MathF.Exp(-stream.Age / MathF.Max(0.01f, look.JetFadeSeconds)));
         speed *= MathF.Sqrt(Math.Clamp(outlet.Openness, 0f, 1f)); // 出口が開いていないほど、傷の壁に当たって速さを失う
         stream.Owed += flow * h;
         // 空中へ出る分と、表面を伝う分に分ける（出血量・初速度・方向・粒の大きさは別々の値）:

@@ -168,7 +168,7 @@ public sealed class BloodSpill
             fighter.WriteBleedOutlets(_outlets);
             for (var i = 0; i < _outlets.Count; i++)
             {
-                _emitters.Add(((fighter, i), _outlets[i]));
+                _emitters.Add((_outlets[i].Key ?? (fighter, i), _outlets[i]));
             }
 
             if (fighter.Voxels is { } body)
