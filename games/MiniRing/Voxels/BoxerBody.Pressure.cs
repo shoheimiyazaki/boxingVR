@@ -39,39 +39,40 @@ public sealed partial class BoxerBody
     /// <summary>面を代表する列の数の、1 辺（この数 × この数の格子のうち円の中のもの）。</summary>
     private const int PressColumns = 5;
 
-    /// <summary>部位ごとの、押されて傷んだ組織の集計（傷んだことの無い部位には無い）。</summary>
-    private readonly Dictionary<VoxelPart, BruisedTissue> _bruisedParts = new(ReferenceEqualityComparer.Instance);
+    /// <summary>部位ごとの、組織の傷みの集計。</summary>
+    private readonly Dictionary<VoxelPart, WornTissue> _wornParts = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>傷みの集計: 材質ごとの、生きているセルの HP の割合の和と、潰れたセル（HP 0）の数。セルの数か傷みが変わったら数え直す。</summary>
-    private sealed class BruisedTissue(int materials)
+    /// <summary>傷みの集計: 材質ごとの、残っているセルの HP の割合の和と、潰れたセル（HP 0）の数。格子の版（<see cref="VoxelGrid.Version"/>）が変わったら数え直す（何が HP を下げたかは問わない）。</summary>
+    private sealed class WornTissue(int materials)
     {
-        public readonly float[] Vigor = new float[materials];
-        public readonly int[] Crushed = new int[materials];
-        public readonly int[] CountedAt = new int[materials];
-        public bool Stale = true;
+        private readonly float[] _vigor = new float[materials];
+        private readonly int[] _crushed = new int[materials];
+        private int _version = -1;
 
-        public void Count(VoxelGrid grid)
+        public (float Vigor, int Crushed) Of(VoxelGrid grid, byte material)
         {
-            Array.Clear(Vigor);
-            Array.Clear(Crushed);
+            if (_version != grid.Version)
+            {
+                Count(grid);
+                _version = grid.Version;
+            }
+
+            return (_vigor[material], _crushed[material]);
+        }
+
+        private void Count(VoxelGrid grid)
+        {
+            Array.Clear(_vigor);
+            Array.Clear(_crushed);
             for (var i = 0; i < grid.CellCount; i++)
             {
-                if (grid.AtIndex(i) is not (var m and not 0))
+                if (grid.AtIndex(i) is var m and not 0)
                 {
-                    continue;
+                    var left = MathF.Min(1f, grid.HealthAt(i) / MathF.Max(1e-6f, grid.Palette[m].Toughness));
+                    _vigor[m] += left;
+                    _crushed[m] += left <= 0f ? 1 : 0;
                 }
-
-                var left = MathF.Min(1f, grid.HealthAt(i) / MathF.Max(1e-6f, grid.Palette[m].Toughness));
-                Vigor[m] += left;
-                Crushed[m] += left <= 0f ? 1 : 0;
             }
-
-            for (var m = 1; m < CountedAt.Length; m++)
-            {
-                CountedAt[m] = grid.Remaining((byte)m);
-            }
-
-            Stale = false;
         }
     }
 
@@ -79,17 +80,17 @@ public sealed partial class BoxerBody
     private (float Vigor, int Crushed) TissueOf(VoxelPart part, byte material)
     {
         var grid = part.Body.Grid;
-        if (!_bruisedParts.TryGetValue(part, out var bruised))
+        if (grid.Remaining(material) == 0)
         {
-            return (grid.Remaining(material), 0);
+            return (0f, 0);
         }
 
-        if (bruised.Stale || bruised.CountedAt[material] != grid.Remaining(material))
+        if (!_wornParts.TryGetValue(part, out var worn))
         {
-            bruised.Count(grid);
+            _wornParts[part] = worn = new WornTissue(grid.Palette.Count);
         }
 
-        return (bruised.Vigor[material], bruised.Crushed[material]);
+        return worn.Of(grid, material);
     }
 
     /// <summary>
@@ -111,11 +112,6 @@ public sealed partial class BoxerBody
     /// <summary>臓器の、押し潰されたセルの数（体の中に残っているが、もう働かない）。</summary>
     private int CrushedCells(byte organ)
     {
-        if (_bruisedParts.Count == 0)
-        {
-            return 0;
-        }
-
         var crushed = 0;
         foreach (var part in _parts)
         {
@@ -130,7 +126,7 @@ public sealed partial class BoxerBody
 
     /// <summary>部位の筋肉のセルの HP の割合の平均（0..1）。傷んでいなければ 1。</summary>
     private float MuscleVigor(VoxelPart part)
-        => part.Body.Grid.Remaining(BoxerAnatomy.Muscle) is > 0 and var n && _bruisedParts.ContainsKey(part) ? TissueOf(part, BoxerAnatomy.Muscle).Vigor / n : 1f;
+        => part.Body.Grid.Remaining(BoxerAnatomy.Muscle) is > 0 and var n ? TissueOf(part, BoxerAnatomy.Muscle).Vigor / n : 1f;
 
     /// <summary>神経のある所: 胴の臓器（<see cref="TrunkOrgans"/> の順）と、最後にみぞおちの神経の束（横隔膜を動かす）。</summary>
     private static readonly int SolarPlexus = TrunkOrgans.Count, NerveCount = TrunkOrgans.Count + 1;
@@ -294,7 +290,8 @@ public sealed partial class BoxerBody
                 continue;
             }
 
-            var across = column.Gap > 0f && pressed.Part != struck;
+            // 隙間の向こう側か。胴を打ったときの隙間は胴と反対側の腕の間なので、胴の部位どうしには掛からない。
+            var across = column.Gap > 0f && pressed.Part != struck && !(IsTrunk(struck.Kind) && IsTrunk(pressed.Part.Kind));
             PressCells(pressed, blow, along, column, across ? force * behind : force, across ? column.Gap : 0f, strain, cells, wear);
         }
 
@@ -304,15 +301,6 @@ public sealed partial class BoxerBody
         }
 
         return new PressureReport(force, dent, strain);
-    }
-
-    /// <summary>傷みの集計へ「数え直し」の印を付ける（再生がセルの HP を戻したとき）。</summary>
-    private void RecountBruises(VoxelPart part)
-    {
-        if (_bruisedParts.TryGetValue(part, out var bruised))
-        {
-            bruised.Stale = true;
-        }
     }
 
     private static bool IsTrunk(BodyPartKind kind) => kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.Pelvis;
@@ -468,7 +456,6 @@ public sealed partial class BoxerBody
     private void PressCells(in PressedPart pressed, in PressingBlow blow, Vector3 along, in PressedColumn column, float force, float gap, float[] strain, int[] cells, bool wear)
     {
         var grid = pressed.Part.Body.Grid;
-        var changed = false;
         // 格子の座標のまま数える（当たった点と向きを部位の座標へ直す）。
         var point = Vector3.Transform(blow.Point, pressed.ToLocal);
         var axis = Vector3.TransformNormal(along, pressed.ToLocal);
@@ -512,24 +499,13 @@ public sealed partial class BoxerBody
                         cells[organ]++;
                     }
 
-                    var share = square * (m == BoxerAnatomy.Muscle ? MaterialTable.DeepMuscleWear : MaterialTable.DeepOrganWear);
+                    var share = square * (m is BoxerAnatomy.Muscle or BoxerAnatomy.Heart ? MaterialTable.DeepMuscleWear : MaterialTable.DeepOrganWear);
                     if (wear && share > LeastBruise)
                     {
                         grid.Bruise(i, share);
-                        changed = true;
                     }
                 }
             }
-        }
-
-        if (changed)
-        {
-            if (!_bruisedParts.TryGetValue(pressed.Part, out var bruised))
-            {
-                _bruisedParts[pressed.Part] = bruised = new BruisedTissue(grid.Palette.Count);
-            }
-
-            bruised.Stale = true;
         }
     }
 

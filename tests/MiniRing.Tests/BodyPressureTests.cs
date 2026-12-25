@@ -122,6 +122,105 @@ public sealed class BodyPressureTests
         }
     }
 
+    [TestMethod]
+    public void BodyPunches_DoNotOpenABleed_ButCrushingALiverKills_AtOnce()
+    {
+        var (game, f) = DamageModelTests.NewGame();
+        using (game)
+        {
+            void Punch(float energy)
+            {
+                const float Mass = 12f;
+                var speed = MathF.Sqrt(2f * energy / Mass);
+                game.ApplyHit(new HitEvent(game.Player, Hand.Right, f, HitZone.Liver, LiverFront(f), speed, Mass, 0.7f, 5f), f.Parts.Chest, -f.Frame.Forward * speed, carve: false);
+            }
+
+            for (var i = 0; i < 4; i++)
+            {
+                Punch(80f);
+            }
+
+            game.Step(default, Dt);
+            Assert.IsFalse(f.IsDead);
+            Assert.AreEqual(0f, f.BleedRate, "皮膚の下で潰れただけでは、血の出口は開かない");
+            Assert.AreEqual(0f, f.Voxels!.OrganOpened(BoxerAnatomy.Liver));
+            for (var i = 0; i < 60 && f.Voxels.DeathCause() is null; i++)
+            {
+                Punch(400f);
+            }
+
+            Assert.IsNotNull(f.Voxels.DeathCause());
+            Assert.IsTrue(f.IsDead, "圧力で臓器が死の線を越えたら、その 1 発で死ぬ");
+        }
+    }
+
+    /// <summary>圧力の向きはエネルギーと同じ相対速度: 止めた拳へ踏み込んだ体も、同じ速さで打たれた体と同じだけ効く。</summary>
+    [TestMethod]
+    public void RunningOntoAStillFist_HurtsLikeBeingHitByIt()
+    {
+        static float Reflex(float fist, float body)
+        {
+            var (game, f) = DamageModelTests.NewGame();
+            using (game)
+            {
+                var into = -f.Frame.Forward;
+                foreach (var part in f.Voxels!.Parts)
+                {
+                    game.World.SetLinearVelocity(part.Body.BodyId, into * -body);
+                }
+
+                game.Step(default, Dt); // 歩の前の速度を覚えさせる
+                game.ApplyHit(new HitEvent(game.Player, Hand.Right, f, HitZone.Liver, LiverFront(f), 3f, 12f, 0.7f, 5f), f.Parts.Chest, into * fist, carve: false);
+                return f.Voxels!.BellyReflex;
+            }
+        }
+
+        var hit = Reflex(3f, 0f);
+        var ranOnto = Reflex(0f, 3f);
+        Console.WriteLine($"hit {hit:0.000}, ran onto {ranOnto:0.000}");
+        Assert.IsGreaterThan(0.1f, hit);
+        Assert.AreEqual(hit, ranOnto, 0.35f * hit);
+    }
+
+    /// <summary>傷みの集計は、何が HP を下げたかを問わず、今の格子から出る（履歴で変わらない）。</summary>
+    [TestMethod]
+    public void WornMuscleIsWeaker_WhateverWoreIt()
+    {
+        var (game, f) = DamageModelTests.NewGame();
+        using (game)
+        {
+            var grid = f.Voxels!.PartOf(f.Parts.Chest)!.Body.Grid;
+            var before = f.Voxels.Muscle(f.Parts.Chest);
+            var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+            for (var i = 0; i < grid.CellCount; i++)
+            {
+                if (grid.AtIndex(i) == BoxerAnatomy.Muscle)
+                {
+                    grid.Wear(i, 0.5f, removed);
+                }
+            }
+
+            Assert.IsEmpty(removed);
+            Assert.AreEqual(0.5f * before, f.Voxels.Muscle(f.Parts.Chest), 0.02f);
+        }
+    }
+
+    [TestMethod]
+    public void ABulletNearTheLiver_StartsTheReflex_WithoutBruisingIt()
+    {
+        var (game, f) = DamageModelTests.NewGame();
+        using (game)
+        {
+            var liver = f.Voxels!.OrganCenter(BoxerAnatomy.Liver)!.Value;
+            var near = f.Voxels.BurstStrain([(liver, 100f)], f.Owns);
+            var far = f.Voxels.BurstStrain([(liver + (Vector3.UnitY * 0.3f), 100f)], f.Owns);
+            Assert.IsGreaterThan(5f * far[Liver], near[Liver]);
+            f.TakeBurst([(liver, 100f)]);
+            Assert.IsGreaterThan(0.05f, f.Voxels.BellyReflex);
+            Assert.AreEqual(1f, f.Voxels.OrganVigor(BoxerAnatomy.Liver));
+        }
+    }
+
     /// <summary>押さずに神経の反射だけを起こした体は、同じ種の打たれない体より前へ丸まる（姿勢は書き込まない: 腹筋のトルクの結果）。</summary>
     [TestMethod]
     [TestCategory("slow")]

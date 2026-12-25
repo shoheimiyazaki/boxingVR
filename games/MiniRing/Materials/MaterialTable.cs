@@ -90,7 +90,7 @@ public static class MaterialTable
 
     /// <summary>
     /// 皮膚の上からの圧力が筋肉・臓器の強さに達したとき、1 発で失う丈夫さの割合（<c>BoxerBody.Press</c>。圧力の割合 r なら r² 倍、皮膚の <see cref="SkinWear"/> と同じ式）。
-    /// 筋肉は皮膚と同じ「コラーゲンの袋で束ねた繊維」で、潰れかけても繊維がつながっているので皮膚と同じ値。肝臓・腸・肺・心臓は束ねる繊維の少ない柔らかい塊で、
+    /// 筋肉（心臓の筋肉も）は皮膚と同じ「コラーゲンの袋で束ねた繊維」で、潰れかけても繊維がつながっているので皮膚と同じ値。肝臓・腸・肺は束ねる繊維の少ない柔らかい塊で、
     /// 強さに達した所はそのまま裂ける = 1。<see cref="VoxelMechanics.Wear"/> に書かないのは、そちらは触れた面のセル（露出した筋肉）も擦り減らすため。
     /// </summary>
     public const float DeepMuscleWear = SkinWear, DeepOrganWear = 1f;

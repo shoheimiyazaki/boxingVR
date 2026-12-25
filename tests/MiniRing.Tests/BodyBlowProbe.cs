@@ -66,6 +66,7 @@ public sealed class BodyBlowProbe
         var downs = new ConcurrentBag<Down>();
         var sums = new ConcurrentBag<(double N, double HeadLoss, double CoreLoss, double Core90, double Core70, double Head90, double Head70, double Oxygen, double Concussion, float CoreMin)>();
         var worn = new ConcurrentBag<string>();
+        var blood = new ConcurrentBag<(float Loss, bool Dead)>();
         var results = new ConcurrentBag<(int Red, int Blue)>();
         Parallel.ForEach(Pairs, new ParallelOptions { MaxDegreeOfParallelism = 8 }, pair =>
         {
@@ -151,10 +152,16 @@ public sealed class BodyBlowProbe
             }
 
             results.Add((game.PlayerWins, game.CpuWins));
+            foreach (var f in new[] { game.Player, game.Cpu })
+            {
+                blood.Add((f.BloodLoss, f.IsDead));
+            }
+
         });
 
         var total = sums.Sum(s => s.N);
         Console.WriteLine($"==== {label}");
+        Console.WriteLine(F($"  blood lost at the end: mean {blood.Average(b => b.Loss):P1}, max {blood.Max(b => b.Loss):P1}, over 1 % {blood.Count(b => b.Loss > 0.01f)} of {blood.Count}; dead {blood.Count(b => b.Dead)}"));
         Console.WriteLine("  left at the end, strength(vigor) of arms upper/fore L, R:\n    " + string.Join("\n    ", worn));
         Console.WriteLine(F($"  standing time share: CoreTone<0.9 {sums.Sum(s => s.Core90) / total:P1}, <0.7 {sums.Sum(s => s.Core70) / total:P1} | conscious tone<0.9 {sums.Sum(s => s.Head90) / total:P1}, <0.7 {sums.Sum(s => s.Head70) / total:P1}"));
         Console.WriteLine(F($"  mean tone lost: by core {sums.Sum(s => s.CoreLoss) / total:0.0000}, by consciousness {sums.Sum(s => s.HeadLoss) / total:0.0000}; mean concussion {sums.Sum(s => s.Concussion) / total:0.000}; blood oxygen {sums.Sum(s => s.Oxygen) / total:0.000}; Core min per bout {string.Join(" ", sums.Select(s => s.CoreMin.ToString("0.00", CultureInfo.InvariantCulture)))}"));

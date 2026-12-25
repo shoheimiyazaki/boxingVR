@@ -367,7 +367,7 @@ public sealed partial class Fighter
             return area;
         }
 
-        return body.OrganLoss(source.Organ) * source.Area;
+        return body.OrganOpened(source.Organ) * source.Area;
     }
 
     /// <summary>

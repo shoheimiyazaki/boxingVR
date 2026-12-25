@@ -970,7 +970,6 @@ public sealed partial class BoxerBody
 
             if (restored > before)
             {
-                RecountBruises(part);
                 part.Body.UpdateMass();
                 if (limit is null && part.FragmentOf is null && AdvanceCut(part))
                 {
@@ -1354,7 +1353,7 @@ public sealed partial class BoxerBody
     public static IReadOnlyList<byte> TrunkOrgans { get; } = [BoxerAnatomy.Heart, BoxerAnatomy.Lung, BoxerAnatomy.Liver, BoxerAnatomy.Gut];
 
     /// <summary>臓器の置き場所: どの部位の格子の、どこ（格子のローカルの重心）に、どれだけの大きさ（同じ体積の球の半径）で。</summary>
-    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius, int Cells = 0);
+    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius);
 
     private readonly List<OrganSite> _organSites = [];
 
@@ -1385,7 +1384,7 @@ public sealed partial class BoxerBody
             {
                 var centroid = (sum / count * grid.CellSize) - grid.HalfExtents;
                 var volume = count * grid.CellSize.X * grid.CellSize.Y * grid.CellSize.Z;
-                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI)), count));
+                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI))));
             }
         }
     }
@@ -1497,8 +1496,13 @@ public sealed partial class BoxerBody
     /// <summary>臓器の今の効き（0..1）: 神経の反射（数秒で抜ける）と、残った組織の傷み（休みの再生でしか戻らない）で失っている働きの割合。削れた・潰れた分は <see cref="OrganLoss"/>。</summary>
     public float BruiseOf(byte organ) => OrganSlot(organ) < 0 ? 0f : 1f - (ReflexShare(organ) * OrganVigor(organ));
 
-    /// <summary>臓器が削られた・押し潰された割合（0..1、恒久的）。</summary>
-    public float OrganLoss(byte organ)
+    /// <summary>臓器の、削られて・押し潰されて働かなくなった割合（0..1、恒久的）。働きと死の判定に使う。</summary>
+    public float OrganLoss(byte organ) => OrganGone(organ, CrushedCells(organ));
+
+    /// <summary>臓器の、削られて無くなった割合（0..1、恒久的）。出血の口はこちら: 皮膚の下で潰れただけの組織は袋（被膜）の中に残り、血の出口が開かない。</summary>
+    public float OrganOpened(byte organ) => OrganGone(organ, 0);
+
+    private float OrganGone(byte organ, int crushed)
     {
         int left = 0, start = 0;
         foreach (var part in _parts)
@@ -1507,7 +1511,7 @@ public sealed partial class BoxerBody
             start += part.Body.Grid.Initial(organ);
         }
 
-        return start == 0 ? 0f : Math.Clamp(1f - ((float)(left - CrushedCells(organ)) / start), 0f, 1f);
+        return start == 0 ? 0f : Math.Clamp(1f - ((float)(left - crushed) / start), 0f, 1f);
     }
 
     /// <summary>
@@ -1649,7 +1653,6 @@ public sealed partial class BoxerBody
         var slices = axis == 0 ? dims.X : axis == 1 ? dims.Y : dims.Z;
         var initial = new int[slices];
         var left = new float[slices];
-        var bruised = _bruisedParts.ContainsKey(part);
         var palette = grid.Palette;
         for (var i = 0; i < original.Materials.Length; i++)
         {
@@ -1669,7 +1672,7 @@ public sealed partial class BoxerBody
             initial[slice]++;
             var now = grid.AtIndex(i);
             left[slice] += now == 0 || palette[now].Tissue != VoxelTissue.Flesh ? 0f
-                : bruised && now == BoxerAnatomy.Muscle ? MathF.Min(1f, grid.HealthAt(i) / palette[now].Toughness) : 1f; // 押されて傷んだ筋肉は、残った HP の分だけ力を出す
+                : now == BoxerAnatomy.Muscle ? MathF.Min(1f, grid.HealthAt(i) / palette[now].Toughness) : 1f; // 傷んだ筋肉は、残った HP の分だけ力を出す
         }
 
         // 丸い端・骨が断面の大半を占める所の薄切り（肉のセルが少ない）は数えない: 1 セル欠けただけで割合が大きく動くため。

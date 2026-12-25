@@ -2566,12 +2566,7 @@ public sealed partial class BoxingGame
                 BreakBone(victim, broken, 1f, "victim-severed");
             }
 
-            if (!victim.IsDead && body.DeathCause() is { } cause)
-            {
-                victim.Die(cause);
-                fatal = true;
-                _impacts.Spawn(hit.Point, hit.Direction, 1f, FatalFlash, Jitter);
-            }
+            fatal = DiesOfOrgans(victim, hit.Point, hit.Direction);
         }
 
         // 刃で斬った肉と骨は、刃が振り抜けた向きへ、刃に沿って扇に広がって飛ぶ（血しぶきのように）。刃の無い武器は拳と同じ散り方。

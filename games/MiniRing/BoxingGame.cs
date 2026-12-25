@@ -1395,7 +1395,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         // 皮膚の上からでも、圧力は体の中へ届く（筋肉・臓器の傷みと、神経の反射）。
-        victim.TakePressure(new PressingBlow(victimBody, hit.Point, gloveVelocity, energy, StrikeRadius(hit)));
+        // 向きはエネルギーと同じ相対速度（拳 − 打たれた点、歩の前）: 止めた拳へ踏み込んできた体も、同じだけ押される。
+        victim.TakePressure(new PressingBlow(victimBody, hit.Point, gloveVelocity - PreStepVelocityAt(victimBody, hit.Point), energy, StrikeRadius(hit)));
+        if (!carve && DiesOfOrgans(victim, hit.Point, gloveVelocity)) // 掘る打撃は下の Strike が見る
+        {
+            _recentShatters.Add(new ShatterEvent(hit.Point, [], true));
+        }
+
         victim.Eyes.Flinch(energy, Vector3.Distance(hit.Point, victim.HeadPosition)); // 打たれた瞬間の反射（見た目だけ）
         if (carve)
         {
@@ -1411,6 +1417,19 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ControlOf(victim)?.OnPunchTaken(hit);
+    }
+
+    /// <summary>臓器の壊れ方が死の線を越えていれば、その場で死ぬ（いちばん大きな赤い光）。</summary>
+    private bool DiesOfOrgans(Fighter victim, Vector3 point, Vector3 direction)
+    {
+        if (victim.IsDead || victim.Voxels?.DeathCause() is not { } cause)
+        {
+            return false;
+        }
+
+        victim.Die(cause);
+        _impacts.Spawn(point, direction, 1f, FatalFlash, Jitter);
+        return true;
     }
 
     /// <summary>打った面を同じ広さの円にした半径 [m]: 拳は拳の半径、肘・蹴りは当たった部位の、細い方の 2 辺が作る面。</summary>
@@ -1491,13 +1510,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             BreakBone(victim, broken, strength, "carve");
         }
 
-        var fatal = false;
-        if (!victim.IsDead && body.DeathCause() is { } cause)
-        {
-            victim.Die(cause);
-            fatal = true;
-            _impacts.Spawn(point, direction, 1f, FatalFlash, Jitter); // 致命傷: いちばん大きな赤い光
-        }
+        var fatal = DiesOfOrgans(victim, point, direction);
 
         if (_chips.Count > 0 || _chunks.Count > 0 || fatal)
         {
