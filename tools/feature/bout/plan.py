@@ -36,15 +36,9 @@ def program(bout, opening=0, tall=180):
     """番組の計画と撮り。opening は openings の番号。返り値は (segments, takes)。"""
     b, segs, takes = bout, [], {}
 
-    # 大きい選手の頭が得点板の裏へ入らないよう、背丈の分だけ引いて、見る点を上げる（tall は高いほうの身長 cm）
-    over = max(0, tall - 180) / 100
-    lift, back = round(.1 + over * .5, 3), 1.04 + over * .5
-
-    def take(name, a, z, **k):
-        if k.get("on") == "pair":
-            k |= {"rise": lift, "zoom": round(k["zoom"] * back, 3)}
-        takes.setdefault(name, {"name": name, "from": round(max(0, a), 3), "to": round(z, 3)} | k)
-        return takes[name]
+    def plain(name, a, z, **k):
+        return takes.setdefault(name, {"name": name, "from": round(max(0, a), 3), "to": round(z, 3)} | k)
+    take = framed(plain, tall)
 
     def clip(part, name, a, z, **k):
         t = takes[name]
@@ -67,18 +61,8 @@ def program(bout, opening=0, tall=180):
     # --- 試合 ---
     shown = set()
     for n, (start, stop) in enumerate(b.rounds):
-        a, z = max(0, start - ROUND_LEAD), min(b.end + .8, stop + ROUND_TAIL)
-        cams = {"A": dict(on="pair", el=9, zoom=.86), "L": dict(on="pair", el=4, az=-16, zoom=.7), "C": dict(on="pair", el=20, az=20, zoom=.82)}
-        for c, k in cams.items():
-            take(f"r{n}{c}", a, z, **k)
-        for c0, c1, cam in cuts(b, a, z, n):
-            if cam in cams:
-                clip(f"round{n + 1}", f"r{n}{cam}", c0, c1, role="live", round=n + 1)
-            else:  # 倒れた選手（F）・立っている相手（O）
-                who = cam[1:] if cam[0] == "F" else ("blue" if cam[1:] == "red" else "red")
-                name = f"r{n}{cam[0]}{who}{int(c0 * 10)}"
-                take(name, c0, c1, on=who, az=66 if cam[0] == "F" else -14, el=44 if cam[0] == "F" else 4, dist=3.3 if cam[0] == "F" else 2.4, distTo=2.7 if cam[0] == "F" else 2.2, fov=38)  # 倒れた選手はロープ越しに隠れるので、上から
-                clip(f"round{n + 1}", name, c0, c1, role="live", round=n + 1)
+        for name, c0, c1 in round_shots(b, n, take):
+            clip(f"round{n + 1}", name, c0, c1, role="live", round=n + 1)
         if n + 1 < len(b.rounds):
             again(b, f"rest{n + 1}", [d for d in b.downs if start <= d["t"] <= stop][-1:], (start, stop), shown, take, clip)
     # --- 決着: 最後の 1 コマを止めて、勝った側の名前を出す。すぐに見直しへ移ると、実況が結果を言う間が無く、見る側にも終わったことが伝わらない ---
@@ -92,6 +76,37 @@ def program(bout, opening=0, tall=180):
         s["dur"] = round(s["dur"] * 60) / 60
         s["at"], t = round(t, 4), t + s["dur"]
     return segs, list(takes.values())
+
+
+def framed(take, tall):
+    """2 人を写す撮りを、背丈の分だけ引いて見る点を上げる take（大きい選手の頭が得点板の裏へ入らないように。tall は高いほうの身長 cm）。"""
+    over = max(0, tall - 180) / 100
+    lift, back = round(.1 + over * .5, 3), 1.04 + over * .5
+
+    def make(name, a, z, **k):
+        if k.get("on") == "pair":
+            k |= {"rise": lift, "zoom": round(k["zoom"] * back, 3)}
+        return take(name, a, z, **k)
+    return make
+
+
+def round_shots(b, n, take):
+    """n 番目のラウンドを生で見せる撮りの並び [(撮りの名前, 始まり, 終わり)]。要る撮りは take で足す。"""
+    start, stop = b.rounds[n]
+    a, z = max(0, start - ROUND_LEAD), min(b.end + .8, stop + ROUND_TAIL)
+    cams = {"A": dict(on="pair", el=9, zoom=.86), "L": dict(on="pair", el=4, az=-16, zoom=.7), "C": dict(on="pair", el=20, az=20, zoom=.82)}
+    for c, k in cams.items():
+        take(f"r{n}{c}", a, z, **k)
+    out = []
+    for c0, c1, cam in cuts(b, a, z, n):
+        if cam in cams:
+            out.append((f"r{n}{cam}", c0, c1))
+        else:  # 倒れた選手（F）・立っている相手（O）
+            who = cam[1:] if cam[0] == "F" else ("blue" if cam[1:] == "red" else "red")
+            name = f"r{n}{cam[0]}{who}{int(c0 * 10)}"
+            take(name, c0, c1, on=who, az=66 if cam[0] == "F" else -14, el=44 if cam[0] == "F" else 4, dist=3.3 if cam[0] == "F" else 2.4, distTo=2.7 if cam[0] == "F" else 2.2, fov=38)  # 倒れた選手はロープ越しに隠れるので、上から
+            out.append((name, c0, c1))
+    return out
 
 
 def cuts(b, a, z, n):

@@ -75,6 +75,11 @@ def do_shoot(root):
     b, card, people = record.load(root)
     segs, takes = plan.program(b, read(f"{root}/words.json")["scene"], max(p["profile"]["heightCm"] for p in people.values()))
     save(f"{root}/plan.json", segs)
+    shoot(root, card, takes)
+
+
+def shoot(root, card, takes):
+    """足りない撮りだけを撮る。何を撮ったかは taken.json に残す（ライブの版 live.py も同じ所に足す）。"""
     os.makedirs(f"{root}/cards", exist_ok=True)
     save(f"{root}/cards/card.json", card)
     have = {f[:-4] for f in os.listdir(f"{root}/clips/bout")} if os.path.isdir(f"{root}/clips/bout") else set()
@@ -85,7 +90,7 @@ def do_shoot(root):
         subprocess.run([sys.executable, "-X", "utf8", f"{HERE}/../shoot.py", root, f"{root}/shots.json", "bout"], check=True, env=os.environ | {"ARENA": EXE})
     if not all(os.path.exists(f"{root}/clips/bout/{t['name']}.mp4") for t in takes):
         raise SystemExit("撮れていない撮りがあります")
-    save(f"{root}/taken.json", takes)
+    save(f"{root}/taken.json", list((old | {t["name"]: t for t in takes}).values()))
 
 
 def do_words(root):
@@ -123,13 +128,18 @@ def do_build(root):
     s.mix(f"{root}/mix.wav")
     s.render_all(f"{root}/final.silent.mp4")
     out = f"{root}/{os.path.basename(root)}.mp4"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", f"{root}/final.silent.mp4", "-i", f"{root}/mix.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "volume=-0.8dB", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], check=True)
+    join(f"{root}/final.silent.mp4", f"{root}/mix.wav", out)
     print(out)
+
+
+def join(picture, sound, out):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", picture, "-i", sound, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "volume=-0.8dB", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], check=True)
 
 
 # ---- 組み立て ----
 class BoutShow(Show):
     """話した時刻の決まった語り（実況・解説）を、そのまま置く番組。字幕は話し手の色で、長い文は読点で分ける。"""
+    script = os.path.abspath(__file__)  # 章を書く別のプロセスで動かすファイル
 
     def place(self, key, text_, voice, at, who=None, sub=True):
         self.voices[key], self.lines[key] = voice, text_
@@ -162,8 +172,8 @@ class BoutShow(Show):
         folder = f"{self.root}/build"
         os.makedirs(folder, exist_ok=True)
         files = [f"{folder}/{n}{'.preview' if preview else ''}.mp4" for n in names]
-        with ThreadPoolExecutor(3) as pool:
-            for r in pool.map(lambda x: subprocess.run([sys.executable, "-X", "utf8", __file__, self.root, "chapter", x[0], x[1], "1" if preview else ""], capture_output=True, text=True, encoding="utf-8", errors="replace"), zip(names, files)):
+        with ThreadPoolExecutor(int(os.environ.get("JOBS", 3))) as pool:
+            for r in pool.map(lambda x: subprocess.run([sys.executable, "-X", "utf8", self.script, self.root, "chapter", x[0], x[1], "1" if preview else ""], capture_output=True, text=True, encoding="utf-8", errors="replace"), zip(names, files)):
                 if r.returncode:
                     raise SystemExit(r.stderr[-800:])
         open(f"{folder}/list.txt", "w").writelines(f"file '{f}'\n" for f in files)
@@ -277,16 +287,20 @@ def closing(name):
     return over
 
 
-if __name__ == "__main__":
+def chapter(sh, name, out, preview=False):
+    """1 つの章だけを書く（render_all が、章ごとに別のプロセスで呼ぶ）。"""
     import edit
+    rows = sh.captions()
+    sh.captions = lambda: [(a, z, (q, w)) for a, z, q, w in rows]
+    edit.subtitle = subtitle
+    sh.render(name, out, preview)
+
+
+if __name__ == "__main__":
     where, stages = os.path.abspath(sys.argv[1]).replace("\\", "/"), sys.argv[2:]
     if stages[:1] == ["chapter"]:
         talked = os.path.exists(f"{where}/b1.extras.json") and not stages[3:] == ["1"]
-        sh = show(where, talked)
-        rows = sh.captions()
-        sh.captions = lambda: [(a, z, (q, w)) for a, z, q, w in rows]
-        edit.subtitle = subtitle
-        sh.render(stages[1], stages[2], stages[3:] == ["1"])
+        chapter(show(where, talked), stages[1], stages[2], stages[3:] == ["1"])
         sys.exit()
     for stage in stages or STAGES:
         t0 = time.time()

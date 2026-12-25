@@ -5,7 +5,7 @@ description: WVC・VFC の試合動画に、実況・解説・選手の心の声
 
 # 実況・解説の台詞を書く
 
-**1 試合を 1 本の番組にする**（問いから入り、撮り直しの角度・見直し・当たった場所の図・実況と解説まで札 1 枚で作る）なら、中継の道具でなく `tools/feature/bout/bout.py` を使う。説明は [docs/commentary/BOUT_SHOW.md](../../../docs/commentary/BOUT_SHOW.md)。
+**1 試合を 1 本の番組にする**（問いから入り、撮り直しの角度・見直し・当たった場所の図・実況と解説まで札 1 枚で作る）なら、中継の道具でなく `tools/feature/bout/bout.py`（説明の版）か `live.py`（先を知らない 2 人が時計を止め、巻き戻し、次を読むライブの版）を使う。説明は [docs/commentary/BOUT_SHOW.md](../../../docs/commentary/BOUT_SHOW.md)。
 
 **まず [docs/commentary/README.md](../../../docs/commentary/README.md) §2 を読む**（共通の決まり: 自然な話し言葉・60 字・自由に語る・言わない言葉）。組み合わせが指定されていなければ tv-duo（実況 tachibana ＋ 解説 saeki）。決まりの本体は `docs/TV_BROADCAST.md` §4。
 

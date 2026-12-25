@@ -23,7 +23,8 @@ def font(size, face=SERIF, weight=700):
     key = (size, face, weight)
     if key not in _fonts:
         f = ImageFont.truetype(face, size)
-        f.set_variation_by_axes([weight])
+        if "-VF" in face:  # 太さを変えられる字だけ
+            f.set_variation_by_axes([weight])
         _fonts[key] = f
     return _fonts[key]
 
@@ -175,9 +176,25 @@ def sfx(name):
     elif name == "buzz":  # 外れ（濁った低い二つ）
         t = np.arange(int(.62 * SR)) / SR
         x = _low(sum(np.sign(np.sin(2 * np.pi * f * t)) for f in (147, 156)), 1400) * (np.abs(t - .29) > .035) * np.minimum(1, (.62 - t) / .05) * .11
+    elif name == "tape_stop":  # 時計を止めた音: 回っていた物が、短く落ちて止まる
+        t = np.arange(int(.5 * SR)) / SR
+        fall = np.cumsum(420 * np.exp(-t * 6.5)) / SR
+        x = (np.sin(2 * np.pi * fall) * .5 + np.sin(2 * np.pi * fall * 2.01) * .2 + _low(_noise(len(t), 9), 900) * .25 * np.exp(-t * 9)) * np.exp(-t * 5) * .8
     elif name == "projector":
         t = np.arange(int(2.0 * SR)) / SR
         x = _band(_noise(len(t), 7), 900, 5000) * (.25 + .75 * (np.sin(2 * np.pi * 18 * t) > .55)) * .05
+    elif name == "buzzer":  # 開演のブザー
+        t = np.arange(int(2.2 * SR)) / SR
+        x = _low(sum(np.sign(np.sin(2 * np.pi * f * t)) for f in (196, 198.5, 392)), 1800) * np.minimum(1, t / .02) * np.minimum(1, (2.2 - t) / .08) * .09
+    elif name == "hariogi":  # 張り扇: 乾いた紙が板を打つ
+        t = np.arange(int(.35 * SR)) / SR
+        x = _band(_noise(len(t), 11), 700, 9000) * (np.exp(-t * 130) + .5 * np.exp(-np.maximum(0, t - .011) * 90) * (t > .011)) * .9 + np.sin(2 * np.pi * 210 * t) * np.exp(-t * 60) * .6
+    elif name == "page":  # 絵本をめくる
+        t = np.arange(int(.6 * SR)) / SR
+        x = _band(_noise(len(t), 12), 1200, 8000) * (np.sin(np.pi * np.minimum(1, t / .5)) ** 2 * .10 + np.exp(-((t - .47) / .02) ** 2) * .22)
+    elif name == "print":  # 書類に字が入る
+        t = np.arange(int(.22 * SR)) / SR
+        x = _band(_noise(len(t), 13), 1500, 6000) * (np.sin(2 * np.pi * 26 * t) > .2) * .12 * np.exp(-t * 5)
     else:
         raise KeyError(name)
     f = min(200, len(x) // 4)
@@ -218,6 +235,7 @@ class Show:
         self.missing, self.warnings = set(), []
         self.radio = set()  # 無線ごしの声にする行
         self.marks = []  # 章（名前, 始まり）
+        self.beds = []  # 試合の音と一緒に下げる長い音（ファイル, 始まり, 大きさ dB）: 客席など
 
     def chapter(self, name):
         self.marks.append((name, self.t))
@@ -371,6 +389,8 @@ class Show:
                     x[:k] *= np.linspace(0, 1, k)[:, None]
                     x[-k:] *= np.linspace(1, 0, k)[:, None]
                 add(fight, x, it.start, db(it.gain))
+        for path, at, gain in self.beds:
+            add(fight, load(path), at, db(gain))
         for i, (track, a, b, skip, gain, fade_in, fade_out) in enumerate(self.songs):
             following = self.songs[i + 1][1] if i + 1 < len(self.songs) else self.t
             b = min(b if b is not None else following, self.t)
@@ -395,13 +415,17 @@ class Show:
             i, j = int(start * SR), int((start + self.seconds(line)) * SR)
             margins.append((20 * math.log10(rms(voice[i:j]) / max(1e-5, float(np.sqrt((bed[i:j] ** 2).mean())))), line))
         print("語りと後ろの音の差（小さい順、dB）", *(f"{k}:{m:.0f}" for m, k in sorted(margins)[:10]))
-        total = voice + bed
-        total = limit(total, .76)  # AAC にすると山が 1〜2 dB 伸びる
+        total = limit(voice + bed, .76)  # AAC にすると山が 1〜2 dB 伸びる
         for k, v in dict(voice=voice, fight=fight, music=music, total=total).items():
             print(f"{k}: peak {20 * math.log10(max(1e-6, np.abs(v).max())):.1f} dB, rms {20 * math.log10(max(1e-6, rms(v))):.1f} dB")
-        with wave.open(out, "wb") as w:
-            w.setnchannels(2), w.setsampwidth(2), w.setframerate(SR)
-            w.writeframes((np.clip(total, -1, 1) * 32767).astype("<i2").tobytes())
+        write(out, total)
+
+
+def write(path, x):
+    """48 kHz・ステレオの音を WAV にする。"""
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2), w.setsampwidth(2), w.setframerate(SR)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
 
 
 def level_voice(x, ratio=3.0):

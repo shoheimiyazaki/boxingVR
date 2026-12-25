@@ -212,6 +212,7 @@ try
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
         "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "division", "hitlog")),
         "feature" => FeatureCommand.Run(Options.Parse(argv[1..], FeatureCommand.OptionNames)),
+        "crowdsound" => CrowdSoundCommand.Run(Options.Parse(argv[1..], CrowdSoundCommand.OptionNames)),
         "video" => Video(Options.Parse(argv[1..], "attire", "cloth", "division", "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "daze-red", "daze-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", "tune", BalanceStage.OptionName, VenueOption.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),

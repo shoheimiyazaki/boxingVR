@@ -153,19 +153,20 @@ def figure(size, color):
     return np.asarray(im), cx, cy
 
 
-def body_map(b):
-    """当てた場所の図: 2 人の体に、試合を通して当たった所を点で打つ（大きいほど重い当たり、薄い点は腕や肩で受けた分）。"""
+def body_map(b, until=1e9):
+    """当てた場所の図: 2 人の体に、試合を通して（until があればその時刻まで）当たった所を点で打つ（大きいほど重い当たり、薄い点は腕や肩で受けた分）。"""
+    all_hits = [h for h in b.hits if h["t"] <= until]
     size = 400
     fig, cx, cy = figure(size, (58, 64, 74))
     marks = {"red": [], "blue": []}
     seen = {}
-    for h in b.hits:
+    for h in all_hits:
         k = (h["to"], h["where"])
         i = seen[k] = seen.get(k, -1) + 1
         x, y = SPOTS.get(h["where"], (0, -.3))
         r, a = .034 * math.sqrt(i), i * 2.4  # 同じ場所の点は渦に並べる
         marks[h["to"]].append((h, x + r * math.cos(a), y + r * math.sin(a)))
-    order = {id(h): i for i, h in enumerate(b.hits)}
+    order = {id(h): i for i, h in enumerate(all_hits)}
 
     def draw(f, t, dur):
         f[:] = BACK
@@ -177,7 +178,7 @@ def body_map(b):
             blend(f, fig, x0 - cx, 578 - cy + 40, 1, "lt")
             shown = 0
             for h, x, y in marks[side]:
-                when = .6 + order[id(h)] / max(1, len(b.hits)) * min(5.0, dur - 3)
+                when = .6 + order[id(h)] / max(1, len(all_hits)) * min(5.0, dur - 3)
                 k = ease((t - when) / .15)
                 if k <= 0:
                     continue
