@@ -1499,13 +1499,6 @@ public sealed partial class BoxingGame
     /// <summary>打たれる人がまだ決まっていない見積もりに使う相手: 今狙っている相手（2 人の試合ではもう一人。3 人以上では近道: docs/DEBT.md）。</summary>
     private Fighter OpponentOf(Fighter fighter) => TargetOf(fighter);
 
-    /// <summary>握った腕が武器の後ろで運ぶ運動量 [kg·m/s]: 腕の質量 × 握った拳が打たれた点へ近づく速さ（歩の前）。</summary>
-    private float ArmBehind(Fighter holder, Hand hand, Vector3 struckVelocity, Vector3 direction)
-    {
-        var fist = _preStepGloveVelocity.TryGetValue((holder, hand), out var before) ? before : holder.GloveVelocity(hand);
-        return holder.ArmMass(hand) * PunchMechanics.ClosingSpeed(fist, struckVelocity, direction);
-    }
-
     /// <summary>部位 <paramref name="bodyId"/> が、<paramref name="fighter"/> の武器を握っている（添えに行っている）手の前腕か。</summary>
     private static bool IsGripping(Fighter fighter, int bodyId) =>
         Hands.Any(h => (fighter.Wields(h) || fighter.WearsGlove(h)) && fighter.ForearmId(h) == bodyId);
@@ -2392,7 +2385,7 @@ public sealed partial class BoxingGame
             return;
         }
 
-        // 握った武器の打撃は、拳の打撃と同じく、拳の後ろの体の重さも運ぶ（武器は梃子で速さを、体は重さを足す）。1 振りに 1 度。
+        // 握った武器の打撃は、拳・肘・蹴りと同じく、連なった体どうしの衝突として運動量を渡す（HeldBlow）。1 振りに 1 度。
         var carried = false;
         if (!RoundOver && !Holding && part.FragmentOf is null && HolderOf(weapon) is { } swinger && swinger != victim && MayStrike(victim)
             && _weaponCooldown.GetValueOrDefault(weapon) <= 0f && _beforeStep.TryGetValue(weapon.Body.BodyId, out var weaponBefore))
@@ -2402,27 +2395,13 @@ public sealed partial class BoxingGame
             var contactVelocity = weaponBefore.LinearVelocity + Vector3.Cross(weaponBefore.AngularVelocity, hit.Point - weaponBefore.Position);
             var contactSpeed = PunchMechanics.ClosingSpeed(contactVelocity, struckVelocity, hit.Direction);
             var swingHand = HandOf(weapon);
-            // 武器の後ろの運動量（物理の接触が運ぶのは武器そのものだけ）: 握った腕（両手なら添えた腕も）は自分の質量 × 握った拳が近づく速さ（拳の打撃で物理の接触が運ぶ分と同じ）、
-            // 体の分は拳の打撃と同じ式（BodyFactor）を武器の当たる点で見る: 押し出し = 当たる点が体に対して当たりへ動く割合、体の運び = 体自身（肩の突っ張りと、
-            // 腕と武器を胴に固めて当たる点が胴と一緒に動く梃子）の近づく速さ ÷ 当たる点の速さ。体の分の運動量 = 連結度 × 体の有効質量 × 体自身の速さ。
-            // 腕の運動量は物理の接触（VoxelContact は歩の後にこの式で解くので、握りの関節の力は入らない）にも、腕の押す力 Drive（1 歩の力 × 時間で、
-            // 腕の運動量の 1 割ほど）にも含まれていない（こんぼうが 8 m/s で当たっても接触の力積は 0.25 kg·m/s 未満だった。docs/arena/rush_physics.md §5-2）。
-            var bodyFactor = BodyFactor(swinger, contactVelocity, hit.Point, swinger.ShoulderPosition(swingHand), swinger.Parts.Chest, struckVelocity, hit.Direction,
-                limbEnd: swinger.GloveCenter(swingHand));
-            var bodyMomentum = (swinger.ImpactMass(swingHand, hit.Direction, out _, bodyFactor) - swinger.ArmMass(swingHand)) * contactSpeed;
-            var armMomentum = ArmBehind(swinger, swingHand, struckVelocity, hit.Direction)
-                + (swinger.SupportOf(swingHand) is { } support ? ArmBehind(swinger, support, struckVelocity, hit.Direction) : 0f);
             if (contactSpeed >= MinimumBlowSpeed)
             {
-                // しなる武器（竹刀）は、当たっている間にばねが伝える分まで。
-                var behindMomentum = MathF.Min(bodyMomentum + armMomentum, WeaponDesign.MassThroughFlex(weapon.Kind) * contactSpeed);
-                var momentum = hit.Direction * (behindMomentum * KnockbackTransfer * HeldShare(swinger, contactVelocity, struckVelocity, hit.Direction));
-                CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
+                var delivered = HeldBlow(weapon, swinger, swingHand, victim, part, hit, contactTwist, contactVelocity, struckVelocity, contactSpeed);
                 _weaponCooldown[weapon] = RehitCooldown;
                 carried = true;
 
-                // 得点も拳と同じ物差し: 運んだ運動量（体の分 + 棍棒そのものの分）と当たる速さの鋭さ、急所の倍率から。
-                var delivered = momentum.Length() + hit.ImpulseOnB.Length();
+                // 得点も拳と同じ物差し: 運んだ運動量と当たる速さの鋭さ、急所の倍率から。
                 var (kind, normalized, armHand) = victim.Locate(part.Body.BodyId, hit.Point);
                 var zone = HitZones.Classify(kind, normalized, armHand.LocalSide());
                 var strength = PunchMechanics.Damage(delivered) * PunchMechanics.Sharpness(contactSpeed);
