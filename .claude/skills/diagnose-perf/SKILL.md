@@ -5,7 +5,7 @@ description: 物理・描画の速さを調べる・直すとき（perf・remote
 
 # 速さを調べる・直す
 
-決まり（docs/PERFORMANCE.md §1）: 結果を変えない最適化は、計測の有無で同じ結果・前の版と同じ最終チェックサム・動画の PSNR が inf。速さの数は tower32 で取る（この PC は他の作業で揺れる）。Arena は `dotnet run --project games/MiniRing.Arena -c Release --`（以下 `...`）。
+決まり（docs/PERFORMANCE.md §1）: 結果を変えない最適化は、計測の有無で同じ結果・前の版と同じ最終チェックサム・動画の PSNR が inf。速さの数は raytrek で取る（この PC は他の作業で揺れる）。Arena は `dotnet run --project games/MiniRing.Arena -c Release --`（以下 `...`）。
 
 ## 1. 症状から
 
@@ -25,7 +25,7 @@ description: 物理・描画の速さを調べる・直すとき（perf・remote
 1. 前の版で `bash tools/remote-perf.sh docs/perf/<名前>.md --rev <前のコミット>`、今の枝で同じく（1 種 1 プロセス）。
    - 最大・p99 は `--warm game`（ホストの起動の暖機と同じ）で見る。付けないと、初めて通るコードの JIT（1 フレーム 10〜30 ms）が山に混ざる。`remote-perf.sh` の既定は付いている。
    - 手元で山を比べるときは、同じ試合を 3 回回して `--frames-csv` のフレームごとの最小を取る（割り込みの山が消える）。
-   - 上限は `docs/perf/budget.json`（`perf --budget`。超えたら終了コード 3。空くまで待ち、重なったら測り直す。それでも重なった場面があれば 4 で、時間は比べに使わない。`--rounds 3` で 3 回）。統合の前に見る。
+   - 基準の PC は raytrek（i7-11700K、遊ぶ PC の下限。`remote-perf.sh` の既定）。上限は `docs/perf/budget.json`（`perf --budget`。超えたら終了コード 3。空くまで待ち、重なったら測り直す。それでも重なった場面があれば 4 で、時間は比べに使わない。`--rounds 3` で 3 回）。統合の前に見る。
    - 合否は「枠の計測なし、切り替えを除く」の行で見る（計測そのものの時間が、物の多い会場と 6 人では無視できない）。枠の表は、どこが重いかを探すためだけに使う。
    - 枠の表に出ない細かい無駄（lock・毎歩の写しや消去・検証のやり直し）は、`dotnet-stack report -p <自分の perf の PID>` を繰り返して呼び出し元を数えると見つかる（止まりやすい所に偏るので、直した後は必ず時間で確かめる）。
    - 描画の詰め（`--render 1`）だけの最適化は、描くデータの要約（セル・テクセルのハッシュ）を前後で比べる。試合のチェックサムは描画の違いを見ない。
