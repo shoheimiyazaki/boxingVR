@@ -81,7 +81,7 @@ def show(root):
             s.chapter(f"c{i:03d}")
             if stopped:
                 halt = g
-                s.sound("tape_stop", gain=-3)
+                s.sound("tape_stop", gain=-3 if g.get("why") != "end" else -14)  # 決着の声と歓声にかぶせない
                 s.music("hush" if g.get("why") != "end" else "adios", at=.25, gain=-15, fade_in=.8)
             else:
                 s.sound("whoosh", gain=-8)
@@ -118,7 +118,7 @@ def show(root):
         elif g["kind"] == "map":
             s.card(g["dur"], S.body_map(b, g["until"]), over=[chips])
         elif g["kind"] == "verdict":
-            s.sound("boom", gain=-3)
+            s.sound("boom", gain=-12)
             s.freeze("bout/" + g["take"], inside(g["take"], g["t"]), g["dur"], look=S.LOOK, zoom=.05, over=[S.verdict(b)])
         elif g["kind"] == "board":
             s.card(g["dur"], L.board(x["reads"], names, still(clip(halt["take"]), inside(halt["take"], halt["t"]), STILL)))
@@ -157,7 +157,7 @@ def crowd(root, s):
     cues += [(t, "ooh1", 0) for t, _, note in b.near if (record.gap(note) or ("", 99))[1] <= 8]
     cues += [(d["t"] + .1, "roar2", 2) for d in b.downs] + [(d["up"], "cheer2", 2) for d in b.downs if d["up"]]
     cues += [(d["t"] + k * record.COUNT, "count1", -4) for d in b.downs if b.counted for k in range(1, 11) if d["t"] + k * record.COUNT < (d["up"] or b.end)]
-    cues.append((b.end, "eruption2", 3))
+    cues += [(b.end, "eruption2", 4), (b.end, "roar2", 4)]
     runs = []
     for g in x["segs"]:
         if g["kind"] == "play":
@@ -180,7 +180,7 @@ def crowd(root, s):
         piece[-k:] *= np.linspace(1, 0, k)[:, None]
         edit.add(bed, piece, a)
         if last:  # 決着の後だけは、客席の声が止めた絵の上へ続く
-            edit.add(bed, sound("eruption2") * np.linspace(1, .2, len(sound("eruption2")))[:, None], z - .1, edit.db(-1))
+            edit.add(bed, sound("eruption2") * np.linspace(1, .2, len(sound("eruption2")))[:, None], z - .1, edit.db(4))
     path = f"{root}/live/crowd.wav"
     edit.write(path, bed)
     s.beds.append((path, 0.0, CROWD))

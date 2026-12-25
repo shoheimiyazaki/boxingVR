@@ -406,7 +406,7 @@ def run(root, b, card, people, blocks, url, model, repo):
     import feed
     os.makedirs(f"{root}/live", exist_ok=True)
     c = cast(repo, card.get("org") or ("wvc" if b.counted else "vfc"))
-    rules = "試合の決まり: " + ("倒れたら 10 まで数え、数え終わるまでに立てなければ K.O. です。" if b.counted else "ラウンドも、レフェリーも、数えも無い試合です。倒れて動けないまま 6 秒たつと決着で、数える声はありません。") + " 画面には、当たった技と場所の名前、かわした距離、時間が字で出ています。"
+    rules = "試合の決まり: " + ("倒れたら 10 まで数え、数え終わるまでに立てなければ K.O. です。" if b.counted else "ラウンドも、レフェリーも、数えも無い試合です。倒れて動けないまま 6 秒たつと決着で、数える声はありません。") + ("" if card.get("org") else "どの団体の試合でもありません。") + " 画面には、当たった技と場所の名前、かわした距離、時間が字で出ています。"
     paper = "\n\n".join(re.sub(r"^- (?:\d+歳|戦績).*\n", "", feed.dossier(people[s]), flags=re.M) for s in SIDES) + "\n\n" + contrast(people)
     mind = Mind(f"{root}/live", SYSTEM.format(announcer=c["announcer"][0], announcer_who=c["announcer"][1], commentator=c["commentator"][0], commentator_who=c["commentator"][1], rules=rules, people="2 人の選手の資料:\n\n" + paper), model)
     cast_ = Broadcast(b, mind, url, card.get("ring") == "floor")

@@ -146,16 +146,18 @@ def board(rows, names, base):
     back = base.copy()
     dim(back, .2)
     rows = [r for r in rows if r["hit"] is not None]
+    step = min(88, 528 / max([1] + [sum(r["who"] == w for r in rows) for w in ("実況", "解説")]))  # 全部の読みを出す（多ければ行を詰める）
+    tall = min(36, step / 2 - 4)
 
     def draw(f, t, dur):
         f[:] = back
         blend(f, text("2 人の読み", 44, SOFT, SANS, 600), W / 2, 96, ease(t / .3), "mm")
         for who, x in (("実況", W * .27), ("解説", W * .73)):
-            mine = [r for r in rows if r["who"] == who][-6:]
+            mine = [r for r in rows if r["who"] == who]
             blend(f, text(names["announcer" if who == "実況" else "commentator"], 58, VOICE[who], SANS, 800), x, 176, ease(t / .3), "mm")
             for i, r in enumerate(mine):
-                k, y = ease((t - .5 - i * .35) / .25), 272 + i * 88
-                box(f, x - 400, y - 36, x + 400, y + 36, BACK, .85 * k)
+                k, y = ease((t - .5 - i * .35) / .25), 272 + i * step
+                box(f, x - 400, y - tall, x + 400, y + tall, BACK, .85 * k)
                 blend(f, text(r["text"], 32, WHITE if r["hit"] else SOFT, SANS, 700), x - 376, y, k, "lm")
                 stamp(f, x + 318, y, r["hit"], k, 40)
             won = sum(r["hit"] for r in mine)
