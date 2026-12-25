@@ -1,0 +1,753 @@
+{
+ "common": {},
+ "fights": {
+  "katsuben": {
+   "card": "katsuben",
+   "seed": 4,
+   "end": 0,
+   "light": {
+    "ambient": 0.22,
+    "key": 0.25,
+    "lamp": 0.3,
+    "window": 0.1,
+    "cageSpotIntensity": 0.95,
+    "cageSpotColor": [
+     1,
+     0.95,
+     0.88
+    ],
+    "vignette": 0.7,
+    "exposure": 0.95
+   },
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 72,
+     "on": "pair",
+     "el": 9,
+     "zoom": 0.98
+    },
+    {
+     "name": "B",
+     "from": 0,
+     "to": 53,
+     "on": "pair",
+     "el": 4,
+     "az": -22,
+     "zoom": 0.76
+    },
+    {
+     "name": "fallB",
+     "from": 34.4,
+     "to": 52,
+     "on": "blue",
+     "az": 60,
+     "el": 26,
+     "dist": 3.4,
+     "distTo": 2.8,
+     "fov": 38
+    },
+    {
+     "name": "Jin",
+     "from": 41,
+     "to": 53,
+     "on": "red",
+     "az": -50,
+     "el": 10,
+     "dist": 3.2,
+     "fov": 38
+    },
+    {
+     "name": "restB",
+     "from": 50,
+     "to": 71,
+     "on": "blue",
+     "az": 110,
+     "el": 16,
+     "dist": 3.0,
+     "distTo": 2.3,
+     "fov": 38
+    },
+    {
+     "name": "tapeR",
+     "from": 0,
+     "to": 3.2,
+     "on": "red",
+     "az": 18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "tapeB",
+     "from": 0,
+     "to": 3.2,
+     "on": "blue",
+     "az": -18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "s5",
+     "from": 4.95,
+     "to": 6.0,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s20",
+     "from": 20.5,
+     "to": 21.3,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s35",
+     "from": 34.8,
+     "to": 36.0,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    }
+   ]
+  },
+  "satei": {
+   "card": "satei",
+   "seed": 2,
+   "end": 0,
+   "light": {
+    "ambient": 0.22,
+    "key": 0.25,
+    "lamp": 0.3,
+    "window": 0.1,
+    "cageSpotIntensity": 1.0,
+    "cageSpotColor": [
+     1,
+     0.95,
+     0.88
+    ],
+    "vignette": 0.7,
+    "exposure": 0.95
+   },
+   "takes": [
+    {
+     "name": "A@0",
+     "from": 0,
+     "to": 36,
+     "on": "pair",
+     "el": 9,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@43",
+     "from": 43.0,
+     "to": 50.8,
+     "on": "pair",
+     "el": 9,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@71",
+     "from": 71,
+     "to": 92,
+     "on": "pair",
+     "el": 9,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@112",
+     "from": 112.5,
+     "to": 118,
+     "on": "pair",
+     "el": 9,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@134",
+     "from": 134.5,
+     "to": 148,
+     "on": "pair",
+     "el": 9,
+     "zoom": 1.0
+    },
+    {
+     "name": "R@38",
+     "from": 38,
+     "to": 42.6,
+     "on": "red",
+     "az": 30,
+     "el": 8,
+     "dist": 3.0,
+     "fov": 40
+    },
+    {
+     "name": "rest1",
+     "from": 50.4,
+     "to": 67.6,
+     "on": "red",
+     "az": 28,
+     "el": 6,
+     "dist": 2.6,
+     "distTo": 2.1,
+     "fov": 38
+    },
+    {
+     "name": "rest2",
+     "from": 117.8,
+     "to": 135,
+     "on": "red",
+     "az": 40,
+     "el": 40,
+     "dist": 3.2,
+     "distTo": 2.6,
+     "fov": 38
+    },
+    {
+     "name": "R2@101",
+     "from": 101,
+     "to": 107.6,
+     "on": "red",
+     "az": -30,
+     "el": 6,
+     "dist": 3.0,
+     "fov": 40
+    },
+    {
+     "name": "tapeR",
+     "from": 0,
+     "to": 3.2,
+     "on": "red",
+     "az": 18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "tapeB",
+     "from": 0,
+     "to": 3.2,
+     "on": "blue",
+     "az": -18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "s25",
+     "from": 24.7,
+     "to": 25.6,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s42",
+     "from": 42.2,
+     "to": 43.2,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s79",
+     "from": 79.4,
+     "to": 80.4,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s107",
+     "from": 107.2,
+     "to": 108.1,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s111",
+     "from": 111.5,
+     "to": 112.7,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    }
+   ]
+  },
+  "ehon": {
+   "card": "ehon",
+   "seed": 5,
+   "end": 0,
+   "light": {
+    "ambient": 0.22,
+    "key": 0.25,
+    "lamp": 0.3,
+    "window": 0.1,
+    "cageSpotIntensity": 1.05,
+    "cageSpotColor": [
+     1,
+     0.95,
+     0.88
+    ],
+    "vignette": 0.3,
+    "exposure": 0.95
+   },
+   "takes": [
+    {
+     "name": "A@8",
+     "from": 8,
+     "to": 26,
+     "on": "pair",
+     "el": 12,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@42",
+     "from": 42,
+     "to": 47.8,
+     "on": "pair",
+     "el": 12,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@83",
+     "from": 83.5,
+     "to": 94,
+     "on": "pair",
+     "el": 12,
+     "zoom": 1.0
+    },
+    {
+     "name": "A@108",
+     "from": 108,
+     "to": 113.8,
+     "on": "pair",
+     "el": 12,
+     "zoom": 1.0
+    },
+    {
+     "name": "N1",
+     "from": 20.5,
+     "to": 42,
+     "on": "red",
+     "az": 55,
+     "el": 30,
+     "dist": 3.4,
+     "fov": 40
+    },
+    {
+     "name": "N2@47",
+     "from": 47,
+     "to": 65.5,
+     "on": "red",
+     "az": 55,
+     "el": 28,
+     "dist": 3.2,
+     "fov": 40
+    },
+    {
+     "name": "V3@110",
+     "from": 110,
+     "to": 112,
+     "on": "blue",
+     "az": -55,
+     "el": 26,
+     "dist": 3.4,
+     "fov": 40
+    },
+    {
+     "name": "V3@127",
+     "from": 127.5,
+     "to": 133.5,
+     "on": "blue",
+     "az": -55,
+     "el": 26,
+     "dist": 3.4,
+     "fov": 40
+    },
+    {
+     "name": "N3@113",
+     "from": 113,
+     "to": 148.5,
+     "on": "red",
+     "az": 60,
+     "el": 30,
+     "dist": 3.2,
+     "fov": 40
+    },
+    {
+     "name": "T@114",
+     "from": 114,
+     "to": 120,
+     "on": "pair",
+     "el": 62,
+     "zoom": 1.0
+    },
+    {
+     "name": "tapeR",
+     "from": 0,
+     "to": 3.2,
+     "on": "red",
+     "az": 18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    }
+   ]
+  },
+  "mugon": {
+   "card": "mugon",
+   "seed": 6,
+   "end": 0,
+   "light": {
+    "ambient": 0.14,
+    "key": 0.16,
+    "lamp": 0.15,
+    "window": 0.03,
+    "cageSpotIntensity": 0.8,
+    "cageSpotColor": [
+     1,
+     0.95,
+     0.88
+    ],
+    "vignette": 0.95,
+    "exposure": 0.95
+   },
+   "takes": [
+    {
+     "name": "M",
+     "from": 0,
+     "to": 56,
+     "on": "pair",
+     "el": 5,
+     "elTo": 42,
+     "az": -24,
+     "azTo": 64,
+     "zoom": 1.0,
+     "follow": 2.2
+    },
+    {
+     "name": "T",
+     "from": 30,
+     "to": 56,
+     "on": "pair",
+     "el": 74,
+     "zoom": 1.0
+    },
+    {
+     "name": "A",
+     "from": 0,
+     "to": 56,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.9
+    }
+   ]
+  },
+  "kodan": {
+   "card": "kodan",
+   "seed": 3,
+   "end": 0,
+   "light": {
+    "ambient": 0.17,
+    "key": 0.2,
+    "lamp": 0.3,
+    "window": 0.1,
+    "cageSpotIntensity": 0.9,
+    "cageSpotColor": [
+     1,
+     0.95,
+     0.88
+    ],
+    "vignette": 0.85,
+    "exposure": 0.95
+   },
+   "takes": [
+    {
+     "name": "A@0",
+     "from": 0,
+     "to": 15,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@46",
+     "from": 46,
+     "to": 50.8,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@83",
+     "from": 83.5,
+     "to": 95,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@117",
+     "from": 117.5,
+     "to": 122,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@182",
+     "from": 182,
+     "to": 189.5,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@213",
+     "from": 213.5,
+     "to": 224,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@269",
+     "from": 269,
+     "to": 275.5,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@285",
+     "from": 285.2,
+     "to": 299.6,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "A@312",
+     "from": 312,
+     "to": 322,
+     "on": "pair",
+     "el": 8,
+     "zoom": 0.95
+    },
+    {
+     "name": "B@28",
+     "from": 28,
+     "to": 34.5,
+     "on": "pair",
+     "el": 3,
+     "az": -24,
+     "zoom": 0.76
+    },
+    {
+     "name": "B@113",
+     "from": 113,
+     "to": 118,
+     "on": "pair",
+     "el": 3,
+     "az": -24,
+     "zoom": 0.76
+    },
+    {
+     "name": "B@145",
+     "from": 145.5,
+     "to": 159,
+     "on": "pair",
+     "el": 3,
+     "az": -24,
+     "zoom": 0.76
+    },
+    {
+     "name": "B@248",
+     "from": 248.5,
+     "to": 252.8,
+     "on": "pair",
+     "el": 3,
+     "az": -24,
+     "zoom": 0.76
+    },
+    {
+     "name": "B@298",
+     "from": 298.8,
+     "to": 306,
+     "on": "pair",
+     "el": 3,
+     "az": -24,
+     "zoom": 0.76
+    },
+    {
+     "name": "tapeR",
+     "from": 0,
+     "to": 3.2,
+     "on": "red",
+     "az": 18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "tapeB",
+     "from": 0,
+     "to": 3.2,
+     "on": "blue",
+     "az": -18,
+     "el": 4,
+     "dist": 2.5,
+     "distTo": 2.0,
+     "fov": 36,
+     "speed": 0.35
+    },
+    {
+     "name": "s4",
+     "from": 4.2,
+     "to": 5.1,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s7",
+     "from": 6.9,
+     "to": 7.8,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s34",
+     "from": 34.1,
+     "to": 34.9,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s40",
+     "from": 39.7,
+     "to": 40.5,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.2
+    },
+    {
+     "name": "s275",
+     "from": 275.2,
+     "to": 277.4,
+     "on": "pair",
+     "el": 10,
+     "az": 18,
+     "zoom": 0.72,
+     "speed": 0.3
+    },
+    {
+     "name": "rest1R",
+     "from": 50.4,
+     "to": 67.6,
+     "on": "red",
+     "az": 26,
+     "el": 5,
+     "dist": 2.6,
+     "distTo": 2.2,
+     "fov": 38
+    },
+    {
+     "name": "rest1K",
+     "from": 50.4,
+     "to": 67.6,
+     "on": "blue",
+     "az": -26,
+     "el": 5,
+     "dist": 2.9,
+     "distTo": 2.4,
+     "fov": 38
+    },
+    {
+     "name": "rest4R",
+     "from": 252.5,
+     "to": 269.6,
+     "on": "red",
+     "az": 26,
+     "el": 5,
+     "dist": 2.6,
+     "distTo": 2.1,
+     "fov": 38
+    },
+    {
+     "name": "fallG",
+     "from": 275,
+     "to": 302,
+     "on": "red",
+     "az": 50,
+     "el": 14,
+     "dist": 3.2,
+     "fov": 40
+    },
+    {
+     "name": "endR",
+     "from": 314,
+     "to": 322,
+     "on": "red",
+     "az": 20,
+     "el": 5,
+     "dist": 2.6,
+     "fov": 38
+    },
+    {
+     "name": "endK",
+     "from": 314,
+     "to": 322,
+     "on": "blue",
+     "az": -20,
+     "el": 5,
+     "dist": 2.9,
+     "fov": 38
+    }
+   ]
+  }
+ }
+}
