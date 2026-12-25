@@ -51,9 +51,6 @@ public sealed class WeaponDesign
     /// <summary>打撃で武器の端が体に触れている長さ [s]（竹刀の面打ちの実測は 5〜10 ms ほど。長い側）。</summary>
     public const float FlexContactSeconds = 0.01f;
 
-    /// <summary>打たれた肉のばねの固さ [N/m]（骨の上の軟部組織を棒の先で押したときの 1〜3 万 N/m の中ほど）。</summary>
-    public const float TissueStiffness = 20_000f;
-
     public const float MaxMass = 8f;
 
     /// <summary>格子の数・埋まったセルの数の上限（読み込みの大きさと接触の重さ）。</summary>
@@ -231,12 +228,6 @@ public sealed class WeaponDesign
     /// しならない武器は上限なし。
     /// </summary>
     public static float MassThroughFlex(WeaponKind kind) => Find(kind)?.Flex is { } k ? 0.5f * k * FlexContactSeconds * FlexContactSeconds : float.PositiveInfinity;
-
-    /// <summary>
-    /// 打撃のエネルギーのうち、体を潰す側へ行く割合: 武器のしなりと肉は直列のばねなので、同じ力で溜まるエネルギーは固さに反比例し、
-    /// 肉の分は 武器の固さ ÷（武器の固さ + 肉の固さ）。しならない武器は 1（全部が体へ）、竹刀は 1% ほど（残りは竹刀が跳ね返って持ち帰る）。
-    /// </summary>
-    public static float CrushShare(WeaponKind kind) => Find(kind)?.Flex is { } k ? k / (k + TissueStiffness) : 1f;
 
     /// <summary>しなる武器を打ち込む速さの目安 [m/s]（竹刀の面打ちの剣先は 10〜15 m/s。有効打突の線 8 m/s の少し上）。</summary>
     private const float FlexStrikeSpeed = 12f;

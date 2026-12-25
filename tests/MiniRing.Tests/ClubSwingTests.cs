@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Arena;
 using MiniRing.Bots;
 using MiniRing.Weapons;
 
@@ -38,26 +39,61 @@ public sealed class ClubSwingTests
         Assert.AreEqual(0.5f, during.Step);
     }
 
+    /// <summary>
+    /// 棍棒が相手を壊すのは、材質どうしの接触が壊した分だけ（体の版 173。前は、接触とは別に打撃のエネルギーで掘る近道があり、木が真剣より体を壊していた）:
+    /// 1 振りで相手の体から減ったセルは、接触が削った・潰したセルと、それで体から離れたセルに限る。当たりの数えたセルも、接触が削った数を超えない。
+    /// </summary>
     [TestMethod]
-    public void AClubBlow_CrushesMoreOfTheBody_ThanAPunchCarvesAtMost()
+    public void AClubBlow_BreaksTheBody_OnlyWhereTheContactBreaksIt()
     {
-        // 縦振りの出発点は胸に当たる。素の木の打撃は、拳の重い 1 発の上限（MaxCarve）より多くのセルを潰す（グローブ無しの相手: 構えた
-        // ボクセルのグローブの詰め物は、棍棒を受け止めて和らげる）。
-        // 材料による潰れ方は十分に休んだ 1 振りで比較する。スタミナ制約の検証とは分け、
-        // 構えて間合いへ入る間の疲労で、打ち出す前から弱っている条件を混ぜない。
-        // 2026-11-19（PhysicsVersion 53）: 間合い 0.38 は潰れたセル 41（下限 42）に落ちた。間合いを 0.02 ずつ掃くと（RangeSweep_Probe）
-        // 0.30: 49・0.32: 54・0.34: 51・0.36: 53・0.38: 41・0.40: 83・0.42: 27・0.44: 27 と、当たる前の踏み込みの 1 歩のずれで大きく動く。
-        // 動かない帯（0.30〜0.36 はどれも 49〜54）の真ん中の 0.34 にした（ここまで人形の単位。実物大では 0.34 → 0.9577 m）。下限（MaxCarve × 0.35）は変えていない。
-        var lowest = 1f;
+        var (before, after, byContact, counted) = (0, 0, 0, 0);
         var r = SwingTest.Run(WeaponSwing.Default(SwingFamily.Chop), 0.9577f, (game, _, _) =>
         {
-            lowest = MathF.Min(lowest, game.Player.Stamina);
             game.Player.Stamina = 1f;
             game.Cpu.Stamina = 1f;
+            var body = game.Cpu.Voxels!; // 部位・外の層（顔）・落ちた破片のすべて
+            var parts = body.Layers.Concat(body.Fragments).ToDictionary(p => p.Body);
+            after = parts.Keys.Sum(b => b.Grid.FilledCount);
+            before = Math.Max(before, after);
+            foreach (var cut in game.RecentCuts)
+            {
+                foreach (var side in new[] { cut.A, cut.B }.Where(parts.ContainsKey))
+                {
+                    byContact += (side == cut.A ? cut.RemovedA : cut.RemovedB).Count + cut.CrushedFor(side).Count;
+                }
+            }
+
+            counted += game.WeaponHits.Where(h => h.Victim == game.Cpu).Sum(h => h.Cells);
         }, gloves: false);
-        Console.WriteLine($"rested club: {r.Cells} cells, lowest reserve before refill {lowest:P2}");
+        Console.WriteLine($"lost {before - after}, by the contact {byContact}, came off with them {before - after - byContact}, counted {counted}");
         Assert.IsTrue(r.Landed);
-        Assert.IsGreaterThan(FighterTuning.Default.MaxCarve * 0.35f, r.Cells, "a hard club crushes the flesh it strikes");
+        Assert.IsGreaterThan(0, byContact, "a hard club still crushes the flesh it strikes");
+        Assert.IsLessThanOrEqualTo(byContact, counted, "the blow counts no cells the contact did not remove");
+        Assert.IsLessThanOrEqualTo(byContact, before - after, "the body loses nothing the contact did not break");
+    }
+
+    /// <summary>
+    /// 同じ部位を同じ速さで打てば、材質と形の順に壊れる: 鋼の刃は、同じ長さの木の刀・こん棒より多くの体を削る（種類の分岐でなく接触の式から出る）。
+    /// </summary>
+    [TestMethod]
+    [DataRow("UpperArm")]
+    [DataRow("Thigh")]
+    [DataRow("Crown")]
+    public void AtTheSameSpeed_SteelEdgesRemoveMoreOfTheBody_ThanWood(string part)
+    {
+        var target = Enum.Parse<BladeCutLab.Target>(part);
+        int Removed(WeaponKind kind)
+        {
+            var row = BladeCutLab.Run(new BladeCutLab.Case(kind, target, 12f, Drive: 50f, Behind: 0.1f));
+            Assert.IsTrue(row.Touched, $"{kind} touches the {target}");
+            return row.Skin + row.Muscle + row.Bone + row.Organ;
+        }
+
+        var steel = Removed(WeaponKind.Katana);
+        foreach (var wood in new[] { WeaponKind.WoodenClub, BladeCutLab.ParseBlade("catalog:bokken") })
+        {
+            Assert.IsGreaterThan(Removed(wood), steel, $"{target}: the katana against {wood}");
+        }
     }
 
     [TestMethod]
