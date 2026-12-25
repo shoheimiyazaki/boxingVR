@@ -2415,6 +2415,11 @@ public sealed partial class BoxingGame
                 // 体が壊れるのは、刃があってもなくても、ボクセル同士の接触（材質の圧力と骨の曲げ）が壊した分だけ（下の Wound）。
                 // 見た目のあざ（皮膚の色だけ。臓器の打撲・スタミナには触れない）: 運んだ運動量 × 当たった速さ ÷ 2 を当たりのエネルギーの見積もりにする。
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
+                if (hit.RemovedA.Count + hit.RemovedB.Count == 0)
+                {
+                    ImpactFlash(hit.Point, hit.Direction, HitStrength(strength), swinger); // 何も削れなかった重い打撃も、当たったことを光で伝える（削れた当たりの光は Shatter）
+                }
+
                 WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
                     ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit))
@@ -2426,7 +2431,7 @@ public sealed partial class BoxingGame
         }
 
         WeaponHitEvent? selfHit = null;
-        // 自分の体を打った: 体の重さは乗らない（自分の体の中で押し合うだけ）。武器そのものの運動量で、相手を打つときと同じく潰して掘る。
+        // 自分の体を打った: 体の重さは乗らない（自分の体の中で押し合うだけ）。壊れるのは、相手を打つときと同じく接触が壊した分だけ。
         if (!RoundOver && !Holding && part.FragmentOf is null && HolderOf(weapon) == victim && !InReset && _selfCooldown.GetValueOrDefault(weapon) <= 0f
             && _beforeStep.TryGetValue(weapon.Body.BodyId, out var selfBefore))
         {

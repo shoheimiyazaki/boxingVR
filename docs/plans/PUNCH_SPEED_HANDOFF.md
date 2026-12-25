@@ -75,7 +75,7 @@
 
 - 経緯: `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md` の節「手の目標のばね」「V6 相似の倍率を外す 試合の測り」「腕の速さ（指令の側）の掃き」「ArmMuscle の式は文献値のまま」「拳の速さの分解」「拳の速さの割り出し」「腕を部品に分けた測り」「V6 + 削りの再較正の測り直し」「C 案」。
 - 負債（docs/DEBT.md）: 「実物大の相似の換算」「腰の回りが拳に乗らない」「腕の速さの上限が制御のばねで決まる」「拳の打撃」（反作用の無い押し `borrowed`）「連打の腰の位相」。
-- V6 を再開するときの残り: 刃の鋭さをセルより細い幅から出す式、`BluntCarve`・`WeaponCarveScale` の再較正（`WeaponCarveScale` 3 はグローブの吸収を二重に数えている）、首の梁の二分法の上限（20 万 → 2000 万 N）、`SubsurfaceCrushTests` の速さ（5 m/s）、`HandWearTests` の測りを接触の間の和に。作業中の差分（倍率 1・首の上限・潰れの試し）は `docs/arena/punch_speed_2026-12/v6_work_in_progress.patch`（体 128 の上で作った。当てる前に今の master との差を見ること）。
+- V6 を再開するときの残り: 刃の鋭さをセルより細い幅から出す式、（`BluntCarve`・`WeaponCarveScale` の再較正は、体の版 173 で近道ごとやめたので不要）、首の梁の二分法の上限（20 万 → 2000 万 N）、`SubsurfaceCrushTests` の速さ（5 m/s）、`HandWearTests` の測りを接触の間の和に。作業中の差分（倍率 1・首の上限・潰れの試し）は `docs/arena/punch_speed_2026-12/v6_work_in_progress.patch`（体 128 の上で作った。当てる前に今の master との差を見ること）。
 
 ## 7. 再開の順の案
 
