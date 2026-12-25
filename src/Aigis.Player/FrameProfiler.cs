@@ -40,6 +40,7 @@ public sealed class FrameProfiler
     private int _gen0Start;
     private int _gen1Start;
     private int _gen2Start;
+    private TimeSpan _pausedStart;
     private long _allocatedStart;
 
     /// <summary>Call once per presented frame. Returns true when the sampling window has elapsed
@@ -64,6 +65,7 @@ public sealed class FrameProfiler
             _gen0Start = GC.CollectionCount(0);
             _gen1Start = GC.CollectionCount(1);
             _gen2Start = GC.CollectionCount(2);
+            _pausedStart = GC.GetTotalPauseDuration();
             _allocatedStart = GC.GetTotalAllocatedBytes();
             return false;
         }
@@ -126,6 +128,7 @@ public sealed class FrameProfiler
             $"  frame ms: mean={mean:0.00} p50={Percentile(sorted, 0.50):0.00} p95={Percentile(sorted, 0.95):0.00} p99={Percentile(sorted, 0.99):0.00} max={sorted[^1]:0.00}"));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"  gc: gen0={GC.CollectionCount(0) - _gen0Start} gen1={GC.CollectionCount(1) - _gen1Start} gen2={GC.CollectionCount(2) - _gen2Start} " +
+            $"paused={(GC.GetTotalPauseDuration() - _pausedStart).TotalMilliseconds:0.0} ms " +
             $"allocated={(GC.GetTotalAllocatedBytes() - _allocatedStart) / 1024d / 1024d:0.0} MB " +
             $"({(GC.GetTotalAllocatedBytes() - _allocatedStart) / 1024d / 1024d / elapsedSeconds:0.0} MB/s)"));
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
+using MiniRing.Presentation;
 using MiniRing.Characters;
 using MiniRing.Weapons;
 
@@ -25,7 +26,14 @@ internal static class PerfCommand
         StepProfile.Slot.After, StepProfile.Slot.PostStep,
     ];
 
-    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "", double GcPauseMs = 0);
+    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "", double GcPauseMs = 0)
+    {
+        /// <summary>同じ種・同じフレームの、枠の計測を切った回の時間 [ms]（<c>--check 0</c> なら無し）。遊ぶときに近いのはこちら。</summary>
+        public double? PlainMs { get; init; }
+
+        /// <summary>予算と比べる時間: 計測を切った回。無ければ計測ありの回。</summary>
+        public double JudgedMs => PlainMs ?? Total;
+    }
 
     public static int Run(Options o)
     {
@@ -86,14 +94,20 @@ internal static class PerfCommand
         }
 
         var plain = new List<string>();
+        var plainMs = new Dictionary<(int Seed, int Index), double>();
         if (check)
         {
             foreach (var seed in seeds)
             {
                 using var game = Create(scene, seed);
+                MatchMemory.BeforeMatch(); // 遊ぶホストと同じ条件
+                var round = game.Round;
                 for (var i = 0; i < frames && !game.MatchOver; i++)
                 {
+                    var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
+                    CollectAfterRebuild(game, ref round);
+                    plainMs[(seed, i)] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 }
 
                 plain.Add($"{game.StateChecksum():x}");
@@ -114,6 +128,8 @@ internal static class PerfCommand
             foreach (var seed in seeds)
             {
                 using var game = Create(scene, seed);
+                MatchMemory.BeforeMatch();
+                var round = game.Round;
                 long selfTouches = 0, selfCells = 0, selfHits = 0;
                 var lastRound = game.Round;
                 var lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
@@ -125,6 +141,7 @@ internal static class PerfCommand
                     var pause = GC.GetTotalPauseDuration();
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
+                    CollectAfterRebuild(game, ref round);
                     var total = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     var pauseMs = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds;
                     if (trace is { } window && window.Seed == seed && i >= window.From && i <= window.To)
@@ -157,7 +174,7 @@ internal static class PerfCommand
                     var events = EventsOf(game, lastRound, lastDown);
                     lastRound = game.Round;
                     lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
-                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events, pauseMs));
+                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events, pauseMs) { PlainMs = plainMs.TryGetValue((seed, i), out var unprofiled) ? unprofiled : null });
                     selfTouches += game.SelfTouches.Count;
                     selfCells += game.SelfTouches.Sum(x => x.Removed);
                     selfHits += game.SelfWeaponHits.Count;
@@ -227,7 +244,7 @@ internal static class PerfCommand
                 continue;
             }
 
-            var violations = PerfBudget.Violations(limit, PerfMeasure.Of(group.Where(s => s.Slots[(int)StepProfile.Slot.RoundBodies] <= 0).Select(s => s.Total)));
+            var violations = PerfBudget.Violations(limit, PerfMeasure.Of(group.Where(s => s.Slots[(int)StepProfile.Slot.RoundBodies] <= 0).Select(s => s.JudgedMs)));
             over |= sameMachine && violations.Count > 0;
             var note = sameMachine ? string.Empty : $"（予算は {budget.Machine} の値。この PC では参考）";
             sb.AppendLine((violations.Count == 0 ? "予算の内: " + name : $"**予算超え**: {name}: {string.Join("、", violations)}") + note);
@@ -331,33 +348,44 @@ internal static class PerfCommand
 
     internal static BoxingGame Create(string scene, int seed)
     {
-        var game = CreateScene(scene, seed);
+        var game = CreateScene(scene, seed, _venue);
         game.WeaponsHitHolder = _hitHolder;
         return game;
     }
 
-    private static BoxingGame CreateScene(string scene, int seed) => scene switch
+    /// <summary>場面の名前から試合を作る。デスクトップの計測（<c>miniring-desktop --profile</c>）も同じ場面を使う。</summary>
+    internal static BoxingGame CreateScene(string scene, int seed, MiniRing.Venues.Venue? venue) => scene switch
     {
-        "fist" => Fist(seed, FighterTuning.Default),
+        "fist" => Fist(seed, FighterTuning.Default, venue),
         // 対の道の標準の比べ（2026-12-04）: fist と同じ組・同じ種で、体の物理だけ SupportPairFight（足の裏から床を押す力を体から出す）。
-        "fistpair" => Fist(seed, PairTuning()),
+        "fistpair" => Fist(seed, PairTuning(), venue),
         // 立っているだけの 2 人（StandGuard、均衡の舞台、間 1.1 m）。立つ層の費用だけを同じ場面で比べる（倒れる・打ち合う違いが混ざらない）。
         "standpair" => new BoxingGame(PairTuning(), seed, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } }),
         "katana" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
         {
             Player = SwordBot.Basic, Cpu = SwordBot.Basic,
             PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
-            PlayerTwoHanded = true, CpuTwoHanded = true, Venue = _venue,
+            PlayerTwoHanded = true, CpuTwoHanded = true, Venue = venue,
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
         _ => throw new ArgumentException($"--scene は fist・fistpair・standpair・katana・vfc2・royale のどれか（{scene}）"),
     };
 
-    private static BoxingGame Fist(int seed, FighterTuning tuning) => new(tuning, seed, BoxingCorners.Default with
+    private static BoxingGame Fist(int seed, FighterTuning tuning, MiniRing.Venues.Venue? venue) => new(tuning, seed, BoxingCorners.Default with
     {
-        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = _venue,
+        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = venue,
     });
+
+    /// <summary>ラウンドを作り直したフレームの終わりに、ホストと同じく前のラウンドを集めさせる（かかる時間はそのフレームに入る）。</summary>
+    private static void CollectAfterRebuild(BoxingGame game, ref int round)
+    {
+        if (game.Round != round)
+        {
+            round = game.Round;
+            MatchMemory.AfterRebuild();
+        }
+    }
 
     /// <summary>`--venue` の会場（無ければ null = 今までの部屋とリング）。</summary>
     private static MiniRing.Venues.Venue? _venue;
@@ -396,6 +424,12 @@ internal static class PerfCommand
             sb.AppendLine(inv, $"| 物理（隠した切り替えを除く） | {kept.Average():F2} | {Pct(kept, 0.5):F2} | {Pct(kept, 0.95):F2} | {Pct(kept, 0.99):F2} | {kept[^1]:F2} | {kept.Count(t => t > 1000.0 / 60.0) * 100.0 / kept.Count:F1}% | |");
             sb.AppendLine(inv, $"| 隠した切り替え（{rebuilt.Count} 回、暗転の間） | {rebuilt.Average():F2} | | | | {rebuilt[^1]:F2} | | |");
         }
+        if (samples.All(s => s.PlainMs is not null))
+        {
+            var bare = samples.Where(s => s.Slots[switchSlot] <= 0).Select(s => s.PlainMs!.Value).Order().ToList();
+            sb.AppendLine(inv, $"| **物理（枠の計測なし、切り替えを除く。予算はこれで見る）** | {bare.Average():F2} | {Pct(bare, 0.5):F2} | {Pct(bare, 0.95):F2} | {Pct(bare, 0.99):F2} | {bare[^1]:F2} | {bare.Count(t => t > 1000.0 / 60.0) * 100.0 / bare.Count:F1}% | |");
+        }
+
         if (render)
         {
             var r = samples.Select(s => s.Render).Order().ToList();

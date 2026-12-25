@@ -61,6 +61,8 @@ public sealed class PerformanceTests
             CollectionAssert.AreEqual(Cells(fresh.Body.Grid), Cells(neck.Body.Grid), $"{when}: the contact bridge");
             Assert.AreEqual(fresh.ActiveCells, neck.ActiveCells, $"{when}: active cells");
             CollectionAssert.AreEqual(Cells(fresh.View().Body.Grid), Cells(neck.View().Body.Grid), $"{when}: the drawn bridge");
+            // 描くつなぎは色だけが違い、組織のあるセルは当たりのつなぎと同じ（二つは別の道で計算する）。
+            CollectionAssert.AreEqual(Cells(fresh.Body.Grid).Select(m => m != 0).ToArray(), Cells(fresh.View().Body.Grid).Select(m => m != 0).ToArray(), $"{when}: drawn where it is hit");
         }
 
         Tilt(game, 20f);

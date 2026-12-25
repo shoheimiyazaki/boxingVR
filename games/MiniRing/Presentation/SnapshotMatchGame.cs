@@ -27,7 +27,7 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
     private OverlayRequest _overlay = new(Matrix4x4.Identity, new Vector2(1280, 720));
     private Scene _frame;
 
-    public SnapshotMatchGame(BoxingGame game, IGame<BoxingInput> source, Func<float>? speed = null)
+    public SnapshotMatchGame(BoxingGame game, IGame<BoxingInput> source, Func<float>? speed = null, SimulationProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(source);
@@ -52,20 +52,29 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
         _frame = Capture(-1);
         var published = _frame;
         var nextCapture = 0L;
+        var round = game.Round;
+        MatchMemory.BeforeMatch();
         // 90 Hz copies suffice for presentation; every physical step still records input and sound.
         _simulation = new(_frame, default,
             (old, next) => next with { ResetRequested = old.ResetRequested || next.ResetRequested },
             input => input with { ResetRequested = false }, (step, input, dt) =>
             {
                 source.Step(input, dt);
+                if (game.Round != round)
+                {
+                    round = game.Round;
+                    MatchMemory.AfterRebuild();
+                }
+
                 var now = Stopwatch.GetTimestamp();
                 if (now >= nextCapture)
                 {
                     published = Capture(step);
+                    profile?.AddCapture(Stopwatch.GetElapsedTime(now).TotalMilliseconds);
                     nextCapture = now + Stopwatch.Frequency / 90;
                 }
                 return published;
-            });
+            }, profile: profile);
     }
 
     public Scene Latest => _simulation.Latest;

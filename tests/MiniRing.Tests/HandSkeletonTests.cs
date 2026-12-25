@@ -375,6 +375,47 @@ public sealed class HandSkeletonTests
         Assert.AreEqual(fist[1], one[1], Cell + 1e-6f, "the other knuckles are where the fist has them (within a cell)");
     }
 
+    /// <summary>使い回しの表（中のセルを除き、手が動く・削れるまで持つ）から出す打つ面の点は、手のセル全部を毎回なめた答えとビット単位で同じ。</summary>
+    [TestMethod]
+    public void StrikePoint_FromTheKeptCells_IsExactlyTheOneFromEveryCell()
+    {
+        using var world = new PhysicsWorld();
+        var random = new Random(11);
+        var hand = NewHand(world);
+        foreach (var shape in Enum.GetValues<HandShape>())
+        {
+            hand.SetHandShape(shape);
+            for (var round = 0; round < 3; round++)
+            {
+                for (var i = 0; i < 40; i++)
+                {
+                    var direction = new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f);
+                    Assert.AreEqual(FromEveryCell(hand, direction), hand.StrikeOffset(direction), $"{shape} {direction}");
+                }
+
+                var place = hand.HandState!.Placement; // 削る: 表は作り直される
+                for (var i = 0; i < 30; i++)
+                {
+                    hand.Body.Grid.Break(place[random.Next(place.Count)], []);
+                }
+            }
+        }
+
+        static Vector3? FromEveryCell(Weapon hand, Vector3 direction)
+        {
+            var grid = hand.Body.Grid;
+            var unit = Vector3.Normalize(direction);
+            var cells = hand.HandState!.Placement.Where(c => grid.MaterialAt(c) != 0).Select(c =>
+            {
+                var (x, y, z) = grid.Coordinates(c);
+                return grid.CellCenter(x, y, z);
+            }).ToList();
+            var front = cells.Max(c => Vector3.Dot(c, unit));
+            var near = cells.Where(c => Vector3.Dot(c, unit) >= front - (0.5f * Cell)).ToList();
+            return (near.Aggregate(Vector3.Zero, (a, b) => a + b) / near.Count) - HandSkeleton.Wrist;
+        }
+    }
+
     [TestMethod]
     public void StrikePoint_IsTheForemostCellAlongTheDirection_ForEveryShape()
     {

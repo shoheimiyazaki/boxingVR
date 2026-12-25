@@ -284,6 +284,7 @@ public sealed unsafe partial class WindowedRenderer
         // outside the breakdown — a frame that paid for one read as unattributed time, which is exactly
         // what a mid-round hitch needs a name for. See Phase.PrepareTextures.
         RenderPhases.Begin();
+        SettlePreviousFrameForProfile();
 
         // Before TryBeginFrame, and therefore before any render pass or frame recording: the
         // texture upload records image barriers and a buffer→image copy on its OWN one-shot
@@ -509,6 +510,8 @@ public sealed unsafe partial class WindowedRenderer
             return false;
         }
 
+        RenderPhases.Begin();
+        SettlePreviousFrameForProfile();
         ValidateViewsForSwapchain(views);
         var effectiveImages = images ?? [];
         PrepareOverlayImages(effectiveImages);
@@ -522,6 +525,7 @@ public sealed unsafe partial class WindowedRenderer
         PrepareDecals(effectiveDecals);
         var effectiveVoxels = voxels ?? [];
         PrepareVoxels(effectiveVoxels);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.PrepareTextures);
         var shadowViewProjection = shadow.HasValue
             ? Camera.DirectionalShadowViewProjection(shadow.Value.AabbMin, shadow.Value.AabbMax, effectiveLighting.Sun.Direction)
             : Matrix4x4.Identity;
@@ -552,11 +556,16 @@ public sealed unsafe partial class WindowedRenderer
 
         PackForeground(foreground);
         EnsureBatchMeshes(_foregroundPacker);
+        // Packing happens ahead of the fence wait on this path; Mark adds up, so it joins the uploads below.
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.Upload);
 
         if (!TryBeginFrame(out var imageIndex))
         {
             return false;
         }
+
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.WaitAndAcquire);
+        ReadGpuTimestamps();
 
         UpdateFixtureShadows(fixtureShadowViewProjections);
         UploadPrimitiveInstances(_multiViewPackers, views.Count, totalInstances);
@@ -569,6 +578,8 @@ public sealed unsafe partial class WindowedRenderer
 
         var begin = new CommandBufferBeginInfo { SType = StructureType.CommandBufferBeginInfo };
         Check(_vk.BeginCommandBuffer(_commandBuffer, in begin), "BeginCommandBuffer");
+        BeginGpuTimestamps(_commandBuffer);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.Upload);
         if (shadow.HasValue)
         {
             BeginShadowRenderPass(_commandBuffer, _shadowFramebuffer);
@@ -581,6 +592,9 @@ public sealed unsafe partial class WindowedRenderer
                 _vk.CmdEndRenderPass(_commandBuffer);
             }
         }
+
+        WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Shadow);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.RecordShadow);
 
         var clears = stackalloc ClearValue[2];
         clears[0] = new ClearValue { Color = new ClearColorValue(clearColor.X, clearColor.Y, clearColor.Z, clearColor.W) };
@@ -658,6 +672,11 @@ public sealed unsafe partial class WindowedRenderer
             baseInstance += packer.TotalCount;
         }
 
+        // The views interleave their opaque and blended draws, so the whole loop is one GPU phase here and Transparent reads as zero.
+        WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Primitives);
+        WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Transparent);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.RecordScene);
+
         var wholeTarget = new RenderViewport(0, 0, checked((int)_swapchainExtent.Width), checked((int)_swapchainExtent.Height));
         if (postProcess is { } finish)
         {
@@ -667,16 +686,21 @@ public sealed unsafe partial class WindowedRenderer
             DrawPostProcessPerView(_commandBuffer, finish, views, wholeTarget);
         }
 
+        WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.PostProcess);
         SetViewportAndScissor(_commandBuffer, wholeTarget);
         DrawUiShapes(_commandBuffer, shapes ?? []);
         DrawForegroundLayer(_commandBuffer, totalInstances);
         DrawOverlayImages(_commandBuffer, effectiveImages);
         ScreenText.BuildQuads(text ?? [], _overlayQuads);
         DrawOverlay(_commandBuffer, _overlayQuads);
+        WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Overlay);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.RecordOverlay);
 
         _vk.CmdEndRenderPass(_commandBuffer);
         Check(_vk.EndCommandBuffer(_commandBuffer), "EndCommandBuffer");
         EndFrame(imageIndex);
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.SubmitPresent);
+        RenderPhases.EndFrame();
         return true;
     }
 

@@ -284,9 +284,7 @@ public static class VoxelContact
 
         for (var p = from; p < pairs.Count; p++)
         {
-            var pair = pairs[p];
-            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA, pair.WholeCellEdge, pair.GripA, pair.GripB);
-            if (hit.Touched)
+            if (ResolveTouch(pairs[p]) is { } hit)
             {
                 return (p, hit);
             }
@@ -463,20 +461,59 @@ public static class VoxelContact
     public static VoxelContactResult Resolve(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, Vector3 driveA = default, Vector3 driveB = default,
         float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f, bool wholeCellEdge = false, Grip? gripA = null, Grip? gripB = null)
     {
-        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA, wholeCellEdge, gripA, gripB));
+        var pair = new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA, wholeCellEdge, gripA, gripB);
+        return ResolveTouch(pair) ?? VoxelContactResult.Miss(a, b);
+    }
+
+    /// <summary>The pair's result, or null when the two do not touch (nothing is allocated for a pair that stays apart: <see cref="Passage.Far"/>).</summary>
+    private static VoxelContactResult? ResolveTouch(in Pair pair)
+    {
+        var setupStart = StepProfile.Begin();
+        var shortcuts = !ReferencePath;
+        var aFiner = AIsProbe(pair);
+        var passage = PassageOf(pair, aFiner, shortcuts);
+        if (passage.Far)
+        {
+            StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
+            StepProfile.CountResolve(false);
+            return null;
+        }
+
+        var open = new Opened(pair, SweepOf(pair, aFiner, passage, shortcuts), aFiner);
+        StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
         var runStart = StepProfile.Begin();
         var hit = open.Sweep.Run();
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
+        if (hit is null)
+        {
+            StepProfile.CountResolve(false);
+            return null;
+        }
+
         return Close(open, hit);
     }
 
     /// <summary>A pair's sweep made (<see cref="Open"/>): the sweep, and whether A is the probe (the finer grid).</summary>
     private readonly record struct Opened(Pair Pair, Sweep Sweep, bool AFiner);
 
-    /// <summary>Makes the pair's sweep (the CPU's part before any cell is looked at: which grid is the probe, the poses, the far test).</summary>
+    /// <summary>Makes the pair's sweep (the CPU's part before any cell is looked at: which grid is the probe, the poses, the far test), far or not.</summary>
     private static Opened Open(in Pair pair)
     {
-        var (a, aBefore, b, bBefore) = (pair.A, pair.ABefore, pair.B, pair.BBefore);
+        var setupStart = StepProfile.Begin();
+        var shortcuts = !ReferencePath;
+        var aFiner = AIsProbe(pair);
+        var sweep = SweepOf(pair, aFiner, PassageOf(pair, aFiner, shortcuts), shortcuts);
+        StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
+        return new Opened(pair, sweep, aFiner);
+    }
+
+    /// <summary>
+    /// Whether A's cells are swept through B's grid: the finer grid's cells go through the coarser grid (a fine edge sampled into coarse flesh, never the reverse).
+    /// A body that prefers to be the field (a face layer: VoxelBody.PreferField) is the field against one that does not, whatever the cells.
+    /// </summary>
+    private static bool AIsProbe(in Pair pair)
+    {
+        var (a, b) = (pair.A, pair.B);
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         if (a.World != b.World)
@@ -484,18 +521,18 @@ public static class VoxelContact
             throw new ArgumentException("Both bodies must live in the same physics world.", nameof(pair));
         }
 
-        // Sweep the finer grid's cells through the coarser grid (a fine edge sampled into coarse flesh, never the reverse).
-        // A body that prefers to be the field (a face layer: VoxelBody.PreferField) is the field against one that does not, whatever the cells.
-        var aFiner = a.PreferField != b.PreferField ? b.PreferField
+        return a.PreferField != b.PreferField ? b.PreferField
             : MinCell(a.Grid) < MinCell(b.Grid) - 1e-7f || (MathF.Abs(MinCell(a.Grid) - MinCell(b.Grid)) <= 1e-7f && a.Grid.FilledCount <= b.Grid.FilledCount);
-        var (probe, probeBefore, field, fieldBefore) = aFiner ? (a, aBefore, b, bBefore) : (b, bBefore, a, aBefore);
-        // The sweep moves the probe into the field: what pushes it on is the probe's drive less the field's.
-        var setupStart = StepProfile.Begin();
-        var sweep = new Sweep(probe, probeBefore, field, fieldBefore, aFiner ? pair.DriveA - pair.DriveB : pair.DriveB - pair.DriveA,
-            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor, aFiner ? pair.BlowBehindA : 0f, aFiner ? 0f : pair.BlowBehindA, pair.WholeCellEdge);
-        StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
-        return new Opened(pair, sweep, aFiner);
     }
+
+    private static Passage PassageOf(in Pair pair, bool aFiner, bool shortcuts) => aFiner
+        ? new Passage(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.SpacingFactor, shortcuts)
+        : new Passage(pair.B, pair.BBefore, pair.A, pair.ABefore, pair.SpacingFactor, shortcuts);
+
+    // The sweep moves the probe into the field: what pushes it on is the probe's drive less the field's.
+    private static Sweep SweepOf(in Pair pair, bool aFiner, in Passage passage, bool shortcuts) => aFiner
+        ? new Sweep(pair.A, pair.B, passage, shortcuts, pair.DriveA - pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.BlowBehindA, 0f, pair.WholeCellEdge)
+        : new Sweep(pair.B, pair.A, passage, shortcuts, pair.DriveB - pair.DriveA, pair.MassBehindB, pair.MassBehindA, pair.PressBeneath, 0f, pair.BlowBehindA, pair.WholeCellEdge);
 
     /// <summary>The pair's result from its sweep's <paramref name="hit"/> (null: a miss): what the blow snaps and bends, in A and B's terms.</summary>
     private static VoxelContactResult Close(in Opened open, Hit? hit)
@@ -941,6 +978,179 @@ public static class VoxelContact
     }
 
     /// <summary>
+    /// How the probe passes the field over one step (the field's grid frame at the end of the step), and whether the two stay apart all through it (<see cref="Far"/>).
+    /// Most of the pairs that reach a sweep are far, so this is worked out as a value before the <see cref="Sweep"/> is made: a far pair makes no object
+    /// (2026-12-25: the sweeps of far pairs were over a third of what a restaurant bout allocated).
+    /// </summary>
+    private readonly struct Passage
+    {
+        public readonly BodyState ProbeNow;
+        public readonly BodyState FieldNow;
+        public readonly Quaternion Q0;
+        public readonly Vector3 T0;
+        public readonly Vector3 T1;
+        public readonly Vector3 Axis;
+        public readonly float Angle;
+        public readonly float Reach;
+        public readonly float Sample;
+        public readonly int Samples;
+        public readonly float Advance;
+
+        /// <summary>The two never come near each other this step.</summary>
+        public readonly bool Far;
+
+        /// <summary>The box (field frame) around the field's filled cells at the start of the sweep, widened by <see cref="OccupiedSlack"/>.
+        /// The sweep only removes field cells, so every cell it can touch (or has broken) lies in it.</summary>
+        public readonly Vector3 OccupiedLo;
+        public readonly Vector3 OccupiedHi;
+
+        public Passage(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, float spacingFactor, bool shortcuts)
+        {
+            ProbeNow = probe.World.GetState(probe.BodyId);
+            FieldNow = field.World.GetState(field.BodyId);
+            var relativeStart = StepProfile.Begin();
+            var (q0, t0) = Sweep.Relative(probe.GridToWorld(probeBefore), field.GridToWorld(fieldBefore));
+            var (q1, t1) = Sweep.Relative(probe.GridToWorld(ProbeNow), field.GridToWorld(FieldNow));
+            StepProfile.End(StepProfile.Slot.SetupRelative, relativeStart);
+            (Q0, T0, T1) = (q0, t0, t1);
+            // The turn from q0 to q1, as an axis and an angle (the shorter way round).
+            var dq = q1 * Quaternion.Conjugate(q0);
+            if (dq.W < 0f)
+            {
+                dq = -dq;
+            }
+
+            var sinHalf = new Vector3(dq.X, dq.Y, dq.Z).Length();
+            Angle = 2f * MathF.Atan2(sinHalf, dq.W);
+            Axis = sinHalf > 1e-7f ? new Vector3(dq.X, dq.Y, dq.Z) / sinHalf : Vector3.UnitX;
+            Sample = SampleSpacingScale * MathF.Min(MinCell(probe.Grid), MinCell(field.Grid));
+            // 標本の数を決める間隔。field のセル基準なら、field が probe より細かいとき（顔の層）は今と同じ（MinCell(field) = 細かい方）、粗いとき（胴）は粗くなる。
+            // 押し戻しの刻み（Sample）は今のまま（細かい方）で、標本の数だけを変える。
+            // spacingFactor: 標本の数だけを粗くする倍率（押し戻しの刻みは変えない。docs/PERFORMANCE.md §12.14）。1 が今まで通り。
+            var sweepSample = (SampleSpacingBase == SampleBasis.Field ? SampleSpacingScale * MinCell(field.Grid) : Sample) * MathF.Max(1f, spacingFactor);
+            Reach = probe.Grid.HalfExtents.Length();
+            var travel = Vector3.Distance(t0, t1) + (Angle * Reach);
+            Samples = Math.Clamp((int)MathF.Ceiling(travel / sweepSample), 1, MaxSamples);
+            Advance = travel / Samples;
+            // Far apart all step long (the probe's bounding sphere never comes near the field's box): nothing to sample.
+            // Then the field's bounding sphere against the probe's box, in the probe's frame (a sword whose sphere reaches
+            // every part of a fighter still misses most of them by its thin box).
+            var farStart = StepProfile.Begin();
+            Far = Sweep.DistanceToSegment(Vector3.Zero, t0, t1) > Reach + field.Grid.HalfExtents.Length()
+                || BoxDistance(probe.Grid.HalfExtents, FieldOrigin(q0, t0), FieldOrigin(q1, t1)) > field.Grid.HalfExtents.Length() + Sweep.MaxCell(probe.Grid);
+            // The field's filled cells (a body part's grid is mostly empty around the limb): a sample can only touch inside their box.
+            // Skipping a sweep that never comes near it changes nothing (it would find no overlap): see MissesOccupied.
+            if (field.Grid.OccupiedBounds() is { } occupied)
+            {
+                var slack = new Vector3(OccupiedSlack);
+                (OccupiedLo, OccupiedHi) = (occupied.Center - occupied.HalfExtents - slack, occupied.Center + occupied.HalfExtents + slack);
+                Far = Far || MissesOccupied(probe.Grid.HalfExtents, q0, t0, t1) || (shortcuts && MissesOccupiedFine(probe.Grid, q0, t0, t1));
+            }
+            else
+            {
+                Far = true; // an empty field: nothing to touch
+            }
+
+            StepProfile.End(StepProfile.Slot.SetupFar, farStart);
+        }
+
+        /// <summary>Slack [m] on the field's occupied box: far above the float rounding of a sample's position (about 1e-7 m), far below a cell.</summary>
+        public const float OccupiedSlack = 1e-4f;
+
+        /// <summary>
+        /// Whether no probe cell can be inside the field's occupied box at any sample of the step (a sufficient test: true only when
+        /// certain). A cell at <c>c</c> (probe frame, inside the probe's box of <paramref name="half"/>) is at <c>R(s) c + t(s)</c>, with the
+        /// angle and the translation both linear in <c>s</c> (<see cref="Sweep.Pose"/>). Between two poses the path leaves the straight line
+        /// between its ends by at most <c>|c| φ² / 8</c> (φ the turn between them: the bound on linear interpolation by the second
+        /// derivative), so with poses at <c>s</c> = 0, ½, 1 every sample lies in the union of the probe box's world boxes there,
+        /// widened by <c>|half| (θ/2)² / 8</c>.
+        /// </summary>
+        private bool MissesOccupied(Vector3 half, Quaternion q0, Vector3 t0, Vector3 t1)
+        {
+            var lo = new Vector3(float.MaxValue);
+            var hi = new Vector3(float.MinValue);
+            for (var i = 0; i <= 2; i++)
+            {
+                var s = 0.5f * i;
+                var q = Angle > 1e-7f ? Quaternion.CreateFromAxisAngle(Axis, Angle * s) * q0 : q0;
+                var m = Matrix4x4.CreateFromQuaternion(q);
+                var extent = new Vector3(
+                    (MathF.Abs(m.M11) * half.X) + (MathF.Abs(m.M21) * half.Y) + (MathF.Abs(m.M31) * half.Z),
+                    (MathF.Abs(m.M12) * half.X) + (MathF.Abs(m.M22) * half.Y) + (MathF.Abs(m.M32) * half.Z),
+                    (MathF.Abs(m.M13) * half.X) + (MathF.Abs(m.M23) * half.Y) + (MathF.Abs(m.M33) * half.Z));
+                var center = Vector3.Lerp(t0, t1, s);
+                lo = Vector3.Min(lo, center - extent);
+                hi = Vector3.Max(hi, center + extent);
+            }
+
+            var bow = (half.Length() * Angle * Angle / 32f) + OccupiedSlack;
+            lo -= new Vector3(bow);
+            hi += new Vector3(bow);
+            return lo.X > OccupiedHi.X || hi.X < OccupiedLo.X || lo.Y > OccupiedHi.Y || hi.Y < OccupiedLo.Y || lo.Z > OccupiedHi.Z || hi.Z < OccupiedLo.Z;
+        }
+
+        /// <summary>How many pieces <see cref="MissesOccupiedFine"/> cuts the step into (the bow shrinks with the square of the piece's turn).</summary>
+        private const int MissPieces = 8;
+
+        /// <summary>
+        /// 2026-11-30（性能、結果を変えない）: <see cref="MissesOccupied"/> の細かい版。同じ「十分条件」（確かに触れないときだけ true）だが、(1) 掃きを
+        /// <see cref="MissPieces"/> 個に刻み、それぞれの両端の姿勢の箱の外接箱を、その区間の曲がり（|c| φ² / 8、φ はその区間の回り）だけ広げて調べる
+        /// （3 点の粗い版は、速い振りで箱の和が長く膨らみ、相手のそばを通るだけの掃きを落とせなかった）、(2) 箱を、probe の埋まったセルの箱
+        /// （<see cref="VoxelGrid.OccupiedBounds"/>。掃きの間、probe のセルは減るだけ）にする。すべての箱が相手の埋まった箱の外なら、どの標本も触れない。
+        /// </summary>
+        private bool MissesOccupiedFine(VoxelGrid probeGrid, Quaternion q0, Vector3 t0, Vector3 t1)
+        {
+            if (probeGrid.OccupiedBounds() is not { } own)
+            {
+                return true; // an empty probe: nothing to touch
+            }
+
+            var (c0, h0) = own;
+            var corner = Vector3.Abs(c0) + h0; // the farthest a cell lies from the grid's origin, per axis
+            var bow = (corner.Length() * Angle * Angle / (8f * MissPieces * MissPieces)) + OccupiedSlack;
+            Span<Vector3> lo = stackalloc Vector3[MissPieces + 1];
+            Span<Vector3> hi = stackalloc Vector3[MissPieces + 1];
+            for (var i = 0; i <= MissPieces; i++)
+            {
+                var s = (float)i / MissPieces;
+                var q = Angle > 1e-7f ? Quaternion.CreateFromAxisAngle(Axis, Angle * s) * q0 : q0;
+                var m = Matrix4x4.CreateFromQuaternion(q);
+                var extent = new Vector3(
+                    (MathF.Abs(m.M11) * h0.X) + (MathF.Abs(m.M21) * h0.Y) + (MathF.Abs(m.M31) * h0.Z),
+                    (MathF.Abs(m.M12) * h0.X) + (MathF.Abs(m.M22) * h0.Y) + (MathF.Abs(m.M32) * h0.Z),
+                    (MathF.Abs(m.M13) * h0.X) + (MathF.Abs(m.M23) * h0.Y) + (MathF.Abs(m.M33) * h0.Z));
+                var center = Vector3.Lerp(t0, t1, s) + Vector3.Transform(c0, q);
+                (lo[i], hi[i]) = (center - extent, center + extent);
+            }
+
+            var slack = new Vector3(bow);
+            for (var i = 0; i < MissPieces; i++)
+            {
+                var a = Vector3.Min(lo[i], lo[i + 1]) - slack;
+                var b = Vector3.Max(hi[i], hi[i + 1]) + slack;
+                var outside = a.X > OccupiedHi.X || b.X < OccupiedLo.X || a.Y > OccupiedHi.Y || b.Y < OccupiedLo.Y || a.Z > OccupiedHi.Z || b.Z < OccupiedLo.Z;
+                if (!outside)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>The field grid's centre in the probe grid's frame, for the probe's pose (<paramref name="q"/>, <paramref name="t"/>) in the field frame.</summary>
+        private static Vector3 FieldOrigin(Quaternion q, Vector3 t) => Vector3.Transform(-t, Quaternion.Conjugate(q));
+
+        /// <summary>The least distance from a box of <paramref name="half"/> (at the origin) to the segment from
+        /// <paramref name="a"/> to <paramref name="b"/>, from below: the nearer end's distance, less the segment's length.</summary>
+        private static float BoxDistance(Vector3 half, Vector3 a, Vector3 b)
+        {
+            static float Outside(Vector3 half, Vector3 p) => Vector3.Max(Vector3.Abs(p) - half, Vector3.Zero).Length();
+            return MathF.Min(Outside(half, a), Outside(half, b)) - Vector3.Distance(a, b);
+        }
+    }
+
+    /// <summary>
     /// One step's sweep of the probe's cells through the field's grid. Everything is in the field's grid frame at the end
     /// of the step (the field "stands still"; the probe moves relative to it from its pose before the step to its pose now).
     /// </summary>
@@ -981,7 +1191,7 @@ public static class VoxelContact
 
         /// <summary>Field cells broken during this sweep, with what they were. They stay in the way (and cost work) until
         /// the step is over: a fine edge crossing a coarse cell pays for the whole crossing, not only the moment it enters.</summary>
-        private readonly Dictionary<int, byte> _brokenField = [];
+        private Dictionary<int, byte>? _brokenField; // made with the first cell broken
 
         /// <summary>The same cells as <see cref="_brokenField"/>, as marks the kernels read: a field cell broken during this sweep holds <see cref="_brokenMark"/>.
         /// One array per thread, reused by every sweep (a sweep is over before the next one begins), so a new sweep needs only a new mark.</summary>
@@ -1003,7 +1213,7 @@ public static class VoxelContact
         /// <summary>The overlap kernel's constants for this sweep (<see cref="OverlapKernel"/>).</summary>
         private readonly OverlapKernel.Sweep _kernelSweep;
 
-        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindProbe = 0f, float blowBehindField = 0f, bool wholeCellEdge = false)
+        public Sweep(VoxelBody probe, VoxelBody field, in Passage passage, bool shortcuts, Vector3 drive, float probeBehind, float fieldBehind, bool pressBeneath, float blowBehindProbe, float blowBehindField, bool wholeCellEdge)
         {
             _blowBehindProbe = MathF.Max(0f, blowBehindProbe);
             _blowBehindField = MathF.Max(0f, blowBehindField);
@@ -1014,55 +1224,12 @@ public static class VoxelContact
             _fieldBehind = MathF.Max(0f, fieldBehind);
             _probe = probe;
             _field = field;
-            _probeNow = probe.World.GetState(probe.BodyId);
-            _fieldNow = field.World.GetState(field.BodyId);
-            var relativeStart = StepProfile.Begin();
-            var (q0, t0) = Relative(probe.GridToWorld(probeBefore), field.GridToWorld(fieldBefore));
-            var (q1, t1) = Relative(probe.GridToWorld(_probeNow), field.GridToWorld(_fieldNow));
-            StepProfile.End(StepProfile.Slot.SetupRelative, relativeStart);
-            _q0 = q0;
-            _t0 = t0;
-            _t1 = t1;
-            // The turn from q0 to q1, as an axis and an angle (the shorter way round).
-            var dq = q1 * Quaternion.Conjugate(q0);
-            if (dq.W < 0f)
-            {
-                dq = -dq;
-            }
-
-            var sinHalf = new Vector3(dq.X, dq.Y, dq.Z).Length();
-            _angle = 2f * MathF.Atan2(sinHalf, dq.W);
-            _axis = sinHalf > 1e-7f ? new Vector3(dq.X, dq.Y, dq.Z) / sinHalf : Vector3.UnitX;
-            _sample = SampleSpacingScale * MathF.Min(MinCell(probe.Grid), MinCell(field.Grid));
-            // 標本の数を決める間隔。field のセル基準なら、field が probe より細かいとき（顔の層）は今と同じ（MinCell(field) = 細かい方）、粗いとき（胴）は粗くなる。
-            // 押し戻しの刻み（_sample）は今のまま（細かい方）で、標本の数だけを変える。
-            // spacingFactor: 標本の数だけを粗くする倍率（押し戻しの刻みは変えない。docs/PERFORMANCE.md §12.14）。1 が今まで通り。
-            var sweepSample = (SampleSpacingBase == SampleBasis.Field ? SampleSpacingScale * MinCell(field.Grid) : _sample) * MathF.Max(1f, spacingFactor);
-            _shortcuts = !ReferencePath;
-            var reach = probe.Grid.HalfExtents.Length();
-            var travel = Vector3.Distance(t0, t1) + (_angle * reach);
-            _samples = Math.Clamp((int)MathF.Ceiling(travel / sweepSample), 1, MaxSamples);
-            _advance = travel / _samples;
-            // Far apart all step long (the probe's bounding sphere never comes near the field's box): nothing to sample.
-            // Then the field's bounding sphere against the probe's box, in the probe's frame (a sword whose sphere reaches
-            // every part of a fighter still misses most of them by its thin box).
-            var farStart = StepProfile.Begin();
-            Far = DistanceToSegment(Vector3.Zero, t0, t1) > reach + field.Grid.HalfExtents.Length()
-                || BoxDistance(probe.Grid.HalfExtents, FieldOrigin(q0, t0), FieldOrigin(q1, t1)) > field.Grid.HalfExtents.Length() + MaxCell(probe.Grid);
-            // The field's filled cells (a body part's grid is mostly empty around the limb): a sample can only touch inside their box.
-            // Skipping a sweep that never comes near it changes nothing (it would find no overlap): see MissesOccupied.
-            if (field.Grid.OccupiedBounds() is { } occupied)
-            {
-                var slack = new Vector3(OccupiedSlack);
-                (_occupiedLo, _occupiedHi) = (occupied.Center - occupied.HalfExtents - slack, occupied.Center + occupied.HalfExtents + slack);
-                Far = Far || MissesOccupied(probe.Grid.HalfExtents, q0, t0, t1) || (_shortcuts && MissesOccupiedFine(probe.Grid, q0, t0, t1));
-            }
-            else
-            {
-                Far = true; // an empty field: nothing to touch
-            }
-
-            StepProfile.End(StepProfile.Slot.SetupFar, farStart);
+            (_probeNow, _fieldNow) = (passage.ProbeNow, passage.FieldNow);
+            (_q0, _t0, _t1, _axis, _angle) = (passage.Q0, passage.T0, passage.T1, passage.Axis, passage.Angle);
+            (_sample, _samples, _advance) = (passage.Sample, passage.Samples, passage.Advance);
+            (_occupiedLo, _occupiedHi, Far) = (passage.OccupiedLo, passage.OccupiedHi, passage.Far);
+            _shortcuts = shortcuts;
+            var reach = passage.Reach;
             (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = ([], [], [], [], 0);
             (_fieldDistance, _brickClearAt, _brickClearSpan) = (null, [], []);
             (_cellIndex, _cellCenter, _cellCount) = ([], [], 0);
@@ -1160,111 +1327,16 @@ public static class VoxelContact
             return true;
         }
 
-        /// <summary>Slack [m] on the field's occupied box: far above the float rounding of a sample's position (about 1e-7 m), far below a cell.</summary>
-        private const float OccupiedSlack = 1e-4f;
-
-        /// <summary>The box (field frame) around the field's filled cells at the start of the sweep, widened by <see cref="OccupiedSlack"/>.
+        /// <summary>The box (field frame) around the field's filled cells at the start of the sweep, widened by <see cref="Passage.OccupiedSlack"/>.
         /// The sweep only removes field cells, so every cell it can touch (or has broken) lies in it.</summary>
         private readonly Vector3 _occupiedLo;
         private readonly Vector3 _occupiedHi;
-
-        /// <summary>
-        /// Whether no probe cell can be inside the field's occupied box at any sample of the step (a sufficient test: true only when
-        /// certain). A cell at <c>c</c> (probe frame, inside the probe's box of <paramref name="half"/>) is at <c>R(s) c + t(s)</c>, with the
-        /// angle and the translation both linear in <c>s</c> (<see cref="Pose"/>). Between two poses the path leaves the straight line
-        /// between its ends by at most <c>|c| φ² / 8</c> (φ the turn between them: the bound on linear interpolation by the second
-        /// derivative), so with poses at <c>s</c> = 0, ½, 1 every sample lies in the union of the probe box's world boxes there,
-        /// widened by <c>|half| (θ/2)² / 8</c>.
-        /// </summary>
-        private bool MissesOccupied(Vector3 half, Quaternion q0, Vector3 t0, Vector3 t1)
-        {
-            var lo = new Vector3(float.MaxValue);
-            var hi = new Vector3(float.MinValue);
-            for (var i = 0; i <= 2; i++)
-            {
-                var s = 0.5f * i;
-                var q = _angle > 1e-7f ? Quaternion.CreateFromAxisAngle(_axis, _angle * s) * q0 : q0;
-                var m = Matrix4x4.CreateFromQuaternion(q);
-                var extent = new Vector3(
-                    (MathF.Abs(m.M11) * half.X) + (MathF.Abs(m.M21) * half.Y) + (MathF.Abs(m.M31) * half.Z),
-                    (MathF.Abs(m.M12) * half.X) + (MathF.Abs(m.M22) * half.Y) + (MathF.Abs(m.M32) * half.Z),
-                    (MathF.Abs(m.M13) * half.X) + (MathF.Abs(m.M23) * half.Y) + (MathF.Abs(m.M33) * half.Z));
-                var center = Vector3.Lerp(t0, t1, s);
-                lo = Vector3.Min(lo, center - extent);
-                hi = Vector3.Max(hi, center + extent);
-            }
-
-            var bow = (half.Length() * _angle * _angle / 32f) + OccupiedSlack;
-            lo -= new Vector3(bow);
-            hi += new Vector3(bow);
-            return lo.X > _occupiedHi.X || hi.X < _occupiedLo.X || lo.Y > _occupiedHi.Y || hi.Y < _occupiedLo.Y || lo.Z > _occupiedHi.Z || hi.Z < _occupiedLo.Z;
-        }
-
-        /// <summary>How many pieces <see cref="MissesOccupiedFine"/> cuts the step into (the bow shrinks with the square of the piece's turn).</summary>
-        private const int MissPieces = 8;
-
-        /// <summary>
-        /// 2026-11-30（性能、結果を変えない）: <see cref="MissesOccupied"/> の細かい版。同じ「十分条件」（確かに触れないときだけ true）だが、(1) 掃きを
-        /// <see cref="MissPieces"/> 個に刻み、それぞれの両端の姿勢の箱の外接箱を、その区間の曲がり（|c| φ² / 8、φ はその区間の回り）だけ広げて調べる
-        /// （3 点の粗い版は、速い振りで箱の和が長く膨らみ、相手のそばを通るだけの掃きを落とせなかった）、(2) 箱を、probe の埋まったセルの箱
-        /// （<see cref="VoxelGrid.OccupiedBounds"/>。掃きの間、probe のセルは減るだけ）にする。すべての箱が相手の埋まった箱の外なら、どの標本も触れない。
-        /// </summary>
-        private bool MissesOccupiedFine(VoxelGrid probeGrid, Quaternion q0, Vector3 t0, Vector3 t1)
-        {
-            if (probeGrid.OccupiedBounds() is not { } own)
-            {
-                return true; // an empty probe: nothing to touch
-            }
-
-            var (c0, h0) = own;
-            var corner = Vector3.Abs(c0) + h0; // the farthest a cell lies from the grid's origin, per axis
-            var bow = (corner.Length() * _angle * _angle / (8f * MissPieces * MissPieces)) + OccupiedSlack;
-            Span<Vector3> lo = stackalloc Vector3[MissPieces + 1];
-            Span<Vector3> hi = stackalloc Vector3[MissPieces + 1];
-            for (var i = 0; i <= MissPieces; i++)
-            {
-                var s = (float)i / MissPieces;
-                var q = _angle > 1e-7f ? Quaternion.CreateFromAxisAngle(_axis, _angle * s) * q0 : q0;
-                var m = Matrix4x4.CreateFromQuaternion(q);
-                var extent = new Vector3(
-                    (MathF.Abs(m.M11) * h0.X) + (MathF.Abs(m.M21) * h0.Y) + (MathF.Abs(m.M31) * h0.Z),
-                    (MathF.Abs(m.M12) * h0.X) + (MathF.Abs(m.M22) * h0.Y) + (MathF.Abs(m.M32) * h0.Z),
-                    (MathF.Abs(m.M13) * h0.X) + (MathF.Abs(m.M23) * h0.Y) + (MathF.Abs(m.M33) * h0.Z));
-                var center = Vector3.Lerp(t0, t1, s) + Vector3.Transform(c0, q);
-                (lo[i], hi[i]) = (center - extent, center + extent);
-            }
-
-            var slack = new Vector3(bow);
-            for (var i = 0; i < MissPieces; i++)
-            {
-                var a = Vector3.Min(lo[i], lo[i + 1]) - slack;
-                var b = Vector3.Max(hi[i], hi[i + 1]) + slack;
-                var outside = a.X > _occupiedHi.X || b.X < _occupiedLo.X || a.Y > _occupiedHi.Y || b.Y < _occupiedLo.Y || a.Z > _occupiedHi.Z || b.Z < _occupiedLo.Z;
-                if (!outside)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
 
         /// <summary>Whether the sphere (field frame) lies wholly outside the field's occupied box.</summary>
         private bool OutsideOccupied(Vector3 center, float radius) =>
             center.X - radius > _occupiedHi.X || center.X + radius < _occupiedLo.X
             || center.Y - radius > _occupiedHi.Y || center.Y + radius < _occupiedLo.Y
             || center.Z - radius > _occupiedHi.Z || center.Z + radius < _occupiedLo.Z;
-
-        /// <summary>The field grid's centre in the probe grid's frame, for the probe's pose (<paramref name="q"/>, <paramref name="t"/>) in the field frame.</summary>
-        private static Vector3 FieldOrigin(Quaternion q, Vector3 t) => Vector3.Transform(-t, Quaternion.Conjugate(q));
-
-        /// <summary>The least distance from a box of <paramref name="half"/> (at the origin) to the segment from
-        /// <paramref name="a"/> to <paramref name="b"/>, from below: the nearer end's distance, less the segment's length.</summary>
-        private static float BoxDistance(Vector3 half, Vector3 a, Vector3 b)
-        {
-            static float Outside(Vector3 half, Vector3 p) => Vector3.Max(Vector3.Abs(p) - half, Vector3.Zero).Length();
-            return MathF.Min(Outside(half, a), Outside(half, b)) - Vector3.Distance(a, b);
-        }
 
         /// <summary>The two never come near each other this step.</summary>
         public bool Far { get; }
@@ -1785,9 +1857,9 @@ public static class VoxelContact
         private Vector3 _reachLo = new(float.MaxValue);
         private Vector3 _reachHi = new(float.MinValue);
 
-        private static float MaxCell(VoxelGrid grid) => MathF.Max(grid.CellSize.X, MathF.Max(grid.CellSize.Y, grid.CellSize.Z));
+        public static float MaxCell(VoxelGrid grid) => MathF.Max(grid.CellSize.X, MathF.Max(grid.CellSize.Y, grid.CellSize.Z));
 
-        private static (Quaternion Rotation, Vector3 Translation) Relative(Matrix4x4 probeToWorld, Matrix4x4 fieldToWorld)
+        public static (Quaternion Rotation, Vector3 Translation) Relative(Matrix4x4 probeToWorld, Matrix4x4 fieldToWorld)
         {
             Matrix4x4.Invert(fieldToWorld, out var worldToField);
             Matrix4x4.Decompose(probeToWorld * worldToField, out _, out var rotation, out var translation);
@@ -1883,7 +1955,7 @@ public static class VoxelContact
                 var i = slots[j];
                 var p = _position[i] + Vector3.Zero;
                 var f = grid.CellAt(p);
-                if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField.ContainsKey(f)))
+                if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField?.ContainsKey(f) == true))
                 {
                     (hits ??= Lease()).Add((i, f, p));
                 }
@@ -1957,6 +2029,81 @@ public static class VoxelContact
         }
 
         /// <summary>
+        /// Whether no filled probe cell's centre lies in a filled field cell at any sample: the scan's answer (<see cref="RunKernel.Blow"/>) for a pair
+        /// that misses, without gathering and sorting its candidates first (most pairs that come near miss: docs/PERFORMANCE.md §16). The probe's filled
+        /// bricks are walked over the samples, skipping the samples a brick needs to cross its gap to the field's filled cells
+        /// (<see cref="VoxelDistance"/>); a brick with no gap has its cells looked up one by one, with the scan's own arithmetic. False as soon as one
+        /// touches (the kernel then runs as before).
+        /// </summary>
+        private bool NeverTouches(float[] poses)
+        {
+            var all = _kernelFilled!;
+            var field = _kernelSweep.Field;
+            var material = _field.Grid.KernelArrays().Cells;
+            var distance = _fieldDistance!;
+            var (lo, hi) = (_kernelSweep.OccupiedLo, _kernelSweep.OccupiedHi);
+            for (var b = 0; b < all.Bricks; b++)
+            {
+                var (centre, radius) = (KVec3.From(all.BrickCenter[b]), all.BrickRadius[b]);
+                for (var k = 0; k <= _samples;)
+                {
+                    var o = k * RunKernel.PoseSize;
+                    var q = new KQuat(poses[o], poses[o + 1], poses[o + 2], poses[o + 3]);
+                    var t = new KVec3(poses[o + 4], poses[o + 5], poses[o + 6]);
+                    var gap = Gap(KMath.RotateAdd(q, centre, t), out _) - radius - ClearSlack;
+                    if (!(gap > 0f))
+                    {
+                        gap = LeastGap(q, t, all.BrickStart[b], all.BrickCount[b]);
+                        if (gap < 0f)
+                        {
+                            return false;
+                        }
+
+                        gap -= ClearSlack;
+                    }
+
+                    k += 1 + (gap > 0f ? _advance > 0f ? (int)MathF.Min(gap / _advance, 1 << 20) : 1 << 20 : 0);
+                }
+            }
+
+            return true;
+
+            // The least of the cells' gaps at the pose, or -1 when one lies in a filled field cell.
+            float LeastGap(in KQuat q, in KVec3 t, int start, int count)
+            {
+                if (SlotLanes.Supported)
+                {
+                    ref var centres = ref System.Runtime.CompilerServices.Unsafe.As<Vector3, KVec3>(ref all.Center[start]);
+                    return SlotLanes.LeastGap(q, t, field, lo, hi, _fieldMinCell, ref centres, count, ref material[0], ref distance[0]);
+                }
+
+                var least = float.MaxValue;
+                for (var i = start; i < start + count; i++)
+                {
+                    least = MathF.Min(least, Gap(KMath.RotateAdd(q, KVec3.From(all.Center[i]), t), out var touches));
+                    if (touches)
+                    {
+                        return -1f;
+                    }
+                }
+
+                return least;
+            }
+
+            // How far (at least) the point is from every filled field cell, and whether it lies in one.
+            float Gap(KVec3 p, out bool touches)
+            {
+                var ox = MathF.Max(MathF.Max(lo.X - p.X, p.X - hi.X), 0f);
+                var oy = MathF.Max(MathF.Max(lo.Y - p.Y, p.Y - hi.Y), 0f);
+                var oz = MathF.Max(MathF.Max(lo.Z - p.Z, p.Z - hi.Z), 0f);
+                var cell = field.CellAt(p);
+                touches = cell >= 0 && material[cell] != 0;
+                var d = cell < 0 ? 0 : distance[cell];
+                return MathF.Max(KMath.Length(ox, oy, oz), d >= 2 ? (d - 1) * _fieldMinCell : 0f);
+            }
+        }
+
+        /// <summary>
         /// The pair kernel on the CPU (one thread): <see cref="PairKernel.Prepare"/> (the candidates and their bricks), then <see cref="RunKernel.Blow"/>
         /// when there are candidates, with the probe's poses made in between (sin and cos for every sample: only for a pair that has candidates) —
         /// <see cref="PairKernel.One"/> with the CPU's pose table filled lazily. A blow the heightfield's buffers cannot hold grows them and runs again.
@@ -1964,7 +2111,26 @@ public static class VoxelContact
         private PairKernel.Outcome RunPair()
         {
             EnsurePairBuffers();
-            float[]? poses = null;
+            var missStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            var poses = PoseTable(0);
+            var misses = ScanStride == 1 && NeverTouches(poses);
+            if (missStart != 0)
+            {
+                var missTicks = System.Diagnostics.Stopwatch.GetTimestamp() - missStart;
+                StepProfile.Add(StepProfile.Slot.KernelPrepare, missTicks);
+                StepProfile.Add(StepProfile.Slot.KernelPrepareMiss, misses ? missTicks : 0);
+            }
+
+            if (misses)
+            {
+                var none = default(PairKernel.Outcome);
+                none.Near = 1;
+                none.Blow.Kind = RunKernel.Missed;
+                none.Blow.First = -1;
+                none.Blow.ScanSamples = _samples + 1;
+                return none;
+            }
+
             while (true)
             {
                 var prepareStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
@@ -1993,10 +2159,7 @@ public static class VoxelContact
                     return o;
                 }
 
-                var poseStart = StepProfile.Begin();
-                poses ??= PoseTable(0);
                 views.V.R.Pose = new ArrayKView<float>(poses);
-                StepProfile.End(StepProfile.Slot.KernelPose, poseStart);
                 KernelCapture?.Invoke(blow, views.V);
                 var blowStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 o.Blow = RunKernel.Blow(blow, ref views.V, default(CpuGroup));
@@ -2411,7 +2574,7 @@ public static class VoxelContact
                         grid.ReplayKernelBreak(cell, (byte)aux, into);
                         if (list == RunKernel.FieldCut)
                         {
-                            _brokenField[cell] = (byte)aux;
+                            (_brokenField ??= [])[cell] = (byte)aux;
                         }
 
                         break;
@@ -3858,7 +4021,7 @@ public static class VoxelContact
                 var material = _field.Grid.MaterialAt(fieldCell);
                 if (fieldYields && material != 0 && fieldCut.Add(fieldCell) && _field.Grid.Wear(fieldCell, fieldShare, removedField))
                 {
-                    _brokenField[fieldCell] = material;
+                    (_brokenField ??= [])[fieldCell] = material;
                     _brokenStamp[fieldCell] = _brokenMark;
                     _brokenWas[fieldCell] = material;
                 }
@@ -3876,7 +4039,7 @@ public static class VoxelContact
             => MathF.Max(1e-6f, (MathF.Abs(along.X) * size.X) + (MathF.Abs(along.Y) * size.Y) + (MathF.Abs(along.Z) * size.Z));
 
         /// <summary>A field cell's material, or what it was if this sweep broke it.</summary>
-        private byte FieldMaterial(int cell) => _brokenField.TryGetValue(cell, out var was) ? was : _field.Grid.MaterialAt(cell);
+        private byte FieldMaterial(int cell) => _brokenField is { } broken && broken.TryGetValue(cell, out var was) ? was : _field.Grid.MaterialAt(cell);
 
         /// <summary>The impulse given to the probe this sweep (the field got the opposite).</summary>
         public Vector3 ImpulseOnProbe { get; private set; }
@@ -3990,7 +4153,7 @@ public static class VoxelContact
                 foreach (var point in points)
                 {
                     var field = grid.CellAt(point + offset);
-                    if (field >= 0 && (grid.MaterialAt(field) != 0 || _brokenField.ContainsKey(field)))
+                    if (field >= 0 && (grid.MaterialAt(field) != 0 || _brokenField?.ContainsKey(field) == true))
                     {
                         return true;
                     }
@@ -4072,7 +4235,7 @@ public static class VoxelContact
             return (1f / world.GetMass(id)) + Vector3.Dot(Vector3.Cross(spin, r), direction);
         }
 
-        private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)
+        public static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)
         {
             var ab = b - a;
             var t = ab.LengthSquared() > 1e-12f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;

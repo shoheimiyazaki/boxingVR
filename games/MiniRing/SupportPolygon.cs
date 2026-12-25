@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace MiniRing;
 
@@ -24,6 +25,30 @@ public sealed class SupportPolygon
     }
 
     public void Add(Vector2 point) => _points.Add(point);
+
+    /// <summary>
+    /// <see cref="Build"/> と同じ答え。<paramref name="samePoints"/>（<see cref="SamePoints"/> を、どちらも作る前に聞いた答え）なら、作り終えた <paramref name="other"/> の凸包を写す
+    /// （足だけで立つ体は、全体の支え・手足・足の点が同じで、同じ並べ替えを 4 回していた）。
+    /// </summary>
+    public void BuildAs(SupportPolygon other, bool samePoints)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if (!samePoints)
+        {
+            Build();
+            return;
+        }
+
+        _hull.Clear();
+        _hull.AddRange(other._hull);
+    }
+
+    /// <summary>足した点の並びが <paramref name="other"/> と同じか（どちらも <see cref="Build"/> の前）。</summary>
+    public bool SamePoints(SupportPolygon other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return CollectionsMarshal.AsSpan(_points).SequenceEqual(CollectionsMarshal.AsSpan(other._points));
+    }
 
     /// <summary>足した点から凸包を作る（Andrew の単調連鎖）。</summary>
     public void Build()

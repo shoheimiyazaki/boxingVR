@@ -191,6 +191,68 @@ internal static class SlotLanes
     }
 
     /// <summary>
+    /// How far (at least) the nearest of <paramref name="count"/> cells in a row (<paramref name="centers"/>) is from every filled field cell at the pose, or −1 as soon as one's
+    /// centre lies in a filled field cell (VoxelContact's NeverTouches: the same cell for the same point as <see cref="Hits"/>). The bound is the greater of the distance to the
+    /// filled cells' box and what the distance field gives.
+    /// </summary>
+    public static float LeastGap(
+        in KQuat q, in KVec3 t, in KGrid field, in KVec3 filledLo, in KVec3 filledHi, float minCell, ref KVec3 centers, int count, ref byte material, ref byte distance)
+    {
+        var pose = new Pose(q, t);
+        Vector256<float> hx = Vector256.Create(field.Hx), hy = Vector256.Create(field.Hy), hz = Vector256.Create(field.Hz);
+        Vector256<float> cx = Vector256.Create(field.Cx), cy = Vector256.Create(field.Cy), cz = Vector256.Create(field.Cz);
+        Vector256<float> ex = Vector256.Create((float)field.Dx), ey = Vector256.Create((float)field.Dy), ez = Vector256.Create((float)field.Dz);
+        Vector256<float> lx = Vector256.Create(filledLo.X), ly = Vector256.Create(filledLo.Y), lz = Vector256.Create(filledLo.Z);
+        Vector256<float> gx = Vector256.Create(filledHi.X), gy = Vector256.Create(filledHi.Y), gz = Vector256.Create(filledHi.Z);
+        Vector256<int> dx = Vector256.Create(field.Dx), dy = Vector256.Create(field.Dy);
+        var zero = Vector256<float>.Zero;
+        Span<int> slots = stackalloc int[8];
+        Span<int> cell8 = stackalloc int[8];
+        Span<float> gap8 = stackalloc float[8];
+        var least = float.MaxValue;
+        for (var i = 0; i < count; i += 8)
+        {
+            var n = Math.Min(8, count - i);
+            for (var j = 0; j < 8; j++)
+            {
+                slots[j] = i + Math.Min(j, n - 1);
+            }
+
+            Load(ref centers, slots, out var x, out var y, out var z);
+            pose.Apply(ref x, ref y, ref z);
+            var ox = Vector256.Max(Vector256.Max(lx - x, x - gx), zero);
+            var oy = Vector256.Max(Vector256.Max(ly - y, y - gy), zero);
+            var oz = Vector256.Max(Vector256.Max(lz - z, z - gz), zero);
+            Vector256.Sqrt((ox * ox) + (oy * oy) + (oz * oz)).CopyTo(gap8);
+            var fx = (x + hx) / cx;
+            var fy = (y + hy) / cy;
+            var fz = (z + hz) / cz;
+            var inside = Vector256.GreaterThanOrEqual(fx, zero) & Vector256.GreaterThanOrEqual(fy, zero) & Vector256.GreaterThanOrEqual(fz, zero)
+                & Vector256.LessThan(fx, ex) & Vector256.LessThan(fy, ey) & Vector256.LessThan(fz, ez);
+            var cell = Avx.ConvertToVector256Int32WithTruncation(fx)
+                + (dx * (Avx.ConvertToVector256Int32WithTruncation(fy) + (dy * Avx.ConvertToVector256Int32WithTruncation(fz))));
+            cell.CopyTo(cell8);
+            for (var lanes = inside.ExtractMostSignificantBits(); lanes != 0; lanes &= lanes - 1)
+            {
+                var j = BitOperations.TrailingZeroCount(lanes);
+                if (Unsafe.Add(ref material, cell8[j]) != 0)
+                {
+                    return -1f;
+                }
+
+                gap8[j] = MathF.Max(gap8[j], (Unsafe.Add(ref distance, cell8[j]) - 1) * minCell);
+            }
+
+            foreach (var gap in gap8)
+            {
+                least = MathF.Min(least, gap);
+            }
+        }
+
+        return least;
+    }
+
+    /// <summary>
     /// The path boxes (<see cref="KMath.PathBox"/>) of <paramref name="count"/> cells in a row (<paramref name="centers"/>), each widened by <paramref name="bow"/>: the ones
     /// that meet the box of <paramref name="half"/> set <paramref name="met"/>[rank] = 1 and are summed into the reach box (<paramref name="lo"/>, <paramref name="hi"/>).
     /// </summary>

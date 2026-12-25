@@ -60,7 +60,7 @@ internal sealed class VrSimulation : IDisposable
     private readonly ConcurrentQueue<XrInputFrame> _calibrations = new();
     private readonly ConcurrentQueue<VrHaptic> _haptics = new();
 
-    public VrSimulation(VrScene initial, Func<XrInputFrame, float, VrScene> advance)
+    public VrSimulation(VrScene initial, Func<XrInputFrame, float, VrScene> advance, SimulationProfile? profile = null)
     {
         _simulation = new(initial, default, (_, latest) => latest,
             input => input with { CalibratePressed = false, RecordTogglePressed = false }, (_, input, dt) =>
@@ -70,7 +70,7 @@ internal sealed class VrSimulation : IDisposable
             var scene = advance(frame, dt);
             foreach (var haptic in scene.Haptics) { _haptics.Enqueue(haptic); }
             return scene;
-        });
+        }, profile: profile);
     }
 
     public VrScene Latest => _simulation.Latest;

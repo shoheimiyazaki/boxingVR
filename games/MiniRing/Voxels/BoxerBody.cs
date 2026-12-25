@@ -1558,8 +1558,9 @@ public sealed partial class BoxerBody
             part.Tick(_clock);
         }
 
-        foreach (var organ in TrunkOrgans)
+        for (var i = 0; i < TrunkOrgans.Count; i++) // 毎歩: 一覧の foreach は回す物を割り当てる
         {
+            var organ = TrunkOrgans[i];
             if (_bruise.TryGetValue(organ, out var b) && b > 0f)
             {
                 _bruise[organ] = MathF.Max(0f, b - (rate * dt));

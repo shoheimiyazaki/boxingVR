@@ -25,6 +25,7 @@ public sealed partial class Fighter
     private Vector2 _righted; // 足の裏の感覚で直した、感じる鉛直の誤差
     private readonly (Vector2 Error, float Alarm)[] _felt = new (Vector2, float)[NoticeSteps]; // 気づくまでの遅れの分の、感じた誤差と崩れかけの度合い（輪）
     private int _feltIndex;
+    private bool _feltAny; // _felt に 0 でない値が入りうる（意識のはっきりした体で、空の輪を毎歩消さない）
     private const int NoticeSteps = 240;
 
     /// <summary>
@@ -106,7 +107,12 @@ public sealed partial class Fighter
             _swaySalt = 0;
             _swayDrive = _sway = _righted = VerticalError = Vector2.Zero;
             Striving = 0f;
-            Array.Clear(_felt);
+            if (_feltAny)
+            {
+                Array.Clear(_felt);
+                _feltAny = false;
+            }
+
             _sensedComVelocity = actual;
             return;
         }
@@ -147,6 +153,7 @@ public sealed partial class Fighter
         var noticed = _felt[(_feltIndex + NoticeSteps - steps) % NoticeSteps];
         _righted += ((noticed.Error * (_tuning.BrainRighting * noticed.Alarm)) - (_righted / MathF.Max(0.01f, _tuning.BrainSwaySeconds))) * dt;
         _felt[_feltIndex] = (bias - _righted, FootAlarm());
+        _feltAny = true;
         _feltIndex = (_feltIndex + 1) % NoticeSteps;
         var tau = noticed.Alarm > Striving ? 0.05f : _tuning.BrainBraceSeconds;
         Striving += (noticed.Alarm - Striving) * MathF.Min(1f, dt / tau);

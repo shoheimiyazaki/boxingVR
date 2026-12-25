@@ -16,6 +16,12 @@ public sealed unsafe partial class HeadlessRenderer
     /// <summary>Voxel volumes the last frame left out (more than the pipeline holds). Zero on every healthy frame.</summary>
     public int VoxelVolumesDroppedLastFrame => _voxels?.DroppedLastFrame ?? 0;
 
+    /// <summary><see cref="VoxelVolumePipeline.DrawsSeenFacesOnly"/> (the picture is the same either way; a test compares them).</summary>
+    internal bool DrawsSeenVoxelFacesOnly { get; set; } = true;
+
+    /// <summary><see cref="VoxelVolumePipeline.FailsNextIndexUpload"/> (after a first frame).</summary>
+    internal void FailNextVoxelFaceUpload() => _voxels!.FailsNextIndexUpload = true;
+
     private void PrepareVoxels(IReadOnlyList<VoxelVolumeDraw> voxels)
     {
         if (voxels.Count == 0)
@@ -24,6 +30,7 @@ public sealed unsafe partial class HeadlessRenderer
         }
 
         _voxels ??= new VoxelVolumePipeline(_vk, _physicalDevice, _device, _queue, _commandPool);
+        _voxels.DrawsSeenFacesOnly = DrawsSeenVoxelFacesOnly;
         _voxels.PrepareUploads(voxels, _boxRenderPass, dynamicViewport: false, _width, _height);
     }
 

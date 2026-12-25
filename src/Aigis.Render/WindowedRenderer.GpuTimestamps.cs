@@ -117,6 +117,23 @@ public sealed unsafe partial class WindowedRenderer
         RenderPhases.EndGpuFrame();
     }
 
+    /// <summary>
+    /// Profiling only: waits for the previous frame before the texture uploads, and books that time as waiting. An upload ends in
+    /// a fence wait on the same queue, so without this the rest of the previous frame's GPU work reads as CPU work of
+    /// <see cref="RenderPhaseProfiler.Phase.PrepareTextures"/>. The frame takes as long either way: only one is in flight.
+    /// </summary>
+    private void SettlePreviousFrameForProfile()
+    {
+        if (!RenderPhaseProfiler.Enabled)
+        {
+            return;
+        }
+
+        RecoverAbandonedFrame(); // an unsubmitted frame's fence would never signal
+        Check(_vk.WaitForFences(_device, 1, in _inFlight, true, ulong.MaxValue), "WaitForFences(profile)");
+        RenderPhases.Mark(RenderPhaseProfiler.Phase.WaitAndAcquire);
+    }
+
     private void DestroyGpuTimestamps()
     {
         if (_gpuQueryPool.Handle != 0)
