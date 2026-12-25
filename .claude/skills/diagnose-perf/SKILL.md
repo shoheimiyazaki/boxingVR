@@ -15,6 +15,7 @@ description: 物理・描画の速さを調べる・直すとき（perf・remote
 | 山のフレームで何が起きていたか | 同じ表の「重い上位のフレームと、その時の試合」（出来事・いちばん重い枠・GC） | 出来事のある山 → その時刻を `hitlog`（当たりの中身）と `video --from` で。空の山 → 暖機（`--warm`）・GC（`--alloc 1`）・ラウンドの作り直し |
 | 武器の自傷の山 | `... perf --scene katana --trace 種:始め-終わり`（握った刃と体の位置） | `selfcuts`・`selfpath`（diagnose-hits スキル） |
 | 当たりの種類ごとの費用 | `... ladder --mode run --rungs cut,clash,self-through` | `perf` の「組の種類ごとの内訳」 |
+| 最大だけ重い（1 周目は重く、同じフレームの 2 周目は軽い） | `perf` の「1 周目の重い上位 10」の表（既定で出る）→ `--jit 1` | 初めて通るコードの JIT。名前の道を `GameWarmup` の試合に足す（docs/PERFORMANCE.md §16 の 10） |
 | 割り当て・GC | `... perf --alloc 1` | 枠ごとの KB/フレーム の多い所 |
 | GPU | `dotnet run --project tools/gpu-probe -- latency\|bits\|serial`、`MINIRING_GPU_TRACE=1` | docs/PERFORMANCE.md §10 |
 | フレームごとの生の数 | `--frames-csv x.csv`（枠・数える量・`time_s`・`events`） | 表計算・py で山の前後を見る |
