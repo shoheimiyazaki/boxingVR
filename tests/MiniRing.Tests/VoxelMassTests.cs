@@ -25,7 +25,7 @@ public sealed class VoxelMassTests
         {
             var id = part.Body.BodyId;
             var counted = Voxels.BodyMassTable.MassOf(part.Body.Grid) + part.Body.Companions.Sum(c => Voxels.BodyMassTable.MassOf(c.Grid));
-            Assert.AreEqual(counted, game.World.GetMass(id), counted * 3e-4f, $"{part.Kind}: 剛体の質量 = 格子の実測"); // 3e-4 = 頭の 3 万セルを float で足すときの丸め
+            Assert.AreEqual(counted, game.World.GetMass(id), counted * 1e-4f, $"{part.Kind}: 剛体の質量 = 格子の実測");
             // 形（ローポリの体）は箱の内側にあり、縁ほど細いので、同じ質量の一様な箱より回しやすい。
             var h = f.HalfExtentsOf(id);
             var box = counted / 3f * new Vector3((h.Y * h.Y) + (h.Z * h.Z), (h.X * h.X) + (h.Z * h.Z), (h.X * h.X) + (h.Y * h.Y));

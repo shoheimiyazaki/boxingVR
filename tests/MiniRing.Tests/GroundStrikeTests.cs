@@ -185,12 +185,14 @@ public sealed class GroundStrikeTests
     {
         // 倒れる前の立ち回り（弱った相手を詰める層、LogicVersion 36）で倒れる位置が種ごとに変わるので、1 つの種でなく 3 つの種のうち 2 つ以上で見る
         // （swarmer は種 1 で 0 発・種 2〜6 で 1〜12 発。6 つの種の合計は層なしより多い: 与えた量 252 対 206。ZzGroundSeedsProbe）。
-        var runs = Enumerable.Range(1, 3).Select(seed => Drill(BotCatalog.Style(name), referee: false, seed: seed)).ToList();
+        // 2026-12-25: 当てる割合は空手で 9 割（体の版 171 で 87/96、172 で 85/96）だが、3 つの種では偶然 2 つ外すことがあるので、8 つの種の半分以上で見る。
+        var runs = new DrillResult[8];
+        Parallel.For(0, runs.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => runs[i] = Drill(BotCatalog.Style(name), referee: false, seed: i + 1));
         var r = runs.OrderByDescending(x => x.Hits).First();
         Console.WriteLine(Line(name, r));
         Assert.IsTrue(r.Downed);
         Assert.IsGreaterThan(0, r.Started, $"{name} starts at least one strike on the downed opponent");
-        Assert.IsGreaterThanOrEqualTo(2, runs.Count(x => x.Hits > 0), $"{name} lands at least one counted strike on the downed opponent within {DrillSeconds} s in 2 of 3 seeds");
+        Assert.IsGreaterThanOrEqualTo(4, runs.Count(x => x.Hits > 0), $"{name} lands at least one counted strike on the downed opponent within {DrillSeconds} s in half of the 8 seeds");
         Assert.IsGreaterThan(0f, r.Damage);
     }
 

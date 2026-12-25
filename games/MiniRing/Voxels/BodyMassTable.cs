@@ -61,13 +61,13 @@ internal static class BodyMassTable
     }
 
     /// <summary>
-    /// 紙の体重を数える頭の顔（うねった髪の幅広の顔、頭と首の上半分で 4.565 kg。成人の頭の実測は 4.5〜5 kg）。名前から決まる顔を使うと、
+    /// 紙の体重を数える頭の顔（うねった髪の四角い顔、頭と首の上半分で 4.567 kg。成人の頭の実測は 4.5〜5 kg）。名前から決まる顔を使うと、
     /// 顔の部品を足すたびに全員の体重が動くので、部品を名指しで決めておく（2026-12-25）。
     /// </summary>
     private static readonly FaceSpec ReferenceHead = new(
         new Dictionary<string, IReadOnlyDictionary<string, float>>
         {
-            ["jaw"] = new Dictionary<string, float> { ["jaw.7"] = 0.37f, ["jaw.9"] = 0.63f }, ["hair"] = One("hair.8"), ["beard"] = new Dictionary<string, float>(), ["eyes"] = One("eyes.3"),
+            ["jaw"] = One("jaw.9"), ["hair"] = One("hair.8"), ["beard"] = new Dictionary<string, float>(), ["eyes"] = One("eyes.3"),
             ["brows"] = One("brows.1"), ["mouth"] = One("mouth.8"), ["nose"] = One("nose.1"), ["ears"] = One("ears.1"),
         },
         FaceParts.Default);

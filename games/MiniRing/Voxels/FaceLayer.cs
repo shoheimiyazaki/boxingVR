@@ -4,21 +4,21 @@ using Aigis.Foundation.Voxels;
 namespace MiniRing.Voxels;
 
 /// <summary>
-/// 頭の顔の層（F2、2026-11-19）: 頭の剛体に重ねる 2 つ目の格子（頭の箱と同じ箱を、14 mm の格子の <see cref="Subdivision"/> 倍の細かさ = 約 5 mm で分けたもの）。
+/// 頭の顔の層（F2、2026-11-19）: 頭の剛体に重ねる 2 つ目の格子（頭の箱と同じ箱を、14 mm の格子の <see cref="Subdivision"/> 倍の細かさ = 7 mm で分けたもの）。
 /// 頭蓋骨の外（頭皮・顔の肉・目・鼻・唇・耳・髪・ひげ）は顔の層だけにあり、14 mm の頭の格子は頭蓋骨・脳・首の中（頸椎・脊髄・首の筋肉）だけを持つ
 /// （同じものを 2 つの格子に持たない: CLAUDE.md §1.5）。顔の形は <see cref="FaceComposer"/> がキャラの <see cref="FaceSpec"/> から組み立てる。
 /// <list type="bullet">
 /// <item>14 mm の格子に残すセル: 脳・脊髄、首の段（<see cref="BoxerSpine.NeckSlices"/> の上の端まで）の筋肉と骨、頭蓋骨。ただし頭蓋骨のうち、
 /// 組み立てた顔の目（白目・瞳）と重なる所（眼窩）と、脳に面していない（脳を包む殻ではない）もので組み立てた顔の外に出る所は抜く（顔の形に合わせる）。
 /// 脳は 1 セルも動かさない（意識のモデルの量が変わらない）。</item>
-/// <item>顔の層 = 組み立てた顔 ∪ 残したセルを 1 セル（約 5 mm）包む皮膚 − 残したセルと重なる所。組み立てた顔が頭蓋骨より狭い所でも、骨はいつも皮膚の下にある。</item>
+/// <item>顔の層 = 組み立てた顔 ∪ 残したセルを 1 セル（7 mm）包む皮膚 − 残したセルと重なる所。組み立てた顔が頭蓋骨より狭い所でも、骨はいつも皮膚の下にある。</item>
 /// <item>材質: 髪・眉 → 髪、白目 → 目、瞳 → 黒目、唇 → 唇、それ以外（皮膚・影・鼻の穴・そばかす・無精ひげ…）→ 皮膚。強さ・密度は 14 mm の同じ材質と同じ。色の違いは <see cref="FaceCellColors"/>（見た目だけ）。</item>
 /// </list>
 /// </summary>
 public static class FaceLayer
 {
-    /// <summary>顔の層のセルが、14 mm の頭の格子の 1 セルを各軸で何個に分けるか（14 mm → 約 5 mm。顔の形は実寸の式なので、ここを変えても形は同じで細かさだけが変わる）。</summary>
-    public const int Subdivision = 3;
+    /// <summary>顔の層のセルが、14 mm の頭の格子の 1 セルを各軸で何個に分けるか（14 mm → 7 mm。顔の形は実寸の式なので、ここを変えても形は同じで細かさだけが変わる）。</summary>
+    public const int Subdivision = 2;
 
     /// <summary>顔の層の 1 セルの体積の、14 mm の頭の格子の 1 セルに対する比（質量と、削る量の物差し）。</summary>
     public const float CellVolumeRatio = 1f / (Subdivision * Subdivision * Subdivision);

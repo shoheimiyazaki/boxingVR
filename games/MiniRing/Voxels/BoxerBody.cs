@@ -574,7 +574,7 @@ public sealed partial class BoxerBody
     /// <summary>全ての部位の格子: 各部位の前に、その部位に重ねた層（頭なら顔の層）。描画・あざ・再生・接触はこの順（固定）で回す。</summary>
     private readonly List<VoxelPart> _layers = [];
 
-    /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>: 頭蓋骨の外の頭皮・顔・目・髪。約 5 mm の格子）。</summary>
+    /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>: 頭蓋骨の外の頭皮・顔・目・髪。7 mm の格子）。</summary>
     private readonly VoxelPart? _face;
 
     /// <summary>頭の剛体に重ねた顔の層（<see cref="FaceLayer"/>）。頭蓋骨の外（頭皮・顔の肉・目・鼻・唇・耳・髪・ひげ）はこの格子だけにある。</summary>
@@ -767,7 +767,7 @@ public sealed partial class BoxerBody
             var faceStart = StepProfile.Begin();
             if (kind == BodyPartKind.Head && tuning.Build.Plan.Anatomy.HasFaceLayer)
             {
-                // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（約 5 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
+                // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（7 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
                 var spec = face ?? (look is not null ? FaceSpec.FromLook(look, "face") : FaceSpec.For("standard"));
                 (grid, faceGrid, faceColors) = FaceLayer.Build(grid, spec);
                 BoxerAnatomy.DropStrayCells(grid); // 顔の層へ出した後に、頭の格子へ 1〜2 セルだけ離れて残った骨・肉は、最初の歩で黙って破片になるので作る時に除く
@@ -1901,7 +1901,7 @@ public sealed partial class BoxerBody
         var carved = 0;
         if (part.Kind == BodyPartKind.Head && part.FragmentOf is null && _face is { } faceLayer)
         {
-            // 顔の層を先に削り、使い切らなかった分で頭蓋骨を削る。削る量は 14 mm のセル 1 個 = 1 の物差しなので、体積が 1/27 の顔のセルには 27 倍で渡す。
+            // 顔の層を先に削り、使い切らなかった分で頭蓋骨を削る。削る量は 14 mm のセル 1 個 = 1 の物差しなので、体積が 1/8 の顔のセルには 8 倍で渡す。
             var (faceCarved, faceSpent) = faceLayer.Body.ImpactSpending(point, direction, energy / FaceLayer.CellVolumeRatio, chipSpeed, jitter, chips, spread, chunks, cutFaces: cutFaces);
             carved += faceCarved;
             energy -= faceSpent * FaceLayer.CellVolumeRatio;

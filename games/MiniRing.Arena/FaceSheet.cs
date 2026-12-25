@@ -105,6 +105,14 @@ internal static class FaceSheet
         var depth = new float[Tile * Tile];
         Array.Fill(depth, float.NegativeInfinity);
         var light = Vector3.Normalize(new Vector3(-0.4f, 0.7f, 0.9f));
+
+        // 箱の中の割合の位置（0〜1）が、どれかの格子で埋まっているか。
+        bool Solid(Vector3 at) => at.X >= 0f && at.Y >= 0f && at.Z >= 0f && at.X < 1f && at.Y < 1f && at.Z < 1f && layers.Any(l =>
+        {
+            var (cx, cy, cz) = l.Body.Grid.Dimensions;
+            return l.Body.Grid.At((int)(at.X * cx), (int)(at.Y * cy), (int)(at.Z * cz)) != 0;
+        });
+
         foreach (var layer in layers)
         {
             var grid = layer.Body.Grid;
@@ -122,14 +130,20 @@ internal static class FaceSheet
                             continue;
                         }
 
-                        // 表面の向き: 空の隣の向きの和。
+                        // 表面の向き: まわり 2 セルの、どの格子も埋めていない所の向きの和（すぐ隣だけだと、緩い面の階段が段ごとの点々の影になる）。
                         var normal = Vector3.Zero;
-                        foreach (var (dx, dy, dz) in new[] { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) })
+                        for (var dz = -2; dz <= 2; dz++)
                         {
-                            var (ax, ay, az) = (x + dx, y + dy, z + dz);
-                            if (ax < 0 || ay < 0 || az < 0 || ax >= nx || ay >= ny || az >= nz || grid.At(ax, ay, az) == 0)
+                            for (var dy = -2; dy <= 2; dy++)
                             {
-                                normal += new Vector3(dx, dy, dz);
+                                for (var dx = -2; dx <= 2; dx++)
+                                {
+                                    var d = new Vector3(dx, dy, dz);
+                                    if (d != Vector3.Zero && !Solid((new Vector3(x, y, z) + d + new Vector3(0.5f)) / new Vector3(nx, ny, nz)))
+                                    {
+                                        normal += d / d.LengthSquared();
+                                    }
+                                }
                             }
                         }
 

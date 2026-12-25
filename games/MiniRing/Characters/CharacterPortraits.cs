@@ -119,7 +119,7 @@ public static class CharacterPortraits
                     continue;
                 }
 
-                // 頭は試合の体と同じく、頭蓋骨の中（14 mm）と顔の層（約 5 mm、キャラの顔: FaceLayer）の 2 つの格子。
+                // 頭は試合の体と同じく、頭蓋骨の中（14 mm）と顔の層（7 mm、キャラの顔: FaceLayer）の 2 つの格子。
                 var (inner, faceLayer, colors) = FaceLayer.Build(grid, character.Face);
                 head.Add(new Placed(inner, position, orientation, half));
                 head.Add(new Placed(faceLayer, position, orientation, half, colors));
@@ -201,7 +201,7 @@ public static class CharacterPortraits
         var materials = new byte[columns * rows];
         var own = new Vector4[columns * rows];
         var depth = new float[columns * rows];
-        var cell = depthStep; // 奥行きの刻み: 既定は顔の層のセル（約 5 mm）の半分（斜めに向けた頭は薄い皮の層を飛ばさないよう細かくする）
+        var cell = depthStep; // 奥行きの刻み: 既定は顔の層のセル（7 mm）の半分（斜めに向けた頭は薄い皮の層を飛ばさないよう細かくする）
         for (var row = 0; row < rows; row++)
         {
             var y = max.Y - ((row + 0.5f) * pixel);
@@ -253,6 +253,11 @@ public static class CharacterPortraits
         return Crop(materials, own, depth, columns, rows, palette, pixel, out heightMeters, out widthMeters);
     }
 
+    /// <summary>肖像の陰影の面の傾きを読む幅 [画素]（片側）と、その重みの広がり [画素]。1 画素の階段が消え、鼻・頬の丸みは残る幅。</summary>
+    private const int SlopeReach = 3;
+
+    private const float SlopeSigma = 1.7f;
+
     private static PortraitImage Crop(byte[] materials, Vector4[] own, float[] depth, int columns, int rows, VoxelPalette palette, float pixel,
         out float heightMeters, out float widthMeters)
     {
@@ -284,8 +289,40 @@ public static class CharacterPortraits
         var cropped = new byte[width * height];
         var colors = new Vector4[width * height];
         var shade = new float[width * height];
-        float Z(int column, int row, float fallback) => column < left || column > right || row < top || row > bottom
-            || materials[column + (row * columns)] == 0 ? fallback : depth[column + (row * columns)];
+        // 面の傾き = まわりの画素の奥行きに当てはめた平面（重み付きの最小二乗）。ボクセルの表面は 1 セルずつの階段なので、狭い幅の差分では緩い頬・あごに
+        // 段ごとの点々の影が出る。奥行きが離れた画素（鼻の横・耳の縁の向こう）は別の面なので数えない。
+        (float X, float Y) Slope(int column, int row)
+        {
+            var center = depth[column + (row * columns)];
+            float w = 0f, x = 0f, y = 0f, z = 0f, xx = 0f, xy = 0f, yy = 0f, xz = 0f, yz = 0f;
+            for (var dy = -SlopeReach; dy <= SlopeReach; dy++)
+            {
+                for (var dx = -SlopeReach; dx <= SlopeReach; dx++)
+                {
+                    var (c, r) = (column + dx, row + dy);
+                    if (c < left || c > right || r < top || r > bottom || materials[c + (r * columns)] == 0)
+                    {
+                        continue;
+                    }
+
+                    var dz = (depth[c + (r * columns)] - center) / pixel;
+                    if (MathF.Abs(dz) > SlopeReach)
+                    {
+                        continue;
+                    }
+
+                    var k = MathF.Exp(-((dx * dx) + (dy * dy)) / (2f * SlopeSigma * SlopeSigma));
+                    (w, x, y, z) = (w + k, x + (k * dx), y + (k * dy), z + (k * dz));
+                    (xx, xy, yy) = (xx + (k * dx * dx), xy + (k * dx * dy), yy + (k * dy * dy));
+                    (xz, yz) = (xz + (k * dx * dz), yz + (k * dy * dz));
+                }
+            }
+
+            (xx, xy, yy) = (xx - (x * x / w), xy - (x * y / w), yy - (y * y / w));
+            (xz, yz) = (xz - (x * z / w), yz - (y * z / w));
+            var determinant = (xx * yy) - (xy * xy);
+            return determinant <= 1e-4f ? (0f, 0f) : (((xz * yy) - (yz * xy)) / determinant, ((yz * xx) - (xz * xy)) / determinant);
+        }
         for (var row = top; row <= bottom; row++)
         {
             for (var column = left; column <= right; column++)
@@ -300,10 +337,7 @@ public static class CharacterPortraits
                 }
 
                 // 奥行きの傾き（セルの大きさ当たり）から法線を出し、左上から当てる。平らな面は 1 に近い明るさ。
-                var z = depth[i];
-                // 1 セルの段差を 45 度の坂に読まないよう、2 画素ぶんの幅で傾きを取る（ボクセルの表面は 1 セルずつの階段で、狭い幅だと緩い頬・あごがまだらに見える）。
-                var dzdx = ((Z(column + 1, row, z) + Z(column + 2, row, z)) - (Z(column - 1, row, z) + Z(column - 2, row, z))) / (6f * pixel);
-                var dzdy = ((Z(column, row + 1, z) + Z(column, row + 2, z)) - (Z(column, row - 1, z) + Z(column, row - 2, z))) / (6f * pixel);
+                var (dzdx, dzdy) = Slope(column, row);
                 var normal = Vector3.Normalize(new Vector3(-dzdx, dzdy, 1f));
                 var light = Vector3.Normalize(new Vector3(-0.35f, 0.45f, 0.82f));
                 shade[cx + (cy * width)] = MathF.Round(Math.Clamp(0.55f + (0.55f * Math.Max(0f, Vector3.Dot(normal, light))), 0.55f, 1.05f) * 24f) / 24f; // 24 段に丸める（同じ明るさの連なりを 1 つの四角にまとめられる）

@@ -24,7 +24,8 @@ public sealed class BodyFirstPunchPhysicsTests
     [TestMethod]
     public void RearFootDrive_PeaksBeforeTheHipAndTheFist_OnTheSecondPunchOfACombo()
     {
-        var lab = Lab(3, 15f);
+        // 3 試合では、同じ体でも 24 組のうち 4〜6 組で順が入れ替わる（体の版 171・172 とも、2026-12-25）。12 試合なら入れ替わらない。
+        var lab = Lab(12, 15f);
         static (float Legs, float Hip, float Fist, int Count, int Hits) Cross(IReadOnlyList<ComboLab.Punch> punches)
         {
             var cross = punches.Where(p => p.Index == 1 && p.Technique == Technique.Cross && float.IsFinite(p.Legs) && float.IsFinite(p.Hip) && float.IsFinite(p.Fist)).ToList();
