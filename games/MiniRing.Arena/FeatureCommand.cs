@@ -33,9 +33,9 @@ internal static class FeatureCommand
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
-    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
+    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -93,10 +93,10 @@ internal static class FeatureCommand
         }
 
         var (red, blue) = (fighters[0], fighters[1]);
-        var corners = CharacterBout.For(red, blue, card.Seed, referee: false) with { SettleSeconds = TvShowRules.SettleSeconds, BreakActions = false };
+        var corners = CharacterBout.For(red, blue, card.Seed, referee: card.Referee) with { SettleSeconds = TvShowRules.SettleSeconds, BreakActions = false };
         if (org is not null)
         {
-            var orgRules = TvShowRules.Rules(org.Match.Rounds ?? 1, 10f, org) with { IntroSeconds = 0f, EndSeconds = 0f };
+            var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, card.Break, org) with { IntroSeconds = card.Intro, EndSeconds = card.Outro };
             return new BoxingGame(seed: card.Seed, corners: TvShowRules.Stage(corners, org) with { BreakActions = false }, rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
@@ -117,7 +117,8 @@ internal static class FeatureCommand
             "weapons" => RingLayout.Weapons,
             "cage" => RingLayout.Cage,
             "weaponscage" => RingLayout.WeaponsCage,
-            _ => throw new ArgumentException($"ring '{card.Ring}' は boxing|weapons|cage|weaponscage のどれか。"),
+            "floor" => new RingLayout(10.1f, 2.817f, ArenaShape.OpenFloor) { Court = 7.5f }, // ロープも金網も無い板の間（剣の真剣勝負。刃を遮る物が無い）
+            _ => throw new ArgumentException($"ring '{card.Ring}' は boxing|weapons|cage|weaponscage|floor のどれか。"),
         };
         corners = ring is null ? corners : corners with { Ring = ring.AtCorners() };
         corners = card.Still is null ? corners : corners with { RedBotStyle = card.Still.Contains(0) ? null : corners.RedBotStyle, UseWeaponBots = corners.UseWeaponBots && !card.Still.Contains(1), Player = card.Still.Contains(0) ? _ => new StandGuard() : corners.Player, Cpu = card.Still.Contains(1) ? _ => new StandGuard() : corners.Cpu };
@@ -169,6 +170,11 @@ internal static class FeatureCommand
         private readonly bool[] _crowdDown = new bool[game.Crowd.Count];
         private readonly bool[] _crowdDead = new bool[game.Crowd.Count];
 
+        private readonly string?[,] _moves = new string?[game.AllFighters.Count, 5];
+        private readonly string[] _defenses = [.. game.AllFighters.Select(_ => "")];
+        private int _round;
+        private bool _break;
+
         public List<object[]> Events { get; } = [];
 
         private int _calls;
@@ -184,6 +190,13 @@ internal static class FeatureCommand
             }
 
             void Add(string kind, Fighter? who, float size, string note) => Events.Add([MathF.Round(t, 2), kind, Side(game, who), MathF.Round(size, 2), note]);
+            if (_round != game.Round || _break != game.InBreak)
+            {
+                (_round, _break) = (game.Round, game.InBreak);
+                Add(_break ? "break" : "round", null, _round, "");
+            }
+
+            Moves(Add);
             foreach (var hit in game.RecentHits)
             {
                 Count(hit.Attacker);
@@ -286,6 +299,61 @@ internal static class FeatureCommand
                 _dead[i] = f.IsDead;
             }
         }
+
+        /// <summary>選手が出した技と守りの始まり（ボットが出している物を読むだけ。語りで技の名前を言うため）。</summary>
+        private void Moves(Action<string, Fighter?, float, string> add)
+        {
+            for (var i = 0; i < game.AllFighters.Count; i++)
+            {
+                var f = game.AllFighters[i];
+                var control = Mind(game.ControlFor(f));
+                void Slot(int slot, string? name)
+                {
+                    name ??= "";
+                    if ((_moves[i, slot] ?? "") != name)
+                    {
+                        _moves[i, slot] = name;
+                        if (name.Length > 0)
+                        {
+                            add("move", f, slot, name);
+                        }
+                    }
+                }
+
+                var defense = "";
+                switch (control)
+                {
+                    case Bots.BoxerBot b:
+                        Slot(0, b.CurrentTechnique(Hand.Left)?.ToString());
+                        Slot(1, b.CurrentTechnique(Hand.Right)?.ToString());
+                        Slot(2, b.CurrentKick is { } kick ? $"kick {kick}" : null);
+                        Slot(3, b.CurrentElbow is { } elbow ? $"elbow {elbow}" : null);
+                        defense = b.CurrentDefense == Bots.Defense.None ? "" : b.CurrentDefense.ToString();
+                        break;
+                    case Bots.SwordsmanBot s:
+                        Slot(4, s.Current?.Name);
+                        defense = s.PlanIsCurrent && s.Plan is { } plan ? plan.Blocked ? "Parry" : "Evade" : "";
+                        break;
+                }
+
+                if (_defenses[i] != defense)
+                {
+                    _defenses[i] = defense;
+                    if (defense.Length > 0)
+                    {
+                        add("defend", f, 0f, defense);
+                    }
+                }
+            }
+        }
+
+        private static IFighterControl? Mind(IFighterControl? control) => control switch
+        {
+            Bots.GroundStriker g => Mind(g.Inner),
+            Bots.DisarmedFallback d => Mind(d.Disarmed ? d.Fists : d.Armed),
+            Bots.JujutsuBot j => Mind(j.Inner),
+            _ => control,
+        };
 
         private void Count(Fighter attacker)
         {

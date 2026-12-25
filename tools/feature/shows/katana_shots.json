@@ -1,0 +1,547 @@
+{
+ "common": {},
+ "fights": {
+  "e53": {
+   "card": "edgar",
+   "seed": 53,
+   "takes": [
+    {
+     "name": "A",
+     "from": 4.8,
+     "to": 9.6,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 6.75,
+     "to": 7.55,
+     "on": "pair",
+     "zoom": 0.72,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "sb",
+     "from": 7.05,
+     "to": 7.55,
+     "on": "pair",
+     "zoom": 0.6,
+     "el": 16,
+     "az": 150,
+     "speed": 0.125
+    }
+   ]
+  },
+  "k68": {
+   "card": "konrad",
+   "seed": 68,
+   "takes": [
+    {
+     "name": "A",
+     "from": 4.6,
+     "to": 8.4,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 6.05,
+     "to": 6.62,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "pj",
+     "from": 3.2,
+     "to": 4.4,
+     "on": "redHead",
+     "zoom": 0.86,
+     "az": 0,
+     "el": 4,
+     "dist": 2.2,
+     "speed": 0.3
+    },
+    {
+     "name": "pk",
+     "from": 3.2,
+     "to": 4.4,
+     "on": "blueHead",
+     "zoom": 0.86,
+     "az": 0,
+     "el": 2,
+     "dist": 2.6,
+     "speed": 0.3
+    }
+   ]
+  },
+  "k59": {
+   "card": "konrad",
+   "seed": 59,
+   "takes": [
+    {
+     "name": "A",
+     "from": 4.8,
+     "to": 9.6,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "B",
+     "from": 22.0,
+     "to": 25.0,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 6.1,
+     "to": 6.85,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 10,
+     "speed": 0.125
+    },
+    {
+     "name": "sb",
+     "from": 6.3,
+     "to": 6.8,
+     "on": "pair",
+     "zoom": 0.62,
+     "el": 14,
+     "az": 180,
+     "speed": 0.125
+    },
+    {
+     "name": "s2",
+     "from": 23.55,
+     "to": 24.1,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "e52": {
+   "card": "edgar",
+   "seed": 52,
+   "takes": [
+    {
+     "name": "A",
+     "from": 21.6,
+     "to": 25.4,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 23.0,
+     "to": 23.75,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "sb",
+     "from": 23.2,
+     "to": 23.7,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 10,
+     "az": 180,
+     "speed": 0.125
+    },
+    {
+     "name": "pe",
+     "from": 3.2,
+     "to": 4.4,
+     "on": "blueHead",
+     "zoom": 0.86,
+     "az": 0,
+     "el": 2,
+     "dist": 2.4,
+     "speed": 0.3
+    }
+   ]
+  },
+  "e54": {
+   "card": "edgar",
+   "seed": 54,
+   "takes": [
+    {
+     "name": "A",
+     "from": 16.4,
+     "to": 19.4,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 17.45,
+     "to": 18.0,
+     "on": "pair",
+     "zoom": 0.68,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "e56": {
+   "card": "edgar",
+   "seed": 56,
+   "takes": [
+    {
+     "name": "A",
+     "from": 13.2,
+     "to": 16.2,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 14.2,
+     "to": 14.75,
+     "on": "pair",
+     "zoom": 0.68,
+     "el": 8,
+     "speed": 0.125
+    }
+   ]
+  },
+  "k35": {
+   "card": "konrad",
+   "seed": 35,
+   "takes": [
+    {
+     "name": "d",
+     "from": 6.3,
+     "to": 7.5,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "B",
+     "from": 8.0,
+     "to": 13.0,
+     "on": "pair",
+     "zoom": 0.86
+    }
+   ]
+  },
+  "d26": {
+   "card": "konrad",
+   "seed": 26,
+   "takes": [
+    {
+     "name": "d",
+     "from": 6.72,
+     "to": 8.22,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d9": {
+   "card": "konrad",
+   "seed": 9,
+   "takes": [
+    {
+     "name": "d",
+     "from": 8.9,
+     "to": 10.4,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d23": {
+   "card": "konrad",
+   "seed": 23,
+   "takes": [
+    {
+     "name": "d",
+     "from": 9.33,
+     "to": 10.83,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d72": {
+   "card": "konrad",
+   "seed": 72,
+   "takes": [
+    {
+     "name": "d",
+     "from": 10.7,
+     "to": 12.2,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d27": {
+   "card": "konrad",
+   "seed": 27,
+   "takes": [
+    {
+     "name": "d",
+     "from": 15.15,
+     "to": 16.65,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d69": {
+   "card": "konrad",
+   "seed": 69,
+   "takes": [
+    {
+     "name": "d",
+     "from": 19.93,
+     "to": 21.43,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "d24": {
+   "card": "konrad",
+   "seed": 24,
+   "takes": [
+    {
+     "name": "d",
+     "from": 20.06,
+     "to": 21.56,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "e33": {
+   "card": "edgar",
+   "seed": 33,
+   "takes": [
+    {
+     "name": "A",
+     "from": 0,
+     "to": 41.5,
+     "on": "pair",
+     "zoom": 0.9
+    },
+    {
+     "name": "L",
+     "from": 0,
+     "to": 41.5,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 5
+    },
+    {
+     "name": "s1",
+     "from": 10.95,
+     "to": 11.5,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "s2",
+     "from": 13.7,
+     "to": 14.45,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "s3",
+     "from": 23.3,
+     "to": 23.7,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "s4",
+     "from": 39.2,
+     "to": 39.95,
+     "on": "pair",
+     "zoom": 0.7,
+     "el": 8,
+     "speed": 0.125
+    },
+    {
+     "name": "s4b",
+     "from": 39.45,
+     "to": 39.9,
+     "on": "pair",
+     "zoom": 0.6,
+     "el": 12,
+     "az": 180,
+     "speed": 0.125
+    },
+    {
+     "name": "j",
+     "from": 33.4,
+     "to": 39.0,
+     "on": "redHead",
+     "zoom": 0.86,
+     "az": 20,
+     "el": 6,
+     "dist": 2.0
+    },
+    {
+     "name": "w",
+     "from": 40.3,
+     "to": 46.0,
+     "on": "red",
+     "zoom": 1,
+     "az": 30,
+     "el": 6
+    }
+   ]
+  },
+  "d71": {
+   "card": "konrad",
+   "seed": 71,
+   "takes": [
+    {
+     "name": "d",
+     "from": 45.97,
+     "to": 47.47,
+     "on": "pair",
+     "zoom": 0.76,
+     "el": 10
+    }
+   ]
+  },
+  "e7": {
+   "card": "edgar",
+   "seed": 7,
+   "takes": [
+    {
+     "name": "A",
+     "from": 5.2,
+     "to": 8.6,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 6.9,
+     "to": 7.4,
+     "on": "pair",
+     "zoom": 0.7,
+     "speed": 0.125,
+     "el": 8
+    }
+   ]
+  },
+  "k48": {
+   "card": "konrad",
+   "seed": 48,
+   "takes": [
+    {
+     "name": "d",
+     "from": 5.4,
+     "to": 7.2,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 6.0,
+     "to": 6.6,
+     "on": "pair",
+     "speed": 0.125,
+     "zoom": 0.7,
+     "el": 8
+    }
+   ]
+  },
+  "e65": {
+   "card": "edgar",
+   "seed": 65,
+   "takes": [
+    {
+     "name": "d",
+     "from": 9.0,
+     "to": 10.8,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "s",
+     "from": 9.75,
+     "to": 10.2,
+     "on": "pair",
+     "speed": 0.125,
+     "zoom": 0.7,
+     "el": 8
+    }
+   ]
+  },
+  "k58": {
+   "card": "konrad",
+   "seed": 58,
+   "takes": [
+    {
+     "name": "d",
+     "from": 6.4,
+     "to": 7.8,
+     "on": "pair",
+     "zoom": 0.86
+    },
+    {
+     "name": "B",
+     "from": 18.0,
+     "to": 25.4,
+     "on": "pair",
+     "zoom": 0.86
+    }
+   ]
+  },
+  "k46": {
+   "card": "konrad",
+   "seed": 46,
+   "takes": [
+    {
+     "name": "B",
+     "from": 21.0,
+     "to": 25.9,
+     "on": "blue",
+     "zoom": 1.0,
+     "az": 25
+    }
+   ]
+  },
+  "k5": {
+   "card": "konrad",
+   "seed": 5,
+   "takes": [
+    {
+     "name": "B",
+     "from": 50.0,
+     "to": 57.4,
+     "on": "pair",
+     "zoom": 0.86
+    }
+   ]
+  }
+ }
+}

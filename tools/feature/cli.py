@@ -55,7 +55,7 @@ def main(s, lines, trim="-0.8dB"):
         if len(names) == 1:
             s.render(names[0], f"{build}/{names[0]}{'.preview' if preview else ''}.mp4", preview)
             return
-        with ThreadPoolExecutor(3) as pool:
+        with ThreadPoolExecutor(int(os.environ.get("JOBS", 3))) as pool:
             for n, r in zip(names, pool.map(lambda n: subprocess.run([sys.executable, "-X", "utf8", sys.argv[0], "chapter", n, *(["--preview"] if preview else [])], capture_output=True, text=True, encoding="utf-8", errors="replace"), names)):
                 print(n, "ok" if r.returncode == 0 else r.stderr[-500:], flush=True)
     elif cmd == "mix":
