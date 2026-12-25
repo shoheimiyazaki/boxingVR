@@ -140,12 +140,19 @@ public sealed class DefenseLedgerTests
     public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
     {
         // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない）。
-        var (_, _, strikes, ledger) = Run(withLedger: true);
-        var summary = DefenseSummary.Of(ledger!);
-        Assert.IsTrue(summary.Counts.GetValueOrDefault("決着の打ち") <= 1);
-        var falls = ledger!.Events.Where(e => e.Kind is DefenseEvent.Down or DefenseEvent.Death).GroupBy(e => e.Victim).ToDictionary(g => g.Key, g => g.Min(e => e.T));
-        var decider = DefenseSummary.Decider(strikes!, falls);
-        Assert.IsNotNull(decider, "種 9006 は倒れて終わる");
+        // どの種が 8 秒までに打たれて倒れるかは体の版で変わる（174 で種 9006 は倒れなくなった）ので、出る種まで順に見る。
+        IReadOnlyList<DefenseStrike>? strikes = null;
+        Dictionary<int, float> falls = [];
+        (DefenseStrike Strike, DefenseEvent Hit)? decider = null;
+        for (var seed = 9001; seed <= 9024 && decider is null; seed++)
+        {
+            (_, _, strikes, var ledger) = Run(withLedger: true, seed);
+            Assert.IsTrue(DefenseSummary.Of(ledger!).Counts.GetValueOrDefault("決着の打ち") <= 1);
+            falls = ledger!.Events.Where(e => e.Kind is DefenseEvent.Down or DefenseEvent.Death).GroupBy(e => e.Victim).ToDictionary(g => g.Key, g => g.Min(e => e.T));
+            decider = DefenseSummary.Decider(strikes!, falls);
+        }
+
+        Assert.IsNotNull(decider, "種 9001〜9024 のどれかは、打たれて倒れて終わる");
         var (strike, hit) = decider.Value;
         Assert.AreNotEqual(hit.Attacker, hit.Victim);
         CollectionAssert.Contains(strike.Hits.ToList(), hit);
