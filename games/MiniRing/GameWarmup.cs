@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
+using MiniRing.Characters;
 using MiniRing.Venues;
 using MiniRing.Weapons;
 
@@ -40,6 +41,17 @@ public static class GameWarmup
     /// （暖機が終わる前に本番が始まると効かない）。優先度は低いので、メニューの描画を待たせない。
     /// </summary>
     private const int MaxWorkers = 4;
+
+    /// <summary>名簿の武器の選手の試合を回すフレーム数（60 Hz で 16 秒ぶん）と、種（本番・測定の試合の種とは関係ない）。</summary>
+    internal const int ArmedFrames = 960;
+
+    private const int ArmedSeed = 200;
+
+    /// <summary>武器の選手の試合に混ぜる素手の選手の数（武器を拳の選手が守る・打つ道も通す）。</summary>
+    private const int BareHandedSeats = 2;
+
+    /// <summary>拳銃の試合を回すフレーム数（60 Hz で 5 秒ぶん。狙う・撃つ・込め直すまで）。</summary>
+    internal const int GunFrames = 300;
 
     private const float Dt = 1f / 60f;
 
@@ -180,6 +192,8 @@ public static class GameWarmup
             var scenes = new ConcurrentQueue<Action>(
             [
                 BreakBones,
+                () => PlayAndDispose(ArmedRosterMatch(), ArmedFrames),
+                () => PlayAndDispose(GunMatch(), GunFrames),
                 .. KatanaSeeds.Select(seed => (Action)(() => PlayKatana(seed))),
                 () => PlayFist(100, null, FistFrames),
                 .. VenueCatalog.Ids.Select(id => (Action)(() => PlayFist(VenueSeed, VenueCatalog.Get(id), VenueFrames))),
@@ -224,6 +238,24 @@ public static class GameWarmup
         });
         Play(katana, KatanaFrames);
     }
+
+    /// <summary>
+    /// 名簿から武器ごとに 1 人と、素手の <see cref="BareHandedSeats"/> 人を選んだ、全員の試合。基本の剣士（<see cref="SwordBot.Basic"/>）は相手の振りを読まないので、名簿の選手の守り
+    /// （<see cref="FormReader"/>・<see cref="WeaponDefense"/>）は刀の試合だけでは温まらず、本番で最初に受ける瞬間に 1 フレーム 10〜20 ms の JIT が出ていた
+    /// （docs/PERFORMANCE.md §16 の 10）。
+    /// </summary>
+    internal static BoxingGame ArmedRosterMatch()
+    {
+        var armed = CharacterRoster.All.Where(c => c.Weapon is not null).DistinctBy(c => c.Weapon);
+        var seats = armed.Concat(CharacterRoster.All.Where(c => c.Weapon is null).Take(BareHandedSeats)).ToList();
+        return new BoxingGame(seed: ArmedSeed, corners: RoyaleCorners.From(seats));
+    }
+
+    /// <summary>拳銃を持つボット（青の側。赤は人の操作の側なので、暖機では動かない）と素手の選手の試合（銃を抜く客のいる会場でも、最初に狙う瞬間が初めての道にならないように）。</summary>
+    internal static BoxingGame GunMatch() => new(seed: ArmedSeed, corners: BoxingCorners.Default with
+    {
+        CpuWeapon = WeaponKind.Pistol, CpuTwoHanded = WeaponCatalog.TwoHanded(WeaponKind.Pistol), UseWeaponBots = true, Referee = false,
+    });
 
     /// <summary>素手の試合（<paramref name="venue"/> が null なら部屋とリング）。</summary>
     private static void PlayFist(int seed, Venue? venue, int frames)
@@ -276,6 +308,14 @@ public static class GameWarmup
         if (body.BreakIfSevered(part) is { } broken)
         {
             game.BreakBone(fighter, broken, 1f);
+        }
+    }
+
+    private static void PlayAndDispose(BoxingGame game, int frames)
+    {
+        using (game)
+        {
+            Play(game, frames);
         }
     }
 

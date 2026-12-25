@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run the Arena `perf` scenes (docs/PERFORMANCE.md) on a quiet remote PC (default tower32) against HEAD of this tree
+# Run the Arena `perf` scenes (docs/PERFORMANCE.md) on a quiet remote PC (default raytrek = the slowest PC the game is meant for, 2026-12-25) against HEAD of this tree
 # (committed work only), and append the tables to a local markdown file.
 #
-#   bash tools/remote-perf.sh <out.md> [--host tower32] [--rev <commit>] [--scenes "fist|--seconds 40 --seeds 1;katana|..."] [--budget no] [--rounds N] [--tries N] [--idle 2.0]
+#   bash tools/remote-perf.sh <out.md> [--host raytrek] [--rev <commit>] [--scenes "fist|--seconds 40 --seeds 1;katana|..."] [--budget no] [--rounds N] [--tries N] [--idle 2.0] [--env "NAME=value ..."]
 #
 # The default scenes are the ones docs/perf/budget.json has limits for (ring, weapons, six fighters, the five venues). When the
 # measured commit contains that file, every scene is checked against it; the exit code is 3 when one is over budget (the guard
@@ -17,17 +17,19 @@
 # the exit code is 4 (3 if another, quiet scene was over budget): a pass or an over-budget result from such a run means nothing. --rounds N measures every scene N times (maxima vary).
 # --idle S: the CPU seconds per 2 s the other processes may use and still count as idle (default 2.0 = one core). Raise it only for a steady
 # load that cannot be removed (say so with the numbers); the value and the load seen are written under every table.
+# --env: environment variables for the measured process (compare runtime settings such as DOTNET_TieredCompilation=0 on one build).
 # Remote layout: <remote-root.sh>\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
 set -euo pipefail
 
 OUT=${1:?usage: remote-perf.sh <out.md> [--host H] [--scenes list]}
 shift
-HOST=tower32
+HOST=raytrek
 SCENES='fist|--seconds 40 --seeds 1 --warm game;katana|--seconds 40 --seeds 1 --warm game;katana|--seconds 40 --seeds 2 --warm game;katana|--seconds 40 --seeds 3 --warm game;vfc2|--seconds 90 --seeds 1 --warm game;vfc2|--seconds 90 --seeds 2 --warm game;royale|--seconds 30 --seeds 1 --warm game;fist|--seconds 30 --seeds 1 --venue building --warm game;fist|--seconds 30 --seeds 1 --venue press-factory --warm game;fist|--seconds 30 --seeds 1 --venue restaurant --warm game;fist|--seconds 30 --seeds 1 --venue demolition --warm game;fist|--seconds 30 --seeds 1 --venue station --warm game;katana|--seconds 30 --seeds 1 --venue restaurant --warm game'
 BUDGET=yes
 ROUNDS=1
 TRIES=8
 IDLE=2.0
+ENVS=
 REV=HEAD
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -38,6 +40,7 @@ while [ $# -gt 0 ]; do
     --rounds) ROUNDS="$2"; shift 2 ;;
     --tries) TRIES="$2"; shift 2 ;;
     --idle) IDLE="$2"; shift 2 ;;
+    --env) ENVS="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -110,6 +113,7 @@ measure() {
     echo '@echo off'
     echo "cd /d $REMOTE\\src || exit /b 9"
     echo "del /q $REMOTE\\perf.md 2>nul"
+    for pair in $ENVS; do echo "set $pair"; done
     echo "games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.exe perf --render 1 --scene $scene $args$LIMITS --out $REMOTE\\perf.md > $REMOTE\\last.log 2>&1"
   } | sed 's/$/\r/' > "$WORK/scene.cmd"
   scp -q "$WORK/scene.cmd" "$HOST:$REMOTE_FWD/" || return 1
@@ -128,7 +132,7 @@ measure() {
   fi
   scp -q "$HOST:$REMOTE_FWD/perf.md" "$WORK/perf.md" || return 1
   read -r samples worst busiest < <(awk '$1 > 0 { n++; if ($2 > w) { w = $2; b = $3 } } END { printf "%d %.2f %s\n", n, w, b }' "$WORK/others.txt")
-  printf '\n他のプロセスの CPU: 2 秒に最大 %s 秒（いちばん使った物 %s、%s 標本、上限 %s）。\n\n' "$worst" "$busiest" "$samples" "$IDLE" >> "$WORK/perf.md"
+  printf '\n他のプロセスの CPU: 2 秒に最大 %s 秒（いちばん使った物 %s、%s 標本、上限 %s）。%s\n\n' "$worst" "$busiest" "$samples" "$IDLE" "${ENVS:+環境変数: $ENVS}" >> "$WORK/perf.md"
   if awk -v n="$samples" -v w="$worst" -v i="$IDLE" 'BEGIN { exit !(n == 0 || w > i) }'; then
     printf '**他の作業と重なった測定。時間は比べに使わない。**\n\n' >> "$WORK/perf.md"
     echo "remote-perf: others used $worst s of CPU in 2 s (limit $IDLE), most by $busiest" >&2
