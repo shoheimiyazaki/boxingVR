@@ -171,6 +171,14 @@ internal static class FeatureCommand
 
         public List<object[]> Events { get; } = [];
 
+        /// <summary>握った武器の打撃 1 つごと: 時刻・打った席・部位・当たる速さ [m/s]・運んだ運動量 [kg·m/s]・頭の回り [rad/s]・壊れたセル・刃が斬ったセル。</summary>
+        public List<object[]> Blows { get; } = [];
+
+        /// <summary>意識が途切れた（立ち直りの線を割った）瞬間ごと: 時刻・席・足かせ（concussion / oxygen / tissue）・脳しんとう・脳の組織・脳の酸素の働き・失血の割合。</summary>
+        public List<object[]> Outs { get; } = [];
+
+        private readonly bool[] _out = new bool[game.AllFighters.Count];
+
         private int _calls;
 
         public int[] Hits { get; } = new int[game.AllFighters.Count];
@@ -196,6 +204,7 @@ internal static class FeatureCommand
             foreach (var hit in game.WeaponHits)
             {
                 Count(hit.Attacker);
+                Blows.Add([MathF.Round(t, 2), game.SeatOf(hit.Attacker), hit.Part.ToString(), MathF.Round(hit.Speed, 2), MathF.Round(hit.Momentum, 2), MathF.Round(hit.HeadTwist, 1), hit.Cells, hit.CutCells]);
                 if (hit.Damage >= 8f)
                 {
                     Add("strike", hit.Attacker, hit.Damage, $"{hit.Part} -> {Side(game, hit.Victim)}");
@@ -271,6 +280,14 @@ internal static class FeatureCommand
                 }
 
                 _armed[i] = armed;
+                var mind = f.ConsciousnessBreakdown();
+                var lost = !f.IsDead && mind.Limiter != "none";
+                if (lost && !_out[i])
+                {
+                    Outs.Add([MathF.Round(t, 2), i, mind.Limiter, MathF.Round(mind.Concussion, 2), MathF.Round(mind.BrainTissue, 2), MathF.Round(mind.BrainWork, 2), MathF.Round(mind.BloodLoss, 3)]);
+                }
+
+                _out[i] = lost;
                 var down = f.State != FighterState.Standing;
                 if (down != _down[i])
                 {
@@ -374,6 +391,9 @@ internal static class FeatureCommand
             finish = game.Decision ?? game.Message,
             time = MathF.Round(t, 2),
             hits = ledger.Hits,
+            blows = ledger.Blows,
+            outs = ledger.Outs,
+            lost = game.AllFighters.Select(f => MathF.Round(f.BloodLoss, 3)).ToArray(),
             left = game.AllFighters.Select(f => MathF.Round(f.Consciousness, 2)).ToArray(),
             checksum = game.StateChecksum().ToString("x16", CultureInfo.InvariantCulture),
             events = ledger.Finish(),
