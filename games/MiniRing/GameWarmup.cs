@@ -47,6 +47,12 @@ public static class GameWarmup
 
     private const int ArmedSeed = 200;
 
+    /// <summary>武器の選手の試合に混ぜる素手の選手の数（武器を拳の選手が守る・打つ道も通す）。</summary>
+    private const int BareHandedSeats = 2;
+
+    /// <summary>拳銃の試合を回すフレーム数（60 Hz で 5 秒ぶん。狙う・撃つ・込め直すまで）。</summary>
+    private const int GunFrames = 300;
+
     private const float Dt = 1f / 60f;
 
     private static int _started;
@@ -187,6 +193,7 @@ public static class GameWarmup
             [
                 BreakBones,
                 PlayArmedRoster,
+                PlayGun,
                 .. KatanaSeeds.Select(seed => (Action)(() => PlayKatana(seed))),
                 () => PlayFist(100, null, FistFrames),
                 .. VenueCatalog.Ids.Select(id => (Action)(() => PlayFist(VenueSeed, VenueCatalog.Get(id), VenueFrames))),
@@ -233,20 +240,31 @@ public static class GameWarmup
     }
 
     /// <summary>
-    /// 名簿から武器ごとに 1 人を選んだ、全員の試合。基本の剣士（<see cref="SwordBot.Basic"/>）は相手の振りを読まないので、名簿の選手の守り
+    /// 名簿から武器ごとに 1 人と、素手の <see cref="BareHandedSeats"/> 人を選んだ、全員の試合。基本の剣士（<see cref="SwordBot.Basic"/>）は相手の振りを読まないので、名簿の選手の守り
     /// （<see cref="FormReader"/>・<see cref="WeaponDefense"/>）は刀の試合だけでは温まらず、本番で最初に受ける瞬間に 1 フレーム 10〜20 ms の JIT が出ていた
     /// （docs/PERFORMANCE.md §16 の 10）。
     /// </summary>
     private static void PlayArmedRoster()
     {
-        var armed = CharacterRoster.All.Where(c => c.Weapon is not null).DistinctBy(c => c.Weapon).ToList();
-        if (armed.Count < 2)
+        var armed = CharacterRoster.All.Where(c => c.Weapon is not null).DistinctBy(c => c.Weapon);
+        var seats = armed.Concat(CharacterRoster.All.Where(c => c.Weapon is null).Take(BareHandedSeats)).ToList();
+        if (seats.Count < 2)
         {
             return;
         }
 
-        using var game = new BoxingGame(seed: ArmedSeed, corners: RoyaleCorners.From(armed));
+        using var game = new BoxingGame(seed: ArmedSeed, corners: RoyaleCorners.From(seats));
         Play(game, ArmedFrames);
+    }
+
+    /// <summary>拳銃を持つ選手と素手の選手の試合（銃を抜く客のいる会場でも、最初に狙う瞬間が初めての道にならないように）。</summary>
+    private static void PlayGun()
+    {
+        using var game = new BoxingGame(seed: ArmedSeed, corners: BoxingCorners.Default with
+        {
+            PlayerWeapon = WeaponKind.Pistol, PlayerTwoHanded = WeaponCatalog.TwoHanded(WeaponKind.Pistol), UseWeaponBots = true, Referee = false,
+        });
+        Play(game, GunFrames);
     }
 
     /// <summary>素手の試合（<paramref name="venue"/> が null なら部屋とリング）。</summary>
