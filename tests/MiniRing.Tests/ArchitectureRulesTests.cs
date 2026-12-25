@@ -200,13 +200,13 @@ public sealed class ArchitectureRulesTests
         AssertKnown(found, [], "L2（体の記述）が上の層（ボット・試合・団体・キャラ）を参照した");
     }
 
-    /// <summary>L6（試合・団体）が体の状態を直接書く所（V5 は 2026-12-08 に直した: 休みの再生は <c>Fighter.RegenerateDuringBreak</c> が行い、試合は環境の値を渡すだけ。今は無い）。</summary>
+    /// <summary>L6（試合・団体）が体の状態を直接書く所（V5 は 2026-12-08 に直した: 休みの再生は体の側（<c>Fighter.Regrow</c>）が行い、試合は環境の値を渡すだけ。今は無い）。</summary>
     private static readonly HashSet<string> KnownMatchWritesBody = [];
 
         [TestMethod]
     public void TheMatch_DoesNotHealTheBodyDirectly_ExceptTheKnownFiles()
     {
-        var heal = new Regex(@"\.Regenerate\s*\(");
+        var heal = new Regex(@"Voxels[!?]?\.Regrow\s*\(");
         var found = FilesMatching(["games/MiniRing"], heal).Where(f => !f.StartsWith("games/MiniRing/Voxels/", StringComparison.Ordinal) && !f.StartsWith("games/MiniRing/Fighter.", StringComparison.Ordinal)).ToHashSet(); // 体の側（Fighter の partial）が治すのは正しい持ち主
         AssertKnown(found, KnownMatchWritesBody, "L6 が体（ボクセル）を直接治した（物理の憲法 §2.2: L6 → 下は環境の値と時間だけ）");
     }

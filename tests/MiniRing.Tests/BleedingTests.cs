@@ -1,3 +1,4 @@
+using System.Numerics;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -128,6 +129,18 @@ public sealed class BleedingTests
         Assert.AreEqual(2, map.TubesOf(head).Count(), "左右の頸動脈");
         Assert.IsTrue(cells.All(i => head.Body.Grid.AtIndex(i) == BoxerAnatomy.Muscle), "頸動脈の壁は肉の材質");
         Assert.AreEqual(0, head.Body.Grid.Initial(BoxerAnatomy.Artery), "頭の格子に動脈の材質を塗らない");
+
+        // 首の前（頸椎より前・気管の両脇）を、縦につながって通る（2026-12-25、ユーザーの指定「前に吹き出しやすい位置に」）。
+        var grid = head.Body.Grid;
+        var spine = Enumerable.Range(0, grid.CellCount).Where(i => grid.AtIndex(i) == BoxerAnatomy.Cord).Select(i => grid.Coordinates(i)).ToList();
+        var middle = (grid.Dimensions.X - 1) / 2f;
+        for (var tube = 0; tube < 2; tube++)
+        {
+            var wall = map.CellsOf(head, tube).Select(i => grid.Coordinates(i)).ToList();
+            Assert.IsTrue(wall.All(c => c.Z > spine.Max(s => s.Z)), "脊髄より前");
+            Assert.AreEqual(1, wall.Select(c => Math.Sign(c.X - middle)).Distinct().Count(), "左右のどちらかの側だけを通る");
+            Assert.AreEqual(BoxerSpine.NeckRows, wall.Select(c => c.Y).Distinct().Count(), "首のどの高さで断たれても切れる");
+        }
     }
 
     [TestMethod]
@@ -281,6 +294,206 @@ public sealed class BleedingTests
         var sources = cpu.BleedSources().Where(s => s.Rate > 0f).ToList();
         Assert.IsTrue(sources.Count == 1 && !sources[0].Name.Contains('>', StringComparison.Ordinal),
             $"上腕の動脈の口だけ: {string.Join(", ", sources.Select(s => $"{s.Name} {s.Rate * 1e6f:F2}"))}");
+    }
+
+    /// <summary>
+    /// 心臓に近い弾性の動脈（頸動脈）は断たれても縮まず、外へ開いた傷では、深い筋性の動脈と同じ式の元の速さより 2〜3 倍速く出る。腿の動脈はほとんど変わらない
+    /// （2026-12-24、ユーザーの指定「頸動脈が切れたときに激しく噴き出す」。部位の名前でなく心臓からの道のりで決まる）。
+    /// </summary>
+    [TestMethod]
+    public void AnOpenNeck_BleedsTwoToThreeTimesFaster_WhileTheLimbStaysAsBefore()
+    {
+        float Release(Action<Fighter> wound, out float elastic)
+        {
+            using var game = WeaponDrills.StillMatch();
+            wound(game.Cpu);
+            Run(game, 0.1f);
+            var source = game.Cpu.BleedSources().Single(s => s.Rate > 0f);
+            elastic = source.Elastic;
+            return source.Release;
+        }
+
+        var neck = Release(f => BleedWound.OpenCarotid(f, 0), out var neckWall);
+        var thigh = Release(f => BleedWound.Sever(f.Voxels!.PartOf(f.Parts.LeftThigh)!, 1), out var thighWall);
+        Assert.IsTrue(neckWall > 0.6f && thighWall < 0.1f, $"首は弾性の壁・腿は筋性の壁: {neckWall:F2}・{thighWall:F2}");
+        Assert.IsTrue(neck is > 2f and < 3f, $"開いた首の片側: {neck:F2} 倍");
+        Assert.IsTrue(thigh is >= 1f and < 1.1f, $"断たれた腿: {thigh:F2} 倍");
+    }
+
+    [TestMethod]
+    public void Release_GrowsWithTheElasticWallAndTheOpening_ButNeverPastWhatTheHeartSends()
+    {
+        var t = FighterTuning.Default;
+        Assert.AreEqual(1f, Fighter.Release(1f, 1f, 0f, 100f, t), 1e-6f, "筋性の壁の動脈は、傷が開いていても前と同じ");
+        Assert.IsTrue(Fighter.Release(1f, 0f, 0.8f, 100f, t) > Fighter.Release(1f, 0f, 0.2f, 100f, t), "弾性の壁ほど縮まない");
+        Assert.IsTrue(Fighter.Release(1f, 1f, 0.8f, 100f, t) > Fighter.Release(1f, 0.2f, 0.8f, 100f, t), "開いた傷ほど押さえられない");
+        Assert.AreEqual(1.5f, Fighter.Release(1f, 1f, 1f, 1.5f, t), 1e-6f, "増えた分は心臓が送り出せる速さまで");
+        Assert.AreEqual(1f, Fighter.Release(1f, 1f, 1f, 0.5f, t), 1e-6f, "元から心臓の速さを越えている口（大動脈）は、前より増えも減りもしない");
+        Assert.IsTrue(Fighter.ElasticShare(0.1f, t) > Fighter.ElasticShare(0.3f, t) && Fighter.ElasticShare(0.3f, t) > Fighter.ElasticShare(0.6f, t), "心臓から離れるほど筋性の壁");
+    }
+
+    /// <summary>
+    /// 左右の頸動脈は別々の口から、それぞれの側の外へ噴く。頭の格子の下端の先は胸なので「外」ではない（回帰: 口の向きが胴の中を向き、噴いた血が全部体に当たって見えなかった）。
+    /// </summary>
+    [TestMethod]
+    public void BothCarotids_SpurtFromTheirOwnSides_NotDownIntoTheChest()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.OpenCarotid(cpu, 0);
+        BleedWound.OpenCarotid(cpu, 1);
+        Run(game, 0.1f);
+        var outlets = new List<BleedOutlet>();
+        cpu.WriteBleedOutlets(outlets);
+        Assert.HasCount(2, outlets, "左右に 1 つずつの口");
+        Assert.IsTrue(Vector3.Dot(outlets[0].Outward - outlets[1].Outward, Vector3.Normalize(outlets[0].Point - outlets[1].Point)) > 0.5f, $"それぞれの側へ離れていく: {outlets[0].Outward}・{outlets[1].Outward}");
+        var ahead = Vector3.Normalize((game.Player.ChestPosition - cpu.ChestPosition) with { Y = 0f });
+        Assert.IsTrue(outlets.All(o => Vector3.Dot(o.Outward, ahead) > 0f), "首の前を通るので、前（向き合う相手の側）へ噴く");
+        Assert.IsTrue(outlets.All(o => o.Outward.Y > -0.2f), "胸の中へは噴かない");
+
+        Run(game, 1f);
+        var feet = new Vector2(cpu.ChestPosition.X, cpu.ChestPosition.Z);
+        var far = Enumerable.Range(0, 72 * 20).Any(i =>
+        {
+            var (sin, cos) = MathF.SinCos(i % 72 * MathF.PI / 36f);
+            return game.Spill.FilmThicknessAt(feet + (new Vector2(cos, sin) * (0.7f + (0.1f * (i / 72))))) > 0f;
+        });
+        Assert.IsTrue(far, "噴いた血は体に当たって消えず、体から 0.7 m より遠い床まで飛ぶ（伝って滴る血は足元に落ちる）");
+    }
+
+    /// <summary>首をはねられた体は、動脈に残った圧で数秒だけ噴き、圧が抜けて止まる。血の量・出血の速さ（試合の値）は死んだ時のまま動かない。</summary>
+    [TestMethod]
+    public void ABeheadedBody_SpurtsForSeconds_ThenRunsDry_WithoutTouchingTheBout()
+    {
+        using var game = BleedWound.Match();
+        var cpu = game.Cpu;
+        BleedWound.Behead(game, cpu);
+        Assert.IsTrue(cpu.IsDead);
+        var lost = cpu.BloodLost;
+        float Rate()
+        {
+            var outlets = new List<BleedOutlet>();
+            cpu.WriteBleedOutlets(outlets);
+            return outlets.Where(o => o.Artery).Sum(o => o.Rate);
+        }
+
+        Run(game, 0.2f);
+        var first = Rate();
+        Run(game, 2f);
+        var later = Rate();
+        Run(game, 12f);
+        Assert.IsTrue(first > 0f && later > 0f && later < first, $"弱りながら噴く: {first * 1e6f:F1} → {later * 1e6f:F1} ml/s");
+        Assert.AreEqual(0f, Rate(), "残った圧が抜ければ止まる");
+        Assert.AreEqual(lost, cpu.BloodLost, "死んだ後の血は描画だけ");
+        Assert.AreEqual(0f, cpu.BleedRate);
+    }
+
+    /// <summary>つなぎ目を越える管の壁は、続く先の部位の動脈と同じ: 首の付け根は弾性の壁、肩で落ちた腕は上腕と同じ筋性の壁（肩だけ多く出ない）。</summary>
+    [TestMethod]
+    public void AJointVessel_HasTheWallOfTheArteryItFeeds()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        Run(game, 0.1f);
+        float Wall(string name) => cpu.BleedSources().Where(s => s.Name == name).Select(s => s.Elastic).Single();
+        var chest = $"Chest#{cpu.Parts.Chest}";
+        Assert.AreEqual(Wall($"UpperArm#{cpu.Parts.LeftUpperArm}"), Wall($"{chest}>{cpu.Parts.LeftUpperArm}"), 1e-5f);
+        Assert.IsTrue(Wall($"{chest}>{cpu.Parts.LeftUpperArm}") < 0.3f && Wall($"{chest}>{cpu.Parts.Head}") > 0.6f);
+    }
+
+    /// <summary>
+    /// 死んだ歩の傷も、死後の噴き出しに効く（回帰: 死んだ体の更新は別の枝で、焼いて塞ぐ印を読まず、心臓を壊した一撃の前の圧で噴いた）。
+    /// </summary>
+    [TestMethod]
+    public void TheFatalStep_CountsForTheBloodAfterDeath_SealedNeckAndRuinedHeart()
+    {
+        float Spurt(Action<BoxingGame, Fighter> wound)
+        {
+            using var game = WeaponDrills.StillMatch();
+            var cpu = game.Cpu;
+            Run(game, 0.1f);
+            wound(game, cpu);
+            Assert.IsTrue(cpu.IsDead);
+            Run(game, 0.1f);
+            var outlets = new List<BleedOutlet>();
+            cpu.WriteBleedOutlets(outlets);
+            return outlets.Where(o => o.Artery).Sum(o => o.Rate);
+        }
+
+        void Burn(BoxingGame game, Fighter f)
+        {
+            var chest = f.Voxels!.PartOf(f.Parts.Chest)!;
+            var grid = chest.Body.Grid;
+            BleedWound.Behead(game, f);
+            f.Cauterize(chest, [.. Enumerable.Range(0, grid.CellCount).Select(i => grid.Coordinates(i)).Where(c => c.Y == grid.Dimensions.Y - 1)
+                .Select(c => new Aigis.Foundation.Voxels.RemovedVoxel(grid.CellCenter(c.X, c.Y, c.Z), BoxerAnatomy.Muscle, true))]);
+        }
+
+        var cut = Spurt(BleedWound.Behead);
+        Assert.IsTrue(cut > 0f);
+        Assert.AreEqual(0f, Spurt(Burn), "焼いて断った首は、死んだ後も塞がっている");
+        var ruined = Spurt((game, f) =>
+        {
+            BleedWound.RemoveOrgan(f, BoxerAnatomy.Heart, 1f);
+            BleedWound.Behead(game, f);
+        });
+        Assert.IsTrue(ruined < 0.2f * cut, $"心臓を失った体には押し出す圧が無い: {ruined * 1e6f:F1}・{cut * 1e6f:F1} ml/s");
+    }
+
+    /// <summary>傷の開きは試合の値なので、描画（口を読む側）は数え直さない: 読む時刻で出血の速さが変わらない。</summary>
+    [TestMethod]
+    public void ReadingTheOutlets_DoesNotRemeasureTheWound_OnlyThePhysicsStepDoes()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        var head = cpu.Voxels!.PartOf(cpu.Parts.Head)!;
+        foreach (var i in Vasculature.Of(cpu.Voxels).CellsOf(head, 0))
+        {
+            head.Body.Grid.SetCellState(i, (0, 0f, false, 0f)); // 管だけが断たれた、埋まった傷
+        }
+
+        float Openness()
+        {
+            var outlets = new List<BleedOutlet>();
+            cpu.WriteBleedOutlets(outlets);
+            return outlets.Single().Openness;
+        }
+
+        Run(game, 0.1f);
+        var buried = Openness();
+        BleedWound.OpenCarotid(cpu, 0);
+        Assert.AreEqual(buried, Openness(), "物理の歩の前は控えのまま");
+        Run(game, 0.1f);
+        Assert.IsTrue(Openness() > buried, $"物理の歩で、開いた傷を数え直す: {buried:F2} → {Openness():F2}");
+    }
+
+    /// <summary>頸動脈は肉の材質のまま、弾と熱にも管として見える: 壁のセルを通った弾の穴から出血し、焼けた側だけが塞がる。</summary>
+    [TestMethod]
+    public void TheCarotid_IsAVesselForBulletsAndHeat_ThoughItsMaterialIsMuscle()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        Run(game, 0.1f);
+        var body = cpu.Voxels!;
+        var head = body.PartOf(cpu.Parts.Head)!;
+        var grid = head.Body.Grid;
+        var map = Vasculature.Of(body);
+        var wall = map.CellsOf(head, 0)[0];
+        var flesh = Enumerable.Range(0, grid.CellCount).First(i => grid.AtIndex(i) == BoxerAnatomy.Muscle && !map.CellsOf(head).Contains(i));
+        Assert.IsTrue(cpu.Bleeds(head, BoxerAnatomy.Muscle, wall));
+        Assert.IsFalse(cpu.Bleeds(head, BoxerAnatomy.Muscle, flesh), "ふつうの肉は血の通り道でない");
+        Assert.AreEqual(0, cpu.PathwayOf(head, BoxerAnatomy.Muscle, flesh));
+        Assert.AreNotEqual(cpu.PathwayOf(head, BoxerAnatomy.Muscle, wall), cpu.PathwayOf(head, BoxerAnatomy.Muscle, map.CellsOf(head, 1)[0]), "肉から管へ入る弾は新しい壁を破る（材質が同じでも）");
+        cpu.Puncture(head, BoxerAnatomy.Muscle, wall, 1e-5f, 0f);
+        Run(game, 0.1f);
+        Assert.AreEqual(1, cpu.BleedSources().Count(s => s.Rate > 0f), "弾が通った側だけ");
+
+        BleedWound.OpenCarotid(cpu, 1);
+        var (x, y, z) = grid.Coordinates(wall);
+        cpu.Cauterize(head, [new Aigis.Foundation.Voxels.RemovedVoxel(grid.CellCenter(x, y, z), BoxerAnatomy.Muscle, false)]);
+        Run(game, 0.1f);
+        var open = cpu.BleedSources().Where(s => s.Rate > 0f).ToList();
+        Assert.IsTrue(open.Count == 1 && open[0].Name.EndsWith("/1", StringComparison.Ordinal), $"焼いた側だけが塞がる: {string.Join(", ", open.Select(s => s.Name))}");
     }
 
     private static void Run(BoxingGame game, float seconds)

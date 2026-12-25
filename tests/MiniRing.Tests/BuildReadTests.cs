@@ -155,7 +155,8 @@ public sealed class BuildReadTests
 
         // 2026-11-19（LogicVersion 55: 拳の狙いを胸の前へ寄せた）: 詰まった間の打ち合いが変わり、3 本 × 12 秒では層の差が揺らぎに埋もれた
         // （層なし 0.52・層あり 0.46）。16 本 × 20 秒で測る: 層なし 0.50・層あり 0.61（直す前の master は 8 本 × 12 秒で 0.40・0.75）。
-        const int Seeds = 16;
+        // 2026-12-25（体の版 176）: 16 本ずつでは、層ありの差 − 層なしの差が組ごとに −0.05〜+0.19 と揺れる。96 本では体の版 174 で 0.52 対 0.43、176 で 0.54 対 0.47 と、どちらも層で広がる。48 本で見る。
+        const int Seeds = 48;
         const float Seconds = 33.57f;
         var withLayerLong = MeanOverSeeds(style, longBuild, Seconds, Seeds);
         var withLayerShort = MeanOverSeeds(style, shortBuild, Seconds, Seeds);

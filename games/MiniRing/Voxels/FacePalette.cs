@@ -14,6 +14,9 @@ public static class FacePalette
 
     public static readonly Vector3 DefaultHair = new(0.098f, 0.090f, 0.086f);
 
+    /// <summary>瞳孔の明るさ（虹彩の色に対する比）。</summary>
+    public const float PupilShade = 0.22f;
+
     public static readonly Vector3 DefaultIris = new(0.188f, 0.125f, 0.090f);
 
     private static readonly Vector3 White = new(0.953f, 0.929f, 0.894f);
@@ -36,7 +39,13 @@ public static class FacePalette
             [FaceMaterial.Shadow] = skin * 0.86f,
             [FaceMaterial.Nostril] = skin * 0.48f,
             [FaceMaterial.Freckle] = Vector3.Lerp(skin, new Vector3(0.53f, 0.32f, 0.2f), 0.3f),
-            [FaceMaterial.Stubble] = Vector3.Lerp(skin, hair, 0.28f),
+            [FaceMaterial.Stubble] = Vector3.Lerp(skin, hair, 0.42f),
+            [FaceMaterial.Clipped] = Vector3.Lerp(skin, hair, 0.72f),
+            [FaceMaterial.Pupil] = iris * PupilShade,
+            [FaceMaterial.Lash] = Vector3.Lerp(hair * 0.6f, skin * 0.3f, 0.5f),
+            [FaceMaterial.MouthLine] = Vector3.Lerp(skin * 0.5f, new Vector3(0.3f, 0.1f, 0.1f), 0.5f),
+            [FaceMaterial.HairDark] = hair * 0.78f,
+            [FaceMaterial.HairLight] = Vector3.Lerp(hair, Vector3.One, 0.055f) * 1.08f,
         };
     }
 }

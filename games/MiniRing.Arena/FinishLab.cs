@@ -27,7 +27,7 @@ internal static class FinishLab
     internal sealed class Tally
     {
         public int Thrown, Face, Body, Guard, Miss, Over, Under, Side, Short, Long, Follow, FollowFace, FollowShort;
-        public double ClosestHead, OpeningSum, Seconds, FaceDamage, LaunchFace, LaunchShort, HeadBack, ShortOut, FaceOut, Wind;
+        public double ClosestHead, OpeningSum, Seconds, FaceDamage, LaunchFace, LaunchShort, HeadBack, ShortOut, FaceOut;
         public long OpeningSamples;
 
         /// <summary>技ごと: 出した数・狙った所（頭打ちは顔、胴打ちは胴）に当たった数・手前で外れた数・拳の前への最大の和・打ち出した時の狙いのずれの和。</summary>
@@ -54,7 +54,7 @@ internal static class FinishLab
                 ByTechnique[name] = (w.Thrown + v.Thrown, w.OnTarget + v.OnTarget, w.Short + v.Short, w.MaxOut + v.MaxOut, w.AimError + v.AimError);
             }
 
-            Seconds += o.Seconds; FaceDamage += o.FaceDamage; Wind += o.Wind; LaunchFace += o.LaunchFace; LaunchShort += o.LaunchShort; ShortOut += o.ShortOut; FaceOut += o.FaceOut;
+            Seconds += o.Seconds; FaceDamage += o.FaceDamage; LaunchFace += o.LaunchFace; LaunchShort += o.LaunchShort; ShortOut += o.ShortOut; FaceOut += o.FaceOut;
         }
     }
 
@@ -96,7 +96,6 @@ internal static class FinishLab
         var sinceLaunch = 16.78f;
         var victimFighter = game.Cpu;
         var self = game.Player;
-        var windStart = victimFighter.WindLost;
         for (var step = 0; step < (int)(seconds / Dt); step++)
         {
             victimFighter = game.Cpu;
@@ -107,10 +106,8 @@ internal static class FinishLab
             {
                 // 倒れて次のラウンドが始まると体を作り直す（前の体の拳は数えない）。
                 punches[0] = punches[1] = null;
-                tally.Wind += victimFighter.WindLost - windStart;
                 self = game.Player;
                 victimFighter = game.Cpu;
-                windStart = victimFighter.WindLost;
                 continue;
             }
 
@@ -192,7 +189,6 @@ internal static class FinishLab
             }
         }
 
-        tally.Wind += game.Cpu.WindLost - windStart;
         return tally;
     }
 
@@ -279,7 +275,6 @@ internal static class FinishLab
         }
 
         log(Row("全体 | | ", all));
-        log(string.Create(CultureInfo.InvariantCulture, $"\n受ける側が打撲で失ったスタミナ: {all.Wind:0} J（拳 1 本あたり {all.Wind / Math.Max(1, all.Thrown):0.0} J）"));
         log("");
         log("| 拳が来た時の受ける側の守り | 拳の数 | 狙った所に当たった |");
         log("|---|---|---|");

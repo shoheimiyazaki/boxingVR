@@ -197,7 +197,7 @@ public sealed partial class Fighter
             var hz = holding.WristHz(_tuning) * MathF.Sqrt(holding.WristTorqueBudget(_tuning) / MathF.Max(1e-6f, holding.WristTorque(_tuning) * _tuning.TorqueScale));
             var torque = holding.WristTorqueBudget(_tuning) * holding.LastWristScale;
             // 握りのばねの質量は、握りの点でそれぞれの剛体を当たる向きに動かすときの質量の直列（接触ソルバーの柔らかい拘束と同じ取り方）。
-            var pair = 1f / ((1f / PointMass(body, wrist.Anchor, direction)) + (1f / PointMass(holding.Forearm, wrist.Anchor, direction)));
+            var pair = 1f / ((1f / PointMass(body, wrist.Anchor, direction)) + (1f / PointMass(holding.GloveBody, wrist.Anchor, direction)));
             return Transmit(chain, wrist, point, Braced(inertia * MathF.Pow(2f * MathF.PI * hz, 2f), holding.WristDamping(_tuning), inertia, torque, Vector3.Distance(point, wrist.Anchor), closingSpeed),
                 give: Braced(pair * MathF.Pow(2f * MathF.PI * GripSocketHz, 2f), GripSocketDamping, pair, 0f, 0f, 0f));
         }

@@ -78,8 +78,8 @@ public sealed partial class BoxingGame
         /// <summary>体に残したエネルギー [J]。</summary>
         public float Energy => Deposits.Sum(d => d.Energy);
 
-        /// <summary>弾が通った臓器・動脈: 材質・壁に開いた穴の断面 [m²]・一瞬の空洞に巻き込まれた体積 [m³]。</summary>
-        public List<(byte Material, float Hole, float Stretched)> Vessels { get; } = [];
+        /// <summary>弾が通った臓器・動脈: 材質・セルの番号・壁に開いた穴の断面 [m²]・一瞬の空洞に巻き込まれた体積 [m³]。</summary>
+        public List<(byte Material, int Cell, float Hole, float Stretched)> Vessels { get; } = [];
     }
 
     private readonly List<Bullet> _bullets = [];
@@ -500,7 +500,7 @@ public sealed partial class BoxingGame
         var length = 2f * grid.HalfExtents.Length() + 0.01f;
         var walk = new CellWalk(grid, local, local + (along * length));
         var (inside, time, entrySpeed) = (0f, 0f, speed);
-        byte last = 0;
+        var last = 0; // 直前のセルの血の通り道（0 = 通り道でない）
         var owed = 0.5f; // 半端の体積（四捨五入: 片寄らない）
         while (walk.Inside && speed > 0f)
         {
@@ -522,14 +522,15 @@ public sealed partial class BoxingGame
             var (after, travelled) = Ballistics.Through(bullet.Spec, bullet.Area, speed, mechanics, span, solidity);
             Bore(grid, wound.Removed, local + (along * (walk.Enter * length)), along, travelled, Ballistics.HoleArea(bullet.Spec, bullet.Area, 0.5f * (speed + after), grid.Palette[material]), ref owed);
             wound.Deposits.Add((entry + (direction * (inside + (0.5f * travelled))), 0.5f * bullet.Spec.Mass * ((speed * speed) - (after * after))));
-            if (target.Victim is not null && Fighter.Bleeds(material))
+            var pathway = target.Victim is { } bled && target.Part is { } struck ? bled.PathwayOf(struck, material, grid.Index(walk.X, walk.Y, walk.Z)) : 0;
+            if (pathway != 0)
             {
                 var hole = Ballistics.HoleArea(bullet.Spec, bullet.Area, 0.5f * (speed + after), grid.Palette[material]);
-                var walls = material == last ? 0 : after > 0f ? 2 : 1; // 入る壁と、抜ける壁
-                wound.Vessels.Add((material, hole * walls, 0.5f * bullet.Spec.Mass * ((speed * speed) - (after * after)) / Ballistics.CavityPressure));
+                var walls = pathway == last ? 0 : after > 0f ? 2 : 1; // 入る壁と、抜ける壁
+                wound.Vessels.Add((material, grid.Index(walk.X, walk.Y, walk.Z), hole * walls, 0.5f * bullet.Spec.Mass * ((speed * speed) - (after * after)) / Ballistics.CavityPressure));
             }
 
-            last = material;
+            last = pathway;
             bullet.Area = Ballistics.Upset(bullet.Spec, bullet.Area, speed, mechanics, travelled);
             time += travelled / MathF.Max(1f, 0.5f * (speed + after));
             inside += travelled;
@@ -706,19 +707,18 @@ public sealed partial class BoxingGame
                 }
             }
 
-            // 弾が組織を押しのけた衝撃は、拳・落下と同じ式で臓器を打つ（1 歩に入った散弾の粒は 1 つの衝撃）。裂けた分は穴の太さ（Ballistics.HoleArea）で
-            // もう削っているので、破裂へは数えない。
+            // 弾が組織を押しのけた衝撃は、拳・落下と同じ神経の反射を起こす（1 歩に入った散弾の粒は 1 つの衝撃）。裂けた分は穴の太さ（Ballistics.HoleArea）と空洞でもう削っている。
             if (part.FragmentOf is null && wound.Deposits.Count > 0)
             {
                 var kept = energy > 0f ? 1f - (torn / energy) : 0f; // 千切るのに使った分は、もう衝撃にならない
-                victim.BruiseOrgans([.. wound.Deposits.Select(d => (d.Point, d.Energy * kept))], rupturePerExcess: 0f);
+                victim.TakeBurst([.. wound.Deposits.Select(d => (d.Point, d.Energy * kept))]);
             }
 
             if (part.FragmentOf is null)
             {
-                foreach (var (material, hole, stretched) in wound.Vessels)
+                foreach (var (material, cell, hole, stretched) in wound.Vessels)
                 {
-                    victim.Puncture(part, material, hole, stretched);
+                    victim.Puncture(part, material, cell, hole, stretched);
                 }
             }
 

@@ -39,7 +39,7 @@ public sealed class StaminaMatchProbe
         public double N, Stamina, Rest, Idle, Power;
         public float Min = 1f, Endurance = 1f;
         public int Thrown, BodyAt, BodyIn;
-        public double Wind, Work, WindBase = -1, WorkBase;
+        public double Work, WorkBase = -1;
     }
 
     private static bool IsBody(HitZone zone) => zone is HitZone.Body or HitZone.Liver or HitZone.SolarPlexus or HitZone.Heart;
@@ -49,7 +49,6 @@ public sealed class StaminaMatchProbe
     {
         var tuning = StaminaFeelProbe.Tuning();
         var totals = new Dictionary<int, Round>();
-        var windByZone = new Dictionary<HitZone, (double Joules, int Hits)>();
         foreach (var (redId, blueId, seed) in Pairs)
         {
             var red = CharacterRoster.Get(redId);
@@ -68,15 +67,7 @@ public sealed class StaminaMatchProbe
             var open = new (bool Active, bool Body, bool Landed)[2, 2];
             for (var step = 0; step < (int)(235.0f / Dt) && !game.MatchOver; step++)
             {
-                var windBefore = (game.Player.WindLost, game.Cpu.WindLost);
                 game.Step(default, Dt);
-                foreach (var hit in game.RecentHits)
-                {
-                    var before = hit.Victim == game.Player ? windBefore.Item1 : windBefore.Item2;
-                    var lost = hit.Victim.WindLost - before;
-                    var w = windByZone.GetValueOrDefault(hit.Zone);
-                    windByZone[hit.Zone] = (w.Joules + (lost / Math.Max(1, game.RecentHits.Count(x => x.Victim == hit.Victim))), w.Hits + 1);
-                }
                 if (game.MatchRound != lastRound)
                 {
                     lastRound = game.MatchRound;
@@ -124,13 +115,11 @@ public sealed class StaminaMatchProbe
                     r.Power += fighter.RecentMusclePower / fighter.Build.MassRatio;
                     r.Endurance = fighter.Endurance;
                     r.Thrown = bot.Stats.Techniques.Values.Sum(t => t.Thrown) - thrownBefore[corner];
-                    if (r.WindBase < 0)
+                    if (r.WorkBase < 0)
                     {
-                        r.WindBase = fighter.WindLost;
                         r.WorkBase = fighter.WorkDone;
                     }
 
-                    r.Wind = fighter.WindLost - r.WindBase;
                     r.Work = fighter.WorkDone - r.WorkBase;
                     foreach (var hand in new[] { Hand.Left, Hand.Right })
                     {
@@ -153,11 +142,11 @@ public sealed class StaminaMatchProbe
             }
 
             Console.WriteLine($"== {redId} vs {blueId} (seed {seed}) wins {game.PlayerWins}-{game.CpuWins} round {game.MatchRound}");
-            Console.WriteLine("  corner R  stamina(avg/min)  rest  idle  P/kg-ratio[W]  thrown  endurance  wind[J]/work[J]  body in/at");
+            Console.WriteLine("  corner R  stamina(avg/min)  rest  idle  P/kg-ratio[W]  thrown  endurance  work[J]  body in/at");
             foreach (var ((corner, round), r) in rounds.OrderBy(k => k.Key.Corner).ThenBy(k => k.Key.Round))
             {
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"  {(corner == 0 ? redId : blueId),-8} {round}  {r.Stamina / r.N,5:P0} / {r.Min,4:P0}  {r.Rest / r.N,4:P0}  {r.Idle / r.N,4:P0}  {r.Power / r.N,5:0.0}  {r.Thrown,4}  {r.Endurance,5:0.00}  {r.Wind,5:0}/{r.Work,5:0}  {r.BodyIn}/{r.BodyAt}"));
+                    $"  {(corner == 0 ? redId : blueId),-8} {round}  {r.Stamina / r.N,5:P0} / {r.Min,4:P0}  {r.Rest / r.N,4:P0}  {r.Idle / r.N,4:P0}  {r.Power / r.N,5:0.0}  {r.Thrown,4}  {r.Endurance,5:0.00}  {r.Work,5:0}  {r.BodyIn}/{r.BodyAt}"));
                 if (!totals.TryGetValue(round, out var t))
                 {
                     t = totals[round] = new Round { Min = 0f, Endurance = 0f };
@@ -171,7 +160,6 @@ public sealed class StaminaMatchProbe
                 t.Power += r.Power / r.N;
                 t.Thrown += r.Thrown;
                 t.Endurance += r.Endurance;
-                t.Wind += r.Wind;
                 t.Work += r.Work;
                 t.BodyIn += r.BodyIn;
                 t.BodyAt += r.BodyAt;
@@ -179,16 +167,11 @@ public sealed class StaminaMatchProbe
         }
 
         Console.WriteLine("== stamina lost to bruising by the zone that was hit (J total / hits)");
-        foreach (var (zone, w) in windByZone.OrderByDescending(kv => kv.Value.Joules))
-        {
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {zone,-12} {w.Joules,6:0} J / {w.Hits,4} hits"));
-        }
-
         Console.WriteLine("== average over fighters");
         foreach (var (round, t) in totals.OrderBy(k => k.Key))
         {
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"  R{round}  stamina {t.Stamina / t.N:P0} min {t.Min / t.N:P0}  rest {t.Rest / t.N:P0}  idle {t.Idle / t.N:P0}  P {t.Power / t.N:0.0} W  thrown {t.Thrown / t.N:0.0}  endurance {t.Endurance / t.N:0.00}  wind {t.Wind / t.N:0} J vs work {t.Work / t.N:0} J  body landed {t.BodyIn}/{t.BodyAt}"));
+                $"  R{round}  stamina {t.Stamina / t.N:P0} min {t.Min / t.N:P0}  rest {t.Rest / t.N:P0}  idle {t.Idle / t.N:P0}  P {t.Power / t.N:0.0} W  thrown {t.Thrown / t.N:0.0}  endurance {t.Endurance / t.N:0.00}  work {t.Work / t.N:0} J  body landed {t.BodyIn}/{t.BodyAt}"));
         }
     }
 }

@@ -99,9 +99,11 @@ public static class BoxerSpine
     }
 
     /// <summary>
-    /// 頭の格子 <paramref name="grid"/>（作ったときの材質 <paramref name="original"/>）の頸動脈の位置（2026-12-16、出血のモデル）: 頸椎の左右の列（x = 柱の外の隣）の、首の段ごとに
-    /// 脊髄より前（体の前 = +Z）で頸椎にいちばん近い内側の筋肉のセル 1 つずつ（首の前の外側は顔の層へ移るので、骨の柱の脇の深い所）。CT の頭の部位は頭蓋の底より上で
-    /// 首の動脈が写っていないので、頸椎と同じくゲームの作りで決める。材質は肉のまま（動脈の材質で塗ると、当たりの形の分け方が変わり、傷の無い試合まで変わった）:
+    /// 頭の格子 <paramref name="grid"/>（作ったときの材質 <paramref name="original"/>）の頸動脈の位置（2026-12-16、出血のモデル。2026-12-25 に前へ移した）: 首の段ごとに、左右 1 つずつ、
+    /// 頸椎の前の筋の前（体の前 = +Z）で気管の脇（真ん中の列の外）の肉のセル。首の段の肉ではいちばん前で、その先はあご。体の外までは正面から約 3.5〜4 cm、
+    /// 斜め前から約 2〜4 cm（`NeckSectionProbe.DepthByDirection`。人の総頸動脈は約 2 cm、セルは 1.4 cm）。段は縦につながって 1 本の管になる。
+    /// 前は頸椎の真横（首の芯。正面から 6〜9 cm）に 1 セルずつで、喉を斬られてもほとんど届かなかった。CT の頭の部位は頭蓋の底より上で首の動脈が写っていないので、
+    /// 頸椎と同じくゲームの作りで決める。材質は肉のまま（動脈の材質で塗ると、当たりの形の分け方が変わり、傷の無い試合まで変わった）:
     /// 出血のモデル（<see cref="Vasculature"/>）だけが、ここの肉を頸動脈の壁として数える。首の段の無い格子なら空。
     /// </summary>
     public static IReadOnlyList<int> CarotidCells(VoxelGrid grid, ReadOnlySpan<byte> original)
@@ -113,25 +115,28 @@ public static class BoxerSpine
             return [];
         }
 
-        var cx = nx / 2;
         var cz = nz * 4 / 10;
-        var front = new SortedDictionary<(int Y, int X), int>();
+        var ahead = cz + 4; // 頸椎の前の面（PlaceNeck の cz + 2）から、椎骨の前の筋の 1 セルをはさんだ前。首の段の肉ではいちばん前（その先はあご）
+        var chosen = new SortedDictionary<(int Y, bool Right), (int Off, int Aside, int Index)>();
         for (var i = 0; i < original.Length; i++)
         {
-            if (original[i] != BoxerAnatomy.Muscle || grid.IsOriginalSurfaceAt(i))
+            var (x, y, z) = grid.Coordinates(i);
+            var aside = Math.Abs((2 * x) - (nx - 1)); // 真ん中の面からの離れ（半セルの数）
+            if (original[i] != BoxerAnatomy.Muscle || y < NeckFirstRow || y >= NeckFirstRow + NeckRows || z <= cz || aside < 2)
             {
-                continue;
+                continue; // 真ん中の列は気管（左右の管がつながらない）
             }
 
-            var (x, y, z) = grid.Coordinates(i);
-            if (y >= NeckFirstRow && y < NeckFirstRow + NeckRows && (x == cx - 2 || x == cx + 1) && z > cz
-                && (!front.TryGetValue((y, x), out var best) || grid.Coordinates(best).Z > z))
+            // その奥行きにいちばん近いセル、同じ奥行きなら気管からいちばん外のセル（上の段ほど外へ開く。外の皮膚は顔の層が持つ）。
+            var candidate = (Off: Math.Abs(z - ahead), Aside: -aside, Index: i);
+            var key = (y, (2 * x) > nx - 1);
+            if (!chosen.TryGetValue(key, out var best) || candidate.CompareTo(best) < 0)
             {
-                front[(y, x)] = i;
+                chosen[key] = candidate;
             }
         }
 
-        return [.. front.Values];
+        return [.. chosen.Values.Select(c => c.Index)];
     }
 
     private static void PlaceCord(VoxelGrid grid)

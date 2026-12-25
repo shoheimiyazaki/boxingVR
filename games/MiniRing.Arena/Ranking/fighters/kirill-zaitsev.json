@@ -8,7 +8,7 @@
   "hudName": "キリル",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「燕返し」",
+  "tagline": "木刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「突き」",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.533, 0.439, 0.267],
@@ -75,7 +75,7 @@
       "muscle": 1.1642
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -90,14 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.979,
+      "Rest": 0.778,
       "HitAndAway": {
         "Patience": 7,
         "Margin": 0.3,
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-tsubame": 4
+        "flow-tsuki": 1.2
       }
     }
   },

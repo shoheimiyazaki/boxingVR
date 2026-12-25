@@ -1003,12 +1003,6 @@ public sealed record FighterTuning
     public float CanvasMinCarve { get; init; } = 0.5f;
 
     /// <summary>
-    /// 素の武器（木・鉄）の打撃が、同じ運動エネルギーの拳（グローブ）の何倍深く潰して掘るか（上限 <see cref="MaxCarve"/> にも掛ける）。
-    /// グローブの詰め物は当たる面を広げて衝撃を和らげるが、硬い武器は狭い面へ一気に掛ける。
-    /// </summary>
-    public float WeaponCarveScale { get; init; } = 3f;
-
-    /// <summary>
     /// 打撃で相手へ運ぶ体の運動量のうち、当たった部位に残る（当たった点に掛かる）割合の上限。残りは全身を押す。
     /// 部位に残る分は頭を首の上でのけぞらせ、急所（あご・こめかみ）のように回転の中心から外れた所では頭を強くねじる。
     /// </summary>
@@ -1180,7 +1174,7 @@ public sealed record FighterTuning
 
     /// <summary>
     /// 血の酸素の蓄え [J]（基準体格）: 肺と部位のあいだのため。845 J（人形の単位で 30 J）: 心臓が全力で送って 1.7 秒ほど。小さいので、肺が追いつかなければすぐ空になり、
-    /// 打たれて息が詰まる（<see cref="WindPerBruise"/>）と、ここが減る。
+    /// 打たれて横隔膜が痙攣する（<see cref="ReflexPressureShare"/>）と、取り込みが止まってここが減る。
     /// </summary>
     public float BloodOxygenStore { get; init; } = 845.1f;
 
@@ -1262,26 +1256,22 @@ public sealed record FighterTuning
     /// </summary>
     public bool PlayerFatigue { get; init; } = true;
 
-    // ── 臓器への打撃（皮膚の上からの打撲 = 一時的、削れ = 恒久的）──
+    // ── 体の中へ届く圧力（Voxels/BoxerBody.Pressure.cs。傷みは材料の値だけで決まる（Materials/MaterialTable.cs））──
 
     /// <summary>
-    /// 打撃の運動エネルギー 1 J が、臓器の表面に直接届いたときに増やす打撲（0..1）。拳の重い 1 発（約 280 J）が肝臓の真上に入ると
-    /// 打撲はほぼいっぱいになる。
+    /// 臓器の神経が鳴り始める圧力の、組織が壊れる強さに対する割合（<see cref="Voxels.BoxerBody.Feel"/>）。痛みは組織が傷む前に来る: 壊れる強さの 3 分の 1 ほどの伸びで神経が鳴るとした仮の値。
+    /// 0.35 なら、肝臓の高さへまっすぐ入った 48 J（強めの 1 発）で反射が約 0.57、200 J でほぼいっぱい、15 J で約 0.23（docs/arena/body_blow_2026-12-25.md）。
     /// </summary>
-    public float BruisePerJoule { get; init; } = 0.004615f;
+    public float ReflexPressureShare { get; init; } = 0.35f;
+
+    /// <summary>神経の反射（腹の張りが抜ける・横隔膜が痙攣する）が鎮まる時定数 [s]。みぞおち・肝臓への 1 発は、数秒から 1 分ほどで息と脚が戻る（その間の下の方）。</summary>
+    public float ReflexFadeSeconds { get; init; } = 8f;
 
     /// <summary>
-    /// 1 回の打撲の量が上限の 1 を越えた分 1 あたりに、その置き場所の臓器が裂けて失う割合（<see cref="Voxels.BoxerBody.Bruise"/>。2026-12-12、段 S1）。
-    /// 高い所から落ちた kJ の衝撃で内臓が破れて死ぬ道（材料の壊れ方: 組織が伸びきって裂ける）。値は落下のドリル（<c>falllab</c>、docs/arena/falllab.md）で、
-    /// コンクリートへの落下で死ぬ高さが人の目安（半数が死ぬ落差 ≈ 10〜12 m、4 階ほど。2〜3 m はまず生き残る）に入るよう選んだ。
+    /// 腹を打たれた体が丸まる反射（腹筋のこわばり）が、腹と胸の関節を前へ折る最大のトルク [N·m]（反射がいっぱいのとき。<see cref="Voxels.BoxerBody.BellyReflex"/> に比例）。
+    /// 腹筋が出せる力（成人男性の体幹の屈曲 約 200 N·m）の 4 割。
     /// </summary>
-    public float OrganRupturePerExcess { get; init; } = 0.2f;
-
-    /// <summary>衝撃が組織を伝わって減る距離 [m]（この深さごとに 1/e）。胸の厚み約 25 cm の体で、真上の 1 発は効き、反対側には届かない。</summary>
-    public float BruiseFalloff { get; init; } = 0.0704f;
-
-    /// <summary>打撲が引く速さ [/s]（いっぱいの打撲は 26 秒ほどで引く）。</summary>
-    public float BruiseRecoveryRate { get; init; } = 0.0387f;
+    public float GuardingTorque { get; init; } = 80f;
 
     /// <summary>胴の臓器がこの割合だけ削られるごとに、その臓器の働きが半分になる（脳の <see cref="BrainHalvingLoss"/> と同じ形）。</summary>
     public float OrganHalvingLoss { get; init; } = 0.2f;
@@ -1291,12 +1281,6 @@ public sealed record FighterTuning
     /// （リバーブロー）。働きに比例して戻る。
     /// </summary>
     public float CoreToneFloor { get; init; } = 0.25f;
-
-    /// <summary>
-    /// 胴の臓器の打撲が 1 増えるごとに、その場で失うスタミナの蓄え [J]（息が詰まる。基準体格の値で、筋肉の量の比を掛ける）。338 J（人形の単位で 12 J）: 容量 120 J（人形の単位）のときの
-    /// 割合 0.1 と同じ量（2026-11-17 に割合からエネルギーへ。容量を増やしたとき、同じ打撃で失うエネルギーが容量に比例して増えないように）。
-    /// </summary>
-    public float WindPerBruise { get; init; } = 338f;
 
     /// <summary>
     /// 中腰でまだ立っている体の意識が <see cref="KnockoutConsciousness"/> を下回ったまま、これだけ続いたらダウン（審判の判断の値:
@@ -1361,8 +1345,52 @@ public sealed record FighterTuning
     /// </summary>
     public float ArteryRetraction { get; init; } = 0.5f;
 
+    /// <summary>
+    /// 動脈の壁が弾性の壁（大動脈・頸動脈: 弾性線維が主で、切れても縮まず口が開いたまま）から筋性の壁（上腕・大腿: 平滑筋が主で、切れると縮んで口を閉じる）へ
+    /// 移る、心臓からの道のり [m]: 弾性の割合 = 1 / (1 + (道のり / これ)^6)。弾性線維の割合は心臓から離れるほど減り、大動脈から出た太い枝の中で短い間に移る
+    /// （生理学の弾性動脈・筋性動脈の別）。0.24 m は、首の頸動脈（道のり 0.18 m: 弾性 0.8）が弾性の側、上腕の真ん中（0.32 m: 0.14）・腿が筋性の側に入る値。
+    /// 弾性の割合だけ、断たれた管の縮み（<see cref="ArteryRetraction"/>）が減る。
+    /// </summary>
+    public float ElasticArteryReach { get; init; } = 0.24f;
+
+    /// <summary>
+    /// 弾性の壁の管の口が、外へ大きく開いた傷の中にあるときに増える流量の割合: 流量係数 × (1 + これ × 傷の開き × 弾性の割合)。縮まない口は周りの肉に埋もれず、
+    /// 押さえる物（<see cref="WoundDischarge"/> に含めた分）が傷の開きの分だけ無くなる。0.75 は合わせた値: 大きく開いた首の片側の頸動脈で、
+    /// 縮みが減る分と合わせて前の 2〜3 倍（1〜2 分で気を失う）。鋭い穴の流量係数 0.6 までには十分な余裕がある。
+    /// </summary>
+    public float OpenWoundGain { get; init; } = 0.75f;
+
     /// <summary>細い流れが固まって止まる時定数 [s]: 小さな動脈・毛細血管は 1 分ほどで血小板と血管の収縮で止まる（皮膚の出血時間の 2〜7 分の短い側）。</summary>
     public float ClotSeconds { get; init; } = 60f;
+
+    // ── 休みの応急処置（2026-12-25、Fighter.FirstAid.cs）。
+
+    /// <summary>
+    /// 手足に巻いた包帯が傷の口を押す圧 [Pa]: 141 mmHg（圧迫包帯の下の圧を測った平均 141 ± 18 mmHg。Kragh・Aden・Dubick の台上の比べ）。平均動脈圧 93 mmHg より高いので、
+    /// 手足の出血は止まる。
+    /// </summary>
+    public float BandageLimbPressure { get; init; } = 18_800f;
+
+    /// <summary>胴・首・頭に巻いた包帯が押せる圧 [Pa]: 30 mmHg。息と首の血の流れを止めずに締められる程度の見積もり（文献の値は未確認）。動脈の出血は遅くなるだけで止まらない。</summary>
+    public float BandageTrunkPressure { get; init; } = 4_000f;
+
+    /// <summary>包帯を巻く値打ちのある傷: 次のラウンドに失わずに済む血が、血の量のこの割合以上（1 % = 成人で約 50 ml。これより細い傷は自分で固まる）。</summary>
+    public float BandageWorth { get; init; } = 0.01f;
+
+    /// <summary>添え木を当ててから、手足をまっすぐに戻して板に荷重を預けるまで [s]（この間の曲がりでは板は折れない。見積もり）。</summary>
+    public float SplintSettleSeconds { get; init; } = 2f;
+
+    /// <summary>添え木の板の枚数・幅・厚さ・長さ [m]（折れ目の両側に半分ずつ）: 幅 4 cm・厚さ 4 mm・長さ 24 cm の木の板を両脇に。強さ・固さは樫の人の値から出す。</summary>
+    public int SplintBoards { get; init; } = 2;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintWidth { get; init; } = 0.04f;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintThickness { get; init; } = 0.004f;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintLength { get; init; } = 0.24f;
 
     /// <summary>固まりにくさの目安の流れ [m³/s]（1 ml/s）: これより速い流れほど、固まる時定数が比例して長い（太い動脈の噴き出す血は固まらない）。</summary>
     public float ClotFlow { get; init; } = 1e-6f;

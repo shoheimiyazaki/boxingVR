@@ -8,7 +8,7 @@
   "hudName": "けんた",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.09, 0.11, 0.133],
@@ -79,7 +79,7 @@
       "muscle": 1.2079
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -96,7 +96,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-gyaku-do": 25
+        "flow-kote": 50
       }
     }
   },

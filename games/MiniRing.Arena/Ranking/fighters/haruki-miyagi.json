@@ -8,7 +8,7 @@
   "hudName": "ハルキ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「逆胴」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.106, 0.106, 0.114],
@@ -79,7 +79,7 @@
       "muscle": 1.1239
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -95,14 +95,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.855,
+      "Rest": 0.679,
       "HitAndAway": {
         "Patience": 7,
         "Margin": 0.3,
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-gyaku-do": 3.2
       }
     }
   },

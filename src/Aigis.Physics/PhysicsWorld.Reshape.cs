@@ -158,4 +158,14 @@ public sealed partial class PhysicsWorld
         ThrowIfDisposed();
         return _constraints.ContainsKey(constraintId) && _jointDescriptors.TryGetValue(constraintId, out var d) ? (d.BodyA, d.BodyB) : null;
     }
+
+    /// <summary>The types of the live constraints between two bodies (either order), so a test can assert that
+    /// a rebuilt joint left nothing behind and tied the body it meant to.</summary>
+    public IReadOnlyList<JointType> ConstraintsBetween(int bodyA, int bodyB)
+    {
+        ThrowIfDisposed();
+        return [.. _jointDescriptors.Values
+            .Where(d => _constraints.ContainsKey(d.Id) && ((d.BodyA == bodyA && d.BodyB == bodyB) || (d.BodyA == bodyB && d.BodyB == bodyA)))
+            .Select(d => d.Type)];
+    }
 }

@@ -14,7 +14,7 @@ public readonly record struct HitEvent(
 {
     public float Momentum => ImpactMass * Speed;
 
-    /// <summary>組織へ渡る打撃エネルギー [J]。削れ・臓器の打撲と測定はこの同じ値を使う。</summary>
+    /// <summary>組織へ渡る打撃エネルギー [J]。削れ・体の中の圧力と測定はこの同じ値を使う。</summary>
     public float Energy => 0.5f * ImpactMass * Speed * Speed * PunchMechanics.Sharpness(Speed);
 }
 

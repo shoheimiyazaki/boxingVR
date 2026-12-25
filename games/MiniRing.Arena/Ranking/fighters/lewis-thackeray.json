@@ -8,7 +8,7 @@
   "hudName": "ルイス",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「切り返し」",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.09, 0.082, 0.078],
@@ -77,7 +77,7 @@
       "muscle": 1.1583
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -92,12 +92,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.919,
+      "Rest": 0.73,
       "Defense": {
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-gyaku-do": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

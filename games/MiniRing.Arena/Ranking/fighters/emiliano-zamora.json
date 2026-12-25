@@ -8,7 +8,7 @@
   "hudName": "エミリアーノ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手面」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 1.1799
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -92,7 +92,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-kirikaeshi": 25
+        "flow-kote-men": 25
       }
     }
   },

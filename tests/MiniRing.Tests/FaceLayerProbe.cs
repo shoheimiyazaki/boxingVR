@@ -61,7 +61,7 @@ public sealed class FaceLayerProbe
                     var iz = -1;
                     for (var z = nz - 1; z >= 0 && iz < 0; z--)
                     {
-                        iz = inner.At(x / 2, y / 2, z / 2) != 0 ? z : -1;
+                        iz = inner.At(x / FaceLayer.Subdivision, y / FaceLayer.Subdivision, z / FaceLayer.Subdivision) != 0 ? z : -1;
                     }
 
                     row.Append(iz > fz ? "I " : fz < 0 ? ". " : $"{fz,2}"[..2]);

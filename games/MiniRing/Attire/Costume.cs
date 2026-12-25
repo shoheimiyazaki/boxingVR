@@ -20,6 +20,9 @@ public sealed record Costume
     /// <summary>ズボンの長さ（0 = 腰だけ、1 = 膝まで、2 = 足首まで）。</summary>
     public float Leg { get; init; } = 2f;
 
+    /// <summary>素足か（靴のセルを、着る人の肌の色に染める。<see cref="Voxels.Clothes.Shoes"/> は使わない）。</summary>
+    public bool Barefoot { get; init; }
+
     /// <summary>上・下の布の厚み [セル]。0 は体の表を染めるだけ（ぴったりした布）。</summary>
     public int TopThick { get; init; } = 1;
 

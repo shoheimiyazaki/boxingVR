@@ -67,8 +67,8 @@ public static class SurfaceMaterials
     }
 
     /// <summary>
-    /// キャンバスに対する、体が受け持つ割合の比（キャンバスでちょうど 1）。床の衝撃の潰し方・臓器の打撲は、キャンバスで合わせた手の値
-    /// （<see cref="FighterTuning.CanvasCarveShare"/>・<see cref="FighterTuning.BruisePerJoule"/>）にこれを掛ける。
+    /// キャンバスに対する、体が受け持つ割合の比（キャンバスでちょうど 1）。床の衝撃の潰し方は、キャンバスで合わせた手の値
+    /// （<see cref="FighterTuning.CanvasCarveShare"/>）にこれを掛ける。
     /// </summary>
     public static float RelativeToCanvas(SurfaceMaterial material) => BodyShare(material) / BodyShare(Canvas);
 }

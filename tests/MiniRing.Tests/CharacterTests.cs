@@ -56,7 +56,7 @@ public sealed class CharacterTests
         }
         Assert.AreEqual(0f, grid.Fraction(VoxelTissue.Flesh));
         Assert.AreEqual(FighterTuning.Default.MinMuscleStrength, f.Strength(id), 0.0001f);
-        f.Voxels.Regenerate(int.MaxValue);
+        f.Voxels.HealFully();
         Assert.AreEqual(full, f.Strength(id), 0.0001f);
     }
 

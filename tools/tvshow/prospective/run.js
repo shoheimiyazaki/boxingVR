@@ -23,9 +23,11 @@ const crypto = require('crypto');
 const { spawnSync, spawn } = require('child_process');
 
 const repo = path.resolve(__dirname, '..', '..', '..');
+const orgs = require('./orgs');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const pacing = require('./pacing');
 const { stakesOf } = require('./stakes');
+const memory = require('./memory');
 
 function parseArgs(argv) {
   const args = { driver: 'cli', model: 'haiku', fresh: false, vision: 'full' };
@@ -42,7 +44,7 @@ function parseArgs(argv) {
 }
 
 // 試合の前以外の画面の出来事の種類（試合の前の場面は prefight の印で見分ける）。
-const SCREEN = ['round_start', 'replay', 'cut', 'wound_cam', 'result', 'end'];
+const SCREEN = ['round_start', 'verdict', 'replay', 'cut', 'wound_cam', 'result', 'end'];
 
 // 記録の置き場所（見せる物ごとに分ける: 画像なしの記録で本番の記録を上書きしない）。
 // 先生（書き手）が Claude 以外なら、記録を別のフォルダに置く（混ぜるのは比べた後。docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。
@@ -55,7 +57,7 @@ const workDir = (out, args) => path.join(out, (args.vision === 'state' ? 'prospe
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
 // 団体のファイル（games/MiniRing.Arena/Orgs/<id>.json）。// の行コメントがあるので、行ごと外してから読む。
-const readOrg = (id) => JSON.parse(fs.readFileSync(path.join(repo, 'games', 'MiniRing.Arena', 'Orgs', `${id}.json`), 'utf8').replace(/^﻿/, '').replace(/^\s*\/\/.*$/gm, ''));
+const readOrg = (id) => orgs.parse(fs.readFileSync(path.join(repo, 'games', 'MiniRing.Arena', 'Orgs', `${id}.json`), 'utf8'));
 // 言語の上書き（団体のファイルの "locales": { "en": {...} }）を元の値に重ねる: 物は中まで重ね、配列・値は置き換える（ゲームの読み込みと同じ決まり）。
 function overlay(base, top) {
   if (!top || typeof top !== 'object' || Array.isArray(top) || !base || typeof base !== 'object' || Array.isArray(base)) return top === undefined ? base : top;
@@ -87,7 +89,26 @@ const fmt = (t) => t.toFixed(1);
 // ---- 話す長さ ----
 // 実際に読み上げて測る（声入れと同じ Synthesize.ps1・同じ声と速さ）。字数の見積もりは実際より中央値で 1.1〜1.2 倍、長い台詞で
 // 1.4 倍短く、声入れで台詞が 1〜3 秒ずつ遅れた（v1）。同じ台詞は <work>/tts.json の記録を使う。mock は見積もり × speech.margin。
-function makeMeasure(work, driver, speakers) {
+// --voice <http://127.0.0.1:port>（tools/feature/say_server.py）を渡すと、番組と同じ Kitten TTS の声（config.kitten）で測り、できた声の
+// 場所を台本に書く（声入れでもう一度作らないので、台詞の時刻がずれない）。
+const kittenWavs = {};
+function kittenVoice(url, seat, text, excited) {
+  const v = config.kitten[seat];
+  const body = JSON.stringify({ text, voice: v.voice, speed: excited ? v.excited : v.normal, pitch: excited ? v.excitedPitch : 1 });
+  const key = `${seat}|${excited ? 1 : 0}|${text}`;
+  if (!kittenWavs[key]) {
+    const r = spawnSync('curl', ['-s', '-S', '--max-time', '120', '--data-binary', '@-', url], { input: body, encoding: 'utf8' });
+    let j;
+    try { j = JSON.parse(r.stdout); } catch { j = { error: r.stderr || r.stdout }; }
+    if (!j.wav) throw new Error(`声を作れません（${url}）: ${j.error}`);
+    if (j.silent) console.warn(`声にならない言葉: 「${text}」`);
+    kittenWavs[key] = j;
+  }
+  return kittenWavs[key];
+}
+
+function makeMeasure(work, driver, speakers, voiceUrl) {
+  if (voiceUrl) return (text, seat, excited) => kittenVoice(voiceUrl, seat, text, excited).seconds;
   const cachePath = path.join(work, 'tts.json');
   const cache = fs.existsSync(cachePath) ? readJson(cachePath) : {};
   const tmp = path.join(work, 'tts');
@@ -142,15 +163,22 @@ function extractJson(text) {
   return null;
 }
 
+const round2 = (x) => Math.round(x * 100) / 100;
+const VOICED = /[\p{L}\p{N}]/u; // 声になる字があるか（「……」だけの言葉は読み上げられない）
+
 function validate(kind, reply) {
+  if (kind === 'prepare') return reply && typeof reply === 'object' ? { ...reply, action: 'prepare' } : { action: 'prepare', invalid: true };
   const actions = { mic: ['speak', 'pass'], 'mic-speaking': ['continue', 'speak', 'pass'], 'mic-planned': ['continue', 'speak', 'pass'], react: ['interrupt', 'reply', 'none'] }[kind];
   const fallback = kind === 'react' ? 'none' : kind === 'mic-speaking' || kind === 'mic-planned' ? 'continue' : 'pass';
   // 2 段の発話（now = 今起きていることの一言、then = 続き）は、つなげて 1 つの台詞にする（先に一言が声になる）。
   if (reply && typeof reply === 'object' && !reply.text && (reply.now || reply.then)) {
     reply.text = [reply.now, reply.then].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join(' ');
   }
+  // 同じ意味の別の呼び名（話す = speak・reply）で答えたときは、その場の名前に直す（捨てると、答えが丸ごと消えて無音になった）。
+  if (reply && kind === 'react' && reply.action === 'speak') reply.action = 'reply';
+  else if (reply && kind !== 'react' && (reply.action === 'reply' || reply.action === 'interrupt')) reply.action = 'speak';
   if (!reply || !actions.includes(reply.action)) return { action: fallback, invalid: true };
-  if (['speak', 'interrupt', 'reply'].includes(reply.action) && (typeof reply.text !== 'string' || !reply.text.trim())) {
+  if (['speak', 'interrupt', 'reply'].includes(reply.action) && (typeof reply.text !== 'string' || !VOICED.test(reply.text))) {
     return { action: fallback, invalid: true };
   }
   return reply;
@@ -182,6 +210,14 @@ class Drivers {
   /// 次の問いで、その席の会話を新しく始めるか（会話が turnsPerSession 回に達したら、読む量が膨らまないよう作り直す）。
   /// 記録をたどるときも同じ数え方なので、作り直す所は決まっている。
   freshNext(seat) { return (this.turns[seat] || 0) % this.turnsPerSession() === 0; }
+
+  /// 席の会話を閉じて、次の問いから新しく始める（席の説明を変えたとき）。
+  restart() {
+    for (const p of Object.values(this.procs)) p.proc.stdin.end();
+    this.procs = {};
+    this.turns = {};
+    this.threads = {};
+  }
 
   turnsPerSession() { return this.args.driver === 'codex' ? Number(this.args.turns || config.codex.turnsPerSession) : config.turnsPerSession; }
 
@@ -420,12 +456,42 @@ async function main() {
   drivers.clock = () => T; // 呼び出しの記録に試合の時刻を残す（学習のデータで状態と組にする）
   for (const s of seats) drivers.system[s] = intro(s);
   drivers.recapFor = (s) => recap(s);
-  const measure = makeMeasure(work, args.driver, speakers);
+  const measure = makeMeasure(work, args.driver, speakers, args.voice);
   const lines = []; // { seat, start, end, text, said, cutBy }
+  // 2 人の覚え（memory.js）: 集計・大きく変わったときだけ渡す量・何度も声になった言葉・残した問いと見立て。
+  const notebook = new memory.Notebook();
+  const gauges = Object.fromEntries(seats.map((s) => [s, new memory.Gauge(config.gaugeStep)]));
+  const names = [events.red, events.blue, ...seats.map((s) => config.seats[s].name)];
+  const spokenNames = [...new Set(names.flatMap((n) => [n, ...n.split(/[・\s]/)]))].filter((n) => n.length > 1).sort((x, y) => y.length - x.length);
+  const saidTexts = () => lines.filter((l) => l.start <= T + 1e-6).map((l) => l.said || l.text);
   const log = [];
   // 席ごとに、何をもう伝えたか。heard: 台詞ごとに、伝えた時点の「言った所」（あとで切れたら、切れたことを伝え直す）。
   const told = Object.fromEntries(seats.map((s) => [s, { time: -1, heard: new Map(), frame: 0, first: true }]));
   let T = 0;
+
+  // 放送前の準備（2026-12-25）: 本物の放送席と同じく、2 人が資料を読んで取材ノートを作り、それを見せ合って打ち合わせをする。ノートと打ち合わせは
+  // 席の説明に入れ、放送の間ずっと手元にある。資料を「読むかどうかは自由」にしていた時は、ほとんど読まれず、人となりも因縁も出なかった。
+  // 何を書き留めるかは話し手が決める（話題の例・順位は渡さない）。この時点で試合の中身は渡さない。
+  async function prepare() {
+    const paper = fs.readFileSync(dossier, 'utf8');
+    const notes = {};
+    const ask = async (seat, situation) => {
+      const r = await drivers.ask(seat, 'prepare', situation, () => ({ notes: '（準備のノート）' }));
+      return typeof r.notes === 'string' ? r.notes.trim() : '';
+    };
+    for (const s of seats) {
+      notes[s] = await ask(s, `まだ放送の前です。試合は始まっておらず、結果は誰も知りません。両選手の資料です。\n\n${paper}\n\n放送席に持っていく取材ノートを、自分のために作ってください。放送の時間は ${fmt(length)} 秒しかなく、視聴者は 2 人を初めて見ます。資料の写しではなく、あなたがこの試合で話したいこと・確かめたいことを、自分の言葉で短く書きます。\n答え: {"notes":"…"} の JSON だけ。`);
+    }
+    const plan = {};
+    for (const s of seats) {
+      plan[s] = await ask(s, `まだ放送の前です。相方の${config.seats[other(s)].label}（${config.seats[other(s)].name}）のノートです。\n\n${notes[other(s)]}\n${plan[other(s)] ? `\n相方は打ち合わせでこう言いました: ${plan[other(s)]}\n` : ''}\n2 人で 1 つの放送を作ります。相方に、放送で何を聞きたいか・何を任せたいか・何を一緒に見ていきたいかを、打ち合わせとして話してください。\n答え: {"notes":"…"} の JSON だけ。`);
+    }
+    for (const s of seats) {
+      drivers.system[s] += `\n\n## 放送前にあなたが作った取材ノート\n${notes[s]}\n\n## 放送前の打ち合わせ\n- あなた: ${plan[s]}\n- ${config.seats[other(s)].label}の${config.seats[other(s)].name}: ${plan[other(s)]}`;
+    }
+    fs.writeFileSync(path.join(work, 'prepare.md'), seats.map((s) => `# ${config.seats[s].label}\n\n## ノート\n${notes[s]}\n\n## 打ち合わせ\n${plan[s]}\n`).join('\n'));
+    drivers.restart(); // 準備の会話は閉じて、放送は新しい会話で始める（ノートは席の説明に入った）
+  }
 
   function update(seat) {
     // 前に聞いてから今までの、この席に見えた出来事・2 人の台詞・新しい画像。
@@ -464,7 +530,7 @@ async function main() {
     const persona = personaText(me.persona);
     const rules = (events.rules || []).filter((l) => !/^この記録は|"for"|^実況は|^解説は/.test(l));
     return [
-      `あなたは ${org.logoText}（${org.name}）のテレビ中継の${me.label}、${me.name}です。相方は${you.label}の${you.name}。競技は ${org.sport}。${LANG.speak}${me.role}`,
+      `あなたは ${org.logoText}（${org.name}）のテレビ中継の${me.label}、${me.name}です。相方は${you.label}の${you.name}。競技は ${org.sport}。${LANG.speak}${me.role}${me.duty}`,
       '',
       '## あなたの人物と場',
       persona,
@@ -477,27 +543,31 @@ async function main() {
       `- 試合の進行に合わせて、その場で話します。中継の時間は動画の ${fmt(length)} 秒で決まっていて、それが 2 人で使える時間のすべてです。`,
       '- マイクは 1 本で、ふつうの言葉を話せるのは 1 人ずつ。あなたにマイクが来たら、話すか、パスするかを決めます。考えている間、試合は止まっています。',
       '- 思わず出る短い感嘆（exclaim）だけは、マイクの順番の外です。どの答えにも付けられ、相方が話していても重ねて声になります。',
-      '- 話すなら、何秒くらい話すつもりか（seconds）と、話す言葉を決めます。言葉は 2 段: 今この瞬間に画面で起きていることの一言（now）と、その続き（then、無くてもよい）。now が先に声になります。長さの決まりはありません。言葉が長ければ、そのぶん時間を使います。',
+      '- 話すなら、何秒くらい話すつもりか（seconds）と、話す言葉を決めます。打ち合いの最中の言葉は 2 段: 今この瞬間に起きたことの一言（now）と、その続き（then、無くてもよい）。now が先に声になります。それ以外の時（選手の紹介・倒れて数えている間・休み・見直しの映像・試合の後）は、ひと続きの言葉（text）で話します。長さの決まりはありません。言葉が長ければ、そのぶん時間を使います。',
       `- マイクが来るたびに、いまの様子（試合の段階・倒れている選手・映っているカメラ）と、${pictures ? 'いまの画面の画像と、' : ''}番組の予定（いまの場面があと何秒続くか、その先に決まっている場面: タイトル・選手の比較・リプレイ・傷のアップ・次のラウンドの開始・勝敗の画面）が届きます。`,
       `- 「生の情報」も届きます: 前に聞いてから今までの当たり（誰が何の技で、どの手足で、相手の体のどこ（おでこ・目・頬・こめかみ・みぞおち…）に、どれだけの速さ・重さで当てたか、そこが何セル削れたか）と、直近 1 秒の 2 人の動き（頭と両拳の位置と動き、腰の高さ、体の傾き、相手との距離）。長さは選手の身長に合わせた人の大きさの cm。${seat === 'commentator' ? 'あなたには体の中（意識・スタミナ・臓器の内側の傷み・これまでに失った場所。数字は 100 が満タン）も届きます。' : '体の外から見える損傷（これまでに削れた場所）と、疲れの見え方も届きます。'}数字はそのまま言わなくてよい。情景を思い描くのに使ってください。`,
       `- 話している途中で出来事が起きると、その瞬間にマイクがあなたに戻ってきます。どこまで言えたか、何が起きたか、今の言葉を終えられる所（いま止める・次の区切り・文の終わり・最後まで。それぞれあと何秒か）が届きます。終える所（stop）と、そこへ足す短い締めの言葉（close、無くてもよい）、その後に新しく言うことがあるかを決めます。今話していることの大事さ、新しく伝えることの大事さと急ぎ具合、言葉の途中で切れる聞き苦しさを比べて、あなたが決めてください。`,
       '- 相方が話し始めると、その言葉と、言葉の中の区切りが何秒目にあるかがあなたに届きます。途中で割り込む（何秒後か）、話し終わってから返す、何もしない、から選べます。割り込まれた相方の言葉は、その瞬間で切れます。あなたが話しているときも、相方は同じように割り込めます。返すと決めてから声に出すまでに試合が進んでいたら、言う前にもう一度聞きます（そのまま言う・言い直す・やめる）。',
       `- 誰も話さないまま ${config.silenceSeconds} 秒たつと、マイクが渡ります。${config.maxSilenceSeconds} 秒を超える無音は作りません（パスしても、無音が続けば「ここで N 秒の無音があります」と警告が来ます。そのときは必ず話してください）。`,
+      '- 問いや見立てを立てたら、open に短く残せます（残すかどうかは自由）。答えが出るまで、毎回 2 人に「まだ答えの出ていない問いと見立て」として届きます。答えが出たと思ったら settle にその番号を書くと消えます。',
+      '- この番組でもう何度も声になった言葉と、手が止まっている間は、ここまでの集計（誰が何発当て、どこへ、何発を止められ、何度倒れたか）も届きます。',
       '',
       '## 何を言うか',
       '- 中継の時間は限られています。何が大事か、何が面白いか、何を言って何を言わないかは、あなたが判断してください。',
       `- 声の速さの目安: あなたは 1 秒に約 ${LANG.speedPerSecond ? Math.round(LANG.speedPerSecond * (1 + config.speech.rates[seat].normal)) : Math.round(1 / speechSeconds(LANG.speedSample, seat, false))} ${LANG.speedUnit}。`,
       '',
       '## 守ること',
-      '- 起きたことを記録と違えて言わない（まだ起きていないことは知りません）。',
+      '- 起きたことを記録と違えて言わない（まだ起きていないことは知りません）。倒れた理由・効いた理由は、届いた記録にあるものだけを言う。記録に無ければ、分からないまま問いにしてよい。',
       '- 作中の世界の言葉で話す。VGV・ボット・物理・セル・ダメージの数値・打撲・% は言わない。意識やスタミナを「四割」「半分」のような割合でも言わない（様子の言葉で: 足が止まった・息が荒い・目の焦点が合わない）。',
       '',
       '## 資料（読むかどうかは自由。Read で開けます）',
-      `- 資料の索引: ${me.index}`,
+      ...(config.prepare ? [] : [`- 資料の索引: ${me.index}`]),
       `- この試合の両選手の資料: ${rel(dossier)}`,
       '',
       '## 答え方（JSON だけを返す）',
-      'マイクが来たとき: {"action":"speak","seconds":4,"now":"…","then":"…","excited":false,"handTo":null,"exclaim":null} か {"action":"pass","wait":null,"exclaim":null}',
+      'マイクが来たとき: {"action":"speak","seconds":4,"now":"…","then":"…","excited":false,"handTo":null,"exclaim":null,"open":null,"settle":null} か {"action":"pass","wait":null,"exclaim":null}',
+      '- open: 残す問いか見立て（無ければ null）。settle: 答えの出た問い・見立ての番号（無ければ null）。どの答えにも付けられます。',
+      '- 打ち合いの最中でない時は、now と then の代わりに "text":"…"。',
       '- excited: true で声が高く速くなる。handTo: "partner" にすると、話し終わったらマイクを相方へ渡す。wait: パスのあと、無言でマイクが戻ってくるのを何秒待つか（null なら次の出来事まで）。exclaim: 重ねて言う短い感嘆（無ければ null）。',
       '話している途中でマイクが戻ったとき: {"stop":"now|comma|sentence|end","close":null,"action":"speak","now":"…","then":"…","excited":false,"exclaim":null} （新しく言うことが無ければ "action":"pass"）',
       '- stop: どこで今の言葉を終えるか。close: 終える所に足す短い言葉（無ければ null）。新しい言葉は、今の言葉を終えた後から声になる。',
@@ -524,7 +594,7 @@ async function main() {
   // 言葉と数字を組み合わせて、言葉だけで情景をほぼ思い描けるように（2026-11-17、ユーザーの指定）。解説だけに体の中（意識・臓器）。
   const corner = (name) => (tele && name === tele.red ? 'red' : 'blue');
   // 立った時の腰の高さ: 始めの 2 秒でいちばん高い所（始めの 1 コマが中腰のこともある）。
-  const standing = tele && tele.samples.length ? Object.fromEntries(['red', 'blue'].map((c) => [c, Math.max(...tele.samples.slice(0, 20).map((s) => s[c].pelvisHeight))])) : null;
+  const standing = tele && tele.samples.length && tele.samples[0].red.pelvisHeight ? Object.fromEntries(['red', 'blue'].map((c) => [c, Math.max(...tele.samples.slice(0, 20).map((s) => s[c].pelvisHeight))])) : null;
   function rawNow(seat) {
     if (!tele) return '';
     const k = told[seat];
@@ -547,7 +617,9 @@ async function main() {
         line += `。${carved}`;
         if (analyst && h.victimAfter) {
           const bruise = h.victimAfter.bruise && Object.keys(h.victimAfter.bruise).length ? `・臓器の内側の傷み（100 が満タン。言葉にするときは数字を使わず「奥に響いている」など） ${Object.entries(h.victimAfter.bruise).map(([o, v]) => `${o} ${v}`).join('・')}` : '';
-          line += `。${h.victim}の意識 ${h.victimAfter.consciousness}/100・スタミナ ${h.victimAfter.stamina}/100${bruise}`;
+          const mind = gauges[seat].say(`${h.victim}|意識`, h.victimAfter.consciousness);
+          const stamina = gauges[seat].say(`${h.victim}|スタミナ`, h.victimAfter.stamina);
+          line += `${mind ? `。${h.victim}の意識 ${mind}/100` : ''}${stamina ? `。${h.victim}のスタミナ ${stamina}/100` : ''}${bruise}`;
         }
         out.push(line);
       }
@@ -560,6 +632,15 @@ async function main() {
       out.push(`- 2 人の距離 ${b.red.distance} cm（1 秒前 ${a.red.distance} cm）`);
       for (const [name, c] of [[tele.red, 'red'], [tele.blue, 'blue']]) {
         const p0 = a[c], p1 = b[c];
+        const inner = [
+          p1.technique ? `いまの技: ${p1.technique}` : '', p1.defense ? `守り: ${p1.defense}` : '',
+          ((g) => (g ? `スタミナ ${g}/100` : ''))(gauges[seat].say(`${name}|スタミナ`, p1.stamina)),
+          analyst ? ((g) => (g ? `意識 ${g}/100` : ''))(gauges[seat].say(`${name}|意識`, p1.consciousness)) : '',
+        ].filter(Boolean);
+        if (!p1.head) { // 姿勢の記録が無い（番組の記録 tools/feature/bout は距離と体の中だけ。姿勢は画面の画像で見る）
+          if (inner.length) out.push(`- ${name}: ${inner.join('、')}`);
+          continue;
+        }
         const head = p1.head;
         const move = [p1.head[0] - p0.head[0], p1.head[1] - p0.head[1], p1.head[2] - p0.head[2]];
         const words = [];
@@ -580,8 +661,7 @@ async function main() {
           `腰の高さ ${p1.pelvisHeight} cm${crouch >= 6 ? `（立った時より ${Math.round(crouch)} cm 沈んでいる）` : ''}`,
           `前傾 ${p1.leanForward}°${Math.abs(p1.leanLeft) >= 8 ? `・${p1.leanLeft > 0 ? '左' : '右'}へ ${Math.abs(p1.leanLeft)}° 傾く` : ''}${Math.abs(p1.facing) >= 25 ? `・相手から ${Math.abs(p1.facing)}° 体が${p1.facing > 0 ? '左' : '右'}を向いている` : ''}`,
           p1.down ? '倒れている' : '',
-          p1.technique ? `いまの技: ${p1.technique}` : '', p1.defense ? `守り: ${p1.defense}` : '',
-          `スタミナ ${p1.stamina}/100`, analyst ? `意識 ${p1.consciousness}/100` : '',
+          ...inner,
         ].filter(Boolean);
         out.push(`- ${name}: ${parts.join('、')}`);
         const lastHit = [...tele.hits].reverse().find((h) => h.t <= T + 1e-6 && corner(h.victim) === c && h.victimAfter && h.victimAfter.lostTotal);
@@ -621,6 +701,7 @@ async function main() {
   function stateNow(seat) {
     const past = all.filter((e) => e.t <= T + 1e-6 && sees(seat, e) && e.for === '実況');
     const last = (types) => [...past].reverse().find((e) => types.includes(e.type));
+    const watching = last(['replay', 'cut', 'round_start', 'ko', 'result']);
     const phaseEvent = last(['round_start', 'round_end', 'ko', 'decision', 'result']);
     const phase = !phaseEvent ? '試合の前' : phaseEvent.type === 'round_start' ? phaseEvent.text.replace('開始', 'の最中') : phaseEvent.type === 'round_end' ? 'ラウンドの間の休み' : '試合の後';
     // 倒れている選手: その選手の最後の「ダウン」「立ち上がり」がダウン（倒れたまま休みや次のラウンドへ入ることもある）。
@@ -630,9 +711,32 @@ async function main() {
     });
     const camera = last(['cut', 'camera', 'replay', 'wound_cam', 'wound_zoom', 'round_start']);
     const screen = !camera || camera.type === 'round_start' ? '中継カメラ' : camera.text;
-    const hits = past.filter((e) => (e.type === 'hit' || e.type === 'weapon_hit') && e.t > T - 3).length;
+    const hits = past.filter((e) => (e.type === 'hit' || e.type === 'weapon_hit' || e.type === 'touch') && e.t > T - 3).length;
     const plan = scheduleNow();
-    return `いまの様子: ${phase}・倒れている選手: ${down.length ? down.join('、') : 'なし'}・画面: ${screen}・直近 3 秒の打撃 ${hits} 発\n${plan ? plan + '\n' : ''}${pictures ? `いまの画面（見たければ Read で開ける）: ${rel(frameNow())}` : ''}`.replace(/\n$/, '');
+    // 強い当たりの間隔（ここまでの分だけ）: どれくらいの長さの言葉が、次の当たりまでに入るかの手がかり。
+    const strong = past.filter((e) => e.type === 'hit' || e.type === 'weapon_hit');
+    const pace = fighting() && strong.length > 2 ? `・強い当たりは、ここまで平均 ${fmt((strong[strong.length - 1].t - strong[0].t) / (strong.length - 1))} 秒に 1 回` : '';
+    // ここまでの集計は、手の止まっている時（倒れている・休み・試合の後・映像の見直し）だけ渡す。打ち合いの最中に渡すと、数の読み上げになる。
+    const calm = down.length > 0 || phase === 'ラウンドの間の休み' || phase === '試合の後' || (watching && watching.type === 'replay');
+    const counted = tele && calm ? memory.tally([events.red, events.blue], tele.hits, fallen, tele.breaks, T) : [];
+    const heard = memory.echoes(saidTexts(), names, config.echoCount);
+    const open = notebook.open();
+    // 同じ問いに何度も戻ると、答えの無い同じやりとりが並ぶ（2026-12-25）。戻った回数を事実として見せ、続けるか片づけるかは話し手が決める。
+    const back = (n) => { const k = memory.returned(n, lines.filter((l) => l.start > n.t + 1e-6 && l.start <= T + 1e-6).map((l) => l.said || l.text), names); return k ? `（その後 ${k} 回、この話に戻った）` : ''; };
+    const spoke = seats.map((s) => `${s === seat ? 'あなた' : config.seats[s].label} ${Math.round(lines.filter((l) => l.seat === s && l.start <= T + 1e-6).reduce((x, l) => x + (Math.min(l.end, T) - l.start), 0))} 秒`);
+    // 倒れた理由は、この席に見えるなら試合の終わりまで見せる。届いた 1 回だけでは、会話を作り直した後の問いに残らず、解説が別の理由を話した（2026-12-25）。
+    const talked = (from) => Math.round(lines.filter((l) => l.seat === seat && l.end > from).reduce((x, l) => x + Math.max(0, Math.min(l.end, T) - Math.max(l.start, from)), 0));
+    const causes = all.filter((e) => e.type === 'cause' && e.t <= T + 1e-6 && sees(seat, e))
+      .filter((e, i, list) => list.findIndex((x) => x.text === e.text) === i) // 見直しの映像で、同じ理由がもう一度届く
+      .map((e) => `- ${fmt(e.t)}s ${e.text}（届いてから、あなたが話したのは ${talked(e.t)} 秒）`);
+    const kept = [
+      causes.length ? `ここまでに倒れた理由（あなたにだけ見える体の記録）:\n${causes.join('\n')}` : '',
+      lines.length ? `ここまでに話した時間: ${spoke.join('・')}` : '',
+      counted.length ? `ここまでの集計:\n${counted.join('\n')}` : '',
+      open.length ? `まだ答えの出ていない、2 人が残した問いと見立て:\n${open.map((n) => `- ${n.n}: ${fmt(n.t)}s ${n.seat === seat ? 'あなた' : config.seats[n.seat].label}「${n.text}」${back(n)}`).join('\n')}` : '',
+      heard.length ? `この番組でもう何度も声になった言葉: ${heard.map((w) => `${w.word}（${w.count} 回）`).join('・')}` : '',
+    ].filter(Boolean).join('\n');
+    return `${kept ? kept + '\n' : ''}いまの様子: ${phase}・倒れている選手: ${down.length ? down.join('、') : 'なし'}・画面: ${screen}・直近 3 秒の打撃 ${hits} 発${pace}\n${plan ? plan + '\n' : ''}${pictures ? `いまの画面（見たければ Read で開ける）: ${rel(frameNow())}` : ''}`.replace(/\n$/, '');
   }
 
   // 会話を作り直したときの、それまでの流れ（その席に見えた大きな出来事と、ここまでの 2 人の台詞の全部）。
@@ -671,12 +775,21 @@ async function main() {
     return `${head}いま ${fmt(T)} 秒（残り ${fmt(length - T)} 秒）。${closing}\n${news ? news + '\n' : ''}${detail ? detail + '\n' : ''}${stateNow(seat)}\n\n${situation}\n\n${role.map((c) => `この場面でのあなたの役目: ${c}\n\n`).join('')}${format}`;
   }
 
-  const MIC_FORMAT = '答え: {"action":"speak",...} か {"action":"pass",...} の JSON だけ。';
+  const FIGHT_FORMAT = '答え: {"action":"speak","now":"…","then":"…",...} か {"action":"pass",...} の JSON だけ。';
+  const CALM_FORMAT = 'いまは打ち合いの最中ではありません（画面の様子や表は、視聴者にも見えています）。答え: {"action":"speak","text":"…",...} か {"action":"pass",...} の JSON だけ。';
+  // 打ち合いの最中か: ラウンドが始まっていて、誰も倒れておらず、見直しの映像でもない。
+  const fighting = () => {
+    const seen = all.filter((e) => e.t <= T + 1e-6 && e.for === '実況');
+    const stage = [...seen].reverse().find((e) => ['round_start', 'round_end', 'ko', 'decision', 'result', 'replay'].includes(e.type));
+    const lying = [events.red, events.blue].some((n) => [...seen].reverse().find((e) => (e.type === 'knockdown' || e.type === 'get_up') && e.who === n)?.type === 'knockdown');
+    return stage?.type === 'round_start' && !lying;
+  };
   const MIC_SPEAKING_FORMAT = '答え: {"stop":"now|comma|sentence|end","close":null,"action":"speak|pass",...} の JSON だけ（新しく言う言葉は、今の言葉を終えた後から声になる）。';
   const MIC_PLANNED_FORMAT = '答え: 決めたとおりに言うなら {"action":"continue"}、言い直すなら {"action":"speak",...}、やめるなら {"action":"pass",...}。JSON だけ。';
   const REACT_FORMAT = '答え: {"action":"interrupt",...} か {"action":"reply",...} か {"action":"none"} の JSON だけ。';
 
   // ---- 状態 ----
+  const fallen = all.filter((e) => e.type === 'knockdown' && e.for === '実況').map((e) => ({ t: e.t, who: e.who })); // 集計は T までの分だけを数える
   let cur = null; // 話している最中の台詞
   let pending = null; // 相方の割り込み・返事の予定
   let silenceAt = config.silenceSeconds; // 無言でマイクが渡る時刻（Infinity なら渡らない）
@@ -699,10 +812,17 @@ async function main() {
   const PAUSE = LANG.pause;
   const SENTENCE = LANG.sentence;
   // 今の言葉を終えられる所: いま止める（言葉の途中のことがある）・次の区切り・文の終わり・最後まで。時刻は字の割合で見積もる。
+  // 声があるなら、文の終わりは次の文の声が始まる所（cuts）から分かる。字の割合の見積もりは 0.5 秒ほどずれ、次の文の頭まで聞こえた。
+  function voicedEnd(line, idx) {
+    if (!args.voice || !/[。！？!?]$/.test(line.text.slice(0, idx))) return null;
+    const next = kittenVoice(args.voice, line.seat, line.text, !!line.excited).cuts[line.text.slice(0, idx).split(/(?<=[。？！?!])/).filter((x) => VOICED.test(x)).length];
+    return next ? line.start + next - 0.08 : null;
+  }
+
   function stopOptions(line) {
     const len = Math.max(1, line.text.length);
     const i = Math.min(len, Math.floor(len * Math.min(1, Math.max(0, (T - line.start) / line.full))));
-    const at = (idx) => Math.max(T, line.start + (line.full * idx / len));
+    const at = (idx) => Math.max(T, voicedEnd(line, idx) ?? line.start + (line.full * idx / len));
     const upTo = (re) => { for (let j = i; j < len; j++) if (breakAt(line.text, j, re)) return j + 1; return len; };
     const comma = upTo(PAUSE);
     const sentence = upTo(SENTENCE);
@@ -735,17 +855,35 @@ async function main() {
   const overlaps = [];
   function addExclaim(seat, r) {
     const text = r && typeof r.exclaim === 'string' ? r.exclaim.trim() : '';
-    if (!text) return;
+    if (!VOICED.test(text)) return;
     overlaps.push({ seat, start: T, text, excited: true, full: measure(text, seat, true) });
     log.push(`${fmt(T)}s ${seat} の感嘆（重ねて）: 「${text}」`);
   }
 
   function finish(line, at, cutBy) {
     line.end = at;
-    line.said = cutBy ? spokenPart(line.text, (at - line.start) / (line.full || 1e-6)) : line.text; // 言い終えた台詞は全文（割り算の丸めで 1 字欠けた）
+    const whole = cutBy && args.voice ? [...line.text].map((_, i) => i + 1).find((i) => Math.abs((voicedEnd(line, i) ?? -9) - at) < 0.15) : 0; // 文の終わりで切った
+    line.said = whole ? line.text.slice(0, whole) : cutBy ? spokenPart(line.text, (at - line.start) / (line.full || 1e-6)) : line.text; // 言い終えた台詞は全文（割り算の丸めで 1 字欠けた）
     line.cutBy = cutBy || '';
     line.ended = true;
     log.push(`${fmt(at)}s ${line.seat} の台詞が${cutBy ? cutBy + 'で切れた' : '終わった'}`);
+  }
+
+  // 答えを受け取る: 残した問い・見立てを覚え、もう声になった台詞とほとんど同じことを言おうとしていたら、その事実だけを伝えて 1 回聞き直す。
+  async function ask(seat, kind, situation, format, mock) {
+    let r = await drivers.ask(seat, kind, prompt(seat, situation, format), mock);
+    const text = typeof r.text === 'string' ? r.text : '';
+    const before = saidTexts().filter((x) => x !== cur?.text);
+    const whole = text ? memory.nearest(text, before, spokenNames) : null;
+    const part = text ? memory.nearestSentence(text, before, spokenNames) : null;
+    const close = whole && whole.score >= config.echoLikeness ? { ...whole, mine: text } : part && part.score >= config.echoSentence ? part : null;
+    if (close && text.length >= config.echoLength) {
+      log.push(`${fmt(T)}s ${seat} へ聞き直し（近さ ${close.score.toFixed(2)}）: 「${close.mine}」 ≒ 「${close.text}」`);
+      const again = `${situation}\n\nあなたが今言おうとした「${close.mine}」は、もう声になった「${close.text}」とほとんど同じです。同じ答えの形で、もう一度決めてください。`;
+      r = await drivers.ask(seat, kind, prompt(seat, again, format), mock);
+    }
+    notebook.take(r, seat, T);
+    return r;
   }
 
   // speaking: 話している最中にマイクが戻ったときの、その台詞。話し手は言い続ける（continue）こともできる。
@@ -753,8 +891,8 @@ async function main() {
     if (T >= length - config.gap) return false; // 番組の残りが無い
     const mock = () => mockMic(seat, situation);
     const r = speaking
-      ? await drivers.ask(seat, 'mic-speaking', prompt(seat, situation, MIC_SPEAKING_FORMAT), mock)
-      : await drivers.ask(seat, 'mic', prompt(seat, situation, MIC_FORMAT), mock);
+      ? await ask(seat, 'mic-speaking', situation, MIC_SPEAKING_FORMAT, mock)
+      : await ask(seat, 'mic', situation, fighting() ? FIGHT_FORMAT : CALM_FORMAT, mock);
     log.push(`${fmt(T)}s マイク → ${seat}（${situation.split('\n')[0]}）: ${r.action}${r.stop ? ' stop ' + r.stop : ''}${r.close ? ' close 「' + r.close + '」' : ''}${r.text ? ' 「' + r.text + '」' : ''}`);
     if (!(r.action === 'speak' && !speaking)) addExclaim(seat, r);
     if (speaking) {
@@ -762,7 +900,7 @@ async function main() {
       const opts = stopOptions(speaking);
       const choice = r.action === 'continue' ? 'end' : opts[r.stop] ? r.stop : r.action === 'speak' ? 'comma' : 'end';
       const o = opts[choice];
-      const close = typeof r.close === 'string' && r.close.trim() ? r.close.trim() : '';
+      const close = typeof r.close === 'string' && VOICED.test(r.close) ? r.close.trim() : '';
       if (choice === 'now' && !close) {
         finish(speaking, T, '出来事');
         cur = null;
@@ -809,7 +947,7 @@ async function main() {
     const partner = other(seat);
     const situation = `${config.seats[seat].label}（${config.seats[seat].name}）が ${fmt(T)} 秒から話し始めました（約 ${fmt(full)} 秒）: 「${text}」\n${pausesOf(line)}`;
     const mock = () => mockReact(partner, line);
-    const a = await drivers.ask(partner, 'react', prompt(partner, situation, REACT_FORMAT), mock);
+    const a = await ask(partner, 'react', situation, REACT_FORMAT, mock);
     log.push(`${fmt(T)}s ${partner} の反応: ${a.action}${a.text ? ' 「' + a.text + '」' : ''}${a.after != null ? ' after ' + a.after : ''}`);
     addExclaim(partner, a);
     if (a.action === 'interrupt') {
@@ -819,6 +957,7 @@ async function main() {
     else if (a.action === 'reply') pending = { seat: partner, at: line.end + config.gap, kind: 'reply', reply: a, decidedAt: T };
   }
 
+  if (config.prepare) await prepare();
   const EPS = 1e-6;
   let guard = 0;
   for (; guard < 2000; guard++) {
@@ -845,6 +984,12 @@ async function main() {
       T = Math.max(T, g.t);
       const text = (s) => g.events.filter((e) => sees(s, e)).map((e) => e.text).join(' / ');
       const call = g.events.some((e) => calls.has(e.type) && sees('announcer', e));
+      if (pending && pending.kind === 'reply' && pending.seat === 'commentator' && (!cur || cur.seat === 'announcer') && g.events.every((e) => (config.screenEvents || []).includes(e.type))) {
+        // 画面が変わっただけなら、解説がもう決めた返事を取り消さない（変わったことは、話す前に渡して聞き直す）。決着の後は画面が次々に変わり、
+        // 解説が用意した「なぜ倒れたか」が 3 回続けて取り消されて、試合の終わりまで声にならなかった（2026-12-25）。
+        log.push(`${fmt(T)}s 画面が変わった（${g.events.map((e) => e.type).join('・')}）。解説の返事を待つ`);
+        continue;
+      }
       if (cur && cur.seat !== 'announcer' && call) {
         // ダウン・決着は実況がコールする: 解説の言葉はそこで切り、実況にマイクを渡す（config.calls）。
         finish(cur, T, '実況のコール');
@@ -856,6 +1001,28 @@ async function main() {
       else if (cur && cur.wrapping && g.events.some((e) => sees(cur.seat, e))) {
         // 言い切ると決めた言葉の途中: 新しい出来事は、次に話すときの記録として渡す（マイクは動かさない）。
         log.push(`${fmt(T)}s ${cur.seat} は言い切る途中（${g.events.map((e) => e.type).join('・')} は次に渡す）`);
+      }
+      else if (cur && cur.seat === 'announcer' && g.events.every((e) => (config.announcerFirst || []).includes(e.type))) {
+        // 実況が話している最中の当たり: いまの言葉を言い終える（次に話すときの記録として渡す）。相方の返事の予定も残す。当たりのたびに聞き直すと、
+        // 言葉が切れ端になり、隣に聞いた所と解説の返事が、声になる前に全部消えた（2026-12-25、解説は第1ラウンドで 1 度も話せなかった）。
+        log.push(`${fmt(T)}s 実況は言い終える（${g.events.map((e) => e.type).join('・')} は次に渡す）`);
+      }
+      else if (cur && cur.seat === 'commentator' && pending && pending.seat === 'announcer' && g.events.every((e) => (config.announcerFirst || []).includes(e.type))) {
+        log.push(`${fmt(T)}s 実況はもう次に話すと決めている（${g.events.map((e) => e.type).join('・')} は、話す前に渡す）`);
+      }
+      else if (cur && cur.seat === 'commentator' && g.events.some((e) => sees('announcer', e)) && g.events.every((e) => (config.announcerFirst || []).includes(e.type))) {
+        // 解説が話している最中の当たり: 解説にマイクを戻すと、解説が当たりの報告を始めて、2 人とも同じ仕事になった（2026-12-25）。
+        // 本物の放送席と同じく、報告する役の実況に、割り込むか、解説に言い終えさせるかを聞く。
+        const speaking = cur;
+        const said = spokenPart(speaking.text, (T - speaking.start) / speaking.full);
+        const r = await ask('announcer', 'mic', `相方が「${speaking.text}」と話しています（いま「${said}」まで）。その最中に出来事がありました: ${text('announcer')}\n話すなら speak（相方がいまの文を言い終えた所で、あなたの声になります）、最後まで話してもらうなら pass。`, FIGHT_FORMAT, () => ({ action: 'pass' }));
+        log.push(`${fmt(T)}s 解説の話の最中の当たり: 実況は ${r.action}`);
+        addExclaim('announcer', r);
+        // 入るのは、いまの文の終わり。聞かれた解説が、答えの 1 語目で何度も切られていた（2026-12-25）。ダウンと決着は今までどおりその場で入る。
+        if (r.action === 'speak') {
+          const o = stopOptions(speaking).sentence;
+          pending = { seat: 'announcer', at: o.idx >= speaking.text.length ? speaking.end + config.gap : o.at, kind: 'reply', reply: r, decidedAt: T };
+        }
       }
       else if (cur && g.events.some((e) => sees(cur.seat, e))) {
         const holder = cur.seat;
@@ -869,7 +1036,7 @@ async function main() {
         const seat = other(cur.seat);
         const speaking = cur;
         if (pending && pending.kind !== 'self') pending = null; // 出来事が起きたので、前に決めた割り込み・返事は取り消す（話し手が言い切った後の言葉は残す）
-        const r = await drivers.ask(seat, 'mic', prompt(seat, `相方が話している最中に、あなたにだけ見える出来事がありました: ${text(seat)}\n割り込むなら speak（相方の言葉はそこで切れます）、待つなら pass。`, MIC_FORMAT), () => ({ action: 'pass' }));
+        const r = await ask(seat, 'mic', `相方が話している最中に、あなたにだけ見える出来事がありました: ${text(seat)}\n割り込むなら speak（相方の言葉はそこで切れます）、待つなら pass。`, fighting() ? FIGHT_FORMAT : CALM_FORMAT, () => ({ action: 'pass' }));
         log.push(`${fmt(T)}s ${seat} だけに見える出来事: ${r.action}`);
         addExclaim(seat, r);
         if (r.action === 'speak') { finish(speaking, T, `${config.seats[seat].label}の割り込み`); cur = null; await start(seat, r); }
@@ -891,7 +1058,7 @@ async function main() {
       const since = all.filter((e) => e.t > p.decidedAt && e.t <= T + 1e-6 && sees(p.seat, e) && isTrigger(e));
       if (p.kind === 'reply' && (since.length > 0 || T - p.decidedAt > config.replyFreshSeconds)) {
         const situation = `${fmt(p.decidedAt)} 秒に、あなたは相方が話し終わったら「${p.reply.text}」と返すと決めました。いま声に出せます（決めてから ${fmt(T - p.decidedAt)} 秒たちました）。`;
-        const r = await drivers.ask(p.seat, 'mic-planned', prompt(p.seat, situation, MIC_PLANNED_FORMAT), () => ({ action: 'continue' }));
+        const r = await ask(p.seat, 'mic-planned', situation, MIC_PLANNED_FORMAT, () => ({ action: 'continue' }));
         log.push(`${fmt(T)}s ${p.seat} の返事を聞き直した: ${r.action}${r.text ? ' 「' + r.text + '」' : ''}`);
         addExclaim(p.seat, r);
         if (r.action === 'continue') await start(p.seat, p.reply);
@@ -931,6 +1098,10 @@ async function main() {
   function fitted(l) {
     if (l.end >= length - 1e-3 && (l.cutBy || l.start + measure(l.text, l.seat, l.excited) > length)) return wholeSentences(l);
     if (!l.cutBy) return l.said;
+    if (l.cutBy === '次の台詞') { // 無音を埋めた台詞は、言い切れる文までにする。1 文も入らなければ区切りまで
+      const parts = [...l.text].map((_, i) => i + 1).filter((i) => i < l.text.length && i >= LANG.minSaid && breakAt(l.text, i - 1, LANG.pause)).reverse().map((i) => l.text.slice(0, i));
+      return wholeSentences(l, l.end) || parts.find((t) => measure(t, l.seat, l.excited) <= l.end - l.start) || '';
+    }
     const slot = l.end - l.start - config.gap;
     let text = l.said;
     while (text.length >= LANG.minSaid && measure(text, l.seat, l.excited) > slot) text = text.slice(0, Math.floor(text.length * 0.8));
@@ -938,8 +1109,8 @@ async function main() {
   }
   // 番組の終わりで切れる台詞は、割り込んだ相手がいないので、切れ端は言いさしでなく途切れた音に聞こえた（「ご覧いただき、ありがとうござ」、
   // 2026-11-24 物理 90 の番組）。番組の終わりまでに言い切れる文（。！？ で終わる所）までにし、1 文も入らなければ声に出さない。
-  function wholeSentences(l) {
-    const slot = length - l.start - config.gap;
+  function wholeSentences(l, until = length) {
+    const slot = until - l.start - config.gap;
     const ends = [...l.text.matchAll(LANG.sentenceAll)].filter((m) => breakAt(l.text, m.index, LANG.sentence)).map((m) => m.index + 1).reverse();
     return ends.map((i) => l.text.slice(0, i)).find((t) => measure(t, l.seat, l.excited) <= slot) || '';
   }
@@ -947,8 +1118,9 @@ async function main() {
   // 進行中に警告しても、切れた台詞を枠に縮めた・短すぎて捨てた台詞のぶん、声に出る台本には無音が残ることがある。
   // 声に出る長さで無音を探し（pacing.findSilences）、maxSilenceSeconds 以上なら、その頭の時刻で「ここで N 秒の無音があります」と
   // 警告して埋める台詞を書かせる（席は交互。埋まらなかった無音は transcript と標準エラーに残す）。
+  const stoppedVoice = (l) => !!args.voice && !!l.cutBy && l.cutBy !== '次の台詞' && l.end < length - 1e-3; // 全文の声を途中で絞って使う台詞
   const voiced = () => lines.map((l) => ({ l, text: fitted(l) })).filter((x) => x.text.trim().length >= LANG.minSaid)
-    .map(({ l, text }) => ({ start: l.start, end: l.start + (text === l.text ? l.full : measure(text, l.seat, l.excited)) }));
+    .map(({ l, text }) => ({ start: l.start, end: stoppedVoice(l) ? l.end : l.start + (text === l.text ? l.full : measure(text, l.seat, l.excited)) }));
   for (const gap of pacing.findSilences(voiced(), length, config.maxSilenceSeconds)) {
     if (gap.to - gap.from - (2 * config.gap) < 0.6) continue; // 台詞を置く隙間が無い
     const seat = silenceSeat;
@@ -956,7 +1128,7 @@ async function main() {
     T = gap.from + config.gap;
     const warning = pacing.silenceWarning(gap);
     silenceWarnings.push({ ...gap, seat, when: '台本の後' });
-    const r = await drivers.ask(seat, 'mic', prompt(seat, warning, MIC_FORMAT), () => mockMic(seat, warning));
+    const r = await drivers.ask(seat, 'mic', prompt(seat, warning, fighting() ? FIGHT_FORMAT : CALM_FORMAT), () => mockMic(seat, warning));
     log.push(`${fmt(T)}s 台本に残った無音の警告（${fmt(gap.seconds)} 秒）→ ${seat}: ${r.action}${r.text ? ' 「' + r.text + '」' : ''}`);
     if (r.action !== 'speak' || !r.text || !r.text.trim()) continue;
     const text = r.text.trim();
@@ -969,8 +1141,11 @@ async function main() {
   for (const g of leftover) console.warn(`${key}: ${fmt(g.from)}〜${fmt(g.to)} 秒に ${fmt(g.seconds)} 秒の無音が残りました`);
 
   const out_lines = lines.map((l) => ({ l, text: fitted(l) })).filter((x) => x.text.trim().length >= LANG.minSaid)
-    .map(({ l, text }) => ({ at: round1(l.start), speaker: l.seat, text, excited: l.excited }))
+    // 途中で遮られた台詞は、切れた所までを読み直すと別の読みになる（「離れて待」）。全文の声と、遮られた秒を渡し、使う側がそこで絞る。
+    .map(({ l, text }) => ({ at: round1(l.start), speaker: l.seat, text, excited: l.excited,
+      ...(stoppedVoice(l) ? { text: l.said, stopped: round2(l.end - l.start), whole: kittenVoice(args.voice, l.seat, l.text, !!l.excited) } : {}) }))
     .concat(overlaps.map((o) => ({ at: round1(o.start), speaker: o.seat, text: o.text, excited: true, overlap: true })))
+    .map((x) => (args.voice ? { ...x, voice: kittenVoice(args.voice, x.speaker, x.text, !!x.excited) } : x))
     .sort((a, b) => a.at - b.at);
   const extras = { style: 'prospective', useDraft: false, placed: true, speakers, lines: out_lines };
   const extrasPath = pictures ? path.join(out, `${key}.extras.json`) : path.join(work, 'extras.json');
@@ -984,6 +1159,7 @@ async function main() {
     '## 台詞', '', ...lines.map((l) => ({ t: l.start, s: `- ${fmt(l.start)}–${fmt(l.end)}s ${config.seats[l.seat].label}: 「${l.said}」${l.cutBy ? `（${l.cutBy}で切れた）` : ''}` }))
       .concat(overlaps.map((o) => ({ t: o.start, s: `- ${fmt(o.start)}s ${config.seats[o.seat].label}（重ねて）: 「${o.text}」` })))
       .sort((a, b) => a.t - b.t).map((x) => x.s), '',
+    '## 残した問いと見立て', '', ...(notebook.notes.length ? notebook.notes.map((n) => `- ${n.n}: ${fmt(n.t)}s ${config.seats[n.seat].label}「${n.text}」${n.done === undefined ? '（答えが出ないまま）' : `（${fmt(n.done)}s に片づいた）`}`) : ['- なし']), '',
     '## 無音の警告', '', ...(silenceWarnings.length ? silenceWarnings.map((w) => `- ${fmt(w.from)}〜${fmt(w.to)}s（${fmt(w.seconds)} 秒、${w.when}）→ ${config.seats[w.seat].label}`) : ['- なし']),
     ...(leftover.length ? ['', '残った 2 秒以上の無音:', ...leftover.map((g) => `- ${fmt(g.from)}〜${fmt(g.to)}s（${fmt(g.seconds)} 秒）`)] : []), '',
     '## マイクの動き', '', ...log.map((x) => `- ${x}`), '',

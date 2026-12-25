@@ -36,8 +36,8 @@ internal sealed record FighterQuirks(float SignatureWeight, IReadOnlyList<Quirk>
 
     public static FighterQuirks Default => Table.Value;
 
-    /// <summary>1 人の癖を選ぶ（武器を握れば武器の癖と得意技、握らなければ教科書に合う拳・蹴りの癖）。</summary>
-    public QuirkPick Pick(CircuitRandom rng, string textbook, WeaponKind? weapon)
+    /// <summary>1 人の癖を選ぶ（武器を握れば武器の癖と得意技、握らなければ教科書に合う拳・蹴りの癖）。<paramref name="issued"/> は、団体が武器を渡すときの、使ってよい型だけの重み（得意技はその中から）。</summary>
+    public QuirkPick Pick(CircuitRandom rng, string textbook, WeaponKind? weapon, IReadOnlyDictionary<string, float>? issued = null)
     {
         ArgumentNullException.ThrowIfNull(rng);
         if (weapon is not { } armed)
@@ -46,21 +46,21 @@ internal sealed record FighterQuirks(float SignatureWeight, IReadOnlyList<Quirk>
         }
 
         var quirk = rng.Pick(Weapon);
-        var weights = WeaponCatalog.Textbook(armed).TechniqueWeights;
-        var moves = WeaponMovesets.FamilyOf(armed) is { } family ? [.. family.Moves.Keys]
+        var weights = issued ?? WeaponCatalog.Textbook(armed).TechniqueWeights;
+        var moves = issued is null && WeaponMovesets.FamilyOf(armed) is { } family ? [.. family.Moves.Keys]
             : FormSwordsman.FormNames(armed).Where(n => Forms.ContainsKey(n) && (weights?.GetValueOrDefault(n, 1f) ?? 1f) > 0f).ToList();
         var signature = moves.Count > 0 ? rng.Pick(moves) : null;
         return new QuirkPick(quirk, signature, signature is null ? null : WeaponMovesets.Names.TryGetValue(signature, out var label) ? label.Ja : Forms[signature]);
     }
 
     /// <summary>武器の教科書への差分（癖の差分と、得意技の重み = 教科書の重み × 倍率）。</summary>
-    public JsonObject WeaponDiff(QuirkPick pick, WeaponKind weapon)
+    public JsonObject WeaponDiff(QuirkPick pick, WeaponKind weapon, IReadOnlyDictionary<string, float>? issued = null)
     {
         ArgumentNullException.ThrowIfNull(pick);
         var diff = pick.Quirk.WeaponBot?.DeepClone().AsObject() ?? [];
         if (pick.SignatureId is { } id && (pick.Quirk.Signature ?? SignatureWeight) is var times && times != 1f)
         {
-            var under = WeaponCatalog.Textbook(weapon).TechniqueWeights?.GetValueOrDefault(id, 1f) ?? 1f;
+            var under = (issued ?? WeaponCatalog.Textbook(weapon).TechniqueWeights)?.GetValueOrDefault(id, 1f) ?? 1f;
             diff["TechniqueWeights"] = new JsonObject { [id] = MathF.Round(under * times, 3) };
         }
 

@@ -206,6 +206,39 @@ public sealed class VoxelVolume
     }
 
     /// <summary>
+    /// Rewrites only <paramref name="cells"/> (flat indices) through <paramref name="recolor"/>, for a recolouring whose change since the last
+    /// <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/> touches a few known cells (an iris that moved, an eyelid): a key change there would rewrite the whole volume.
+    /// Call it after that Sync, with the same grid and the colour key left as it was.
+    /// </summary>
+    public void Repaint(VoxelGrid grid, IReadOnlyList<int> cells, VoxelRecolor? recolor)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(cells);
+        if (!ReferenceEquals(grid, _source) || _snapshot is not { } snapshot)
+        {
+            throw new InvalidOperationException("Sync the volume from this grid before repainting some of its cells.");
+        }
+
+        if (cells.Count == 0)
+        {
+            return;
+        }
+
+        var (minX, minY, minZ, maxX, maxY, maxZ) = (Width, Height, Depth, -1, -1, -1);
+        for (var i = 0; i < cells.Count; i++)
+        {
+            var cell = cells[i];
+            var (x, y, z) = (cell % Width, cell / Width % Height, cell / (Width * Height));
+            WriteTexel(4 * cell, grid, snapshot.Material[cell], snapshot.Surface[cell], snapshot.Stain[cell], snapshot.Scorched[cell], snapshot.Notch[cell], recolor, x, y, z);
+            (minX, minY, minZ) = (Math.Min(minX, x), Math.Min(minY, y), Math.Min(minZ, z));
+            (maxX, maxY, maxZ) = (Math.Max(maxX, x), Math.Max(maxY, y), Math.Max(maxZ, z));
+        }
+
+        _lastChange = new(minX, minY, minZ, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+        Revision++;
+    }
+
+    /// <summary>
     /// Overwrites every texel with two flat colours: cells on the grid's original outer surface in <paramref name="surface"/>, every other
     /// filled cell (exposed by damage: cuts, craters, severed faces) in <paramref name="exposed"/>. A plain look for a video model
     /// (tools/vlm): the body reads as one colour and only the damage stands out. The next <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/>

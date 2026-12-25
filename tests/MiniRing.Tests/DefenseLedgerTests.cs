@@ -140,7 +140,7 @@ public sealed class DefenseLedgerTests
     public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
     {
         // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない）。
-        // どの種が 8 秒までに打たれて倒れるかは体の版で変わる（174 で種 9006 は倒れなくなった）ので、出る種まで順に見る。
+        // どの種が 8 秒までに打たれて倒れるかは体の版で変わる（177 で種 9006 は倒れなくなった）ので、出る種まで順に見る。
         IReadOnlyList<DefenseStrike>? strikes = null;
         Dictionary<int, float> falls = [];
         (DefenseStrike Strike, DefenseEvent Hit)? decider = null;

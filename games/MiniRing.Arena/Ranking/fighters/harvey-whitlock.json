@@ -8,7 +8,7 @@
   "hudName": "ハーベイ",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「面」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -73,7 +73,7 @@
       "muscle": 0.9405
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -94,7 +94,7 @@
         "Patience": 3.5
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-tsuki": 1.2
       }
     }
   },

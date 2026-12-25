@@ -420,6 +420,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _bulletHits.Clear();
         RecentSupplies.Clear();
         RecentRegrowths.Clear();
+        RecentFirstAid.Clear();
         _recentEliminations.Clear();
         BrokenBones.Clear();
         foreach (var fighter in Fighters)
@@ -965,7 +966,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ReleaseClearedPairs();
-        TakeBackLooseFists(self);
+        TakeBackLooseWear(self);
         foreach (var hand in Hands)
         {
             if (self.ArmSevered(hand) && !self.FistCovered(hand) && !HandTissueOnItem(self, hand))
@@ -1393,8 +1394,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 hit.Zone is HitZone.Guard or HitZone.Elbow or HitZone.Shoulder);
         }
 
-        // 皮膚の上からでも、衝撃は組織を伝わって臓器を打つ（一時的な打撲。削れれば別に恒久的に効く）。
-        victim.BruiseOrgans(hit.Point, energy);
+        // 皮膚の上からでも、圧力は体の中へ届く（筋肉・臓器の傷みと、神経の反射）。
+        // 向きはエネルギーと同じ相対速度（拳 − 打たれた点、歩の前）: 止めた拳へ踏み込んできた体も、同じだけ押される。
+        victim.TakePressure(new PressingBlow(victimBody, hit.Point, gloveVelocity - PreStepVelocityAt(victimBody, hit.Point), energy, StrikeRadius(hit)));
+        if (!carve && DiesOfOrgans(victim, hit.Point, gloveVelocity)) // 掘る打撃は下の Strike が見る
+        {
+            _recentShatters.Add(new ShatterEvent(hit.Point, [], true));
+        }
+
         victim.Eyes.Flinch(energy, Vector3.Distance(hit.Point, victim.HeadPosition)); // 打たれた瞬間の反射（見た目だけ）
         if (carve)
         {
@@ -1410,6 +1417,32 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ControlOf(victim)?.OnPunchTaken(hit);
+    }
+
+    /// <summary>臓器の壊れ方が死の線を越えていれば、その場で死ぬ（いちばん大きな赤い光）。</summary>
+    private bool DiesOfOrgans(Fighter victim, Vector3 point, Vector3 direction)
+    {
+        if (victim.IsDead || victim.Voxels?.DeathCause() is not { } cause)
+        {
+            return false;
+        }
+
+        victim.Die(cause);
+        _impacts.Spawn(point, direction, 1f, FatalFlash, Jitter);
+        return true;
+    }
+
+    /// <summary>打った面を同じ広さの円にした半径 [m]: 拳は拳の半径、肘・蹴りは当たった部位の、細い方の 2 辺が作る面。</summary>
+    private static float StrikeRadius(in HitEvent hit)
+    {
+        if (!hit.Kick && !hit.Elbow)
+        {
+            return hit.Attacker.GloveRadius;
+        }
+
+        var half = hit.Attacker.HalfExtentsOf(hit.Attacker.StrikingPart(hit.Hand, hit.KickerPart, hit.Elbow));
+        var longest = MathF.Max(half.X, MathF.Max(half.Y, half.Z));
+        return MathF.Sqrt(4f * half.X * half.Y * half.Z / (longest * MathF.PI));
     }
 
     /// <summary>
@@ -1477,13 +1510,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             BreakBone(victim, broken, strength, "carve");
         }
 
-        var fatal = false;
-        if (!victim.IsDead && body.DeathCause() is { } cause)
-        {
-            victim.Die(cause);
-            fatal = true;
-            _impacts.Spawn(point, direction, 1f, FatalFlash, Jitter); // 致命傷: いちばん大きな赤い光
-        }
+        var fatal = DiesOfOrgans(victim, point, direction);
 
         if (_chips.Count > 0 || _chunks.Count > 0 || fatal)
         {
@@ -1654,6 +1681,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>直近の <see cref="Step"/> で、芽から生え直し始めた部位（中継の記録 <c>regrown</c>）。</summary>
     public List<RegrowthEvent> RecentRegrowths { get; } = [];
 
+    /// <summary>直近の <see cref="Step"/> で済んだ休みの応急処置（中継の記録 <c>first_aid</c>）。</summary>
+    public List<FirstAidEvent> RecentFirstAid { get; } = [];
+
     /// <summary>今の再生の倍率（休みは 1、両者ダウンで立てない間は 2^(t / T)。再生していなければ 0）。</summary>
     public float RegrowthRate { get; private set; }
 
@@ -1776,9 +1806,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             BreakLeft -= dt;
             foreach (var fighter in _fighters)
             {
-                // 削れた体は一定の速さで治る（RegenVoxelsPerSecond 個/秒）。皮膚のあざも休みの間だけ少しずつ引く（見た目だけ）。
-                // 規則は速さを環境の値として渡すだけで、材料の更新は体の側（Fighter.RegenerateDuringBreak）が行う。
-                fighter.RegenerateDuringBreak(rules.RegenVoxelsPerSecond, rules.BruiseHalfLifeSeconds, dt);
+                // 皮膚のあざは休みの間だけ少しずつ引く（見た目だけ）。応急処置は、次のラウンドに失う血と折れた腕・脚を見て 1 つずつ（Fighter.FirstAid.cs）。
+                fighter.Voxels?.FadeSkinBruises(dt, rules.BruiseHalfLifeSeconds);
+                if (fighter.FirstAid(dt, rules.RoundSeconds, rules.BandageSeconds, rules.SplintSeconds) is { } aid)
+                {
+                    RecentFirstAid.Add(aid);
+                }
             }
 
             // 傷の前線の再生（休みの間は倍率 1）と、失った武器の支給。
@@ -1796,6 +1829,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 RestartMatchClock();
                 foreach (var fighter in _fighters)
                 {
+                    fighter.StopFirstAid();
                     fighter.ResetCount(); // 倒れたまま休みに入っても、次のラウンドで数え直す
                 }
 
@@ -2812,15 +2846,13 @@ public readonly record struct ContactSoundEvent(Vector3 Position, Audio.ContactP
 
 /// <summary>
 /// テレビ中継の試合の決まり（2026-11-12。秒は試合の時間 = 実物大の物理の時間）: 1 ラウンド <paramref name="RoundSeconds"/> 秒 × <paramref name="Rounds"/> ラウンド、ラウンドの間
-/// <paramref name="BreakSeconds"/> 秒。休みの間、削れた体は一定の速さ（<paramref name="RegenVoxelsPerSecond"/> 個/秒）で内側から治る。
-/// K.O. で試合が終わり、最終ラウンドの終わりは判定（与えたダメージ）。団体によってダウンを数えない（<see cref="CountsDowns"/>）・判定しない（<see cref="JudgesDecision"/>）・
-/// 予算で治さない（<paramref name="RegenVoxelsPerSecond"/> = 0。前線の再生 <see cref="RegrowthSpeed"/> で治す <see cref="Vfc"/>）決まりもある。治る速さは団体のファイルの値（WVC はほぼ治らない）。
+/// <paramref name="BreakSeconds"/> 秒。休みの間、傷は生きている所からゆっくり戻り（<see cref="RegrowthSpeed"/>。どの団体も同じ人の体なので同じ速さ）、応急処置（包帯・添え木）を受ける。
+/// K.O. で試合が終わり、最終ラウンドの終わりは判定（与えたダメージ）。団体によってダウンを数えない（<see cref="CountsDowns"/>）・判定しない（<see cref="JudgesDecision"/>）決まりもある。
 /// </summary>
 /// <param name="RoundSeconds">1 ラウンドの長さ [s]。</param>
 /// <param name="Rounds">ラウンドの数。</param>
 /// <param name="BreakSeconds">ラウンドの間の休み [s]。</param>
-/// <param name="RegenVoxelsPerSecond">休みの間に体が治る速さ [ボクセル/s]（1 人あたり。治る量は休みの長さ × これ。標準は重い 1 発で削れる数十〜百個を 1.7 秒ほどで: IVF の値。団体ごとの値は団体のファイル）。</param>
-public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, float BreakSeconds = 16.78f, float RegenVoxelsPerSecond = 89.37f)
+public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, float BreakSeconds = 16.78f)
 {
     /// <summary>意識を失う頭部角速度の倍率。1 は体の標準値。</summary>
     public float ConcussionSpinScale { get; init; } = 1f;
@@ -2850,10 +2882,10 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     public Vector3 RestGuardDrop { get; init; } = new(0f, -0.12f, 0.15f);
 
     /// <summary>
-    /// 休みの間に皮膚のあざが半分に引く時間 [s]（見た目だけのルール。生理ではない）: 休み 33.6 秒（人形の単位で 20 秒）で中くらいのあざが半分ほどに見える。
+    /// 休みの間に皮膚のあざが半分に引く時間 [s]（見た目だけのルール。生理ではない）: 体の治る速さ（<see cref="RegrowthSpeed"/>）と同じ割合で遅くした値（2026-12-25 まで 33.6 秒）。
     /// 0 以下ならあざは引かない。ラウンド中は引かない。臓器の打撲（別の物）には触れない。
     /// </summary>
-    public float BruiseHalfLifeSeconds { get; init; } = 33.57f;
+    public float BruiseHalfLifeSeconds { get; init; } = 420f;
 
     /// <summary>
     /// ダウンを数えるか。false なら動かないままの K.O.（<see cref="BoxingGame.StillKoSeconds"/>）も 10 カウント K.O. も無い（死とリングアウトは今のまま決着する）。
@@ -2881,10 +2913,19 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// <summary>
     /// 傷の前線の再生の速さ [m/s]（<see cref="Voxels.BoxerBody.Regrow"/>: 生きているセルに接する壊れたセルが、確率で元に戻る。1 回の抽選の確率は
     /// 速さ × 間隔 / セルの大きさ = 1 列の前線が進む速さ。実際の前線は横からも届くので、測るとこの約 2.2 倍で進む: <see cref="Vfc"/>）。
-    /// 0 なら前線の再生をしない（WVC は <c>RegenVoxelsPerSecond</c> の予算で内側から治す、別のモデル: docs/DEBT.md）。
-    /// 値と根拠は <see cref="Vfc"/>。
+    /// 0 なら前線の再生をしない。
+    /// 2026-12-25（ユーザーの指定「全団体で治る速度はゆっくりめに」）: 団体ごとに違う 2 つのモデル（予算で内側から治す・前線の再生）を前線の再生 1 つにし、どの団体も 0.1 mm/s
+    /// （前の VFC の約 1/12）。治った量の測定は docs/VFC.md「再生」。
     /// </summary>
-    public float RegrowthSpeed { get; init; }
+    public float RegrowthSpeed { get; init; } = 0.0001f;
+
+    /// <summary>
+    /// 休みの応急処置で、1 か所に包帯を巻く時間 [s]（0 なら巻かない）: 実物の約 18 秒を、番組の休みの縮め方（60 秒 → 16.78 秒）で縮めた値。番組の値で、物理ではない。
+    /// </summary>
+    public float BandageSeconds { get; init; } = 5.03f;
+
+    /// <summary>休みの応急処置で、1 本の骨折に添え木を当てる時間 [s]（0 なら当てない）: 実物の約 40 秒を同じ割合で縮めた値。標準の休みで包帯 1 つと添え木 1 本まで。</summary>
+    public float SplintSeconds { get; init; } = 11.19f;
 
     /// <summary>前線の再生の抽選の間隔 [s]（1 回の抽選で前線は 速さ × 間隔 だけ進む。間隔が短いほど滑らかに見え、計算は増える）。</summary>
     public float RegrowthTickSeconds { get; init; } = 0.4196f;
@@ -2922,23 +2963,15 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// <summary>
     /// VFC（何でもありの団体、ユーザーの指定 2026-11-18）: 50.35 秒 × 5 ラウンド、休み 41.96 秒（人形の単位の 30 秒・25 秒 × √L）。ダウンは数えず（<see cref="CountsDowns"/> false）、
     /// 判定もしない（<see cref="JudgesDecision"/> false）。決着は死だけで、5 ラウンドを終えて両者が生きていれば両者生還の引き分け。
-    /// 傷は休みの間に前線の再生で少しずつ戻る（予算で治す <c>RegenVoxelsPerSecond</c> は 0）。皮膚のあざも休みに引く（33.6 s、WVC と同じ）。
+    /// 傷は休みの間に前線の再生で少しずつ戻る（速さは全団体共通）。
     /// ラウンド中に両者が倒れて意識だけでは立てないときも再生し、続くほど速くなる。休みの間に、失った武器を同じ種類で支給する。
     /// スタミナ・意識・打撲は今の生理の速さで戻る。
-    /// <para>再生の値（ユーザーの指定「軽い傷は休み中におおよそ再生、大きな欠損は回復しきらない程度」から決めた。測った値は docs/VFC.md「再生」）:
-    /// 速さ 0.84 mm/s・抽選 0.42 s ごと（人形の単位で 0.5 mm/s・0.25 s。ボクセル 14 mm で 1 回の抽選の確率 0.025、相似で変わらない）。以下の測定は人形の単位: 指示書の初めの値 1.2 mm/s では、前腕（人形で 9 cm）を
-    /// 肘から 3 割で切った切り株が休み 1 回で元の長さまで戻った（+6.5 cm）: 候補のセルは横のどの生きたセルからでも届くので、実際の前線は 1 列ぶんの
-    /// 確率から見積もった速さの約 2.2 倍で進む。0.5 mm/s で測り直すと、拳の削れ（4 発・208 セル）は休み 1 回で 88% 戻り、前腕の切り株は休み 1 回で
-    /// +3.0 cm（失った 6.5 cm の半分ほど）伸びる（<c>VfcRegrowthTests</c>）。両者ダウンの倍率は 5.03 s（人形の単位で 3 s）で倍。
-    /// 2026-11-24 にユーザーの指定「VFC はもっと早く」で 1.5 倍の 1.26 mm/s（人形の単位で 0.75 mm/s）にした。2 倍（人形で 1.0 mm/s）は、初めの値 1.2 mm/s で
-    /// 切り株が休み 1 回で元へ戻ったのに近く、「大きな欠損は回復しきらない」が残らないので 1.5 倍にした（測った値は docs/VFC.md「再生」）。</para>
+    /// 再生の速さの経緯（2026-11-18 に 0.84 mm/s、11-24 に 1.26 mm/s、12-25 に全団体で 0.1 mm/s）は docs/VFC.md「再生」。両者ダウンの倍率は 5.03 s で倍。
     /// </summary>
-    public static MatchRules Vfc { get; } = new(50.35f, 5, 41.96f, 0f)
+    public static MatchRules Vfc { get; } = new(50.35f, 5, 41.96f)
     {
         CountsDowns = false,
         JudgesDecision = false,
-        RegrowthSpeed = 0.001259f,
-        RegrowthTickSeconds = 0.4196f,
         StuckDoublingSeconds = 5.035f,
         ResupplyWeapons = true,
         UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識を失って倒れたまま 10 カウント（レフェリー無し・数える間も打てる）で負け
@@ -2966,7 +2999,7 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// <para>有効打の線 3.0: 刀どうしの試合（jin-b6 対 jin-f1-t2、種 707003、体 146）の当たり 113 回の得点を見ると、刃の触れ・小手の受け・脚への押し当ては 0〜2、
     /// 胴・頭・肩を斬った当たりは 3〜13 に分かれた。その間に線を引いた。</para>
     /// </summary>
-    public static MatchRules Ippon(float seconds) => new(seconds, 1, 0f, 0f)
+    public static MatchRules Ippon(float seconds) => new(seconds, 1, 0f)
     {
         CountsDowns = false,
         JudgesDecision = false,

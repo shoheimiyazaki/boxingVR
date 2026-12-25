@@ -8,7 +8,7 @@
   "hudName": "はると",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手」",
+  "tagline": "木刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「突き」",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.09, 0.11, 0.133],
@@ -77,7 +77,7 @@
       "muscle": 0.9424
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -97,7 +97,7 @@
         "Enabled": false
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-tsuki": 1.2
       }
     }
   },

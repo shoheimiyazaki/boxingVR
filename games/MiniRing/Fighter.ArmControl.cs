@@ -139,6 +139,7 @@ public sealed partial class Fighter
             DriveRelativeTorso(Parts.Pelvis, waist, _pelvisTarget, middleTarget, abdomenRate - _pelvisTwistRate, scale, dt);
             DriveRelativeTorso(waist, Parts.Chest, middleTarget, chestTarget, _twistRate - abdomenRate, scale * 0.9f, dt);
             ApplyBreathing(waist, Parts.Chest, dt);
+            ApplyGuarding(waist, Parts.Chest, dt);
             return;
         }
 
@@ -563,7 +564,7 @@ public sealed partial class Fighter
         // 手首の筋は前腕と手（武器）の間の関節の筋なので、粘り（減衰）は前腕に対する相対の回りで見る（世界の回りで見ると、体ごと回った分まで止めようとして
         // 反作用が前腕から胴へ抜け、胴の回りを外から止める支えのように働いた。胴の震えを止めた体で、片手の刀の腕が長軸まわりに回り続け、両手の構えでは胴のひねりを
         // 戻す釣り合いに落ちた。2026-11-27）。目標の動く速さも前腕に対する分にする。
-        var forearmSpin = _world.GetState(arm.Forearm).AngularVelocity;
+        var forearmSpin = _world.GetState(arm.GloveBody).AngularVelocity;
         var leverVelocity = Vector3.Cross(weapon.AngularVelocity - forearmSpin, leverWorld);
         var targetRelative = targetLeverVelocity - Vector3.Cross(forearmSpin, targetLever);
         var omega = 2f * MathF.PI * _tuning.BladeTipHz;
@@ -579,7 +580,7 @@ public sealed partial class Fighter
         }
 
         _world.ApplyAngularImpulse(held.Body, torque * dt);
-        _world.ApplyAngularImpulse(arm.Forearm, -torque * dt);
+        _world.ApplyAngularImpulse(arm.GloveBody, -torque * dt);
     }
 
     /// <summary>
@@ -811,7 +812,7 @@ public sealed partial class Fighter
 
             var weapon = _world.GetState(body);
             var axis = Vector3.Transform(Vector3.UnitX, weapon.Orientation);
-            var forearmSpin = _world.GetState(arm.Forearm).AngularVelocity;
+            var forearmSpin = _world.GetState(arm.GloveBody).AngularVelocity;
             if (arm.GripRoll is { } motor && _world.HasConstraint(motor))
             {
                 var turned = MathF.Abs(Vector3.Dot(weapon.AngularVelocity - forearmSpin, axis));

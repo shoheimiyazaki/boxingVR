@@ -8,7 +8,7 @@
   "hudName": "しんじ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「胴」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -79,7 +79,7 @@
       "muscle": 0.8921
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -96,7 +96,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 25
+        "flow-do": 30
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ユウセイ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「小手面」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.165, 0.129, 0.106],
@@ -77,7 +77,7 @@
       "muscle": 0.8446
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -92,12 +92,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.876,
+      "Rest": 0.696,
       "HitAndAway": {
         "Circle": 1
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kote-men": 4
       }
     }
   },

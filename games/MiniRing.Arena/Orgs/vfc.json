@@ -50,17 +50,15 @@
   "crowd": { "reactionGain": 1.2, "ambienceGain": 0.6 },
   "countsDowns": false,
   // 試合の決まり（ユーザーの指定 2026-11-18）: 判定しない（5 ラウンドを終えて両者が生きていれば両者生還の引き分け）・レフェリーなし・六角形の金網の檻。
-  // 傷は休みの間に、生きている所に接する壊れた所から確率で戻る（前線の再生 regrowth: 速さ 1.26 mm/s・抽選 0.42 s ごと。MatchRules.Vfc と同じ。根拠はそこ。
-  // 2026-11-24 にユーザーの指定「VFC はもっと早く」で 0.84 → 1.26 mm/s）。ラウンド中に両者が倒れて意識だけでは立てないときも再生し、5 s ごとに倍の速さになる。
-  // 予算で内側から治す再生（regenVoxelsPerSecond）は 0。
+  // 傷は休みの間に、生きている所に接する壊れた所から確率で戻る（前線の再生 regrowth: 速さ 0.1 mm/s・抽選 0.42 s ごと。2026-12-25、ユーザーの指定で全団体が同じ速さ）。
+  // ラウンド中に両者が倒れて意識だけでは立てないときも再生し、5 s ごとに倍の速さになる。
   // 休みの間に、失った武器（落とした・折れて捨てた・手を失った）を、手が武器を保持できれば同じ種類で支給する（resupplyWeapons）。
   "match": {
     "judgesDecision": false,
-    "regenVoxelsPerSecond": 0,
     "referee": false,
     "arena": "hexCage",
     "attire": "cage", // 何でもありの団体は、それぞれの装束で檻に入る（描画だけ）
-    "regrowth": { "speed": 0.001259, "tickSeconds": 0.4196, "stuckDoublingSeconds": 5.035 },
+    "regrowth": { "speed": 0.0001, "tickSeconds": 0.4196, "stuckDoublingSeconds": 5.035 },
     "resupplyWeapons": true,
     // 2026-12-17（ユーザーの指定）: 床に伏した選手を打てないまま時間だけ過ぎる場面をなくす。意識を失って倒れたまま 10 カウント（試合の時間で 16.78 秒。BoxingGame.CountSeconds）続くと負け。
     // レフェリーはいないので数える間も打てる（止めない）。意識が少しでも戻れば数え直し。死はその場で決着。

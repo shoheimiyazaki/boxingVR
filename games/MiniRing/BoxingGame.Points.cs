@@ -6,12 +6,12 @@ namespace MiniRing;
 
 /// <summary>
 /// 有効打突で一本を取り合う試合（<see cref="MatchRules.PointRules"/>、剣道の三本勝負: docs/KENDO.md）の進み方。審判の判定だけで、当たりの物理・体は変えない。
-/// 一本・反則のたびに「やめ」: 時計を止めて両者が開始線へ歩いて戻り、竹刀を構え直したら「始め」。
+/// 一本・反則のたびに「やめ」: 時計を止めて両者が開始線へ歩いて戻り、武器を構え直したら「始め」。
 /// 本戦（1 ラウンド目）が同数なら、休みを挟まず延長（2 ラウンド目から、先に 1 本）。それでも決まらなければ判定。
 /// </summary>
 public sealed partial class BoxingGame
 {
-    /// <summary>折れた竹刀とみなす、残ったセルの割合（始めの本数に対して）。これを切れば「やめ」の間に取り替える。</summary>
+    /// <summary>折れた武器とみなす、残ったセルの割合（始めの本数に対して）。これを切れば「やめ」の間に取り替える。</summary>
     private const float SpentWeaponShare = 0.9f;
 
     private readonly List<PointCall> _pointCalls = [];
@@ -151,13 +151,29 @@ public sealed partial class BoxingGame
         }
 
         (Fighter Fighter, string Why)[] fouls = [.. new[] { Player, Cpu }.Select(f => (f, FoulOf(f))).Where(f => f.Item2 is not null).Select(f => (f.f, f.Item2!))];
+        if (Counting)
+        {
+            return; // 数えている間に立っている側が居る所は、審判が下がらせたコーナー（白線の外）: 反則ではない
+        }
+
+        if (_resumeHold > 0f)
+        {
+            if (RoundLeft <= 0f)
+            {
+                return; // 数えている間に時計が切れていた: 戻って始めずに、同じ歩の TimeUpOnPoints が決める
+            }
+
+            BeginReset("YAME", "HAJIME"); // ダウンから立ち直った: 一本の後と同じく、両者を開始線へ戻してから始める
+            return;
+        }
+
         if (fouls.Length > 0)
         {
             GiveFouls(fouls, rules);
         }
     }
 
-    /// <summary>反則（竹刀を落とす・場外）。倒れている間に放した竹刀は、立ったときに反則なしで持ち直させる。</summary>
+    /// <summary>反則（武器を落とす・場外）。倒れている間に放した武器は、立ったときに反則なしで持ち直させる。</summary>
     private string? FoulOf(Fighter fighter)
     {
         var armed = fighter.Wields(WeaponHand) && WeaponOf(fighter) is not null;
@@ -180,7 +196,7 @@ public sealed partial class BoxingGame
         return Layout.Court is not null && Layout.EdgeDistance(fighter.PelvisPosition) < Layout.Half - Layout.PlayHalf ? "OUT" : null;
     }
 
-    /// <summary>同じ歩に起きた反則をまとめて付ける。両者が同時に一本ぶんの反則に達したら相殺（どちらの一本にもならない）。理由の無い物（倒れて放した竹刀）は「やめ」だけ。</summary>
+    /// <summary>同じ歩に起きた反則をまとめて付ける。両者が同時に一本ぶんの反則に達したら相殺（どちらの一本にもならない）。理由の無い物（倒れて放した武器）は「やめ」だけ。</summary>
     private void GiveFouls(IReadOnlyList<(Fighter Fighter, string Why)> fouls, PointRules rules)
     {
         var called = fouls.Where(f => f.Why.Length > 0).ToList();
@@ -240,7 +256,7 @@ public sealed partial class BoxingGame
     /// <summary>時間切れ: 本数の多い方の勝ち。同数で延長が残っていれば延長へ。決まらなければ false（判定へ）。相打ちの間を待っている打ちは先に決める。</summary>
     private bool TimeUpOnPoints(MatchRules rules)
     {
-        if (_pendingPoint is not null)
+        if (_pendingPoint is not null || Counting) // 倒れている側を、時計が救わない: 数え終えてから（10 カウントなら負け、立てば本数で）決める
         {
             RoundLeft = 0f;
             return true;
@@ -281,7 +297,7 @@ public sealed partial class BoxingGame
         ShowMessage(call, 1.8f);
     }
 
-    /// <summary>「やめ」の間を 1 歩進める。両者が竹刀を持って開始線に立てば「始め」。上限の時間で持てない側は続けられず負け。</summary>
+    /// <summary>「やめ」の間を 1 歩進める。両者が武器を持って開始線に立てば「始め」。上限の時間で持てない側は続けられず負け。</summary>
     private void UpdateReset(MatchRules rules, PointRules points, float dt)
     {
         _resetElapsed += dt;
@@ -297,7 +313,7 @@ public sealed partial class BoxingGame
         {
             if (WeaponOf(fighter) is { } held && _freshWeapon.TryGetValue(fighter, out var fresh) && held.Body.Grid.FilledCount < fresh * SpentWeaponShare)
             {
-                LetGo(fighter, WeaponHand, otherLetsGoToo: true); // 折れた竹刀は取り替える
+                LetGo(fighter, WeaponHand, otherLetsGoToo: true); // 折れた武器は取り替える
             }
 
             if (!fighter.Wields(WeaponHand))
@@ -324,7 +340,7 @@ public sealed partial class BoxingGame
         var cannot = _fighters.Where(f => f.State == FighterState.Standing && !f.Wields(WeaponHand)).ToList();
         if (cannot.Count > 1)
         {
-            Decision = "DRAW"; // どちらも竹刀を持てない
+            Decision = "DRAW"; // どちらも武器を持てない
             MatchOver = true;
             ShowMessage(Decision, 1e6f);
             return;
@@ -333,7 +349,7 @@ public sealed partial class BoxingGame
         if (cannot.Count == 1)
         {
             var unable = cannot[0];
-            EndRound(cpuWon: unable == Player, "UNABLE TO CONTINUE"); // 竹刀を持てない（腕が使えない）
+            EndRound(cpuWon: unable == Player, "UNABLE TO CONTINUE"); // 武器を持てない（腕が使えない）
             MatchOver = true;
             return;
         }

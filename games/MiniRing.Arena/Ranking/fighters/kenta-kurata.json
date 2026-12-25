@@ -8,7 +8,7 @@
   "hudName": "ケンタ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「胴」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.09, 0.11, 0.133],
@@ -77,7 +77,7 @@
       "muscle": 0.8328
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -92,13 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.968,
+      "Rest": 0.769,
       "HitAndAway": {
         "Margin": -0.3,
         "Patience": 0.7
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-do": 4.8
       }
     }
   },

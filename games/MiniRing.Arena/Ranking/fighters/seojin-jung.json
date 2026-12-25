@@ -8,7 +8,7 @@
   "hudName": "ソジン",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「胴」",
+  "tagline": "木刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「逆胴」",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 0.8571
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -92,7 +92,7 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.093,
+      "Rest": 0.869,
       "HitAndAway": {
         "PatienceSpread": 0.8,
         "Circle": 0.7

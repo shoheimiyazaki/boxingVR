@@ -136,6 +136,17 @@ public sealed class NeckSpineTests
     }
 
     [TestMethod]
+    public void TheNeckBrokenAtItsLowestSlice_StillHangsByTheFlesh()
+    {
+        using var game = Game();
+        Play(game, 1.678f);
+        var head = game.Cpu.Parts.Head;
+        var broken = game.Cpu.Voxels!.BreakBent(head, new VoxelBreak(1, BoxerSpine.NeckSlices.Low, false, 2f))!;
+        Assert.IsNotNull(broken.Fragment, "the neck below the break stays with the chest");
+        Assert.IsTrue(broken.Hangs, "the flesh around the bone still holds the head");
+    }
+
+    [TestMethod]
     public void TheFleshAcrossTheNeck_TornAway_LaterOnLetsTheHeadGo()
     {
         using var game = Game();

@@ -4,14 +4,16 @@ using Aigis.Render;
 namespace MiniRing.Arena;
 
 /// <summary>
-/// VKF（剣道）の紋章: 藍の地に朱の日輪、その前で交わる 2 本の竹刀、白いボクセルの太い「VKF」、下の朱の帯「KENDO」。
+/// VKF（剣道）の紋章: 藍の地に朱の日輪、その前で交わる 2 本の木刀、白いボクセルの太い「VKF」、下の朱の帯「KENDO」。
 /// すべて画面の四角形で描く（<see cref="WvcEmblem"/> と同じ描き方・同じ枠）。
 /// </summary>
 internal static class VkfEmblem
 {
     private static readonly WvcEmblem.Palette White = new(new Vector3(1f, 1f, 0.98f), new Vector3(0.78f, 0.8f, 0.86f), new Vector3(0.2f, 0.22f, 0.34f));
     private static readonly WvcEmblem.Palette Red = new(new Vector3(0.96f, 0.36f, 0.22f), new Vector3(0.72f, 0.13f, 0.08f), new Vector3(0.3f, 0.04f, 0.03f));
-    private static readonly WvcEmblem.Palette Bamboo = new(new Vector3(0.95f, 0.85f, 0.55f), new Vector3(0.78f, 0.62f, 0.3f), new Vector3(0.36f, 0.26f, 0.1f));
+    private static readonly WvcEmblem.Palette Oak = new(new Vector3(0.86f, 0.62f, 0.36f), new Vector3(0.62f, 0.38f, 0.18f), new Vector3(0.28f, 0.16f, 0.07f));
+
+    private static readonly WvcEmblem.Palette DarkOak = new(new Vector3(0.52f, 0.32f, 0.17f), new Vector3(0.36f, 0.2f, 0.1f), new Vector3(0.16f, 0.09f, 0.04f));
 
     private static readonly Dictionary<char, string[]> BoldGlyphs = new()
     {
@@ -38,25 +40,21 @@ internal static class VkfEmblem
         var sun = center - new Vector2(0f, 1.4f * u);
         shapes.Add(new UiShapeDraw(sun, new Vector2(14.5f) * u, new Vector4(Red.Top, alpha), UiShapeDraw.Uniform(7.25f * u), FillColorEnd: new Vector4(Red.Bottom, alpha), GradientAxis: Vector2.UnitY));
 
-        // 交わる竹刀: 斜めに並べたボクセル。先と鍔元だけ色を変える（先革・鍔）。
+        // 交わる木刀: 斜めに並べたボクセル。先へ反らせ、柄だけ濃い色にする（木刀は鍔も革も無い、1 本の木）。
         const int Length = 27;
         var cell = 0.62f * u;
         foreach (var side in new[] { -1f, 1f })
         {
             var blade = new List<Vector2>();
-            var leather = new List<Vector2>();
+            var handle = new List<Vector2>();
             for (var i = 0; i < Length; i++)
             {
-                var at = sun + (new Vector2(side * ((i - (Length / 2)) * 1.15f), (Length / 2 - i) * 0.5f) * cell);
-                (i < 7 || i > Length - 3 ? leather : blade).Add(at);
-                if (i == 7)
-                {
-                    leather.AddRange([at + new Vector2(0f, cell), at - new Vector2(0f, cell)]);
-                }
+                var bend = (float)(i - (Length / 2)) / (Length / 2);
+                (i < 7 ? handle : blade).Add(sun + (new Vector2(side * ((i - (Length / 2)) * 1.15f), ((Length / 2 - i) * 0.5f) - (1.4f * bend * bend)) * cell));
             }
 
-            WvcEmblem.Voxels(shapes, blade, cell, Bamboo, alpha, float.NaN);
-            WvcEmblem.Voxels(shapes, leather, cell, White, alpha, float.NaN);
+            WvcEmblem.Voxels(shapes, blade, cell, Oak, alpha, float.NaN);
+            WvcEmblem.Voxels(shapes, handle, cell, DarkOak, alpha, float.NaN);
         }
 
         Letters(shapes, "VKF", BoldGlyphs, 8, sun, 1.15f * u, White, alpha, shine);

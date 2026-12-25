@@ -17,9 +17,9 @@ public sealed class VfcRegrowthTests
     private const float Dt = 1f / 240f;
 
     /// <summary>休み 1 回（42 秒。人形の単位で 25 秒）ぶんの抽選: VFC の速さ・間隔で 100 回。</summary>
-    private static readonly int TicksPerBreak = (int)(41.96f / MatchRules.Vfc.RegrowthTickSeconds);
+    private static readonly int TicksPerBreak = (int)(MatchRules.Vfc.BreakSeconds / MatchRules.Vfc.RegrowthTickSeconds);
 
-    private static float TickAdvance => MatchRules.Vfc.RegrowthSpeed * MatchRules.Vfc.RegrowthTickSeconds;
+    private static float TickAdvance => 0.001259f * 0.4196f; // 仕組みのテストは、短く済む速さ（2026-12-25 までの VFC）で回す。試合の速さは OrgHealingTests
 
     private sealed class Scripted(Func<FighterSense, FighterCommand> read) : IFighterControl
     {
@@ -263,7 +263,7 @@ public sealed class VfcRegrowthTests
     [TestMethod]
     public void InARound_OnlyBothDownAndUnableToStand_Regrows_FasterTheLongerItLasts_AndStopsOnceOneCanStand()
     {
-        var rules = MatchRules.Vfc with { RoundSeconds = 100.7f };
+        var rules = MatchRules.Vfc with { RoundSeconds = 100.7f, RegrowthSpeed = 0.001259f }; // 仕組みを見る速さ（試合の 0.1 mm/s では、戻る前に意識を失ったままの 10 カウントで終わる）
         using var game = StillGame(rules);
         Play(game, 1.678f);
         foreach (var f in new[] { game.Player, game.Cpu })

@@ -8,7 +8,7 @@
   "hudName": "ミンジュン",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「面」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手面」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 0.9655
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -98,7 +98,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-kote-men": 4
       }
     }
   },

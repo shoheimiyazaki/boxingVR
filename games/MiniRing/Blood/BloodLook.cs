@@ -48,10 +48,10 @@ public sealed record BloodLook
     public float MinRadius { get; init; } = 2.5e-3f;
 
     /// <summary>飛んでいる滴の、速さに応じた伸び（1 + 速さ × これ。上限は <see cref="MaxStretch"/>）。速く動く滴は進む向きに伸びる（見た目のぶれ）。</summary>
-    public float StretchPerSpeed { get; init; } = 0.16f;
+    public float StretchPerSpeed { get; init; } = 0.07f;
 
     /// <summary>滴の伸びの上限（長さ / 幅）。</summary>
-    public float MaxStretch { get; init; } = 3.2f;
+    public float MaxStretch { get; init; } = 1.8f;
 
     /// <summary>
     /// 噴き出す勢い（動脈の血圧から出る速さ √(2P/ρ) に掛ける）。<b>描画の初速度</b>だけを決め、出血量・血の減る速さには効かない。
@@ -71,7 +71,37 @@ public sealed record BloodLook
     /// 脈の波の深さに掛ける（0 = 脈なし、1 = 心臓の波形のまま）。拍動は噴射のオン・オフでなく、流れのゆるやかな強弱として出る
     /// （心拍が速いほど動脈のしなやかさで波が均される: <see cref="PulseSmoothing"/>）。
     /// </summary>
-    public float PulseDepthScale { get; init; } = 0.6f;
+    public float PulseDepthScale { get; init; } = 0.75f;
+
+    /// <summary>
+    /// 傷の口を出たときの筋の表面の乱れ（筋の半径に対する割合）: 乱れが大きいほど、くびれが育ちきるまでが短い（切れる時間 ∝ ln(1 / これ)）。
+    /// <see cref="BloodFluid.BreakupFactor"/> の 22 はなめらかな管の口（乱れ 0.05 %）の値で、裂けた傷の縁では 1 割ほど。小さすぎると、着地まで切れない 1 本のひもに見える。
+    /// </summary>
+    public float JetRoughness { get; init; } = 0.1f;
+
+    /// <summary>傷の口の乱れによる、噴く速さのむら（平均に対する割合）。速い所が遅い所から離れて筋が引き伸ばされ、そこから切れる。塊ごとに飛ぶ距離も違う。</summary>
+    public float JetSpeedScatter { get; init; } = 0.07f;
+
+    /// <summary>傷の口の乱れによる、噴く向きのむら（速さに対する横の速さの割合）。</summary>
+    public float JetAngleScatter { get; init; } = 0.045f;
+
+    /// <summary>
+    /// 血が肉にぶつかってから出る口（<see cref="WoundMouth.Struck"/> = 1）で、裂けた縁のすき間から同時に出る筋の数。何にもぶつからない口では <see cref="FreeStrands"/>。
+    /// 出血の少ない傷では、1 本が <see cref="StrandFlow"/> を下回らない数まで減る（細い流れは表面張力でまとまる）。
+    /// </summary>
+    public float StruckStrands { get; init; } = 7f;
+
+    /// <summary>何にもぶつからずに出る口の筋の数（裂けた縁が流れを割る分）。</summary>
+    public float FreeStrands { get; init; } = 2f;
+
+    /// <summary>1 本の筋が運ぶ流量の下限 [m³/s]。</summary>
+    public float StrandFlow { get; init; } = 4e-6f;
+
+    /// <summary>1 本の筋が続く時間の平均 [s]: 傷の中で渦巻く血が、すき間を変えながら出る（膨らんで、細って消え、別の縁から出直す）。</summary>
+    public float StrandSeconds { get; init; } = 0.28f;
+
+    /// <summary>噴いている間も、傷の縁に付いて体の表面を伝う血の割合（縁を濡らした血は筋に乗らない。残りが空中へ出る）。</summary>
+    public float WoundCling { get; init; } = 0.15f;
 
     /// <summary>
     /// 噴流の勢いが落ちる時定数 [s]（傷ができた直後が最も強く、血管が縮み・血が固まり始めて口が細り、噴く力が <see cref="JetFadeFloor"/> へ指数的に落ちる）。
@@ -101,6 +131,12 @@ public sealed record BloodLook
     /// <summary>体表の膜が流れずに保つ厚さの倍率（濡れ・付着のしやすさ。大きいほど血が体に残って溜まる）。</summary>
     public float SurfaceAdhesion { get; init; } = 1.6f;
 
+    /// <summary>
+    /// 皮膚の凹凸・濡れ方のむら（場所ごとに決まる。0 = なし）: 膜が保つ厚さを 1 ± これ 倍にし、流れる先の下がりに ± これ / 2 を足す。
+    /// 流れの縁はむらに引っかかって曲がるので、血はまっすぐな帯でなく、細い筋に分かれて蛇行して落ちる。
+    /// </summary>
+    public float SkinUnevenness { get; init; } = 0.7f;
+
     /// <summary>体表を伝う速さの倍率（薄膜が斜面を下る速さ ρ g h² sinθ / 3μ に掛ける）。</summary>
     public float SurfaceFlowSpeed { get; init; } = 1f;
 
@@ -111,7 +147,7 @@ public sealed record BloodLook
     /// 空中の血の筋の見かけの粘度の倍率（血の粘度 3.5 mPa·s に掛ける）。筋が細かい粒にちぎれず、粘い液体のようにゆっくり括れて、
     /// 長い塊（ひも）に分かれる。粘度が上がると筋が滴に分かれる時間と波長が伸びる（オーネゾルゲ数: <see cref="BloodFluid.Ohnesorge"/>）。描画だけに効く近道（DEBT「血の液膜」）。
     /// </summary>
-    public float ThreadViscosityScale { get; init; } = 120f;
+    public float ThreadViscosityScale { get; init; } = 12f;
 
     /// <summary>描く滴の体積の下限 [m³]。これより小さい滴（霧・小さな付随滴）は描かず、近くの大きな滴・床の膜に混ぜる。細かい粒の点描にならないための値（2026-12-19: 6e-8 → 2.5e-7。傷の口の 1 滴 &lt;see cref="BloodFluid.DripVolume"/&gt; の約 2.5 倍 = 半径 3.9 mm の球。ジン対エドガーで霧に見えた）。</summary>
     public float MinDropVolume { get; init; } = 2.5e-7f;
@@ -138,7 +174,7 @@ public sealed record BloodLook
     public static BloodLook Dramatic { get; } = new() { JetSpeedScale = 0.45f, JetWeber = 8f, PulseDepthScale = 1f, JetFadeFloor = 1f, SplashScale = 1.3f, SplashSpeedScale = 1.2f };
 
     /// <summary>動脈壁のしなやかさの時定数 [s]（脈の波が、心拍が速いほど均される: 振れ幅 × 1 / √(1 + (2π f τ)²)）。</summary>
-    public float PulseSmoothing { get; init; } = 0.15f;
+    public float PulseSmoothing { get; init; } = 0.07f;
 
     /// <summary>口の半径 <paramref name="mouthRadius"/> [m] の傷が噴流になり始める速さ [m/s]（<see cref="JetWeber"/> から。太い口ほど低い速さで噴く）。</summary>
     public float JetOnsetSpeed(float mouthRadius) => MathF.Sqrt(JetWeber * BloodFluid.SurfaceTension / (BloodFluid.Density * Math.Clamp(mouthRadius, 5e-4f, 6e-3f)));

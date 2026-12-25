@@ -30,6 +30,42 @@ public sealed class FaceLayerTests
             BoxerVoxelOverrides.Shipped, c.Look, ref palette);
     }
 
+    /// <summary>首の中身は顔に依らない: 折れうる一番下の段の、胸側に残る肉と、左右の頸動脈が全員にある（無いと、首が折れただけで頭が落ち、片側を斬っても出血しない）。</summary>
+    [TestMethod]
+    public void TheNeckKeepsItsFleshAndBothCarotids()
+    {
+        foreach (var id in Ids)
+        {
+            var c = CharacterRoster.Get(id);
+            var (inner, _) = FaceLayer.Split(FullHead(c), c.Face);
+            var cells = new byte[inner.CellCount];
+            var stump = 0;
+            for (var i = 0; i < cells.Length; i++)
+            {
+                cells[i] = inner.AtIndex(i);
+                stump += cells[i] is BoxerAnatomy.Muscle or BoxerAnatomy.Skin && inner.Coordinates(i).Y < BoxerSpine.NeckSlices.Low ? 1 : 0;
+            }
+
+            Assert.IsGreaterThan(8, stump, $"{id}: flesh below the lowest slice where the neck can break");
+            // 上の段ほど外へ開くので、X の列でなく側で分ける。側ごとに首の全部の段を縦につながって通り、左右はつながらない（つながると 1 本の管に数える）。
+            var middle = (inner.Dimensions.X - 1) / 2f;
+            var walls = BoxerSpine.CarotidCells(inner, cells).Select(i => inner.Coordinates(i)).ToList();
+            var sides = walls.GroupBy(w => w.X > middle).Select(g => g.OrderBy(w => w.Y).ToList()).ToList();
+            Assert.HasCount(2, sides, $"{id}: one carotid on each side");
+            foreach (var side in sides)
+            {
+                CollectionAssert.AreEqual(Enumerable.Range(BoxerSpine.NeckFirstRow, BoxerSpine.NeckRows).ToList(), side.Select(w => w.Y).ToList(), $"{id}: one wall cell in every neck row");
+                Assert.IsTrue(side.Zip(side.Skip(1)).All(p => Touching(p.First, p.Second)), $"{id}: the rows join into one tube");
+            }
+
+            Assert.IsFalse(sides[0].Any(l => sides[1].Any(r => Touching(l, r))), $"{id}: the two sides stay separate tubes");
+        }
+    }
+
+    /// <summary>26 近傍で隣り合うか（<see cref="Vasculature"/> が 1 本の管とみなすつながり方）。</summary>
+    private static bool Touching((int X, int Y, int Z) a, (int X, int Y, int Z) b) =>
+        Math.Abs(a.X - b.X) <= 1 && Math.Abs(a.Y - b.Y) <= 1 && Math.Abs(a.Z - b.Z) <= 1;
+
     [TestMethod]
     public void TheSkullKeepsEveryBrainCell_AndNothingIsHeldTwice()
     {
@@ -68,12 +104,12 @@ public sealed class FaceLayerTests
                 Assert.AreEqual(0, inner.MaterialAt(inner.CellAt(face.CellCenter(x, y, z))), $"{id}: face cell {x},{y},{z} overlaps the skull grid");
             }
 
-            // 体積は、5 mm の頭から抜いた外側の体積と同じ程度（顔の層のセルは 1/8 の体積）。F3 の組み立て（髪が頭の輪郭の外へ出る Reach・広いあご）では
-            // 名簿の 18 人で 1.0〜1.6 倍（2026-11-19 の測定）。頭の質量は体格から決まり、2 つの格子の体積で分けるので、体積が増えても頭は重くならない（docs/DEBT.md「顔の層」）。
+            // 体積は、5 mm の頭から抜いた外側の体積と同じ程度（顔の層のセルは 1/8 の体積）。F3 の組み立てでは
+            // 名簿の 18 人で 0.7〜1.2 倍（2026-12-25 の作り直し）。頭の質量は体格から決まり、2 つの格子の体積で分けるので、体積が増えても頭は重くならない（docs/DEBT.md「顔の層」）。
             var removed = full.FilledCount - inner.FilledCount;
             var faceVolume = face.FilledCount * FaceLayer.CellVolumeRatio;
             Console.WriteLine($"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (5 mm cells), ratio {faceVolume / removed:F2}");
-            Assert.IsInRange(0.8f, 1.7f, faceVolume / removed, $"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (14 mm cells)");
+            Assert.IsInRange(0.6f, 1.4f, faceVolume / removed, $"{id}: face layer {faceVolume:F1} vs removed outer head {removed} (14 mm cells)");
             Assert.IsGreaterThan(0, face.Remaining(BoxerAnatomy.Eye) + face.Remaining(BoxerAnatomy.Pupil), $"{id}: the eyes are in the face layer");
         }
     }

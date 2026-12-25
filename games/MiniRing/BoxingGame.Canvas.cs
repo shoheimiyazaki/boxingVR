@@ -6,7 +6,7 @@ namespace MiniRing;
 /// 床（キャンバス）に落ちた衝撃（docs/GRAPPLING.md 段 5・§9）: 物理の歩の前後の全身の重心の速さの変化から、重力と近似の支え
 /// （<see cref="Fighter.SupportLift"/>）の分を引いて、床が体へ与えた上向きの力積 J を出し、床に当たった部位へ、それぞれが止められた
 /// 下向きの運動量（m Δv）の割合で分ける。部位の衝撃のエネルギーは ½ J_部位 Δv_部位（関節を通って乗ってくる体の重さも入る）。拳の打撃と同じ道で体へ効かせる: 頭なら、当たった点が頭の重心から
-/// ずれた分だけ頭がねじられ（<see cref="Fighter.TwistHead"/>、脳しんとう）、胴・頭は当たった所が潰れ（ボクセル）、臓器が打撲する。
+/// ずれた分だけ頭がねじられ（<see cref="Fighter.TwistHead"/>、脳しんとう）、胴・頭は当たった所が潰れ（ボクセル）、圧力が体の中の筋肉・臓器へ届く。
 /// 投げの種類で分けない: 高く・速く・頭から落ちるほど効く。足（足・つま先）は着地の部位なので数えない。
 /// </summary>
 public sealed partial class BoxingGame
@@ -200,7 +200,7 @@ public sealed partial class BoxingGame
         }
 
         // 床の材質: 止めたエネルギーのうち体が受け持つ割合（直列のばね、Venues.SurfaceMaterial）を、手の値を合わせたキャンバスに対する比で掛ける（キャンバスでちょうど 1）。
-        // 臓器の打撲は止めたエネルギー全体（キャンバスで合わせた値）を上限に、柔らかい床（ネット・砂）ほど小さく: 体が受け持つ分を越えて打撲させない。
+        // 音・あざ・出来事に出すエネルギーは、止めたエネルギー全体を上限に、柔らかい床（ネット・砂）ほど小さく。体の中の圧力は、体が受け持つ割合そのもの（下）。
         // 潰す量に上限（MaxCarve: 拳の速さの測り違いの外れを抑える手の値）を掛けない: 床の衝撃は全身の運動量の変化から出すので外れが無く、
         // 高い所から落ちた kJ の衝撃が、上限で 280 J の 1 発と同じに丸められると、地上まで落ちても体が壊れなかった（falllab、2026-12-12）。
         var hardness = Venues.SurfaceMaterials.RelativeToCanvas(episode.Material ?? Venues.SurfaceMaterials.Canvas);
@@ -224,7 +224,12 @@ public sealed partial class BoxingGame
             twist = fighter.LastHeadTwist;
         }
 
-        fighter.BruiseOrgans(episode.Point, energy);
+        // 床が押す面: 部位の箱の、押す向きに向いた面の広さ（同じ広さの円の半径）。
+        var half = fighter.HalfExtentsOf(episode.Id);
+        var facing = Vector3.Abs(Vector3.Transform(push, Quaternion.Conjugate(_world.GetState(episode.Id).Orientation)));
+        var area = 4f * ((facing.X * half.Y * half.Z) + (facing.Y * half.X * half.Z) + (facing.Z * half.X * half.Y));
+        var share = Venues.SurfaceMaterials.BodyShare(episode.Material ?? Venues.SurfaceMaterials.Canvas); // 止めたエネルギーのうち、床でなく体がたわんで受けた分
+        fighter.TakePressure(new Voxels.PressingBlow(episode.Id, episode.Point, push, episode.Energy * share, MathF.Sqrt(area / MathF.PI)));
         Strike(fighter, episode.Id, episode.Point, force is null ? -Vector3.UnitY : push, carve / _tuning.CarvePerDamage, carve: carve);
         var impact = new CanvasImpact(fighter, fighter.KindOf(episode.Id), episode.Point, episode.Stop, energy, twist);
         _canvasImpacts.Add(impact);

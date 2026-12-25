@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime;
 using System.Text;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
@@ -29,7 +30,10 @@ internal static class PerfCommand
     private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "", double GcPauseMs = 0)
     {
         /// <summary>同じ種・同じフレームの、枠の計測を切った回の時間 [ms]（<c>--check 0</c> なら無し）。遊ぶときに近いのはこちら。</summary>
-        public double? PlainMs { get; init; }
+        public double? PlainMs => Plain?.Ms;
+
+        /// <summary>同じフレームの、枠の計測を切った回（暖機のすぐ後の 1 周目）の時間と、その中の JIT。</summary>
+        public PlainFrame? Plain { get; init; }
 
         /// <summary>予算と比べる時間: 計測を切った回。無ければ計測ありの回。</summary>
         public double JudgedMs => PlainMs ?? Total;
@@ -93,8 +97,10 @@ internal static class PerfCommand
             }
         }
 
+        // `--jit 1`: 1 周目の重いフレームで、そのスレッドが初めて組み立てたメソッドの名前を出す（暖機に足りない道を探す）。
+        using var jitNames = o.Get("jit") is "1" or "true" ? new JitNames() : null;
         var plain = new List<string>();
-        var plainMs = new Dictionary<(int Seed, int Index), double>();
+        var plainMs = new Dictionary<(int Seed, int Index), PlainFrame>();
         if (check)
         {
             foreach (var seed in seeds)
@@ -104,13 +110,27 @@ internal static class PerfCommand
                 var round = game.Round;
                 for (var i = 0; i < frames && !game.MatchOver; i++)
                 {
+                    var jit = JitInfo.GetCompilationTime(currentThread: true);
+                    var methods = JitInfo.GetCompiledMethodCount(currentThread: true);
+                    var startUtc = DateTime.UtcNow;
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
                     CollectAfterRebuild(game, ref round);
-                    plainMs[(seed, i)] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    plainMs[(seed, i)] = new PlainFrame(ms, (JitInfo.GetCompilationTime(currentThread: true) - jit).TotalMilliseconds, JitInfo.GetCompiledMethodCount(currentThread: true) - methods, startUtc);
                 }
 
                 plain.Add($"{game.StateChecksum():x}");
+            }
+        }
+
+        if (jitNames is not null)
+        {
+            Thread.Sleep(JitEventDelayMs); // 事象は別のスレッドから少し遅れて届く
+            foreach (var (key, frame) in plainMs.Where(x => x.Value.JitMethods > 0).OrderByDescending(x => x.Value.JitMs).Take(10))
+            {
+                var names = jitNames.Between(frame.StartUtc, frame.StartUtc.AddMilliseconds(frame.Ms + 1));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"JIT 種 {key.Seed} の {key.Index * Dt:F2} s: {frame.JitMs:F1} / {frame.Ms:F1} ms、{frame.JitMethods} メソッド: {string.Join("、", names)}"));
             }
         }
 
@@ -174,7 +194,7 @@ internal static class PerfCommand
                     var events = EventsOf(game, lastRound, lastDown);
                     lastRound = game.Round;
                     lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
-                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events, pauseMs) { PlainMs = plainMs.TryGetValue((seed, i), out var unprofiled) ? unprofiled : null });
+                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events, pauseMs) { Plain = plainMs.TryGetValue((seed, i), out var unprofiled) ? unprofiled : null });
                     selfTouches += game.SelfTouches.Count;
                     selfCells += game.SelfTouches.Sum(x => x.Removed);
                     selfHits += game.SelfWeaponHits.Count;
@@ -198,10 +218,10 @@ internal static class PerfCommand
             // 全枠と全数量も出す（重いフレームの中身の調べ用）。枠は ms、数量はその歩の和。
             var slotNames = slots.Select(x => x.ToString().ToLowerInvariant() + "_ms");
             var countNames = Enum.GetValues<StepProfile.Counter>().Select(x => "n_" + x.ToString().ToLowerInvariant());
-            var csv = new StringBuilder("seed,frame,time_s,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + ",events\n");
+            var csv = new StringBuilder("seed,frame,time_s,plain_ms,plain_jit_ms,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + ",events\n");
             foreach (var s in samples)
             {
-                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Index * Dt:F3},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)},\"{s.Events}\"");
+                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Index * Dt:F3},{s.Plain?.Ms:F4},{s.Plain?.JitMs:F4},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)},\"{s.Events}\"");
             }
 
             File.WriteAllText(csvPath, csv.ToString());
@@ -472,6 +492,11 @@ internal static class PerfCommand
         sb.AppendLine();
         sb.AppendLine(ContactKindTable(samples, heavy24));
         sb.AppendLine(HeavyFrameEvents(heavy24));
+        if (samples.All(s => s.Plain is not null))
+        {
+            sb.AppendLine(PlainHeavyFrames(samples));
+        }
+
         sb.AppendLine("数（フレームあたりの平均 / 重い 1% の平均）: " + string.Join("、", Enum.GetValues<StepProfile.Counter>().Select(c =>
             string.Create(inv, $"{c} {samples.Average(s => s.Counts[(int)c]):F0} / {heavy.Average(s => s.Counts[(int)c]):F0}"))));
         sb.AppendLine();
@@ -503,6 +528,32 @@ internal static class PerfCommand
         sb.AppendLine();
         return sb.ToString();
     }
+
+    /// <summary>
+    /// 計測なしの 1 フレーム: 時間、そのスレッドが JIT に使った時間と組み立てたメソッドの数。計測なしの回は暖機のすぐ後に回るので、遊ぶときの 1 試合目と同じ
+    /// 「まだ温まっていないコード」を通る。計測ありの回は同じ試合の 2 周目で、差が大きいフレームは試合の計算でなく温まり方の重さ。
+    /// </summary>
+    private sealed record PlainFrame(double Ms, double JitMs, long JitMethods, DateTime StartUtc);
+
+    /// <summary>計測なしの回の重いフレームと、2 周目（計測あり）の同じフレーム。</summary>
+    private static string PlainHeavyFrames(List<Frame> samples)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine("計測なし（暖機の後の 1 周目）の重い上位 10 と、同じフレームの 2 周目（計測あり。1 周目より速いぶんは、まだ温まっていないコードの重さ）:");
+        sb.AppendLine();
+        sb.AppendLine("| 種 | 時刻 [s] | 1 周目 [ms] | うち JIT [ms]（メソッド） | 2 周目 [ms] | 出来事 |");
+        sb.AppendLine("|---:|---:|---:|---:|---:|---|");
+        foreach (var f in samples.Where(s => s.Slots[(int)StepProfile.Slot.RoundBodies] <= 0).OrderByDescending(s => s.Plain!.Ms).Take(10))
+        {
+            sb.AppendLine(inv, $"| {f.Seed} | {f.Index * Dt:F2} | {f.Plain!.Ms:F1} | {f.Plain.JitMs:F1}（{f.Plain.JitMethods}） | {f.Total:F1} | {f.Events} |");
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>JIT の事象が届ききるのを待つ時間 [ms]（<c>--jit 1</c> だけ）。</summary>
+    private const int JitEventDelayMs = 1000;
 
     /// <summary>重いフレームとして取る数（上位 N。種や秒数が違っても同じ数で比べる）。</summary>
     private const int HeavyTop = 24;

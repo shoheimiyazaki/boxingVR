@@ -1150,6 +1150,28 @@ public sealed class VoxelGrid
     }
 
     /// <summary>
+    /// 2026-12-25 (tissue pressed deep inside by a blow that did not open it): takes <paramref name="fraction"/> of the cell's
+    /// <see cref="VoxelMaterial.Toughness"/> away and leaves the cell where it is, down to nothing left (crushed tissue still fills the body and
+    /// still weighs; it no longer works). Neither the shape nor the counts change. Returns the share of its toughness still left (0..1).
+    /// </summary>
+    public float Bruise(int index, float fraction)
+    {
+        if (_cells[index] == 0)
+        {
+            return 0f;
+        }
+
+        var toughness = MathF.Max(1e-6f, Palette[_cells[index]].Toughness);
+        if (fraction > 0f)
+        {
+            _health[index] = MathF.Max(0f, _health[index] - (fraction * toughness));
+            Version++;
+        }
+
+        return MathF.Min(1f, _health[index] / toughness);
+    }
+
+    /// <summary>
     /// 2026-11-12 (pressure passed on beneath a face that held, <c>VoxelContact</c>): moves the filled cell at
     /// <paramref name="from"/> into the empty cell <paramref name="to"/> whole (material, health, original-surface flag and stain
     /// go with it) and leaves <paramref name="from"/> empty — a skin cell pushed in over the flesh crushed under it, so the

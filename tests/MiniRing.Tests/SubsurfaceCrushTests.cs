@@ -206,7 +206,7 @@ public sealed class SubsurfaceCrushTests
         Assert.IsTrue(chest.Shift(neighbour, liver));
         Assert.IsGreaterThan(0f, body.OrganLoss(MiniRing.Voxels.BoxerAnatomy.Liver));
 
-        body.Regenerate(budget: 100_000);
+        body.HealFully();
 
         Assert.AreEqual(0f, body.OrganLoss(MiniRing.Voxels.BoxerAnatomy.Liver), "the liver is whole again");
         Assert.AreEqual(skinBefore, chest.Remaining(MiniRing.Voxels.BoxerAnatomy.Skin), "and the skin count is back where it was");

@@ -101,7 +101,7 @@ internal sealed record Competition(Organization? Org, bool Tournament)
             {
                 match.Referee ? "レフェリーあり" : "レフェリーなし",
                 (match.Ring?.Shape ?? match.Arena) switch { ArenaShape.HexCage => "六角形の檻", ArenaShape.OpenFloor => "白線の試合場", _ => "四角いリング" },
-                match.Regrowth is not null ? "休みに傷が前線から再生" : match.RegenVoxelsPerSecond > 0f ? "休みに浅い傷が治る" : "休みに傷は治らない",
+                "傷は休みにゆっくり戻る（包帯と添え木の応急処置あり）",
             }),
         };
         if (tournament)
@@ -109,7 +109,7 @@ internal sealed record Competition(Organization? Org, bool Tournament)
             var entry = org.Entry;
             if (entry.Issue is { } issue)
             {
-                lines.Add($"{FighterCharacter.WeaponLabel(issue)}と防具は団体が渡す（誰でも出られる）");
+                lines.Add($"{FighterCharacter.WeaponLabel(issue)}{(match.Armor == Voxels.ArmorKind.None ? "は団体が渡す・防具なし" : "と防具は団体が渡す")}（誰でも出られる）");
                 return lines;
             }
 

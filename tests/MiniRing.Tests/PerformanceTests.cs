@@ -67,7 +67,7 @@ public sealed class PerformanceTests
 
         Tilt(game, 20f);
         Check("tilted 20°");
-        Assert.IsGreaterThan(10, neck.ActiveCells, "the test looks at a real gap");
+        Assert.IsGreaterThan(4, neck.ActiveCells, "the test looks at a real gap"); // 首の後ろの出っぱりが無くなり、傾けて開く隙間は 28 → 8 セル（体の版 172）
         Tilt(game, 15f);
         Check("tilted on to 35°");
 
