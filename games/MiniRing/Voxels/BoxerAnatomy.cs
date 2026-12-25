@@ -686,6 +686,12 @@ public static class BoxerAnatomy
             : Muscle;
     }
 
+    /// <summary>
+    /// 胸の格子の、みぞおちの神経の束（腹腔神経叢）のある所か（<paramref name="n"/> は格子の正規化した座標）: 肺の下の端（−0.25）と肝臓の上の端（−0.36）の間 = 横隔膜の高さの、
+    /// 体の真ん中（背骨の前）。ここが押されると横隔膜が痙攣して息が止まる。セルの材質は変えない（束は 1 セルより細い）。
+    /// </summary>
+    public static bool IsSolarPlexus(Vector3 n) => n.Y is > -0.36f and < -0.25f && MathF.Abs(n.X) < 0.3f && n.Z is > -0.5f and < 0.6f;
+
     private static byte ChestAt(Vector3 n)
     {
         // 背骨: 背中側の中央の柱。

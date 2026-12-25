@@ -31,9 +31,7 @@ public sealed class TvShowTests
 
         Assert.AreEqual(3, rules.Rounds);
         Assert.AreEqual(2f * MatchRules.Tv.BreakSeconds, rules.BreakSeconds);
-        Assert.AreEqual(MatchRules.Tv.RegenVoxelsPerSecond, rules.RegenVoxelsPerSecond, "休みを延ばしても治る速さは同じ");
-        Assert.AreEqual(2f * MatchRules.Tv.RegenVoxelsPerSecond * MatchRules.Tv.BreakSeconds, rules.RegenVoxelsPerSecond * rules.BreakSeconds, 1e-3f,
-            "休みの間に治る量は休みの長さ × 速さ（2026-11-24 から）");
+        Assert.AreEqual(MatchRules.Tv.RegrowthSpeed, rules.RegrowthSpeed, "休みを延ばしても治る速さは同じ");
     }
 
     [TestMethod]

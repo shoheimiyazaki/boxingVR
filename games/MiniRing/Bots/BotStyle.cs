@@ -60,7 +60,7 @@ public sealed record BotStyle
 
     /// <summary>
     /// 構えの手の肘の締め（0 = 肘を外へ逃がす … 1 = 脇を締めて肘を脇腹の前へ。<see cref="HandCommand.Tuck"/>）。胴へ来る拳を守る間は 1。
-    /// 胴への打撃は臓器の打撲で息が詰まってスタミナを失う（1 発 17 J ほど）が、肘・グローブで受ければ 2 J ほど（StaminaMatchProbe、2026-11-17）。
+    /// 胴への打撃は圧力が臓器へ届いて腹の張りと息を奪うが、肘・グローブで受ければほとんど届かない（docs/VOXEL_DAMAGE.md「体の中へ届く圧力」）。
     /// </summary>
     public float ElbowTuck { get; init; } = 0.5f;
 

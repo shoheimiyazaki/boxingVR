@@ -26,7 +26,6 @@ internal static class FallLab
         var seeds = (o.Get("seeds") ?? "1,2,3").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
         var after = o.Float("after", 5f, min: 0.5f);
         Verbose = o.Get("verbose") is not null;
-        var tuning = FighterTuning.Default with { OrganRupturePerExcess = o.Float("rupture", FighterTuning.Default.OrganRupturePerExcess, min: 0f) };
         var rows = new List<Result>();
         foreach (var material in materials)
         {
@@ -34,7 +33,7 @@ internal static class FallLab
             {
                 foreach (var seed in seeds)
                 {
-                    var r = Drop(h, material, seed, after, tuning);
+                    var r = Drop(h, material, seed, after);
                     rows.Add(r);
                     Console.WriteLine(r.Line());
                 }

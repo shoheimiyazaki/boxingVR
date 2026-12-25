@@ -37,7 +37,7 @@ public sealed class StaminaProbe
     public void StaminaOverABoutAndARest_Probe()
     {
         var t0 = FighterTuning.Default;
-        foreach (var (name, tuning) in new[] { ("A cap60 w.15", t0 with { OxygenStorePerKg = 202.8f, VesselPowerPerKg = 3.189f, WindPerBruise = 507.0f }), ("B cap40 w.1", t0 with { OxygenStorePerKg = 135.2f, VesselPowerPerKg = 2.115f, WindPerBruise = 338.0f }), ("C cap60 w.25", t0 with { OxygenStorePerKg = 169.0f * 1.2f, VesselPowerPerKg = 3.021f * 1.05f, WindPerBruise = 845.1f }), ("D cap30 w.15", t0 with { OxygenStorePerKg = 84.51f * 1.2f, VesselPowerPerKg = 1.511f * 1.05f, WindPerBruise = 4.225f }) })
+        foreach (var (name, tuning) in new[] { ("A cap60 w.15", t0 with { OxygenStorePerKg = 202.8f, VesselPowerPerKg = 3.189f }), ("B cap40 w.1", t0 with { OxygenStorePerKg = 135.2f, VesselPowerPerKg = 2.115f }), ("C cap60 w.25", t0 with { OxygenStorePerKg = 169.0f * 1.2f, VesselPowerPerKg = 3.021f * 1.05f }), ("D cap30 w.15", t0 with { OxygenStorePerKg = 84.51f * 1.2f, VesselPowerPerKg = 1.511f * 1.05f }) })
         {
             var line = $"{name}:";
             foreach (var (red, blue) in new[] { ("champion", "swarmer"), ("slugger", "jabber") })

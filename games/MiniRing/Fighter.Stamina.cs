@@ -372,7 +372,7 @@ public sealed partial class Fighter
             StepMuscleBudget += _budget[i];
         }
 
-        Voxels?.HealBruises(dt, _tuning.BruiseRecoveryRate);
+        Voxels?.CalmReflexes(dt, _tuning.ReflexFadeSeconds);
     }
 
     /// <summary>
@@ -507,7 +507,7 @@ public sealed partial class Fighter
                     torqueLimit += 3f * gravityMoment;
                     frequency = MathF.Max(frequency, 14f);
                 }
-                var torque = ReserveServo(arm.Region, joint, arm.Forearm, body, torqueLimit * _tuning.TorqueScale * arm.WristShare * ControlScale * FaintArm * vigor * Strength(arm.Forearm), allowance, dt);
+                var torque = ReserveServo(arm.Region, joint, arm.GloveBody, body, torqueLimit * _tuning.TorqueScale * arm.WristShare * ControlScale * FaintArm * vigor * Strength(arm.Forearm), allowance, dt);
                 _world.SetAngularServoSettings(joint, frequency * MathF.Sqrt(arm.WristShare), torque, arm.WristDamping(_tuning));
             }
         }

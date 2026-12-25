@@ -164,9 +164,9 @@ public sealed class BrainBalanceTests
         Run(game, 1f);
         var f = game.Cpu;
         Assert.AreEqual(1f, f.StandReach, 1e-3f);
-        // 肋骨の下（肝臓のあたり）の打撲だけを与える。押さないので、姿勢は立ったまま。
+        // 肋骨の下（肝臓のあたり）を押す圧力だけを与える。押さないので、姿勢は立ったまま。
         var liver = f.ChestPosition + (f.Frame.Forward * f.HalfExtents.Chest.Z) + (f.Frame.Right * (0.6f * f.HalfExtents.Chest.X)) - (Vector3.UnitY * (0.9f * f.HalfExtents.Chest.Y));
-        f.Voxels!.Bruise(liver, 400f, FighterTuning.Default.BruisePerJoule, FighterTuning.Default.BruiseFalloff);
+        f.TakePressure(new Voxels.PressingBlow(f.Parts.Chest, liver, -f.Frame.Forward, 100f, f.GloveRadius));
         Run(game, 0.05f);
         Assert.IsLessThan(0.9f, f.CoreTone, "肝臓が効いている");
         Assert.AreEqual(1f, f.SteadyReach, "頭ははっきりしている");

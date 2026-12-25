@@ -15,7 +15,7 @@ public sealed partial class BoxerBody
     private readonly float _contactSlack;
     private readonly int _looseCellLimit;
 
-    /// <summary>つながりで分かれた破片（骨の断ちで落ちた破片と違い、元の部位の治りを止めない: <see cref="Regenerate"/>）。</summary>
+    /// <summary>つながりで分かれた破片（骨の断ちで落ちた破片と違い、元の部位の治りを止めない: <see cref="Regrow"/>）。</summary>
     private readonly HashSet<VoxelPart> _splitPieces = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>作ったときに関節で接していた親と子のセルの組（<see cref="JointHeld"/>）。キーは (親の剛体, 子の剛体)。</summary>
@@ -399,7 +399,7 @@ public sealed partial class BoxerBody
                 continue;
             }
 
-            // 分かれて出て行った物質は、元の部位の形からも外す: 治る・生える（Regenerate・Regrow）ときに元の格子へ同じ物質を作り直さない。
+            // 分かれて出て行った物質は、元の部位の形からも外す: 治る・生える（Regrow）ときに元の格子へ同じ物質を作り直さない。
             if (_originals.TryGetValue(part, out var original))
             {
                 foreach (var i in components[c])

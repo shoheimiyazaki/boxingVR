@@ -1,6 +1,5 @@
 using System.Numerics;
 using MiniRing.Bots;
-using MiniRing.Voxels;
 
 namespace MiniRing.Tests;
 
@@ -53,23 +52,22 @@ public sealed class BodyAndMatchTests
     }
 
     [TestMethod]
-    public void ABlowNearAnOrgan_BruisesIt_MoreThanAFarOne_AndTheBruiseFades()
+    public void ABlowToTheSolarPlexus_KnocksTheWindOut_AndTheBreathComesBack()
     {
         using var game = StillGame();
         Settle(game);
         var f = game.Cpu;
-        _ = Blow(game, f, height: 0.3f);   // 胸の前: 肺・心臓に近い
-        var lungAfterChest = f.Voxels!.BruiseOf(BoxerAnatomy.Lung);
-        Assert.IsGreaterThan(0.2f, lungAfterChest, "a heavy blow to the chest bruises the lungs through the skin");
-        Assert.IsLessThan(1f - 0.2f, f.Breath, "bruised lungs: short of breath");
-        // 呼吸と循環のモデル（2026-11-18）: 息が詰まると血の酸素を失う（部位の筋肉の蓄えはそのまま）。
-        Assert.IsLessThan(0.99f, f.BloodOxygen, "the blow knocked the wind out (blood oxygen dropped at once)");
-        for (var t = 0f; t < 10.07f; t += Dt)
+        // みぞおち（横隔膜を動かす神経の束の高さ）への重い 1 発。
+        _ = Blow(game, f, height: -0.6f);
+        var short0 = f.Breath;
+        Console.WriteLine($"breath right after {short0:0.00}, spasm {f.Voxels!.DiaphragmSpasm:0.00}");
+        Assert.IsLessThan(0.7f, short0, "the diaphragm is in spasm: short of breath");
+        for (var t = 0f; t < 30.21f; t += Dt)
         {
             game.Step(default, Dt);
         }
 
-        Assert.IsLessThan(lungAfterChest - 0.3f, f.Voxels.BruiseOf(BoxerAnatomy.Lung), "a bruise fades with time");
+        Assert.IsGreaterThan(short0 + 0.2f, f.Breath, "the spasm lets go with time");
     }
 
     [TestMethod]
@@ -86,31 +84,6 @@ public sealed class BodyAndMatchTests
         Assert.IsGreaterThan(0.99f, f.Consciousness, "the head is clear");
         Assert.IsLessThan(0.75f, f.Core);
         Assert.IsLessThan(toneBefore - 0.2f, f.Tone, "the knees go");
-    }
-
-    [TestMethod]
-    public void Regenerate_PutsCarvedVoxelsBack_FromTheInsideOut()
-    {
-        using var game = StillGame();
-        Settle(game);
-        var f = game.Cpu;
-        int Filled() => f.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
-        // 2026-11-27（基準の体）: 作ったばかりの頭に斜めでしか触れていない毛のセル（2 個）が最初の歩で剥がれる（docs/plans/BASE_BODY_PLAN.md §10）。
-        // 剥がれた分も「削れた分」として生えるので、まず全部生やして「満タン」の数を取る（何を削って生やすかのテストで、頭の形のテストではない）。
-        f.Voxels!.Regenerate(int.MaxValue);
-        var full = Filled();
-        for (var i = 0; i < 4; i++)
-        {
-            Blow(game, f, height: 0.2f);
-        }
-
-        var carved = full - Filled();
-        Assert.IsGreaterThan(20, carved, "the blows carved the chest");
-        var restored = f.Voxels!.Regenerate(carved / 2);
-        Assert.AreEqual(carved / 2, restored, "a budget of N voxels restores N");
-        Assert.AreEqual(full - carved + restored, Filled());
-        f.Voxels.Regenerate(int.MaxValue);
-        Assert.AreEqual(full, Filled(), "given time, everything carved grows back");
     }
 
     [TestMethod]

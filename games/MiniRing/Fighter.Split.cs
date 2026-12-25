@@ -274,7 +274,7 @@ public sealed partial class Fighter
 
             _fleshLinks.RemoveAt(i);
             var next = bodies.First(b => b.BodyId == holder);
-            Link(holder, link.Fragment, point, link.TearForce, link.BendTorque, link.Bridge?.MoveStub(next));
+            Link(holder, link.Fragment, point, link.TearForce, link.BendTorque, link.Bridge?.MoveStub(next), link.Straight);
         }
 
         foreach (var arm in _arms)

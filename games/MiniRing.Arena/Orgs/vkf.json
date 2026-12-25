@@ -54,7 +54,7 @@
   // ring は 7.5 m の白線の試合場（床 10.1 m = 作れる場の上限）で、開始線は 2.8 m 離れる。実物の試合場は 9〜11 m 四方で外に 1.5 m の余地を取る: 9 m では線から床の縁まで 0.55 m しか無く、
   // 押し出された選手が反則の前に床から落ちた（2026-12-23）ので、余地 1.3 m の方を守った。
   "match": {
-    "judgesDecision": false, "regenVoxelsPerSecond": 0, "referee": true, "arena": "openFloor",
+    "judgesDecision": false, "regrowth": { "speed": 0.0001, "tickSeconds": 0.4196, "stuckDoublingSeconds": 0 }, "referee": true, "arena": "openFloor",
     "roundSeconds": 60, "rounds": 3,
     "ring": { "size": 10.1, "startGap": 2.817, "shape": "openFloor", "court": 7.5 },
     // 下は道着の袴・素足、上は裸が基本（T シャツの人もいる）。描画だけ（Characters/wardrobe.json の kendo、docs/CLOTHING.md）。
