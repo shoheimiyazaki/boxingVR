@@ -17,7 +17,7 @@ namespace MiniRing.Arena;
 /// <summary>
 /// 番組の素材を撮る（<c>feature</c>、docs/TOOLS.md）: 1 試合を札（JSON）で決め、
 /// <list type="bullet">
-/// <item><c>--card x.json --seeds 1-100 --out x.jsonl</c>: 描かずに種ごとの試合を回し、決着と出来事を 1 行の JSON で書く（同じ組の多数の試合を数える）。</item>
+/// <item><c>--card x.json --seeds 1-100 --out x.jsonl</c>: （団体の試合は札の Rounds でラウンド数を決める。無ければ団体の値か 1）描かずに種ごとの試合を回し、決着と出来事を 1 行の JSON で書く（同じ組の多数の試合を数える）。</item>
 /// <item><c>--card x.json --film dir</c>: その試合を 1 回だけ回し、札に並べた撮り（takes: 時刻の区間・速さ・カメラ）を、字も帯も無い絵と音で 1 本ずつ書く。</item>
 /// </list>
 /// 下見と撮影は同じ組み立て・同じ歩（1/240 s）なので、同じ種なら同じ試合（終わりのチェックサムを両方で出す）。読むだけで試合は変えない。
@@ -35,7 +35,7 @@ internal static class FeatureCommand
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
     /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, int? Rounds = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -96,7 +96,7 @@ internal static class FeatureCommand
         var corners = CharacterBout.For(red, blue, card.Seed, referee: false) with { SettleSeconds = TvShowRules.SettleSeconds, BreakActions = false };
         if (org is not null)
         {
-            var orgRules = TvShowRules.Rules(org.Match.Rounds ?? 1, 10f, org) with { IntroSeconds = 0f, EndSeconds = 0f };
+            var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, 10f, org) with { IntroSeconds = 0f, EndSeconds = 0f };
             return new BoxingGame(seed: card.Seed, corners: TvShowRules.Stage(corners, org) with { BreakActions = false }, rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
