@@ -63,11 +63,12 @@ public sealed class FormAttackerTests
     public void WaitsStillUntilFired_ThenStrikesOnce()
     {
         // 待っている間、構えた刀どうし・刃と相手が触れると、押された分だけ間合いを取り直して歩く。1 つの始め方だけだと、触れるかどうかの偶然で通ったり落ちたりする
-        // （2026-12-24 に測った 12 の始め方で、6.0〜6.5 秒に 5 cm より動いたのは体 170 で 5、171 で 3）ので、始める間合いを変えた 7 つの中央値で見る。
-        var moved = new float[7];
-        Parallel.For(0, moved.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => moved[i] = WaitThenStrike(2.6f + (0.06f * i)));
+        // （2026-12-24 に測った 12 の始め方で、6.0〜6.5 秒に 5 cm より動いたのは体 170 で 5、171 で 3）ので、始める間合いを変えた 15 の中央値で見る
+        // （2026-12-26 に同じ幅を 31 の始め方で測ると、5 cm より動いたのは体 176・177 とも 8、中央値 0.3・1.1 cm。7 つでは偶然で落ちた）。
+        var moved = new float[15];
+        Parallel.For(0, moved.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => moved[i] = WaitThenStrike(2.6f + (0.0257f * i)));
         Array.Sort(moved);
-        Assert.IsLessThan(0.05f, moved[3], $"待っている間は歩かない（0.5 s で動いた距離 {string.Join(' ', moved.Select(m => m.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)))} m）");
+        Assert.IsLessThan(0.05f, moved[7], $"待っている間は歩かない（0.5 s で動いた距離 {string.Join(' ', moved.Select(m => m.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)))} m）");
     }
 
     /// <summary><paramref name="gap"/> [m] から始めて 6 秒待たせ、その後の 0.5 秒に動いた距離を返す。合図の 1 回だけ打つことも確かめる。</summary>
