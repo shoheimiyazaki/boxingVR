@@ -8,7 +8,7 @@
   "hudName": "ウェズリー",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「切り返し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -73,7 +73,7 @@
       "muscle": 1.0726
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -94,7 +94,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ヘンリック",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「胴」",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.533, 0.439, 0.267],
@@ -73,7 +73,7 @@
       "muscle": 0.889
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -90,7 +90,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-kote": 25
+        "flow-do": 30
       }
     }
   },

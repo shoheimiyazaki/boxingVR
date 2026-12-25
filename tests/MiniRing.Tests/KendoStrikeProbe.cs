@@ -145,15 +145,16 @@ public sealed class KendoStrikeProbe
 
     /// <summary>中段に構えて打たない相手への 1 本を、時刻つきで: 距離・剣先・相手の頭・竹刀どうしの接触。</summary>
     [TestMethod]
-    [DataRow("flow-do", 0f, 0f, "shinai")]
-    [DataRow("flow-gyaku-do", 0f, 0f, "shinai")]
-    [DataRow("flow-kote", 0f, 0.3f, "shinai")]
-    [DataRow("flow-tsuki", 0f, 0f, "shinai")]
+    [DataRow("flow-men", 0f, 0f, "bokken")]
+    [DataRow("flow-do", 0f, 0f, "bokken")]
+    [DataRow("flow-gyaku-do", 0f, 0f, "bokken")]
+    [DataRow("flow-kote", 0f, 0.3f, "bokken")]
+    [DataRow("flow-tsuki", 0f, 0f, "bokken")]
     public void OneFormStepByStep(string form, float reach, float yaw, string weapon)
     {
         var kind = weapon.Length > 0 ? WeaponLibrary.Get(weapon).Kind : WeaponKind.Katana;
         var textbook = MiniRing.Bots.WeaponCatalog.Textbook(kind);
-        var names = MiniRing.Bots.FormSwordsman.Forms(kind).Select(f => f.Name).ToList();
+        var names = MiniRing.Bots.FormSwordsman.FormNames(kind, textbook.FlowMoves);
         var still = textbook with { Defense = MiniRing.Bots.SwordDefense.None, TechniqueWeights = names.ToDictionary(n => n, _ => 0f) };
         var style = still with { Overrun = null, Lunge = textbook.Lunge! with { Approach = 0f }, TechniqueWeights = names.ToDictionary(n => n, n => n == form ? 1f : 0f), Forms = new Dictionary<string, MiniRing.Motion.FormTune> { [form] = new(Reach: reach, Follow: 1f, Yaw: yaw) } };
         MiniRing.Bots.SwordsmanBot? sword = null, other = null;

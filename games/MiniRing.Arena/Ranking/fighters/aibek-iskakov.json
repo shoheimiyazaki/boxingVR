@@ -8,7 +8,7 @@
   "hudName": "アイベク",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「面」",
+  "tagline": "木刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「突き」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -73,7 +73,7 @@
       "muscle": 1.0068
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -88,12 +88,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.885,
+      "Rest": 0.703,
       "HitAndAway": {
         "Margin": 0.65
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-tsuki": 1.2
       }
     }
   },

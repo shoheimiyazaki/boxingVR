@@ -53,6 +53,12 @@ internal static class BloodFluid
     /// <summary>粘性のある筋（粘度 <paramref name="viscosity"/> [Pa·s]）が滴に分かれるまでの時間 [s]。成長率が 1 / (1 + 2.12 Oh) に落ちる（Oh が大きい極限では σ / (6 μ r)）。</summary>
     public static float BreakupTime(float radius, float viscosity) => BreakupTime(radius) * (1f + (2.12f * Ohnesorge(radius, viscosity)));
 
+    /// <summary>
+    /// 出たときの表面の乱れ <paramref name="roughness"/>（半径に対する割合）で縮む、切れるまでの時間の倍率。くびれは指数で育つので、時間 ∝ ln(1 / 乱れ)
+    /// （いちばん速く育つ波の成長率は 0.343 √(σ / (ρ r³))。なめらかな口の <see cref="BreakupFactor"/> を 1 とする）。
+    /// </summary>
+    public static float BreakupHaste(float roughness) => MathF.Log(1f / Math.Clamp(roughness, 1e-3f, 0.9f)) / (0.343f * BreakupFactor);
+
     /// <summary>粘性のある筋が滴に分かれるときの波長 [m]（ウェーバーの式 λ = 2π r √(2 + 3√2 Oh)。粘いほど長い塊に分かれる）。</summary>
     public static float SegmentLength(float radius, float viscosity) => MathF.Tau * radius * MathF.Sqrt(2f + (3f * MathF.Sqrt(2f) * Ohnesorge(radius, viscosity)));
 

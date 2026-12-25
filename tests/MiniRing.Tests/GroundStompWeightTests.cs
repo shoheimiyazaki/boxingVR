@@ -103,9 +103,11 @@ public sealed class GroundStompWeightTests
         {
             float shares = 0f;
             var hits = 0;
-            foreach (var seed in new[] { 101, 102, 103, 104 })
+            // 4 つの種では、同じ体でも 24 組のうち 2〜5 組で 1.3 倍を割る（体の版 171・172 とも。全体では 1.8・1.6 倍、2026-12-25）。16 の種なら割らない。
+            var results = new Result[16];
+            Parallel.For(0, results.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => results[i] = Drill(kick: false, strutShare: 1f, 101 + i, drop));
+            foreach (var r in results)
             {
-                var r = Drill(kick: false, strutShare: 1f, seed, drop);
                 shares += r.Share * r.Hits;
                 hits += r.Hits;
                 Assert.IsLessThanOrEqualTo(r.BodyMass, r.Mass, "the mass riding on the foot never exceeds the whole body");

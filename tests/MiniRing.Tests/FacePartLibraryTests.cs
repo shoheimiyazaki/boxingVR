@@ -3,11 +3,11 @@ using MiniRing.Voxels;
 
 namespace MiniRing.Tests;
 
-/// <summary>顔の部品の表（Codex の参考図 → JSON）と、組み立て（格子に依らない・混ぜられる・決定的）。docs/CHARACTERS.md §2。</summary>
+/// <summary>顔の部品の表（値の束の JSON）と、組み立て（格子に依らない・混ぜられる・決定的）。docs/CHARACTERS.md §2。</summary>
 [TestClass]
 public sealed class FacePartLibraryTests
 {
-    internal static FaceSpec Spec(params (string Category, string Id, float Weight)[] choice)
+    private static FaceSpec Spec(params (string Category, string Id, float Weight)[] choice)
     {
         var parts = FacePartLibrary.Categories.ToDictionary(c => c, c => (IReadOnlyDictionary<string, float>)new Dictionary<string, float> { [$"{c}.1"] = 1f });
         parts["beard"] = new Dictionary<string, float>();
@@ -19,7 +19,7 @@ public sealed class FacePartLibraryTests
         return new FaceSpec(parts, FaceParts.Default);
     }
 
-    internal static readonly string[] Names = ["Taro", "Ren", "Gaston", "Narong", "Yoandry"];
+    private static readonly string[] Names = ["Taro", "Ren", "Gaston", "Narong", "Yoandry"];
 
     private static string Embedded(string name)
     {
@@ -28,7 +28,7 @@ public sealed class FacePartLibraryTests
     }
 
     [TestMethod]
-    public void Library_HasAtLeastSixPartsPerCategory_AndTheBaseHead()
+    public void Library_HasAtLeastSixPartsPerCategory_AndEveryPartHasEveryValue()
     {
         var library = FacePartLibrary.Default;
         foreach (var category in FacePartLibrary.Categories)
@@ -36,33 +36,37 @@ public sealed class FacePartLibraryTests
             Assert.IsGreaterThanOrEqualTo(6, library.Parts(category).Count, category);
         }
 
-        Assert.AreEqual(20, library.BaseFront.Width);
-        Assert.AreEqual(28, library.BaseFront.Height);
+        foreach (var category in library.AllCategories)
+        {
+            foreach (var part in library.Parts(category))
+            {
+                CollectionAssert.AreEquivalent(FacePartLibrary.Schema[category].Select(s => s.Key).ToList(), part.Values.Keys.ToList(), part.Id);
+            }
+        }
     }
 
     [TestMethod]
     public void Load_StopsOnBrokenFiles()
     {
         var all = FacePartLibrary.Categories.ToDictionary(c => c, Embedded);
-        var baseJson = Embedded("base");
-        _ = FacePartLibrary.Load(baseJson, all); // 壊す前は読める
+        _ = FacePartLibrary.Load(all); // 壊す前は読める
 
-        var unknownSymbol = all.ToDictionary(p => p.Key, p => p.Value);
-        unknownSymbol["eyes"] = all["eyes"].Replace("\"ssssssss\"", "\"sssssssz\"", StringComparison.Ordinal);
-        Assert.AreNotEqual(all["eyes"], unknownSymbol["eyes"]);
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, unknownSymbol));
+        void Refuses(string category, string from, string to)
+        {
+            var broken = all.ToDictionary(p => p.Key, p => p.Value);
+            broken[category] = all[category].Replace(from, to, StringComparison.Ordinal);
+            Assert.AreNotEqual(all[category], broken[category], $"{category}: '{from}' がファイルに無い");
+            Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(broken), $"{category}: {from} → {to}");
+        }
+
+        Refuses("eyes", "\"fold\": 1,", "\"folds\": 1,"); // 知らない値
+        Refuses("eyes", "\"fold\": 1,", "\"fold\": 1.5,"); // 幅の外
+        Refuses("hair", "\"id\": \"hair.2\"", "\"id\": \"hair.1\""); // id の重なり
+        Refuses("hair", "\"id\": \"hair.2\"", "\"id\": \"beard.2\""); // 別の部位の id
+        Refuses("mouth", "{", "{ broken");
 
         var missing = all.Where(p => p.Key != "nose").ToDictionary(p => p.Key, p => p.Value);
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, missing));
-
-        var notJson = all.ToDictionary(p => p.Key, p => p.Value);
-        notJson["mouth"] = "{ broken";
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, notJson));
-
-        var badWidth = all.ToDictionary(p => p.Key, p => p.Value);
-        badWidth["brows"] = all["brows"].Replace("\"width\": 8", "\"width\": 7", StringComparison.Ordinal);
-        Assert.AreNotEqual(all["brows"], badWidth["brows"]);
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, badWidth));
+        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(missing));
     }
 
     [TestMethod]
@@ -110,30 +114,19 @@ public sealed class FacePartLibraryTests
     [TestMethod]
     public void Blend_EndsAreTheParts_AndTheMiddleIsBetween()
     {
-        FaceVolume Of(params (string, string, float)[] c) => FaceComposer.Compose(Spec(c), 20, 28, 20);
-        // 鼻は部品の絵を測った値を丸めた単純な形（NoseShape）なので、絵の混ぜは髪で確かめる（短い髪とアフロ）。
-        var straight = Of(("hair", "hair.2", 1f));
-        var hooked = Of(("hair", "hair.6", 1f));
-        var scaled = Of(("hair", "hair.2", 7f));
-        CollectionAssert.AreEqual(straight.Cells, scaled.Cells, "weights are normalised, a single part at any weight is that part");
+        FaceVolume Of(params (string, string, float)[] c) => FaceComposer.Compose(Spec(c), 33, 48, 42);
+        static int Hair(FaceVolume v) => v.Count(FaceMaterial.Hair) + v.Count(FaceMaterial.HairDark) + v.Count(FaceMaterial.HairLight);
+        var crop = Of(("hair", "hair.2", 1f));
+        var afro = Of(("hair", "hair.6", 1f));
+        CollectionAssert.AreEqual(crop.Cells, Of(("hair", "hair.2", 7f)).Cells, "weights are normalised, a single part at any weight is that part");
         var mid = Of(("hair", "hair.2", 0.5f), ("hair", "hair.6", 0.5f));
-        CollectionAssert.AreNotEqual(straight.Cells, hooked.Cells);
-        CollectionAssert.AreNotEqual(mid.Cells, straight.Cells);
-        CollectionAssert.AreNotEqual(mid.Cells, hooked.Cells);
-        for (var i = 0; i < mid.Cells.Length; i++)
-        {
-            if (straight.Cells[i] != FaceMaterial.Empty && straight.Cells[i] == hooked.Cells[i])
-            {
-                Assert.AreNotEqual(FaceMaterial.Empty, mid.Cells[i], $"a cell both ends fill stays filled (x={i % 20} y={(i / 20) % 28} z={i / 560})");
-            }
-        }
+        Assert.IsTrue(Hair(crop) < Hair(mid) && Hair(mid) < Hair(afro), $"hair {Hair(crop)} < {Hair(mid)} < {Hair(afro)}");
 
-        // 目の混ぜ: 白目の体積が両端の間にある。
-        var monolid = Of(("eyes", "eyes.1", 1f)).Count(FaceMaterial.White);
-        var wide = Of(("eyes", "eyes.5", 1f)).Count(FaceMaterial.White);
-        var halfway = Of(("eyes", "eyes.1", 0.5f), ("eyes", "eyes.5", 0.5f)).Count(FaceMaterial.White);
-        Assert.IsGreaterThan(monolid, wide, "a wide-open eye shows more white than a monolid");
-        Assert.IsTrue(halfway >= Math.Min(monolid, wide) - 2 && halfway <= Math.Max(monolid, wide) + 12, $"mid {halfway} between {monolid} and {wide}");
+        static int Opening(FaceVolume v) => v.Count(FaceMaterial.White) + v.Count(FaceMaterial.Iris) + v.Count(FaceMaterial.Pupil);
+        var monolid = Opening(Of(("eyes", "eyes.1", 1f)));
+        var wide = Opening(Of(("eyes", "eyes.5", 1f)));
+        var halfway = Opening(Of(("eyes", "eyes.1", 0.5f), ("eyes", "eyes.5", 0.5f)));
+        Assert.IsTrue(monolid < wide && halfway >= monolid && halfway <= wide, $"eye {monolid} <= {halfway} <= {wide}");
     }
 
     [TestMethod]
@@ -145,7 +138,7 @@ public sealed class FacePartLibraryTests
         // 体積は解像度の 3 乗に比例して増える（±15% 以内で一致 = 同じ形を細かく切っただけ）。
         var ratio = fine.Cells.Count(c => c != FaceMaterial.Empty) / 8.0 / coarse.Cells.Count(c => c != FaceMaterial.Empty);
         Assert.IsTrue(ratio is > 0.85 and < 1.15, $"volume ratio {ratio}");
-        foreach (var m in new[] { FaceMaterial.White, FaceMaterial.Lip, FaceMaterial.Iris })
+        foreach (var m in new[] { FaceMaterial.White, FaceMaterial.Lip, FaceMaterial.Pupil })
         {
             Assert.IsGreaterThan(0, fine.Count(m), m.ToString());
             Assert.IsGreaterThan(0, coarse.Count(m), m.ToString());
@@ -155,17 +148,30 @@ public sealed class FacePartLibraryTests
     }
 
     [TestMethod]
-    public void Values_MoveTheFeatures()
+    public void EveryValue_MovesTheFace()
     {
-        var spec = FaceSpec.For("Gaston");
-        // 目の大きさは部品の絵のまま（シンプルな顔: 白目 3〜4 x 2〜3）。鼻の幅の値は鼻を広げる。
-        int Nose(FaceParts v) => FaceComposer.Compose(spec with { Values = v }, 20, 28, 20).Cells.Count(c => c != FaceMaterial.Empty);
-        Assert.IsGreaterThan(Nose(FaceParts.Default with { NoseWidth = 0.7f }), Nose(FaceParts.Default with { NoseWidth = 1.5f }), "a wider nose, more cells");
-        var narrow = FaceComposer.Compose(spec with { Values = FaceParts.Default with { FaceWidth = 0.9f } }, 40, 56, 40).Cells.Count(c => c != FaceMaterial.Empty);
-        var wide = FaceComposer.Compose(spec with { Values = FaceParts.Default with { FaceWidth = 1.15f } }, 40, 56, 40).Cells.Count(c => c != FaceMaterial.Empty);
-        Assert.IsGreaterThan(narrow, wide, "wider face, more cells");
-        Assert.AreEqual(0, FaceComposer.Compose(spec, 20, 28, 20).Count(FaceMaterial.Freckle));
-        Assert.IsGreaterThan(0, FaceComposer.Compose(spec with { Values = FaceParts.Default with { Freckles = 1f } }, 40, 56, 40).Count(FaceMaterial.Freckle));
+        // どの値も形に効く（前は目の大きさ・傾きが効かなかった）。眉・ひげ・髪・眉の骨のある顔で、値の両端が違う顔になる。
+        var spec = Spec(("hair", "hair.7", 1f), ("browridge", "browridge.4", 1f));
+        foreach (var field in FaceParts.Fields)
+        {
+            var low = FaceComposer.Compose(spec with { Values = field.With(FaceParts.Default, field.Min) }, 33, 48, 42);
+            var high = FaceComposer.Compose(spec with { Values = field.With(FaceParts.Default, field.Max) }, 33, 48, 42);
+            CollectionAssert.AreNotEqual(low.Cells, high.Cells, field.Key);
+        }
+    }
+
+    [TestMethod]
+    public void Values_MoveTheFeaturesTheWayTheyAreNamed()
+    {
+        var spec = Spec();
+        FaceVolume Of(FaceParts v) => FaceComposer.Compose(spec with { Values = v }, 33, 48, 42);
+        static int Filled(FaceVolume v) => v.Cells.Count(c => c != FaceMaterial.Empty);
+        static int Eye(FaceVolume v) => v.Count(FaceMaterial.White) + v.Count(FaceMaterial.Iris) + v.Count(FaceMaterial.Pupil);
+        Assert.IsGreaterThan(Filled(Of(FaceParts.Default with { NoseWidth = 0.7f })), Filled(Of(FaceParts.Default with { NoseWidth = 1.5f })), "a wider nose, more cells");
+        Assert.IsGreaterThan(Filled(Of(FaceParts.Default with { FaceWidth = 0.9f })), Filled(Of(FaceParts.Default with { FaceWidth = 1.15f })), "wider face, more cells");
+        Assert.IsGreaterThan(Eye(Of(FaceParts.Default with { EyeSize = 0.7f })), Eye(Of(FaceParts.Default with { EyeSize = 1.35f })), "bigger eyes");
+        Assert.AreEqual(0, Of(FaceParts.Default).Count(FaceMaterial.Freckle));
+        Assert.IsGreaterThan(0, Of(FaceParts.Default with { Freckles = 1f }).Count(FaceMaterial.Freckle));
     }
 
     [TestMethod]
@@ -193,20 +199,5 @@ public sealed class FacePartLibraryTests
         }
 
         Assert.HasCount(MiniRing.Characters.CharacterRoster.All.Count, faces, "no two fighters share a face");
-    }
-
-    [TestMethod]
-    public void Load_StopsOnABadFrizzOrDensity()
-    {
-        var all = FacePartLibrary.Categories.ToDictionary(c => c, Embedded);
-        var baseJson = Embedded("base");
-        var badFrizz = all.ToDictionary(p => p.Key, p => p.Value);
-        badFrizz["hair"] = all["hair"].Replace("\"frizz\": 0.85", "\"frizz\": 2", StringComparison.Ordinal);
-        Assert.AreNotEqual(all["hair"], badFrizz["hair"]);
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, badFrizz));
-        var badDensity = all.ToDictionary(p => p.Key, p => p.Value);
-        badDensity["beard"] = all["beard"].Replace("\"density\": 0.45", "\"density\": 0", StringComparison.Ordinal);
-        Assert.AreNotEqual(all["beard"], badDensity["beard"]);
-        Assert.ThrowsExactly<InvalidDataException>(() => FacePartLibrary.Load(baseJson, badDensity));
     }
 }

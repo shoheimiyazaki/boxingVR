@@ -183,6 +183,28 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void 剣道は袴と素足で_上は裸が基本()
+    {
+        var wardrobe = Wardrobe.Shipped;
+        var chosen = Enumerable.Range(0, 200).Select(i => wardrobe.For("kendo", [$"選手{i}"]).Single()).ToArray();
+        Assert.IsTrue(chosen.All(c => c.Barefoot && c.Leg == 2f && c.Panels.Any(p => p.Part == BodyPartKind.Pelvis)), "全員が袴と素足");
+        Assert.IsGreaterThan(chosen.Length / 2, chosen.Count(c => c.Sleeve < 0f), "半分より多くが上半身裸");
+        Assert.IsTrue(chosen.Any(c => c.Sleeve >= 0f), "上に着る人もいる");
+
+        using var game = Bout("jin", "konrad", dressed: false);
+        game.Occasion = "kendo";
+        game.Dressed = true;
+        var layers = game.Player.Voxels!.Layers;
+        Assert.IsTrue(game.Costumes[0].Sleeve < 0f && layers.Where(p => p.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm).All(p => p.Cover is null), "上半身に布がある");
+        Assert.IsTrue(layers.Where(p => p.Kind is BodyPartKind.Pelvis or BodyPartKind.Thigh or BodyPartKind.Shin).All(p => p.Cover is not null), "袴が無い");
+        var foot = layers.First(p => p.Kind == BodyPartKind.Foot);
+        var grid = foot.Body.Grid;
+        var skin = grid.Palette[Voxels.BoxerAnatomy.Skin].SurfaceColor;
+        var painted = Enumerable.Range(0, grid.CellCount).Select(i => foot.Cover!.Painted(i)).OfType<Vector4>().ToArray();
+        Assert.IsTrue(painted.Length > 0 && painted.All(c => Vector4.Distance(c, skin) < 1e-3f), "足が、着ている人の肌の色でない");
+    }
+
+    [TestMethod]
     public void 同じ場の二人は違う服を着て_選び方は決定的()
     {
         var wardrobe = Wardrobe.Shipped;

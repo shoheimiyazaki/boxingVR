@@ -111,7 +111,73 @@ public sealed class KendoPointsTests
         Assert.AreEqual((0, 0), (game.PlayerWins, game.CpuWins));
     }
 
-    /// <summary>同じ歩に両者が竹刀を落とせば、両者に反則。片方だけなら片方に付き、2 回で相手の一本。</summary>
+    /// <summary>
+    /// ダウンを数える間、立っている側は審判の指示で白線の外のコーナーへ下がる。それを場外の反則に取らず、立ち直ったら両者が開始線へ戻って始める
+    /// （2026-12-25: 相手を 2 度倒した側が場外 2 回で、倒された側に一本を取られていた）。
+    /// </summary>
+    [TestMethod]
+    public void WaitingOutADownIsNoFoul_AndBothReturnToTheirLinesAfterIt()
+    {
+        using var game = Bout();
+        Run(game, 1f);
+        game.Cpu.Concussion = 0.95f;
+        var outside = false;
+        Run(game, 15f, () =>
+        {
+            outside |= game.Counting && game.Layout.EdgeDistance(game.Player.PelvisPosition) < game.Layout.Half - game.Layout.PlayHalf;
+            return game.InReset || game.RoundOver;
+        });
+        Assert.IsTrue(outside, "立っている側が白線の外のコーナーまで下がっていない（この試合では確かめられない）");
+        Assert.IsFalse(game.PointCalls.Any(c => c.Name is "OUT" or "HANSOKU"), string.Join(", ", game.PointCalls.Select(c => c.Name)));
+        Assert.AreEqual(0, game.FoulsOf(game.Player));
+        Assert.IsTrue(game.InReset, game.Message);
+        Run(game, game.Rules!.PointRules!.ResetSeconds + 1f, () => !game.InReset);
+        Assert.IsFalse(game.InReset || game.RoundOver, game.Message);
+        foreach (var fighter in new[] { game.Player, game.Cpu })
+        {
+            var off = fighter.PelvisPosition - game.Layout.Center;
+            Assert.AreEqual(game.Layout.StartGap * 0.5f, new Vector2(off.X, off.Z).Length(), game.Rules.CornerArrive * 2f, "開始線へ戻っていない");
+        }
+
+        Run(game, 1f);
+        Assert.IsFalse(game.PointCalls.Any(c => c.Name is "OUT" or "HANSOKU"), "開始線へ戻って始めた後に反則が付いた");
+    }
+
+    /// <summary>
+    /// 先行する側が倒れている間に時計が切れても、時計は救わない: 数え終えるまで待ち、起きられなければ負け、立てば（開始線へは戻らず）本数で決める
+    /// （2026-12-25: 床に倒れたままの側が「TIME」で勝てた）。
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheClockDoesNotSaveAFighterWhoIsDown(bool staysDown)
+    {
+        using var game = Bout(seconds: 5f); // 始めの直後に倒すので、数えている間に切れる
+        Judge(game, Men(game, game.Player));
+        Run(game, 0.2f);
+        Run(game, 15f, () => !game.InReset);
+        Assert.AreEqual((1, 0), (game.PointsOf(game.Player), game.PointsOf(game.Cpu)));
+        game.Player.Concussion = 0.95f;
+        var (waited, reset) = (false, false);
+        Run(game, 30f, () =>
+        {
+            waited |= game.Counting && game.RoundLeft <= 0f;
+            if (staysDown || waited)
+            {
+                game.Player.Concussion = staysDown ? 0.95f : 0f; // 起きる側は、時計が切れた後に気が付く
+            }
+
+            reset |= game.InReset;
+            return game.MatchOver;
+        });
+        Assert.IsTrue(waited, "数えている間に時計が切れていない（この試合では確かめられない）");
+        Assert.IsTrue(game.MatchOver, game.Message);
+        Assert.IsFalse(reset, "時計が切れた後に開始線へ戻した");
+        Assert.AreEqual(staysDown, game.Decision is null, game.Decision ?? game.Message);
+        Assert.AreEqual(staysDown ? (0, 1) : (1, 0), (game.PlayerWins, game.CpuWins));
+    }
+
+    /// <summary>同じ歩に両者が木刀を落とせば、両者に反則。片方だけなら片方に付き、2 回で相手の一本。</summary>
     [TestMethod]
     public void Fouls_AreGivenToEveryoneWhoCommitsThem_AndTwoMakeAPoint()
     {

@@ -8,7 +8,7 @@
   "hudName": "エセキエル",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「面」",
+  "tagline": "木刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「面」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.129, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 1.2086
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -90,12 +90,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.803,
+      "Rest": 0.638,
       "HitAndAway": {
         "Circle": 1
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-men": 8
       }
     }
   },

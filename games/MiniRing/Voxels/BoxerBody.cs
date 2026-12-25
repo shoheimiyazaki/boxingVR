@@ -94,6 +94,9 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         public int Step { get; set; }
 
+        /// <summary>いま塗ってある視線とまぶた（<see cref="Step"/> に含めない: 変わっても目のセルだけを塗り直す）。</summary>
+        public EyeScan Scan { get; set; } = EyeScan.None;
+
         public Attire.ClothCover? Cover { get; set; }
 
         public (bool[] Cells, int Revision)? Shelter { get; set; }
@@ -105,6 +108,9 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         /// <summary>そのセルのあざがいちばん新しく増えた時刻 [体の時計の s]（赤く腫れた色から、時間がたつと青紫へ）。</summary>
         public float[]? BruiseSince { get; set; }
+
+        /// <summary>目のセル（<see cref="EyeGaze.Cells"/>）。格子の版が変わったら数え直す。</summary>
+        public EyeCells? Eyes { get; set; }
 
         /// <summary>あざが増えるたびに上がる番号（テクスチャの書き直しの鍵）。</summary>
         public int BruiseVersion { get; set; }
@@ -274,7 +280,12 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         var eyeOn = Kind == BodyPartKind.Head && eyes is not null;
         if (eyeOn && Matrix4x4.Invert(Body.GridToWorld(), out var worldToGrid))
         {
-            eyeScan = EyeGaze.Scan(Body.Grid, worldToGrid, eyes!.Value.Target, eyes.Value.Closure);
+            if (_cache.Eyes is not { } cells || cells.Version != Body.Grid.Version)
+            {
+                _cache.Eyes = cells = EyeGaze.Cells(Body.Grid);
+            }
+
+            eyeScan = EyeGaze.Scan(Body.Grid, cells, worldToGrid, eyes!.Value.Target, eyes.Value.Closure);
         }
         else
         {
@@ -309,10 +320,12 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
         if (eyeOn)
         {
-            step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
+            step = HashCode.Combine(step, 3);
         }
 
-        if (step != _cache.Step)
+        // 視線・まばたきは試合中ほぼいつも動くので、頭全体（約 7 万セル）を書き直さず、目のセルだけを塗り直す。
+        var eyesMoved = step == _cache.Step && eyeScan != _cache.Scan;
+        if (step != _cache.Step || eyesMoved)
         {
             // 塗り直しの関数は段が変わったときだけ作る（毎フレーム作ると描画の道でごみが出る。VR で効く）。
             var height = MathF.Max(1f, Body.Grid.Dimensions.Y - 1);
@@ -347,17 +360,19 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                     {
                         // まぶた: 目のセルを顔の皮膚の色にする（あざ・チアノーゼはその上に重なる）。
                         var lid = palette[BoxerAnatomy.Skin];
-                        return recolor!(BoxerAnatomy.Skin, surface ? lid.SurfaceColor : lid.Color, x, y, z);
+                        return recolor!(BoxerAnatomy.Skin, (surface ? lid.SurfaceColor : lid.Color) with { W = cellColors is null ? lid.Color.W : FaceSkinBright }, x, y, z);
                     }
 
-                    var isPupil = grid.Index(x, y, z) == (first ? scan.Pupil0 : scan.Pupil1);
+                    var zone = EyeScan.ZoneOf(grid, first ? scan.Pupil0 : scan.Pupil1, x, y);
+                    var isPupil = zone != EyeZone.White;
                     var material = palette[isPupil ? BoxerAnatomy.Pupil : BoxerAnatomy.Eye];
                     if (!isPupil && cellColors is not null && m == BoxerAnatomy.Eye)
                     {
                         return color with { W = m == BoxerAnatomy.Eye ? BrightWhite : 1f }; // 白目・瞳の色（顔の色の表）。白目は明るい面として描く
                     }
 
-                    return (surface ? material.SurfaceColor : material.Color) with { W = isPupil ? 1f : BrightWhite };
+                    var shade = zone == EyeZone.Pupil ? FacePalette.PupilShade : 1f;
+                    return ((surface ? material.SurfaceColor : material.Color) * shade) with { W = isPupil ? 1f : BrightWhite };
                 }
 
                 if (m != BoxerAnatomy.Skin)
@@ -395,9 +410,15 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
 
             _cache.Recolor = recolor;
             _cache.Step = step;
+            _cache.Scan = eyeScan;
         }
 
         Volume.Sync(Body.Grid, step, _cache.Recolor);
+        if (eyesMoved)
+        {
+            Volume.Repaint(Body.Grid, _cache.Eyes!.All, _cache.Recolor);
+        }
+
         return new VoxelVolumeDraw(Volume, VoxelVolume.CellToWorld(Body.Grid, Body.GridToWorld()));
     }
 }

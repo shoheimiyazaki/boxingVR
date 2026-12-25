@@ -88,7 +88,7 @@ internal sealed class ClothCover
             if (cloth is { } c)
             {
                 painted[i] |= thick == 0;
-                color[i] = new Vector4(NotIron(Weave(c, x, y, z)), 1f);
+                color[i] = shoe && costume.Barefoot && painted[i] ? grid.Palette[BoxerAnatomy.Skin].SurfaceColor with { W = 1f } : new Vector4(NotIron(Weave(c, x, y, z)), 1f);
                 any = true;
             }
         }

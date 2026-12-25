@@ -104,14 +104,14 @@ public sealed partial class Fighter
 
     /// <summary>
     /// 傷の口から出る血の速さ [m³/s]（オリフィスの式）: 開いた断面 <paramref name="open"/> のうち、包帯で押さえた分（巻いた時に開いていた断面から、固まった分を引いた残り）は
-    /// 中の圧から包帯の圧を引いた圧で、残りは中の圧で噴き出す。
+    /// 中の圧から包帯の圧を引いた圧で、残りは中の圧で噴き出す。縮まない動脈・開いた傷で速く出る倍率（<see cref="OpenWoundRelease"/>）は両方に掛かる。
     /// </summary>
     private float WoundRate(BleedSource source, float pressure, float open, float dressed, float dressing)
     {
         var t = _tuning;
         var inside = t.MeanArterialPressure * pressure * source.PressureShare;
         var covered = Math.Clamp(dressed - source.Plug, 0f, open);
-        return t.WoundDischarge * ((MathF.Sqrt(2f * inside / t.BloodDensity) * (open - covered))
+        return t.WoundDischarge * source.Release * ((MathF.Sqrt(2f * inside / t.BloodDensity) * (open - covered))
             + (MathF.Sqrt(2f * MathF.Max(0f, inside - dressing) / t.BloodDensity) * covered));
     }
 

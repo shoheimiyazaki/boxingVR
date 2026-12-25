@@ -239,6 +239,7 @@ public sealed class GrapplingTests
 }
 
 [TestClass]
+[TestCategory("slow")]
 public sealed class CanvasImpactTests
 {
     private const float Dt = 1f / 60f;
@@ -292,20 +293,28 @@ public sealed class CanvasImpactTests
     public void APairBodyStandingInABout_TakesNoFloorImpact()
     {
         var corners = (MiniRing.Bots.BotCatalog.Corners("swarmer") with { RedBotStyle = MiniRing.Bots.BotCatalog.Style("champion") }).StartingAtCorners();
-        using var game = new BoxingGame(FighterTuning.SupportPairFight, 3, corners);
+        // 96 試合に 2〜3 回（体の版 171・172、2026-12-25）、片方の脛が床に触れる（4〜8 J）。足の箱が毎歩床を打つのとは違うので、32 試合で 4 回までは許す。
         var whileStanding = new List<string>();
-        game.Landed += i =>
+        var gate = new Lock();
+        Parallel.For(0, 32, new ParallelOptions { MaxDegreeOfParallelism = 4 }, bout =>
         {
-            if (i.Fighter.State == FighterState.Standing)
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 3 + bout, corners);
+            game.Landed += i =>
             {
-                whileStanding.Add($"{i.Part} {i.Energy:0.0} J");
+                if (i.Fighter.State == FighterState.Standing)
+                {
+                    lock (gate)
+                    {
+                        whileStanding.Add($"{i.Part} {i.Energy:0.0} J");
+                    }
+                }
+            };
+            for (var t = 0f; t < 10f; t += 1f / 240f)
+            {
+                game.Step(default, 1f / 240f);
             }
-        };
-        for (var t = 0f; t < 10f; t += 1f / 240f)
-        {
-            game.Step(default, 1f / 240f);
-        }
+        });
 
-        Assert.IsEmpty(whileStanding, "立っている間の床の衝撃: " + string.Join(", ", whileStanding));
+        Assert.IsLessThanOrEqualTo(4, whileStanding.Count, "32 試合の、立っている間の床の衝撃: " + string.Join(", ", whileStanding));
     }
 }

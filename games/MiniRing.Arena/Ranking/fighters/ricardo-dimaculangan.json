@@ -8,7 +8,7 @@
   "hudName": "リカルド",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「面」",
+  "tagline": "木刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「逆胴」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -76,7 +76,7 @@
       "muscle": 0.8714
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -97,7 +97,7 @@
         "Counter": true
       },
       "TechniqueWeights": {
-        "flow-men": 4
+        "flow-gyaku-do": 3.2
       }
     }
   },

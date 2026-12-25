@@ -105,10 +105,10 @@ public readonly record struct Norm(float Mean, float Sd)
 /// 似顔絵（キャラメイクの「写真から」）: 測った顔の比（<see cref="FaceProportions"/>）の平均からのずれを <c>gain</c> 倍に誇張して、ボクセルの顔の値
 /// （<see cref="FaceParts"/>）と部品の選びへ写す。平均の顔（ずれ 0）は既定の顔そのもの（値はすべて既定）になる。
 /// <para>
-/// 写し方: 長さの比は既定の値への倍率（例: 口の幅 = 誇張した口の幅の比 / 平均）。位置は顔の層の格子（20 × 28、目 13.5 行・口 21.5 行・あご先 26 行）の
-/// 行のずれにして、位置の値（<see cref="FaceParts.EyeHeight"/> など、頭の高さの半分 = 1）に直す。比 1 あたりの行数は、平均の目と口の位置の差が
-/// 格子の目と口の差（8 行）になるように決める（<see cref="RowsPerFace"/>）。顔の縦横の比は顔の幅の値で表す（格子の高さはあご先までの行が固定に近い）。
-/// 目の絵は引き伸ばさない（ユーザーの指示、2026-11-20）ので、目の大きさ・開き方は目の部品の選びで表す。
+/// 写し方: 長さの比は既定の値への倍率（例: 口の幅 = 誇張した口の幅の比 / 平均）。位置は顔の設計（<see cref="FaceDesign"/>、cm）の
+/// 高さのずれにして、位置の値（<see cref="FaceParts.EyeHeight"/> など）に直す。比 1 あたりの長さは、平均の目と口の位置の差が
+/// 設計の目と口の差になるように決める（<see cref="CentimetersPerFace"/>）。顔の縦横の比は顔の幅の値で表す（頭の高さは固定に近い）。
+/// 目の開き方・まぶたの形は目の部品の選びで表す。
 /// </para>
 /// 平均とばらつきは、同じ目印の取り方（MediaPipe）で生成の顔（実在しない人）40 枚を測った値（<c>maker.json</c> の <c>photoNorms</c>、docs/CHARACTERS.md §12）。
 /// </summary>
@@ -117,18 +117,11 @@ public static class Caricature
     /// <summary>既定の誇張の強さ（平均からのずれの倍率）。</summary>
     public const float DefaultGain = 2.5f;
 
-    /// <summary>既定の鼻の長さ（顔の層の格子の行。鼻根の行から鼻先まで）。鼻の長さの値は、鼻先の行のずれをこれで割った倍率。</summary>
-    private const float NoseRows = 5f;
-
-    /// <summary>顔の層の格子の高さの半分（位置の値 1 の行数）。</summary>
-    private const float HalfHeight = FacePartLibrary.RefHeight / 2f;
-
-    /// <summary>顔の高さの比 1 あたりの格子の行数（平均の目と口の位置の差が、格子の目と口の行の差になる）。</summary>
-    public static float RowsPerFace(IReadOnlyDictionary<string, Norm> norms, FaceLayout layout)
+    /// <summary>顔の高さの比 1 あたりの長さ [cm]（平均の目と口の位置の差が、設計の目と口の高さの差になる）。</summary>
+    public static float CentimetersPerFace(IReadOnlyDictionary<string, Norm> norms)
     {
         ArgumentNullException.ThrowIfNull(norms);
-        ArgumentNullException.ThrowIfNull(layout);
-        return (layout.Mouth.Y - layout.EyeLeftImage.Y) / MathF.Max(1e-3f, norms["mouthRow"].Mean - norms["eyeRow"].Mean);
+        return (FaceDesign.EyeRow - FaceDesign.MouthRow) / MathF.Max(1e-3f, norms["mouthRow"].Mean - norms["eyeRow"].Mean);
     }
 
     /// <summary>
@@ -136,7 +129,7 @@ public static class Caricature
     /// 値は <see cref="FaceParts.Validate"/> の幅に収める（収まらない誇張は端で止まる）。
     /// </summary>
     public static (FaceParts Values, Dictionary<string, IReadOnlyDictionary<string, float>> Parts) Apply(
-        FaceSpec basis, FaceProportions measured, IReadOnlyDictionary<string, Norm> norms, float gain, FacePartLibrary? library = null)
+        FaceSpec basis, FaceProportions measured, IReadOnlyDictionary<string, Norm> norms, float gain)
     {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(measured);
@@ -146,12 +139,11 @@ public static class Caricature
             throw new InvalidDataException($"似顔絵の強さ {gain} は 0〜6 にしてください。");
         }
 
-        library ??= FacePartLibrary.Default;
-        var rows = RowsPerFace(norms, library.Layout);
+        var scale = CentimetersPerFace(norms);
         var m = measured.Entries.ToDictionary(e => e.Key, e => e.Value);
         float Ex(string key) => norms[key].Exaggerate(m[key], gain);
         float Ratio(string key) => Ex(key) / norms[key].Mean;
-        float Shift(string key) => (Ex(key) - norms[key].Mean) * rows; // 下向きの行のずれ
+        float Shift(string key) => (Ex(key) - norms[key].Mean) * scale; // 下向きのずれ [cm]
         float Zg(string key) => gain * norms[key].Z(m[key]);
 
         var eyeShift = Shift("eyeRow");
@@ -159,20 +151,20 @@ public static class Caricature
         {
             FaceWidth = Clamp(1f / Ratio("aspect"), 0.8f, 1.25f),
             JawWidth = Clamp(Ratio("jawWidth"), 0.7f, 1.35f),
-            EyeSpacing = Clamp(Ratio("eyeSpan"), 0.7f, 1.4f),
+            EyeSpacing = Clamp((Ratio("eyeSpan") - (1f - FaceDesign.EyeSpacingShare)) / FaceDesign.EyeSpacingShare, 0.7f, 1.4f),
             EyeSize = Clamp(Ratio("eyeWidth"), 0.7f, 1.35f),
-            EyeHeight = Clamp(-eyeShift / HalfHeight, -0.2f, 0.2f),
-            BrowHeight = Clamp(-(Shift("browRow") - eyeShift) / HalfHeight, -0.12f, 0.12f),
-            NoseLength = Clamp(1f + (Shift("noseRow") / NoseRows), 0.5f, 1.8f),
+            EyeHeight = Clamp(-eyeShift / FaceDesign.EyeHeightScale, -0.2f, 0.2f),
+            BrowHeight = Clamp(-(Shift("browRow") - eyeShift) / FaceDesign.BrowHeightScale, -0.12f, 0.12f),
+            NoseLength = Clamp(1f + (Shift("noseRow") / FaceDesign.NoseLengthScale), 0.5f, 1.8f),
             NoseWidth = Clamp(Ratio("noseWidth"), 0.6f, 1.7f),
-            MouthHeight = Clamp(-Shift("mouthRow") / HalfHeight, -0.14f, 0.14f),
+            MouthHeight = Clamp(-Shift("mouthRow") / FaceDesign.MouthHeightScale, -0.14f, 0.14f),
             MouthWidth = Clamp(Ratio("mouthWidth"), 0.5f, 1.6f),
             Lips = Clamp(Ratio("lipThickness"), 0.4f, 2.2f),
         };
         if (float.IsFinite(m["forehead"]))
         {
-            // 生え際の行のずれ（下向き）= 目のずれ − おでこの高さのずれ。生え際の値は正で髪が下がる（おでこが狭い）。
-            v = v with { Hairline = Clamp((eyeShift - Shift("forehead")) / HalfHeight, -0.25f, 0.12f) };
+            // 生え際のずれ（下向き）= 目のずれ − おでこの高さのずれ。生え際の値は正で髪が下がる（おでこが狭い）。
+            v = v with { Hairline = Clamp((eyeShift - Shift("forehead")) / FaceDesign.HairlineScale, -0.25f, 0.12f) };
         }
 
         var parts = basis.Parts.ToDictionary(p => p.Key, p => p.Value);

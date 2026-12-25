@@ -77,7 +77,8 @@ public sealed class FirstAidTests
         BleedWound.CutArtery(f, f.Parts.LeftThigh, 1f); // 断たれきった動脈は縮んで、口が管の断面より細い
         PlayUntil(game, () => game.MatchRound == 2);
         Assert.AreEqual(0f, f.BleedRate);
-        f.Puncture(f.Voxels!.PartOf(f.Parts.LeftThigh)!, BoxerAnatomy.Artery, 1e-4f, 0f); // 同じ動脈に新しい穴
+        var leg = f.Voxels!.PartOf(f.Parts.LeftThigh)!;
+        f.Puncture(leg, BoxerAnatomy.Artery, Vasculature.Of(f.Voxels!).CellsOf(leg).First(), 1e-4f, 0f); // 同じ動脈に新しい穴
         PlayUntil(game, () => false, 0.1f);
         Assert.IsGreaterThan(0f, f.BleedRate);
     }

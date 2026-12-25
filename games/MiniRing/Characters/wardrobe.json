@@ -37,6 +37,21 @@
     "coverall-blue": {"Clothes": {"Shirt": "#2f5377", "Trousers": "#2f5377", "Shoes": "#2a2018", "Belt": "#213c58"}, "Hat": {"Color": "#d8492a", "Front": 0.46, "Back": 0.46, "Thick": 3, "Brim": 7}},
     "leather-apron": {"Clothes": {"Shirt": "#c9bfa8", "Trousers": "#3b342c", "Shoes": "#241a12"}, "Sleeve": 1.0,
       "Panels": [{"Part": "Chest", "Y": 0.2, "From": -46, "To": 46, "Length": 0.95, "Color": "#6b4526", "Flare": 0.03, "Off": 0.03, "Hem": "#5c3a1f"}]},
+    // ---- 剣道の試合場（防具なし・木刀。下は道着の袴で素足、上は裸が基本。T シャツ・袖なしの人もいる） ----
+    "hakama-indigo": {"Clothes": {"Shirt": "#f2f0ea", "Trousers": "#26365e", "Belt": "#1d2a4a"}, "Sleeve": -1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#26365e", "Flare": 0.16, "Hem": "#1d2a4a"}]},
+    "hakama-black": {"Clothes": {"Shirt": "#f2f0ea", "Trousers": "#202024", "Belt": "#17171a"}, "Sleeve": -1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#202024", "Flare": 0.16, "Hem": "#17171a"}]},
+    "hakama-white": {"Clothes": {"Shirt": "#f2f0ea", "Trousers": "#ebe8de", "Belt": "#d8d4c8"}, "Sleeve": -1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#ebe8de", "Flare": 0.16, "Hem": "#d8d4c8"}]},
+    "hakama-gray": {"Clothes": {"Shirt": "#f2f0ea", "Trousers": "#77736c", "Belt": "#625f59"}, "Sleeve": -1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#77736c", "Flare": 0.16, "Hem": "#625f59"}]},
+    "hakama-brown": {"Clothes": {"Shirt": "#f2f0ea", "Trousers": "#5a3d28", "Belt": "#46301f"}, "Sleeve": -1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#5a3d28", "Flare": 0.16, "Hem": "#46301f"}]},
+    "hakama-indigo-tshirt": {"Clothes": {"Shirt": "#efede6", "Trousers": "#26365e", "Belt": "#1d2a4a"}, "Sleeve": 1.0, "TopThick": 1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#26365e", "Flare": 0.16, "Hem": "#1d2a4a"}]},
+    "hakama-black-tank": {"Clothes": {"Shirt": "#a8322c", "Trousers": "#202024", "Belt": "#17171a"}, "Sleeve": 0.0, "TopThick": 1, "Barefoot": true,
+      "Panels": [{"Part": "Pelvis", "Y": 0.75, "Length": 0.78, "Color": "#202024", "Flare": 0.16, "Hem": "#17171a"}]},
     // ---- 檻の中（何でもありの団体の衣装） ----
     "rashguard-black": {"Clothes": {"Shirt": "#1b1d22", "Trousers": "#23262d", "Shoes": "#101013"}, "TopThick": 0, "Leg": 1.0, "Bands": "#b5262b"},
     "rashguard-green": {"Clothes": {"Shirt": "#1f4a34", "Trousers": "#1b1d1e", "Shoes": "#141414"}, "TopThick": 0, "Leg": 1.0},
@@ -72,10 +87,11 @@
     "dining": ["suit-black", "suit-burgundy", "suit-cream", "waistcoat", "pinstripe", "turtleneck"],
     "site": ["hivis-orange", "hivis-lime", "tobi", "coverall-blue", "coverall-gray"],
     "factory": ["coverall-gray", "coverall-blue", "leather-apron", "hivis-lime", "tobi"],
-    "cage": ["rashguard-black", "rashguard-green", "tank-white", "flatcap", "karategi-black", "tunic-green"]
+    "cage": ["rashguard-black", "rashguard-green", "tank-white", "flatcap", "karategi-black", "tunic-green"],
+    "kendo": ["hakama-indigo", "hakama-black", "hakama-white", "hakama-gray", "hakama-brown", "hakama-indigo-tshirt", "hakama-black-tank"]
   },
   "people": {
-    "jin": {"cage": "samurai-indigo", "commute": "trench", "dining": "suit-black", "site": "tobi"},
+    "jin": {"kendo": "hakama-indigo", "cage": "samurai-indigo", "commute": "trench", "dining": "suit-black", "site": "tobi"},
     "hikaru": {"cage": "robe-dark", "commute": "hoodie-gray", "dining": "turtleneck"},
     "konrad": {"cage": "surcoat-black", "commute": "peacoat", "dining": "pinstripe"},
     "edgar": {"cage": "tunic-green", "commute": "parka-green", "dining": "waistcoat"},

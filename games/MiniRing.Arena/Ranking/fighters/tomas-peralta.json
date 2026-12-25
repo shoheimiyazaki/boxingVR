@@ -8,7 +8,7 @@
   "hudName": "トマス",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「突き」",
+  "tagline": "木刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「切り返し」",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 0.9156
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -90,14 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.161,
+      "Rest": 0.922,
       "HitAndAway": {
         "Patience": 7,
         "Margin": 0.3,
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-tsuki": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

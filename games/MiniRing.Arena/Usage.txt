@@ -104,7 +104,7 @@
   finishlab [--attackers] [--victims] [--levels] [--bouts] [--seconds] [--set] [--log] [--aim] [--victim-set]
   groundtime --seeds --out [--chars] [--shard k/n] | --compare a,b [--labels] [--confirm yes] [--log] | --drill ids [--victims] [--seconds] [--video] | --practice id [--gens] [--lambda] [--parallel] [--out] [--log]
   simplify [--variants base:,s1:sample=1/passes=2/selfevery=4,...] [--scenes katana,vfc2,royale] [--seeds 1,2,3,4] [--seconds 40] [--parallel n] [--out docs/arena/simplify.md]
-  perf --scene fist|fistpair|standpair|katana|vfc2|royale [--seconds 60] [--seeds 1,2] [--set 名前=値,...] [--render 1] [--check 0] [--alloc 1] [--reference 1] [--frames-csv x.csv] [--self 0] [--venue restaurant|会場.json [--crowd 8]] [--budget docs/perf/budget.json]（超えたら終了コード 3） [--out docs/PERFORMANCE_raw.md]
+  perf --scene fist|fistpair|standpair|katana|vfc2|royale [--seconds 60] [--seeds 1,2] [--set 名前=値,...] [--render 1] [--check 0] [--jit 1] [--alloc 1] [--reference 1] [--frames-csv x.csv] [--self 0] [--venue restaurant|会場.json [--crowd 8]] [--budget docs/perf/budget.json]（超えたら終了コード 3） [--out docs/PERFORMANCE_raw.md]
   royale [--fighters ids] [--count n] [--teams 0,0,1,1,1,1] [--team-names a,b] [--seed] [--seconds] [--rounds] [--break] [--trace s] [--replay out.mrrep] [--out video.mp4] | --verify r.mrrep
   groundlab [--style] [--moves hammer,thrust,stomp,punch-down] [--bouts] [--seconds] [--seed] [--log] [--video] [--practice yes] [--candidates] [--sigma] [--validate]
                                                                                   倒れた相手への攻め（立ったまま真下へ突く・踏みつけ）: 技ごとの打ち始め・当たり・J・攻め手の転倒
@@ -162,7 +162,8 @@
   motioncard [--scene jab|bout|sword|kick|claw|replay] [--style] [--weapon] [--form] [--kick] [--body] [--victim] [--rear] [--opponent] [--aim] [--gap] [--hand] [--red] [--blue] [--red-char] [--blue-char] [--who] [--seed] [--seconds] [--replay] [--char] [--tune textbook|trained] [--from] [--to] [--hit] [--out] [--card] [--audit-cards] [--every]   動きの 1 枚（3 面の残像と軌跡・時系列・動きの言葉。docs/plans/MOTION_TOOLS_PLAN.md） [--stage balance]（jab・bout の場面を釣り合いの舞台の床で）
   pestvideo --out <file.mp4> [--venue hatchery] [--red-char marcus] [--blue-char ramon] [--stand yes] [--seed 1] [--seconds 15] [--from 0] [--speed 1] [--fps 60] [--dist 0.62] [--focus <n>]   ジュルグ（這う小さな生き物）を 1 匹ずつ寄って追う。様子・食べた量・人の血を出す（docs/XENOBIOLOGY.md §7）
   feature --card x.json [--seeds 1-100 --out x.jsonl] | [--clinic name] | [--film dir [--only a,b] [--width W --height H --fps F] [--supersample 1]]   番組の素材: 同じ組を種ごとに描かずに回して決着と出来事を 1 行の JSON に／1 試合の体の記録（当たりと心拍・意識）／札の takes（区間・速さ・カメラ）を字の無い絵と音で 1 本ずつ撮る（同じ歩なので同じ試合）
-  bleedvideo --wound heart|carotid|arm [--seconds 30] [--speed 1] [--width 960 --height 540] [--out media_tmp/bleedvideo/<傷>.mp4]   出血で弱っていく体を寄って撮る（構えて立つ体に傷、失った血・圧・脳の働き・意識を画面に）
+  crowdsound --out dir [--seconds 40] [--seed 1]   会場の客の声を WAV で書き出す（ざわめき 1 本と、反応の種類ごとに弱い・中・強い）。番組の音に重ねる
+  bleedvideo --wound heart|carotid|carotid-one|behead|arm [--seconds 30] [--speed 1] [--width 960 --height 540] [--out media_tmp/bleedvideo/<傷>.mp4]   出血で弱っていく体を寄って撮る（構えて立つ体に傷、失った血・圧・脳の働き・意識を画面に）
   hipcompare [<ラベル>] [<出力フォルダ>] [<間合い: 腕の長さ倍 | chin>]   腰の比べ: 同じ右ストレートを強い腰・弱い腰で、横と上から撮る（胸と骨盤の向きの線つき、BASE_BODY_PLAN）
   wristcard [--char] [--form a,b] [--tune textbook|trained] [--seed] [--victim] [--out] [--label]   刀の振りの刃先の速さを肩と胴・肘・手首の分に分け、刃と前腕の角・手首の角の時系列（docs/VOXEL_WEAPONS.md §4.1.1）
   elbowcard [--red] [--blue] [--seeds 3,5] [--seconds 25] [--out]   名簿のキャラ同士の試合で、柄を握った肘が自然な向きから体の内・外へ回る角を毎歩測り、内へ入った時間の割合と最大（docs/VOXEL_WEAPONS.md §4.1.1）

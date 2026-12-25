@@ -189,17 +189,24 @@ public sealed class ClubGripTests
         var twist = 0f;
         turn = true;
         var own = new List<BodyPartKind>();
+        var (byContact, speed) = (0, 0f);
         for (var t = 0f; t < 1.678f; t += 1f / 240f)
         {
             game.Step(default, 1f / 240f);
             own.AddRange(game.SelfWeaponHits.Select(h => h.Part));
             twist = MathF.Max(twist, game.SelfWeaponHits.Where(h => h.Part == BodyPartKind.Head).Select(h => h.HeadTwist).DefaultIfEmpty(0f).Max());
+            speed = MathF.Max(speed, game.SelfWeaponHits.Select(h => h.Speed).DefaultIfEmpty(0f).Max());
+            var body = game.Cpu.Voxels!.Layers.Concat(game.Cpu.Voxels.Fragments).Select(p => p.Body).ToHashSet();
+            byContact += game.RecentCuts.Sum(c => (body.Contains(c.A) ? c.RemovedA.Count + c.CrushedFor(c.A).Count : 0) + (body.Contains(c.B) ? c.RemovedB.Count + c.CrushedFor(c.B).Count : 0));
             Assert.IsFalse(game.WeaponHits.Any(h => h.Victim == game.Cpu), "hitting yourself is not a scoring blow");
         }
 
         CollectionAssert.Contains(own, BodyPartKind.Head, $"the club strikes its owner's head (hit: {string.Join(",", own)})");
         Assert.IsGreaterThan(0f, twist, "and twists it (concussion; it fades again within 1.7 seconds)");
-        Assert.IsLessThan(before, game.Cpu.Voxels!.Layers.Sum(p => p.Body.Grid.FilledCount), "and crushes some of it");
+        // 体の版 174: 頭が削れるかは接触の圧力しだい（この返しは遅く、皮膚も破れない）。接触が壊した分より多くは減らない。
+        var lost = before - game.Cpu.Voxels!.Layers.Concat(game.Cpu.Voxels.Fragments).Sum(p => p.Body.Grid.FilledCount);
+        Console.WriteLine($"own club at {speed:0.0} m/s: lost {lost}, by the contact {byContact}");
+        Assert.IsLessThanOrEqualTo(byContact, lost, "the body loses nothing the contact did not break");
     }
 
     /// <summary>

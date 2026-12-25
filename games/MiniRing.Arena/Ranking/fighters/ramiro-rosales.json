@@ -8,7 +8,7 @@
   "hudName": "ラミロ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「小手」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -73,7 +73,7 @@
       "muscle": 1.1062
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -88,12 +88,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.04,
+      "Rest": 0.826,
       "HitAndAway": {
         "Margin": 0.65
       },
       "TechniqueWeights": {
-        "flow-gyaku-do": 4
+        "flow-kote": 8
       }
     }
   },

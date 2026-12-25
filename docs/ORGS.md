@@ -38,6 +38,9 @@
 | `entry.gear` | 団体が着けさせるはめる物（`glove` など。`null` なら選手のまま） |
 | `entry.weapons` | 武器の選手が出られるか |
 | `entry.textbooks` | 出られる教科書（書かなければ何でも） |
+| `entry.issue` / `entry.forms` | 団体が全員に渡す武器（`catalog:<id>`）と、使ってよい型（ほかの型・武器の種類ごとの技の重みは 0 になる） |
+| `entry.weaponBot` | 渡す武器の教科書への差分（型の重み `TechniqueWeights`・型の補正 `Forms`）。選手の教育はこの上に重なる。入力の側だけ（2026-12-25、VKF の木刀） |
+| `match.attire` | 選手に着せる服の場（描画だけ、[CLOTHING.md](CLOTHING.md) §3） |
 | `divisions` | 階級（軽い順。`limitKg` はその体重ちょうどまで。最後の 1 つだけ `null` = 上限なし） |
 | `titles.belt` / `titleBout` / `bout` | 王座・王者が出る試合・出ない試合の呼び方（`{org}`・`{division}` を差し込む） |
 | `ranking.membersOnly` / `win` / `draw` / `finishBonus` | 順位に入る選手と点 |

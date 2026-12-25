@@ -14,7 +14,7 @@ namespace MiniRing.Weapons;
 /// <param name="HeadTwist">頭がねじられたいちばん速い速さ [rad/s]。</param>
 /// <param name="Concussion">この 1 振りで相手に溜まった脳しんとう（意識から引く量。0.25 で ふらつく、0.7 で意識が途切れる）。</param>
 /// <param name="HeadMiss">打ちの間に棍棒の頭が相手の頭の中心へいちばん近づいた距離 [m]（当たらなかった振りの、外れ方）。</param>
-/// <param name="Cells">相手の体から壊したボクセルの数（潰して掘った分 + 切った分）。</param>
+/// <param name="Cells">相手の体から壊したボクセルの数（接触が壊した分）。</param>
 /// <param name="SelfConcussion">振った本人に溜まった脳しんとう（自分の棍棒で自分の頭を打った分）。</param>
 /// <param name="SelfCells">振った本人の体から、自分の棍棒で壊したボクセルの数。</param>
 public sealed record SwingResult(WeaponSwing Swing, float Range, bool Landed, BodyPartKind? Part, float TipSpeed, float HitTipSpeed, float Impulse, float HeadTwist, float Concussion, float HeadMiss, float Cells = 0f, float SelfConcussion = 0f, float SelfCells = 0f)

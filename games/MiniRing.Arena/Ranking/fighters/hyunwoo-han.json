@@ -8,7 +8,7 @@
   "hudName": "ヒョヌ",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「燕返し」",
+  "tagline": "木刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「逆胴」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -79,7 +79,7 @@
       "muscle": 1.0317
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -94,14 +94,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.059,
+      "Rest": 0.841,
       "HitAndAway": {
         "Patience": 7,
         "Margin": 0.3,
         "Debana": true
       },
       "TechniqueWeights": {
-        "flow-tsubame": 4
+        "flow-gyaku-do": 3.2
       }
     }
   },

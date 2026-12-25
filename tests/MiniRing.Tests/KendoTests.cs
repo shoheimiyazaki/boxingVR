@@ -1,12 +1,13 @@
 using MiniRing.Arena;
 using MiniRing.Arena.Ranking;
+using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Replay;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
-/// <summary>剣道の団体（VKF、docs/KENDO.md）: 有効打突の線、竹刀のしなり、防具を着た体の関節、試合の決まりの記録への往復。</summary>
+/// <summary>剣道の団体（VKF、docs/KENDO.md）: 有効打突の線、防具なし・木刀の決まり、竹刀のしなり、防具を着た体の関節、試合の決まりの記録への往復。</summary>
 [TestClass]
 public sealed class KendoTests
 {
@@ -49,18 +50,54 @@ public sealed class KendoTests
         }
     }
 
-    /// <summary>しなる武器のエネルギーは、固さの割合だけが体を潰す側へ行く。しならない武器は全部（今までと同じ）。</summary>
+    /// <summary>しなる武器の後ろの腕と体は、当たっている間にしなりを通る分しか伝わらない。しならない武器は全部。</summary>
     [TestMethod]
-    public void AFlexibleWeaponKeepsMostOfItsEnergy()
+    public void AFlexibleWeaponPassesOnlyPartOfTheBodyBehindIt()
     {
         var shinai = WeaponLibrary.Get("shinai").Kind;
-        Assert.IsLessThan(0.1f, WeaponDesign.CrushShare(shinai), "竹刀のエネルギーのほとんどは、しなりに溜まって返る");
-        Assert.IsGreaterThan(0f, WeaponDesign.CrushShare(shinai));
         Assert.IsLessThan(1f, WeaponDesign.MassThroughFlex(shinai), "後ろの腕と体は、しなりを通る分しか伝わらない");
         foreach (var rigid in new[] { WeaponKind.Bat, WeaponKind.Katana, WeaponLibrary.Get("iron-staff").Kind })
         {
-            Assert.AreEqual(1f, WeaponDesign.CrushShare(rigid), $"{rigid}");
             Assert.AreEqual(float.PositiveInfinity, WeaponDesign.MassThroughFlex(rigid), $"{rigid}");
+        }
+    }
+
+    /// <summary>VKF は防具を着けず、全員が木刀を両手で持つ（2026-12-25、ユーザーの指定）。</summary>
+    [TestMethod]
+    public void TheBoutIsFoughtWithWoodenSwordsAndNoArmor()
+    {
+        var corners = Corners(3);
+        Assert.AreEqual(Voxels.ArmorKind.None, corners.Armor);
+        Assert.AreEqual(WeaponLibrary.Get("bokken").Kind, corners.PlayerWeapon);
+        Assert.AreEqual(WeaponLibrary.Get("bokken").Kind, corners.CpuWeapon);
+        Assert.IsTrue(corners.PlayerTwoHanded && corners.CpuTwoHanded);
+    }
+
+    /// <summary>使うのは団体が許した型だけ: 武器の種類ごとの技（木刀の「脛から面」など）も、刀の選手が自分で鍛えた型（袈裟など）も重み 0。</summary>
+    [TestMethod]
+    [DataRow("jin", DisplayName = "刀の選手")]
+    [DataRow("yoandry", DisplayName = "ボクサー")]
+    public void OnlyTheAllowedFormsAreUsed(string id)
+    {
+        var (fighter, _, _) = OrgBouts.Enter(Vkf, CharacterRoster.Get(id), CharacterRoster.Get("konrad"));
+        var style = fighter.WeaponStyle!;
+        var used = style.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
+        CollectionAssert.AreEquivalent(Vkf.Entry.Forms!.ToList(), used);
+        var unlisted = Bots.FormSwordsman.FormNames(fighter.Weapon!.Value).Concat(style.FlowMoves?.Keys ?? []).Where(n => !style.TechniqueWeights!.ContainsKey(n)).ToList();
+        Assert.AreEqual(0, unlisted.Count, $"重みの無い技は選ばれうる: {string.Join(", ", unlisted)}");
+    }
+
+    /// <summary>ランキングの選手は全員が木刀で、得意技は使ってよい型から選ばれている。</summary>
+    [TestMethod]
+    public void EveryRankedSwordsmanHasASignatureTheRulesAllow()
+    {
+        foreach (var fighter in RankedPool.Ids.Select(id => RankedPool.Find(id)!).Where(f => f.Org == "vkf"))
+        {
+            Assert.AreEqual(Vkf.Entry.Issue, fighter.Weapon, fighter.Id);
+            foreach (var (name, _) in fighter.Education.WeaponBot?["TechniqueWeights"]?.AsObject() ?? [])
+            {
+                CollectionAssert.Contains(Vkf.Entry.Forms!.ToList(), name, fighter.Id);
+            }
         }
     }
 
@@ -68,8 +105,7 @@ public sealed class KendoTests
     [TestMethod]
     public void ArmorDoesNotWeakenTheJoints()
     {
-        var corners = Corners(3);
-        Assert.AreEqual(Voxels.ArmorKind.Kendo, corners.Armor, "VKF の試合は防具を着ける");
+        var corners = Corners(3) with { Armor = Voxels.ArmorKind.Kendo };
         using var armored = new BoxingGame(seed: 3, corners: corners);
         using var bare = new BoxingGame(seed: 3, corners: corners with { Armor = Voxels.ArmorKind.None });
         var (a, b) = (armored.Player, bare.Player);
@@ -85,11 +121,53 @@ public sealed class KendoTests
         }
     }
 
+    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技の重み・補正・拍子）はその上に残る。使ってよい一覧に無い型は、選手が重みを書いても・自分の技として持ち込んでも 0。</summary>
+    [TestMethod]
+    public void TheIssuedWeaponCarriesTheOrganizationsTuning()
+    {
+        var vkf = Organizations.Get("vkf");
+        var kind = vkf.Entry.Issue!.Value;
+        var (jin, yoandry, _) = OrgBouts.Enter(vkf, CharacterRoster.Get("jin"), CharacterRoster.Get("yoandry"));
+        var tuned = WeaponEducation.Resolve(kind, vkf.Entry.WeaponBot)!;
+        foreach (var fighter in new[] { jin, yoandry })
+        {
+            var style = WeaponEducation.Resolve(kind, fighter.Education.WeaponBot)!;
+            Assert.AreEqual(tuned.Forms!["flow-men"], style.Forms!["flow-men"], fighter.Id);
+        }
+
+        Assert.AreNotEqual(WeaponCatalog.Textbook(kind).Forms?.GetValueOrDefault("flow-men"), tuned.Forms!["flow-men"], "団体の差分が教科書と同じ");
+
+        // 同じ種類の武器の選手が、団体の差分と違う値を教育に持つ。
+        var mine = tuned.TechniqueWeights!["flow-men"] + 5f;
+        var education = new System.Text.Json.Nodes.JsonObject
+        {
+            ["Rest"] = 0.123f,
+            ["TechniqueWeights"] = new System.Text.Json.Nodes.JsonObject { ["flow-men"] = mine, ["flow-kesa"] = 9f },
+            ["Forms"] = new System.Text.Json.Nodes.JsonObject { ["flow-men"] = new System.Text.Json.Nodes.JsonObject { ["Reach"] = 0.07f } },
+        };
+        var own = CharacterRoster.Get("jin");
+        var move = new MiniRing.Motion.MoveFile { Id = "own-cut", Kind = "weapon" };
+        own = own with
+        {
+            Weapon = kind,
+            Education = own.Education with { WeaponBot = education },
+            Moves = MiniRing.Characters.FighterMoves.None with { Flows = new Dictionary<string, MiniRing.Motion.MoveFile> { ["own-cut"] = move } },
+        };
+        var entered = OrgBouts.Equip(vkf, own);
+        var taught = entered.Education.WeaponBot!;
+        var weights = taught["TechniqueWeights"]!.AsObject();
+        Assert.AreEqual(0.123f, taught["Rest"]!.GetValue<float>());
+        Assert.AreEqual(0.07f, taught["Forms"]!["flow-men"]!["Reach"]!.GetValue<float>(), "団体の差分が選手の教育を上書きした");
+        Assert.AreEqual(mine, weights["flow-men"]!.GetValue<float>());
+        Assert.AreEqual(0f, weights["flow-kesa"]!.GetValue<float>(), "使ってよい一覧に無い型");
+        Assert.AreEqual(0f, weights["own-cut"]!.GetValue<float>(), "持ち込んだ新しい技");
+    }
+
     /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>
     [TestMethod]
     public void TheReplayKeepsTheRulesTheCourtAndTheArmor()
     {
-        var corners = Corners(4);
+        var corners = Corners(4) with { Armor = Voxels.ArmorKind.Kendo }; // 今の団体は着けないが、防具の記録も再生できる
         var rules = TvShowRules.Rules(3, 10f, Vkf);
         using var game = new BoxingGame(seed: 4, corners: corners, rules: rules);
         using var stream = new MemoryStream();
@@ -98,6 +176,11 @@ public sealed class KendoTests
         Assert.AreEqual(Points, header.MatchSettings!.Rules!.PointRules);
         Assert.AreEqual(corners.Ring, header.Corners.Ring);
         Assert.AreEqual(corners.Armor, header.Corners.Armor);
+
+        // ダウンの扱いが変わる前（形式 32 まで）の三本勝負の記録は、黙ってずれずに断る。
+        var old = stream.ToArray();
+        BitConverter.GetBytes(32).CopyTo(old, 4); // "MRRP" の次が版
+        StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => ReplayFile.Read(new MemoryStream(old))).Message, "point-match");
     }
 
     /// <summary>胴は、脇を横へ払った打ちだけ。胸の正面と、頭を外れて脇に落ちた振り下ろしは取らない。</summary>
