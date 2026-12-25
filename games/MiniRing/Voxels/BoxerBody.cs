@@ -438,7 +438,7 @@ public sealed record FleshBridge(VoxelBody Stub, VoxelBody Fragment, IReadOnlyLi
     /// </summary>
     public IReadOnlyList<Cell> Pairs { get; init; } = [];
 
-    /// <summary>肉が再生を始めた（<see cref="Pairs"/> で数える）。再生の無い試合（WVC）では偽のまま、今までと同じに数える。</summary>
+    /// <summary>肉が再生を始めた（<see cref="Pairs"/> で数える）。再生の無い試合では偽のまま、今までと同じに数える。</summary>
     public bool Grown { get; init; }
 
     public (int Count, float Fraction, float Tear, float Bend) Measure()
@@ -840,9 +840,9 @@ public sealed partial class BoxerBody
     public BodyLandmarks Landmarks { get; }
 
     /// <summary>
-    /// 部位の格子の、作ったときの中身: 各セルの材質と表面だったか、と、治す順（格子の中心に近い順 = 内側から外へ。浮いたボクセルを作らない）。
+    /// 部位の格子の、作ったときの中身: 各セルの材質と、表面だったか。
     /// </summary>
-    private sealed record Original(byte[] Materials, bool[] Surface, int[] HealOrder)
+    private sealed record Original(byte[] Materials, bool[] Surface)
     {
         /// <summary>
         /// 部位の格子 <paramref name="parent"/> を軸 <paramref name="axis"/> のスライス <paramref name="from"/> から切り出した破片の格子 <paramref name="piece"/> の、
@@ -867,7 +867,7 @@ public sealed partial class BoxerBody
                 surface[j] = source.Surface[i];
             }
 
-            return new Original(materials, surface, []);
+            return new Original(materials, surface);
         }
 
         public static Original Of(VoxelGrid grid)
@@ -876,8 +876,6 @@ public sealed partial class BoxerBody
             var count = nx * ny * nz;
             var materials = new byte[count];
             var surface = new bool[count];
-            var center = new Vector3(nx - 1, ny - 1, nz - 1) * 0.5f;
-            var order = new List<(float Distance, int Index)>();
             for (var i = 0; i < count; i++)
             {
                 materials[i] = grid.AtIndex(i);
@@ -888,10 +886,9 @@ public sealed partial class BoxerBody
 
                 var (x, y, z) = grid.Coordinates(i);
                 surface[i] = grid.IsOriginalSurface(x, y, z);
-                order.Add((Vector3.DistanceSquared(new Vector3(x, y, z) * grid.CellSize, center * grid.CellSize), i));
             }
 
-            return new Original(materials, surface, [.. order.OrderBy(o => o.Distance).ThenBy(o => o.Index).Select(o => o.Index)]);
+            return new Original(materials, surface);
         }
     }
 
@@ -900,68 +897,6 @@ public sealed partial class BoxerBody
     /// <summary>生成時の材質（治癒にも使う履歴）。表示などから読み取るための口。</summary>
     public ReadOnlyMemory<byte> OriginalMaterials(VoxelPart part) =>
         _originals.TryGetValue(part, out var original) ? original.Materials : ReadOnlyMemory<byte>.Empty;
-
-    /// <summary>部位ごとの、治し切った時の格子の版（<see cref="Regenerate"/> が飛ばす目印）。</summary>
-    private readonly Dictionary<VoxelPart, int> _healedAt = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>
-    /// 削れた体を治す（ラウンドの間の再生）: 付いている部位の、削られたセルを元の材質で、内側から外へ最大 <paramref name="budget"/> 個戻す。
-    /// 切り離された部位（骨が断たれて先が落ちた所）は生えない。臓器・脳が戻れば、その働き（意識・息・腹）も戻る。戻した数を返す。
-    /// </summary>
-    public int Regenerate(int budget)
-    {
-        // 臓器が潰れて皮膚が押し込まれた所は数が減らない（中身が入れ替わっただけ）ので、「埋まった数が元に届いたら治った」とは言えない。
-        // 治し切った時の格子の版を覚えておき、それから変わっていない部位は飛ばす。
-        var restored = 0;
-        var severed = new HashSet<int>();
-        foreach (var fragment in _fragments)
-        {
-            if (fragment.FragmentOf is { } from && !_splitPieces.Contains(fragment)) // つながりで分かれた欠片は、元の部位の治りを止めない（分かれた所は元の形から外してある）
-            {
-                severed.Add(from);
-            }
-        }
-
-        // 部位（頭なら頭蓋骨・脳）を先に、重ねた層（顔の層）をその後に治す: 脳・臓器の働きが先に戻る（作った頭が中心から外へ治したのと同じ順）。
-        foreach (var part in _face is null ? _parts : _parts.Append(_face))
-        {
-            if (restored >= budget || severed.Contains(part.Body.BodyId) || !_originals.TryGetValue(part, out var original)
-                || _healedAt.TryGetValue(part, out var healed) && healed == part.Body.Grid.Version)
-            {
-                continue; // 治った部位（治してから変わっていない）は数えない
-            }
-
-            var grid = part.Body.Grid;
-            var before = restored;
-            foreach (var i in original.HealOrder)
-            {
-                if (restored >= budget)
-                {
-                    break;
-                }
-
-                // 削れた所だけでなく、へこみで押し込まれた所（潰れた肉の場所に入った皮膚）・擦り減った皮膚（赤み）も元に戻す。
-                // 数えるのは、中身が入れ替わったセル（埋め直した・押し込まれた所を戻した）だけ。赤み・擦り減りを消すだけなら予算を使わない。
-                var was = grid.AtIndex(i);
-                if (original.Materials[i] != 0 && grid.Reset(i, original.Materials[i], original.Surface[i]) && was != original.Materials[i])
-                {
-                    restored++;
-                }
-            }
-
-            if (restored > before)
-            {
-                part.Body.UpdateMass();
-            }
-
-            if (restored < budget)
-            {
-                _healedAt[part] = grid.Version; // 全部戻った（予算が尽きずに回り切った）
-            }
-        }
-
-        return restored;
-    }
 
     /// <summary>部位ごとの、前線の再生で候補が無くなった時の格子の版（<see cref="Regrow"/> が飛ばす目印）。</summary>
     private readonly Dictionary<VoxelPart, int> _grownAt = new(ReferenceEqualityComparer.Instance);
@@ -1205,6 +1140,33 @@ public sealed partial class BoxerBody
         return (stubBone, fragmentBone, bend, (cell.X + cell.Y + cell.Z) / 3f);
     }
 
+    /// <summary>
+    /// 折れる前の骨が、切れ目のスライスで曲げに持ちこたえたトルク [N·m]（作ったときの骨のセルで数える。式は <see cref="BoneFaces"/> と同じ）。切れ目が無ければ 0。
+    /// </summary>
+    public float BoneSectionStrength(int stub)
+    {
+        if (!_byBody.TryGetValue(stub, out var part) || part.SeverAxis is not { } axis || !_cutAt.TryGetValue(stub, out var cut) || !_originals.TryGetValue(part, out var original))
+        {
+            return 0f;
+        }
+
+        var grid = part.Body.Grid;
+        var area = grid.CellVolume / (axis == 0 ? grid.CellSize.X : axis == 1 ? grid.CellSize.Y : grid.CellSize.Z);
+        var bend = 0f;
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var (x, y, z) = grid.Coordinates(i);
+            var m = original.Materials[i];
+            if ((axis == 0 ? x : axis == 1 ? y : z) == cut && m != 0 && grid.Palette[m].Tissue == VoxelTissue.Bone)
+            {
+                var at = grid.CellCenter(x, y, z);
+                bend += grid.Palette[m].MechanicsOrDefault.Strength * area * (axis == 0 ? new Vector2(at.Y, at.Z) : axis == 1 ? new Vector2(at.X, at.Z) : new Vector2(at.X, at.Y)).Length();
+            }
+        }
+
+        return bend;
+    }
+
     /// <summary>部位の骨が、作ったときの両端までつながっているか（切れ目も、芽からの生え直しの途中でもない）。知らない剛体なら true。</summary>
     public bool BoneWhole(int bodyId) => (!_cutAt.ContainsKey(bodyId) || _healed.Contains(bodyId)) && !_regrowing.Contains(bodyId);
 
@@ -1277,7 +1239,6 @@ public sealed partial class BoxerBody
         _cutAt.Remove(bodyId);
         _holdsFarEnd.Remove(bodyId);
         _grownAt.Remove(part);
-        _healedAt.Remove(part);
         if (part.SeverAxis is not null && _boneSpan.ContainsKey(bodyId))
         {
             _regrowing.Add(bodyId);

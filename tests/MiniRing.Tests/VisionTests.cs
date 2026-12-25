@@ -31,7 +31,7 @@ public sealed class VisionTests
             grid.SetCellState(i, (0, 0f, false, 0f));
         }
         Assert.AreEqual(0f, body.Vision.Left, 0.0001f);
-        body.Regenerate(int.MaxValue);
+        body.HealFully();
         Assert.AreEqual(VisionState.Healthy, body.Vision);
     }
 

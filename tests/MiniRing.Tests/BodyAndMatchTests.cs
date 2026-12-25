@@ -89,31 +89,6 @@ public sealed class BodyAndMatchTests
     }
 
     [TestMethod]
-    public void Regenerate_PutsCarvedVoxelsBack_FromTheInsideOut()
-    {
-        using var game = StillGame();
-        Settle(game);
-        var f = game.Cpu;
-        int Filled() => f.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
-        // 2026-11-27（基準の体）: 作ったばかりの頭に斜めでしか触れていない毛のセル（2 個）が最初の歩で剥がれる（docs/plans/BASE_BODY_PLAN.md §10）。
-        // 剥がれた分も「削れた分」として生えるので、まず全部生やして「満タン」の数を取る（何を削って生やすかのテストで、頭の形のテストではない）。
-        f.Voxels!.Regenerate(int.MaxValue);
-        var full = Filled();
-        for (var i = 0; i < 4; i++)
-        {
-            Blow(game, f, height: 0.2f);
-        }
-
-        var carved = full - Filled();
-        Assert.IsGreaterThan(20, carved, "the blows carved the chest");
-        var restored = f.Voxels!.Regenerate(carved / 2);
-        Assert.AreEqual(carved / 2, restored, "a budget of N voxels restores N");
-        Assert.AreEqual(full - carved + restored, Filled());
-        f.Voxels.Regenerate(int.MaxValue);
-        Assert.AreEqual(full, Filled(), "given time, everything carved grows back");
-    }
-
-    [TestMethod]
     public void TvRules_RunTimedRounds_WithBreaks_AndEndOnADecision()
     {
         var still = BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f };

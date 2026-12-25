@@ -366,6 +366,10 @@ public static class BoxingRenderer
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderBridges, bridgesStart);
+            if (anatomy is null && !game.FlatBodies)
+            {
+                FirstAidLook.AddDraws(game.World, fighter, ReferenceEquals(fighter, game.Player) ? game.PlayerBodyOpacity : 1f, voxels); // 休みに巻いた包帯・添え木
+            }
         }
 
         foreach (var weapon in game.Weapons)

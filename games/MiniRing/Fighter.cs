@@ -309,7 +309,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 171; // 171（枝 claude/head-cut）: 頭皮を斬り抜けた刃の後ろの腕と体の運動量は、同じ歩に下の頭蓋骨を解いた後で渡す。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 172; // 172（枝 claude/body-blow-study）: 休みの応急処置（包帯・添え木）と、全団体でゆっくりの前線の再生。171（枝 claude/head-cut）: 頭皮を斬り抜けた刃の後ろの腕と体の運動量は、同じ歩に下の頭蓋骨を解いた後で渡す。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -489,6 +489,12 @@ public sealed partial class Fighter
         }
 
         _fleshLinks.Remove(link);
+        foreach (var splint in _splints.Where(s => s.Fragment == link.Fragment).ToList())
+        {
+            _splints.Remove(splint); // 骨がつながった: 添え木は要らない
+            RemoveConstraints([splint.Servo]);
+        }
+
         var a = _world.GetState(link.Stub);
         var b = _world.GetState(link.Fragment);
         var socket = AddSocketAt(link.Stub, link.Fragment, anchor);
@@ -496,10 +502,40 @@ public sealed partial class Fighter
             _tuning.FractureLinkHz, 1f, _tuning.ArmServoMaxSpeed, 0f, boneBend);
         _welds.Add(new BoneWeld(link.Stub, link.Fragment, socket, servo));
         Voxels?.HealBone(link.Stub);
-        ReleaseDeadGrips(link.Fragment); // 力の抜けた手が持っていた物は放す（つながった腕は、また自分で握る）
+        RejoinPiece(link.Stub, link.Fragment, anchor);
+        // 脚: 体重を受けられる長さは、今の曲がった形で（折れ目をはさむ 2 つの関節の、今の距離と作ったときの距離の差だけ短い）。
+        foreach (var leg in _legParts)
+        {
+            var side = leg.AigisLeft ? 0 : 1;
+            var thigh = leg.AigisLeft ? Parts.LeftThigh : Parts.RightThigh;
+            if (link.Stub != thigh && link.Stub != leg.Shin || _legSevered[side])
+            {
+                continue;
+            }
+
+            var pelvis = _world.GetState(Parts.Pelvis);
+            var hip = pelvis.Position + Vector3.Transform(leg.PivotOnPelvis, pelvis.Orientation);
+            var knee = _joints.FirstOrDefault(j => j.ChildPart == leg.Shin);
+            var ankle = _joints.FirstOrDefault(j => j.ChildPart == leg.Heel);
+            var kneeAt = _world.GetJointAnchors(knee.PrimaryConstraintId)?.AnchorA;
+            var ankleAt = _world.GetJointAnchors(ankle.PrimaryConstraintId)?.AnchorA;
+            var shortfall = link.Stub == thigh && kneeAt is { } k
+                ? leg.ThighToKnee.Length() - Vector3.Distance(hip, k)
+                : kneeAt is { } k2 && ankleAt is { } a2 ? leg.ShinLength - Vector3.Distance(k2, a2) : 0f;
+            _legSupport[side] = _legFull - MathF.Max(0f, shortfall);
+        }
+    }
+
+    /// <summary>
+    /// 折れた先 <paramref name="fragment"/> がまた切り株 <paramref name="stub"/> に支えられた（骨がつながった <see cref="WeldBone"/>・添え木を当てた <see cref="ApplySplint"/>）: 自分の体とは
+    /// ぶつけず、破片に付け替わっていた先の関節と筋肉を作り直し、そろった腕・脚を駆動する体に戻す。
+    /// </summary>
+    private void RejoinPiece(int stub, int fragment, Vector3 anchor)
+    {
+        ReleaseDeadGrips(fragment); // 力の抜けた手が持っていた物は放す（つながった腕は、また自分で握る）
         foreach (var arm in _arms)
         {
-            if (arm.GloveBody == link.Fragment)
+            if (arm.GloveBody == fragment)
             {
                 arm.WornLoose = false;
             }
@@ -507,29 +543,30 @@ public sealed partial class Fighter
 
         foreach (var other in _all.Where(id => !_detached.Contains(id)))
         {
-            _world.SetPairCollisionEnabled(link.Fragment, other, false); // 体の一部に戻った（自分の体とはぶつけない）
+            _world.SetPairCollisionEnabled(fragment, other, false); // 体の一部に戻った（自分の体とはぶつけない）
         }
 
         // 破片にぶら下がっていた先の部位（上腕の骨折の前腕・腿の骨折のすね・すねの骨折の足）: 作ったときと同じ関節と筋肉を、破片との間に作り直す。
         for (var i = 0; i < _joints.Count; i++)
         {
             var joint = _joints[i];
-            if (joint.ParentPart != link.Fragment || !_rest.TryGetValue(joint.ChildPart, out var rest) || rest.Kind is not { } kind)
+            if (joint.ParentPart != fragment || !_rest.TryGetValue(joint.ChildPart, out var rest) || rest.Kind is not { } kind)
             {
                 continue;
             }
 
             var hold = _world.GetJointAnchors(joint.PrimaryConstraintId)?.AnchorA ?? anchor;
             RemoveConstraints(joint.AllConstraintIds);
-            var f = _world.GetState(link.Fragment);
+            RemoveServosBetween(fragment, joint.ChildPart); // 添え木で付け直した筋肉（骨がつながって、もう一度作り直すとき）を二重にしない
+            var f = _world.GetState(fragment);
             var parentLocal = Vector3.Transform(hold - f.Position, Quaternion.Conjugate(f.Orientation));
-            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
+            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
             if (_cpg is not null)
             {
                 _joints[i] = FirmLegJoint(_world, _tuning, _joints[i]); // 虫の脚の膝・足首は、作ったときと同じ固さと可動域へ
             }
 
-            AddLimbServo(kind, link.Fragment, joint.ChildPart);
+            AddLimbServo(kind, fragment, joint.ChildPart);
             var chain = new List<int> { joint.ChildPart };
             if (KindOf(joint.ChildPart) == BodyPartKind.Shin)
             {
@@ -553,32 +590,11 @@ public sealed partial class Fighter
                     _world.SetPairCollisionEnabled(part, other, false);
                 }
 
-                _world.SetPairCollisionEnabled(part, link.Fragment, false);
+                _world.SetPairCollisionEnabled(part, fragment, false);
             }
         }
 
         RestoreLimbs();
-        // 脚: 体重を受けられる長さは、今の曲がった形で（折れ目をはさむ 2 つの関節の、今の距離と作ったときの距離の差だけ短い）。
-        foreach (var leg in _legParts)
-        {
-            var side = leg.AigisLeft ? 0 : 1;
-            var thigh = leg.AigisLeft ? Parts.LeftThigh : Parts.RightThigh;
-            if (link.Stub != thigh && link.Stub != leg.Shin || _legSevered[side])
-            {
-                continue;
-            }
-
-            var pelvis = _world.GetState(Parts.Pelvis);
-            var hip = pelvis.Position + Vector3.Transform(leg.PivotOnPelvis, pelvis.Orientation);
-            var knee = _joints.FirstOrDefault(j => j.ChildPart == leg.Shin);
-            var ankle = _joints.FirstOrDefault(j => j.ChildPart == leg.Heel);
-            var kneeAt = _world.GetJointAnchors(knee.PrimaryConstraintId)?.AnchorA;
-            var ankleAt = _world.GetJointAnchors(ankle.PrimaryConstraintId)?.AnchorA;
-            var shortfall = link.Stub == thigh && kneeAt is { } k
-                ? leg.ThighToKnee.Length() - Vector3.Distance(hip, k)
-                : kneeAt is { } k2 && ankleAt is { } a2 ? leg.ShinLength - Vector3.Distance(k2, a2) : 0f;
-            _legSupport[side] = _legFull - MathF.Max(0f, shortfall);
-        }
     }
 
     /// <summary>
@@ -871,9 +887,20 @@ public sealed partial class Fighter
                 _world.RemoveConstraint(_deadGrips[i].Socket, forget: true);
             }
 
+            if (_deadGrips[i].Worn)
+            {
+                _looseWear.Add(_deadGrips[i].Held);
+            }
+
             _deadGrips.RemoveAt(i);
         }
     }
+
+    /// <summary>力の抜けた手がまた体につながって放した、はめていた物（手にはまったまま。<see cref="TakeLooseWear"/> まで）。</summary>
+    private readonly List<int> _looseWear = [];
+
+    /// <summary>はめていた物 <paramref name="body"/> が、つながり直した手にはまったままか。1 度だけ答える。</summary>
+    internal bool TakeLooseWear(int body) => _looseWear.Remove(body);
 
     /// <summary>剛体 <paramref name="a"/> と <paramref name="b"/> を、ワールドの点 <paramref name="anchor"/> で玉継手につなぐ。</summary>
     private int AddSocketAt(int a, int b, Vector3 anchor)
@@ -985,12 +1012,18 @@ public sealed partial class Fighter
 
         foreach (var arm in _arms)
         {
-            if (!arm.Severed || _detached.Contains(arm.Forearm) || !body.BoneWhole(arm.UpperArm) || !body.BoneWhole(arm.Forearm))
+            if (!arm.Severed || _detached.Contains(arm.Forearm) || !Held(arm.UpperArm) || !Held(arm.Forearm))
             {
                 continue;
             }
 
-            arm.Restore(_world, _tuning, keepHand: IsKnit(arm.GloveBody));
+            var keepHand = IsKnit(arm.GloveBody) || IsSplinted(arm.GloveBody);
+            if (!keepHand && arm.GloveBody != arm.Forearm && HangsByFlesh(arm.GloveBody))
+            {
+                continue; // 2 か所で折れた前腕: 手のある先はまだ肉だけでぶら下がっている
+            }
+
+            arm.Restore(_world, _tuning, keepHand);
             Array.Fill(_servoSettings, -1f);
         }
 
@@ -1000,7 +1033,7 @@ public sealed partial class Fighter
             var side = leg.AigisLeft ? 0 : 1;
             var thigh = leg.AigisLeft ? p.LeftThigh : p.RightThigh;
             if (!_legSevered[side] || _detached.Contains(leg.Shin) || _detached.Contains(leg.Heel) || _detached.Contains(leg.Toe)
-                || !body.BoneWhole(thigh) || !body.BoneWhole(leg.Shin))
+                || !Held(thigh) || !Held(leg.Shin))
             {
                 continue;
             }
@@ -1008,6 +1041,8 @@ public sealed partial class Fighter
             _legSevered[side] = false;
             _legSupport[side] = _legFull;
         }
+
+        bool Held(int part) => body.BoneWhole(part) || _splints.Exists(s => s.Stub == part); // 骨がつながっているか、添え木が折れ目を支えている
     }
 
     public FighterState State { get; private set; }
@@ -1042,7 +1077,7 @@ public sealed partial class Fighter
         var m = _tuning.MinMuscleStrength;
         // 関節（肩・肘・膝・足首）をつなぐ肉が傷んだ先の部位は、残った断面の割合だけ力が落ちる（保持力の残り。
         // 見えている欠損と力を揃える: docs/plans/ELBOW_SEVER_DESIGN.md）。
-        return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part) * Voxels.JointHoldRatio(part));
+        return Voxels is null ? 1f : (m + ((1f - m) * Voxels.Muscle(part) * Innervation(part) * Voxels.JointHoldRatio(part))) * SplintShare(part);
     }
 
     /// <summary>
@@ -1207,7 +1242,7 @@ public sealed partial class Fighter
 
     /// <summary>部位の残った力（0..1）: 体が支えていない部位は 0、ほかは残った筋の断面（感じる量なら神経の働きも掛ける）。</summary>
     private float Remaining(int part, bool felt)
-        => _detached.Contains(part) || Voxels is not { } v ? 0f : v.Muscle(part) * (felt ? Innervation(part) : 1f);
+        => _detached.Contains(part) || Voxels is not { } v ? 0f : v.Muscle(part) * (felt ? Innervation(part) : 1f) * SplintShare(part);
 
     /// <summary>
     /// 体を起こしていられるか: 生きていて、弱い方の脚（切り株なら残った肉）の力が、<see cref="FighterTuning.StandStrength"/> × 脚が受け持つ高さの割合
@@ -2139,6 +2174,7 @@ public sealed partial class Fighter
         UpdateCord(dt);
         UpdateBeamTone();
         WatchFleshLinks();
+        WatchSplints(dt);
     }
 
     /// <summary>
@@ -3257,12 +3293,18 @@ public sealed partial class Fighter
             JoinByFlesh(part, fragment.BodyId, broken);
         }
 
+        LoseLeg(part, broken.Point);
+    }
+
+    /// <summary>腿・すね <paramref name="part"/> が <paramref name="cut"/> で支えを失った: その脚は駆動せず、体重を受けられるのは切れ目まで（ほかの部位なら何もしない）。</summary>
+    private void LoseLeg(int part, Vector3 cut)
+    {
         var p = Parts;
         var side = part == p.LeftThigh || part == p.LeftShin ? 0 : part == p.RightThigh || part == p.RightShin ? 1 : -1;
         if (side >= 0)
         {
             _legSevered[side] = true;
-            _legSupport[side] = MathF.Min(_legSupport[side], SupportUpTo(part, broken.Point));
+            _legSupport[side] = MathF.Min(_legSupport[side], SupportUpTo(part, cut));
         }
     }
 
@@ -3815,7 +3857,7 @@ public sealed partial class Fighter
         /// </summary>
         public void Wield(PhysicsWorld world, FighterTuning tuning, int body, Vector3 gripLocal, Vector3 forward)
         {
-            var f = world.GetState(Forearm);
+            var f = world.GetState(GloveBody);
             var handle = !Glove;
             var along = WieldOrientation(handle, tuning, f.Orientation, forward);
             var orientation = Quaternion.Concatenate(along, f.Orientation);
@@ -3823,10 +3865,10 @@ public sealed partial class Fighter
             var socketPoint = SocketOn(gripLocal, handle);
             world.SetDynamicPose(body, fist - Vector3.Transform(socketPoint, orientation), orientation);
             world.SetLinearVelocity(body, f.LinearVelocity);
-            var socket = world.AddBallSocket(Forearm, body, GloveLocal, socketPoint, frequency: GripSocketHz, dampingRatio: GripSocketDamping);
+            var socket = world.AddBallSocket(GloveBody, body, GloveLocal, socketPoint, frequency: GripSocketHz, dampingRatio: GripSocketDamping);
             HoldOrientation = null;
             HoldsPlacement = handle && FromAbove;
-            var wrist = world.AddAngularServo(Forearm, body, along, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
+            var wrist = world.AddAngularServo(GloveBody, body, along, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Held = new HeldWeapon(body, gripLocal, socket, wrist, along, world.GetMass(body));
             if (handle)
             {
@@ -3856,9 +3898,9 @@ public sealed partial class Fighter
         {
             HoldOrientation = null; // 保つ向きは握った物ごと（前の物の向きを次の物へ持ち越さない）
             HoldsPlacement = false;
-            var socket = world.AddBallSocket(Forearm, body, GloveLocal, SocketOn(gripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
-            var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
-            var wrist = world.AddAngularServo(Forearm, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
+            var socket = world.AddBallSocket(GloveBody, body, GloveLocal, SocketOn(gripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
+            var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(GloveBody).Orientation));
+            var wrist = world.AddAngularServo(GloveBody, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Held = new HeldWeapon(body, gripLocal, socket, wrist, relative, world.GetMass(body));
             AddWristStops(world, tuning, body);
         }
@@ -3929,11 +3971,11 @@ public sealed partial class Fighter
 
             _wristStops =
             [
-                world.AddSwingLimit(Forearm, body, forearmAxis, back, (MathF.PI / 2f) - extension, hz), // 背屈
-                world.AddSwingLimit(Forearm, body, -forearmAxis, back, (MathF.PI / 2f) + flexion, hz), // 掌屈
-                world.AddSwingLimit(Forearm, body, forearmAxis, thumb, (MathF.PI / 2f) + radial, hz), // 橈屈
-                world.AddSwingLimit(Forearm, body, -forearmAxis, thumb, (MathF.PI / 2f) - ulnar, hz), // 尺屈
-                world.AddTwistLimit(Forearm, body, basisForearm, basisWeapon, -tuning.ForearmSupinationRadians, tuning.ForearmPronationRadians, hz), // 回内外
+                world.AddSwingLimit(GloveBody, body, forearmAxis, back, (MathF.PI / 2f) - extension, hz), // 背屈
+                world.AddSwingLimit(GloveBody, body, -forearmAxis, back, (MathF.PI / 2f) + flexion, hz), // 掌屈
+                world.AddSwingLimit(GloveBody, body, forearmAxis, thumb, (MathF.PI / 2f) + radial, hz), // 橈屈
+                world.AddSwingLimit(GloveBody, body, -forearmAxis, thumb, (MathF.PI / 2f) - ulnar, hz), // 尺屈
+                world.AddTwistLimit(GloveBody, body, basisForearm, basisWeapon, -tuning.ForearmSupinationRadians, tuning.ForearmPronationRadians, hz), // 回内外
             ];
         }
 
@@ -3955,7 +3997,7 @@ public sealed partial class Fighter
         /// </summary>
         public (float Dorsal, float Radial, float Twist) WristAngles(PhysicsWorld world, int body)
         {
-            var forearm = world.GetState(Forearm).Orientation;
+            var forearm = world.GetState(GloveBody).Orientation;
             var weapon = world.GetState(body).Orientation;
             var axis = Vector3.Transform(Vector3.Transform(Vector3.UnitX, AlongArm), forearm);
             var back = Vector3.Transform(InHeld(GripHand.ToWeapon(Vector3.UnitY, Hand, Oblique)), weapon);
@@ -4008,7 +4050,7 @@ public sealed partial class Fighter
                 return;
             }
 
-            GripRoll = world.AddAxisMotor(body, Forearm, Vector3.UnitX, speed, torque);
+            GripRoll = world.AddAxisMotor(body, GloveBody, Vector3.UnitX, speed, torque);
         }
 
         /// <summary>柄の軸まわりのトルクを伝えるのをやめる（放した・滑らせた・片手になった・腕が力を失った）。</summary>
@@ -4054,7 +4096,7 @@ public sealed partial class Fighter
                 return;
             }
 
-            var along = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
+            var along = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(GloveBody).Orientation));
             Held = new HeldWeapon(support.Body, support.GripLocal, support.Socket, support.Wrist, along, world.GetMass(support.Body));
             Support = null;
         }
@@ -4111,11 +4153,11 @@ public sealed partial class Fighter
             var grip = new Vector3(x, 0f, 0f);
             if (Held is { Socket: null } held)
             {
-                Held = held with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, held.Body, GloveLocal, SocketOn(grip, !Glove), frequency: GripSocketHz, dampingRatio: GripSocketDamping) };
+                Held = held with { GripLocal = grip, Socket = world.AddBallSocket(GloveBody, held.Body, GloveLocal, SocketOn(grip, !Glove), frequency: GripSocketHz, dampingRatio: GripSocketDamping) };
             }
             else if (Support is { Socket: null } support)
             {
-                Support = support with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(grip, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping), Reaching = false };
+                Support = support with { GripLocal = grip, Socket = world.AddBallSocket(GloveBody, support.Body, GloveLocal, SocketOn(grip, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping), Reaching = false };
             }
         }
 
@@ -4151,7 +4193,7 @@ public sealed partial class Fighter
         /// <summary>向きの指令が無い間に保つ武器の向き（体フレーム）: 無ければ今の武器の向きを取って保つ。</summary>
         public Quaternion HeldInFrame(PhysicsWorld world, BodyFrame frame) => (HoldsPlacement && FromAbove && !Glove) || SlideSpan is not null || Held is not { } held
             ? HeldOrientationInFrame(world, frame)
-            : Quaternion.Concatenate(Quaternion.Concatenate(held.Along, world.GetState(Forearm).Orientation), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -frame.YawRadians));
+            : Quaternion.Concatenate(Quaternion.Concatenate(held.Along, world.GetState(GloveBody).Orientation), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -frame.YawRadians));
 
         /// <summary>
         /// 柄を握る物の向きを選んである（手に置いた: <see cref="Wield"/>、または向きの指令を受けた）か: 指令の無い間、その向きを体フレームで保つ。拾ったばかりの物は選んでおらず、前腕に沿わせる。
@@ -4198,8 +4240,8 @@ public sealed partial class Fighter
             }
 
             HoldOrientation = null;
-            var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
-            var wrist = world.AddAngularServo(Forearm, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
+            var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(GloveBody).Orientation));
+            var wrist = world.AddAngularServo(GloveBody, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             if (Held is { } held)
             {
                 Held = held with { Wrist = wrist };
@@ -4293,7 +4335,7 @@ public sealed partial class Fighter
             }
 
             var desired = Quaternion.Concatenate(local, yaw);
-            var f = world.GetState(Forearm);
+            var f = world.GetState(GloveBody);
             world.SetAngularServoTarget(id, Quaternion.Concatenate(desired, Quaternion.Conjugate(f.Orientation)));
         }
 
@@ -4326,9 +4368,9 @@ public sealed partial class Fighter
                 return;
             }
 
-            var socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(support.GripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
-            var relative = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
-            var wrist = world.AddAngularServo(Forearm, support.Body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
+            var socket = world.AddBallSocket(GloveBody, support.Body, GloveLocal, SocketOn(support.GripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
+            var relative = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(GloveBody).Orientation));
+            var wrist = world.AddAngularServo(GloveBody, support.Body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Support = support with { Socket = socket, Wrist = wrist, Reaching = false };
             AddWristStops(world, tuning, support.Body);
         }
@@ -4775,8 +4817,9 @@ public sealed partial class Fighter
             //    「腕の筋力 × 体の質量をどれだけ借りられるか」（PunchMechanics）: 体軸を通る向き・骨で突っ張れる向きほど脚と腰の力が乗り、
             //    軸から外れた手打ちは腕の力だけになる。活性化は興奮を一次遅れで追い、力 = 活性化 × 最大の力 × 長さの関係 × 速さの関係。
             var f = world.GetState(Forearm);
-            var glove = f.Position + Vector3.Transform(GloveLocal, f.Orientation);
-            var gloveVelocity = f.LinearVelocity + Vector3.Cross(f.AngularVelocity, glove - f.Position);
+            var h = GloveBody == Forearm ? f : world.GetState(GloveBody); // 折れてつながった・添え木をした前腕の手は、折れた先に付いている
+            var glove = h.Position + Vector3.Transform(GloveLocal, h.Orientation);
+            var gloveVelocity = h.LinearVelocity + Vector3.Cross(h.AngularVelocity, glove - h.Position);
             // 拳を出していく間（spring）は、目標の手前でブレーキをかけない指令にする（減衰を弱める）: 実際のパンチも、当たるまで止める筋肉へ指令を出さない。
             var kd = tuning.HandKd * (1f + ((tuning.LooseHandDamping - 1f) * Math.Clamp(spring, 0f, 1f)));
             var accel = FighterMath.HandAccel(glove, gloveVelocity, target, _targetVelocity, tuning.HandKp, kd);

@@ -345,13 +345,20 @@ public sealed partial class BoxingGame
     private Weapon WearOn(Fighter fighter, WeaponKind kind, Hand hand)
     {
         var (worn, mirrored) = CreateHandWorn(fighter, kind, hand);
+        PutOn(fighter, worn, hand, mirrored);
+        _wielders[worn] = fighter;
+        _wieldHand[worn] = hand;
+        return worn;
+    }
+
+    /// <summary>はめる物 <paramref name="worn"/> を手 <paramref name="hand"/> につなぎ、その形の打つ所を手に覚えさせる。</summary>
+    private static void PutOn(Fighter fighter, Weapon worn, Hand hand, bool mirrored)
+    {
+        var kind = worn.Kind;
         fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind));
         fighter.SetStrikeReach(hand, worn.StrikeReach);
         fighter.SetFistOffset(hand, worn.FistOffset);
         fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);
-        _wielders[worn] = fighter;
-        _wieldHand[worn] = hand;
-        return worn;
     }
 
     /// <summary>手 <paramref name="hand"/> の所に、はめる物を作る（革はコーナーの色、手の傷は台帳のまま）。つなぐのは呼ぶ側。</summary>
@@ -691,17 +698,18 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// 力の抜けた手にはめていた素手の拳が、手から外れた（折れた骨がつながって、力の抜けた手の握りを放した: <c>Fighter.WeldBone</c>）なら、
+    /// 力の抜けた手にはめていた物が、手から外れた（折れた骨がつながったか添え木を当てて、力の抜けた手の握りを放した: <c>Fighter.RejoinPiece</c>）なら、手に戻す。
+    /// グローブなどのはめる物は、紐で留めたまま同じ手にあるので、同じ物をその手にはめ直す。素手の拳は、
     /// その傷を台帳へ読み直して拳を片付ける: 手はまだその腕の先にあるので、拳は次にはめる拳（生きた手・まだ力の抜けた手）が同じ傷のまま引き継ぐ
     /// （外れた拳を床に残すと、手が 2 つになり傷も移らない）。手そのものが削り取られた（<see cref="Fighter.HandLost"/>）・生え直す前の古い手
     /// （床の破片に付いたまま: <see cref="Fighter.DeadHandOn"/>）は、そのまま残す。
     /// </summary>
-    private void TakeBackLooseFists(Fighter fighter)
+    private void TakeBackLooseWear(Fighter fighter)
     {
         List<(Weapon Worn, Hand Hand)>? loose = null;
         foreach (var (worn, holder) in _wielders)
         {
-            if (holder == fighter && worn.Kind == WeaponKind.Fist && _wieldHand.TryGetValue(worn, out var hand) && !fighter.HandLost(hand)
+            if (holder == fighter && Weapon.IsWorn(worn.Kind) && _wieldHand.TryGetValue(worn, out var hand) && !fighter.HandLost(hand)
                 && fighter.WieldedBody(hand) != worn.Body.BodyId && fighter.DeadHandOn(worn.Body.BodyId) is null)
             {
                 (loose ??= []).Add((worn, hand));
@@ -715,6 +723,16 @@ public sealed partial class BoxingGame
 
         foreach (var (worn, hand) in loose)
         {
+            if (worn.Kind != WeaponKind.Fist)
+            {
+                if (fighter.TakeLooseWear(worn.Body.BodyId) && !fighter.ArmSevered(hand) && fighter.WieldedBody(hand) is null)
+                {
+                    PutOn(fighter, worn, hand, Weapon.MirroredOn(worn.Kind, hand));
+                }
+
+                continue;
+            }
+
             KeepHandLedger(fighter, hand, worn);
             Retire(worn);
         }

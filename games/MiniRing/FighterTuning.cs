@@ -1364,6 +1364,35 @@ public sealed record FighterTuning
     /// <summary>細い流れが固まって止まる時定数 [s]: 小さな動脈・毛細血管は 1 分ほどで血小板と血管の収縮で止まる（皮膚の出血時間の 2〜7 分の短い側）。</summary>
     public float ClotSeconds { get; init; } = 60f;
 
+    // ── 休みの応急処置（2026-12-25、Fighter.FirstAid.cs）。
+
+    /// <summary>
+    /// 手足に巻いた包帯が傷の口を押す圧 [Pa]: 141 mmHg（圧迫包帯の下の圧を測った平均 141 ± 18 mmHg。Kragh・Aden・Dubick の台上の比べ）。平均動脈圧 93 mmHg より高いので、
+    /// 手足の出血は止まる。
+    /// </summary>
+    public float BandageLimbPressure { get; init; } = 18_800f;
+
+    /// <summary>胴・首・頭に巻いた包帯が押せる圧 [Pa]: 30 mmHg。息と首の血の流れを止めずに締められる程度の見積もり（文献の値は未確認）。動脈の出血は遅くなるだけで止まらない。</summary>
+    public float BandageTrunkPressure { get; init; } = 4_000f;
+
+    /// <summary>包帯を巻く値打ちのある傷: 次のラウンドに失わずに済む血が、血の量のこの割合以上（1 % = 成人で約 50 ml。これより細い傷は自分で固まる）。</summary>
+    public float BandageWorth { get; init; } = 0.01f;
+
+    /// <summary>添え木を当ててから、手足をまっすぐに戻して板に荷重を預けるまで [s]（この間の曲がりでは板は折れない。見積もり）。</summary>
+    public float SplintSettleSeconds { get; init; } = 2f;
+
+    /// <summary>添え木の板の枚数・幅・厚さ・長さ [m]（折れ目の両側に半分ずつ）: 幅 4 cm・厚さ 4 mm・長さ 24 cm の木の板を両脇に。強さ・固さは樫の人の値から出す。</summary>
+    public int SplintBoards { get; init; } = 2;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintWidth { get; init; } = 0.04f;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintThickness { get; init; } = 0.004f;
+
+    /// <inheritdoc cref="SplintBoards"/>
+    public float SplintLength { get; init; } = 0.24f;
+
     /// <summary>固まりにくさの目安の流れ [m³/s]（1 ml/s）: これより速い流れほど、固まる時定数が比例して長い（太い動脈の噴き出す血は固まらない）。</summary>
     public float ClotFlow { get; init; } = 1e-6f;
 

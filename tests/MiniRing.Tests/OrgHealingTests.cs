@@ -4,9 +4,8 @@ using MiniRing.Arena;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// ラウンドの間の再生の速さは団体のファイルの値（2026-11-24、ユーザーの指定「WVC は顔の削れがインターバル中に完治している。ほぼ治らないぐらいで」
-/// 「VFC はもっと早く」）。同じ顔の削れを、同じ長さの休み 1 回にかけて、試合の道（<see cref="BoxingGame"/> の休み）で治った量を比べる。
-/// 比べる相手は同じビルドの標準の決まり（<see cref="MatchRules.Tv"/>、IVF と同じ速さ）で、固定の値は持たない。
+/// ラウンドの間の再生はどの団体でもゆっくり（2026-12-25、ユーザーの指定「全団体で治る速度はゆっくりめに」）: 同じ顔の削れを、その団体の休み 1 回にかけて、試合の道
+/// （<see cref="BoxingGame"/> の休み）で戻った割合を見る。
 /// </summary>
 [TestClass]
 [TestCategory("slow")]
@@ -60,7 +59,7 @@ public sealed class OrgHealingTests
     /// </summary>
     private static (int Carved, float Back) HealedOverOneBreak(MatchRules rules)
     {
-        var timed = rules with { RoundSeconds = 1.678f, Rounds = 2, BreakSeconds = BreakSeconds, IntroSeconds = 0f, EndSeconds = 0f };
+        var timed = rules with { RoundSeconds = 1.678f, Rounds = 2, IntroSeconds = 0f, EndSeconds = 0f };
         using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("still", _ => new StandGuard(), _ => new StandGuard()), rules: timed);
         for (var t = 0f; t < 0.8392f; t += Dt)
         {
@@ -82,16 +81,14 @@ public sealed class OrgHealingTests
     }
 
     [TestMethod]
-    public void TheWvcBarelyHeals_TheStandardHealsSome_AndTheVfcHealsMost_InOneBreak()
+    public void ACarvedFace_IsStillCarvedAfterOneBreak_InEveryOrganization()
     {
-        var wvc = HealedOverOneBreak(TvShowRules.Rules(2, BreakSeconds, Organizations.Get("wvc")));
-        var standard = HealedOverOneBreak(TvShowRules.Rules(2, BreakSeconds));
-        var vfc = HealedOverOneBreak(TvShowRules.Rules(2, BreakSeconds, Organizations.Get("vfc")));
-        Console.WriteLine($"face carved {standard.Carved} cells; back after one {BreakSeconds:0.##} s break: WVC {wvc.Back:P1}, standard (IVF) {standard.Back:P1}, VFC {vfc.Back:P1}");
-
-        Assert.IsGreaterThan(MatchRules.Tv.RegenVoxelsPerSecond * BreakSeconds, standard.Carved, "the wound is bigger than one standard break heals, so the three can be told apart");
-        Assert.IsLessThan(standard.Back, wvc.Back, "the WVC heals less than the standard rules");
-        Assert.IsLessThan(vfc.Back, standard.Back, "the VFC heals more than the standard rules");
-        Assert.IsLessThan(0.05f, wvc.Back, "in the WVC a carved face is still carved in the next round");
+        foreach (var id in new[] { "wvc", "ivf", "vfc" })
+        {
+            var (carved, back) = HealedOverOneBreak(TvShowRules.Rules(2, id == "vfc" ? MatchRules.Vfc.BreakSeconds : BreakSeconds, Organizations.Get(id)));
+            Console.WriteLine($"{id}: face carved {carved} cells, {back:P1} back after one break");
+            Assert.IsGreaterThan(0f, back, $"{id}: it heals a little");
+            Assert.IsLessThan(id == "vfc" ? 0.15f : 0.05f, back, $"{id}: most of the wound is still there (vfc rests 2.5 times longer)");
+        }
     }
 }

@@ -64,6 +64,13 @@ public sealed partial class Fighter
         public float Area { get; } = area;
         public float PressureShare { get; } = pressureShare;
         public float Plug { get; set; }
+
+        /// <summary>包帯を巻いた時に開いていた断面 [m²]（固まった分も含む。<see cref="Fighter.Bandage"/>）と、包帯が口を押す圧 [Pa]。</summary>
+        public float Dressed { get; set; }
+
+        /// <inheritdoc cref="Dressed"/>
+        public float Dressing { get; set; }
+
         public float Rate { get; set; }
 
         /// <summary>弾が開けた穴の断面の和 [m²]（<see cref="Fighter.Puncture"/>。セル 1 個より細い穴は、失ったセルの割合に出ない）。</summary>
@@ -197,8 +204,6 @@ public sealed partial class Fighter
             return;
         }
 
-        // 噴き出す速さ √(2P/ρ)（無傷の平均動脈圧で）。
-        var jet = MathF.Sqrt(2f * t.MeanArterialPressure / t.BloodDensity);
         var total = 0f;
         foreach (var source in _bleeds)
         {
@@ -210,8 +215,9 @@ public sealed partial class Fighter
             }
 
             source.Plug = MathF.Min(source.Plug, open);
+            source.Dressed = MathF.Min(source.Dressed, open); // 閉じた傷の分は、もう押さえていない（後からまた開いた傷は押さえない）
             source.OpenArea = open - source.Plug;
-            var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
+            var rate = WoundRate(source, pressure, open - source.Plug, source.Dressed, source.Dressing); // 噴き出す速さ √(2P/ρ) × 断面（包帯の圧を引く）
             // 固まる: 細い流れほど早く塞がる（時定数 = ClotSeconds × (1 + 流れ / ClotFlow)）。
             var clot = 1f - MathF.Exp(-dt / (MathF.Max(1e-3f, t.ClotSeconds) * (1f + (rate / MathF.Max(1e-12f, t.ClotFlow)))));
             source.Plug += (open - source.Plug) * clot;

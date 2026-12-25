@@ -234,7 +234,7 @@ public sealed class VfcCoreTests
         Assert.AreEqual(50.35f, v.RoundSeconds);
         Assert.AreEqual(5, v.Rounds);
         Assert.AreEqual(41.96f, v.BreakSeconds);
-        Assert.AreEqual(0f, v.RegenVoxelsPerSecond);
+        Assert.AreEqual(MatchRules.Tv.RegrowthSpeed, v.RegrowthSpeed, "a body heals at the same pace in every organization");
         Assert.IsFalse(v.CountsDowns);
         Assert.IsFalse(v.JudgesDecision);
         Assert.AreEqual(BoxingGame.CountSeconds, v.UnconsciousCountSeconds, "VFC: out at 10 count of zero consciousness");

@@ -281,6 +281,14 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
             Log(at, "weapon_supplied", name, $"{name}に新しい{gear}が渡された", Announcer);
         }
 
+        foreach (var aid in game.RecentFirstAid)
+        {
+            // 休みの応急処置（包帯・添え木）が 1 つ済んだ。骨折は治っていない。
+            var name = NameOf(game, aid.Fighter);
+            var part = PartName(aid.Fighter, aid.Body);
+            Log(at, "first_aid", name, aid.Splinted ? $"{name}の折れた{part}に添え木が当てられた。骨は折れたまま" : $"{name}の{part}に包帯が巻かれた", Analyst);
+        }
+
         foreach (var regrowth in game.RecentRegrowths)
         {
             // 体から外れていた部位が、つながり直した切り株の先から芽を出して生え直し始めた（VFC の再生）。

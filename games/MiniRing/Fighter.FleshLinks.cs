@@ -6,8 +6,8 @@ namespace MiniRing;
 /// <summary>折れた骨をつなぐ肉・死んだ握り・衝突の整理・共有の力積（L2、体の構造。Fighter.cs から移しただけで挙動は変えない）。</summary>
 public sealed partial class Fighter
 {
-    /// <summary>折れた骨の両側をつないでいる肉（<see cref="Break"/>）: 体に近い側の部位、破片、玉継手、向きのバネ。</summary>
-    private readonly record struct FleshLink(int Stub, int Fragment, int Socket, int Spring, float TearForce, float BendTorque, FleshBridge? Bridge, float FullHz);
+    /// <summary>折れた骨の両側をつないでいる肉（<see cref="Break"/>）: 体に近い側の部位、破片、玉継手、向きのバネ。<c>Straight</c> は折れた瞬間（折れる前の骨）の相対の向き。</summary>
+    private readonly record struct FleshLink(int Stub, int Fragment, int Socket, int Spring, float TearForce, float BendTorque, FleshBridge? Bridge, float FullHz, Quaternion Straight);
 
     private readonly List<FleshLink> _fleshLinks = [];
 
@@ -23,7 +23,7 @@ public sealed partial class Fighter
     /// </summary>
     private void JoinByFlesh(int stub, int fragment, BoneBreak broken) => Link(stub, fragment, broken.Point, broken.TearForce, broken.BendTorque, broken.Bridge);
 
-    private void Link(int stub, int fragment, Vector3 point, float tear, float bend, FleshBridge? bridge)
+    private void Link(int stub, int fragment, Vector3 point, float tear, float bend, FleshBridge? bridge, Quaternion? straight = null)
     {
         var section = bridge?.Measure();
         if (section is { Count: 0 })
@@ -41,7 +41,7 @@ public sealed partial class Fighter
         var fullHz = FractureSpringHz(fragment, point);
         // 肉の柱を並列のせん断ばねとして扱う: k は断面積に比例、Hz は sqrt(k) に比例。
         var spring = _world.AddAngularServo(stub, fragment, relative, fullHz * MathF.Sqrt(section?.Fraction ?? 1f), 1f, _tuning.ArmServoMaxSpeed, 0f, section?.Bend ?? bend);
-        _fleshLinks.Add(new FleshLink(stub, fragment, socket, spring, tear, bend, bridge, fullHz));
+        _fleshLinks.Add(new FleshLink(stub, fragment, socket, spring, tear, bend, bridge, fullHz, straight ?? relative));
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public sealed partial class Fighter
             if (fragment is { } to && point is { } at)
             {
                 var next = Voxels?.Fragments.FirstOrDefault(p => p.Body.BodyId == to)?.Body;
-                Link(to, link.Fragment, at, link.TearForce, link.BendTorque, next is null ? link.Bridge : link.Bridge?.MoveStub(next));
+                Link(to, link.Fragment, at, link.TearForce, link.BendTorque, next is null ? link.Bridge : link.Bridge?.MoveStub(next), link.Straight);
             }
         }
     }

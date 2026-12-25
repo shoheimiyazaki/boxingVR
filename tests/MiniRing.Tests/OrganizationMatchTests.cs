@@ -22,14 +22,10 @@ public sealed class OrganizationMatchTests
             Assert.AreEqual(1f, org.Match.ConcussionSpinScale, $"{org.Id} scales how easily the lights go out");
         }
 
-        // WVC は休みにほとんど治らない（ユーザーの指定 2026-11-24）: 予算の速さは標準より小さく、0 ではない。
-        Assert.IsTrue(calibrated.RegenVoxelsPerSecond > 0f && calibrated.RegenVoxelsPerSecond < 0.05f * baseline.RegenVoxelsPerSecond,
-            $"WVC heals {calibrated.RegenVoxelsPerSecond} voxels/s against the standard {baseline.RegenVoxelsPerSecond}");
         Assert.AreEqual(baseline, calibrated with
         {
             ConcussionSpinScale = baseline.ConcussionSpinScale,
             LimbBendStrengthScale = baseline.LimbBendStrengthScale,
-            RegenVoxelsPerSecond = baseline.RegenVoxelsPerSecond,
         });
     }
 
@@ -51,16 +47,19 @@ public sealed class OrganizationMatchTests
         // 書き忘れた団体が黙って「治らない」（0）にならないよう、治る速さは必ず書く。
         using var stream = typeof(Organizations).Assembly.GetManifestResourceStream("MiniRing.Arena.Orgs.ivf.json")!;
         var json = new StreamReader(stream).ReadToEnd();
-        Assert.Contains("\"regenVoxelsPerSecond\": 89.37,", json);
-        var error = Assert.ThrowsExactly<InvalidDataException>(() => Organizations.FromFiles([("ivf.json", json.Replace("\"regenVoxelsPerSecond\": 89.37,", ""))]));
+        var regrowth = System.Text.RegularExpressions.Regex.Match(json, "\"regrowth\": \\{[^}]*\\},").Value;
+        Assert.AreNotEqual("", regrowth);
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => Organizations.FromFiles([("ivf.json", json.Replace(regrowth, ""))]));
         StringAssert.Contains(error.Message, "ivf.json");
     }
 
     [TestMethod]
-    public void IvfHealsAtTheStandardSpeed()
+    public void EveryOrganizationHealsAtTheSamePace()
     {
-        var rules = TvShowRules.Rules(3, MatchRules.Tv.BreakSeconds, Organizations.Get("ivf"));
-        Assert.AreEqual(MatchRules.Tv.RegenVoxelsPerSecond, rules.RegenVoxelsPerSecond, "the IVF keeps the standard healing");
+        foreach (var org in Organizations.All.Values)
+        {
+            Assert.AreEqual(MatchRules.Tv.RegrowthSpeed, TvShowRules.Rules(3, MatchRules.Tv.BreakSeconds, org).RegrowthSpeed, org.Id);
+        }
     }
 
     [TestMethod]
@@ -69,12 +68,9 @@ public sealed class OrganizationMatchTests
         var rules = TvShowRules.Rules(5, 41.96f, Organizations.Get("vfc"));
         Assert.IsFalse(rules.CountsDowns);
         Assert.IsFalse(rules.JudgesDecision);
-        Assert.AreEqual(0f, rules.RegenVoxelsPerSecond, "no budgeted healing (the WVC model)");
-        Assert.AreEqual(0.001259f, rules.RegrowthSpeed, "wounds grow back from the living edge in the breaks");
         Assert.AreEqual(0.4196f, rules.RegrowthTickSeconds);
         Assert.AreEqual(5.035f, rules.StuckDoublingSeconds);
         Assert.IsTrue(rules.ResupplyWeapons);
-        Assert.AreEqual(33.57f, rules.BruiseHalfLifeSeconds, "skin bruises fade in the breaks, as in the WVC");
         Assert.AreEqual(5, rules.Rounds);
         Assert.AreEqual(41.96f, rules.BreakSeconds);
         // MatchRules.Vfc（試合の芯の決まり）と同じ決まりになる。

@@ -21,7 +21,7 @@ public sealed class KendoStrikeProbe
             var red = CharacterRoster.Get(a) with { Weapon = kind, Wear = HandWear.None, Education = CharacterEducation.Empty };
             var blue = CharacterRoster.Get(b) with { Weapon = kind, Wear = HandWear.None, Education = CharacterEducation.Empty };
             var corners = CharacterBout.For(red, blue, seed) with { Ring = new RingLayout(9f, 2.8f, ArenaShape.OpenFloor) };
-            using var game = new BoxingGame(seed: seed, corners: corners, rules: new MatchRules(60f, 1, 0f, 0f) { CountsDowns = false });
+            using var game = new BoxingGame(seed: seed, corners: corners, rules: new MatchRules(60f, 1, 0f) { CountsDowns = false });
             var time = 0f;
             for (var i = 0; i < 60 * 45 && !game.MatchOver; i++)
             {
