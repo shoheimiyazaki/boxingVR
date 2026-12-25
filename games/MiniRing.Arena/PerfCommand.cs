@@ -97,6 +97,8 @@ internal static class PerfCommand
             }
         }
 
+        // `--jit 1`: 1 周目の重いフレームで、そのスレッドが初めて組み立てたメソッドの名前を出す（暖機に足りない道を探す）。
+        using var jitNames = o.Get("jit") is "1" or "true" ? new JitNames() : null;
         var plain = new List<string>();
         var plainMs = new Dictionary<(int Seed, int Index), PlainFrame>();
         if (check)
@@ -110,14 +112,25 @@ internal static class PerfCommand
                 {
                     var jit = JitInfo.GetCompilationTime(currentThread: true);
                     var methods = JitInfo.GetCompiledMethodCount(currentThread: true);
+                    var startUtc = DateTime.UtcNow;
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
                     CollectAfterRebuild(game, ref round);
                     var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                    plainMs[(seed, i)] = new PlainFrame(ms, (JitInfo.GetCompilationTime(currentThread: true) - jit).TotalMilliseconds, JitInfo.GetCompiledMethodCount(currentThread: true) - methods);
+                    plainMs[(seed, i)] = new PlainFrame(ms, (JitInfo.GetCompilationTime(currentThread: true) - jit).TotalMilliseconds, JitInfo.GetCompiledMethodCount(currentThread: true) - methods, startUtc);
                 }
 
                 plain.Add($"{game.StateChecksum():x}");
+            }
+        }
+
+        if (jitNames is not null)
+        {
+            Thread.Sleep(JitEventDelayMs); // 事象は別のスレッドから少し遅れて届く
+            foreach (var (key, frame) in plainMs.Where(x => x.Value.JitMethods > 0).OrderByDescending(x => x.Value.JitMs).Take(10))
+            {
+                var names = jitNames.Between(frame.StartUtc, frame.StartUtc.AddMilliseconds(frame.Ms + 1));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"JIT 種 {key.Seed} の {key.Index * Dt:F2} s: {frame.JitMs:F1} / {frame.Ms:F1} ms、{frame.JitMethods} メソッド: {string.Join("、", names)}"));
             }
         }
 
@@ -520,7 +533,7 @@ internal static class PerfCommand
     /// 計測なしの 1 フレーム: 時間、そのスレッドが JIT に使った時間と組み立てたメソッドの数。計測なしの回は暖機のすぐ後に回るので、遊ぶときの 1 試合目と同じ
     /// 「まだ温まっていないコード」を通る。計測ありの回は同じ試合の 2 周目で、差が大きいフレームは試合の計算でなく温まり方の重さ。
     /// </summary>
-    private sealed record PlainFrame(double Ms, double JitMs, long JitMethods);
+    private sealed record PlainFrame(double Ms, double JitMs, long JitMethods, DateTime StartUtc);
 
     /// <summary>計測なしの回の重いフレームと、2 周目（計測あり）の同じフレーム。</summary>
     private static string PlainHeavyFrames(List<Frame> samples)
@@ -538,6 +551,9 @@ internal static class PerfCommand
 
         return sb.ToString();
     }
+
+    /// <summary>JIT の事象が届ききるのを待つ時間 [ms]（<c>--jit 1</c> だけ）。</summary>
+    private const int JitEventDelayMs = 1000;
 
     /// <summary>重いフレームとして取る数（上位 N。種や秒数が違っても同じ数で比べる）。</summary>
     private const int HeavyTop = 24;
