@@ -137,6 +137,12 @@ public sealed class BloodSpill
         }
     }
 
+    /// <summary>1 つの部位の、血で濡れたセルの数（調べもの・テスト用）。</summary>
+    internal int WetCellsOn(Voxels.VoxelPart part) => _body.WetCellsOn(part);
+
+    /// <summary>1 つの部位の表面にある血の体積 [m³]（調べもの・テスト用）。</summary>
+    internal float BloodOn(Voxels.VoxelPart part) => _body.VolumeOn(part);
+
     /// <summary>床の布をリングに合わせて作る（試合ごとに 1 度。染みはラウンドをまたいで残す）。</summary>
     public void Place(Vector3 ringCenter, float ringSize, float floorHeight)
     {
@@ -168,7 +174,7 @@ public sealed class BloodSpill
             fighter.WriteBleedOutlets(_outlets);
             for (var i = 0; i < _outlets.Count; i++)
             {
-                _emitters.Add(((fighter, i), _outlets[i]));
+                _emitters.Add((_outlets[i].Key ?? (fighter, i), _outlets[i]));
             }
 
             if (fighter.Voxels is { } body)
