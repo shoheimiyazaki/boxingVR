@@ -183,7 +183,7 @@ public static class CharacterGenerator
 
     /// <summary>
     /// 種とルーツから顔を作る。ルーツのテンプレート（部品の重み・値・色の候補）を出発点に、部位ごとに「テンプレートのまま」か「部品を選び直す（1〜2 個混ぜる）」を種で決め、
-    /// 値は表の幅（<see cref="FaceParts.Fields"/>）に対する割合のばらつきで動かし、色は候補の 2 色を混ぜて少しずらす。目と眉は 1 部品（名簿の決まり）。
+    /// 値は表の幅（<see cref="FaceParts.Fields"/>）に対する割合のばらつきで動かし、色は候補の 2 色を混ぜて少しずらす。
     /// 結果は <see cref="FaceSpec.Validate"/> を通る範囲に収まる。
     /// </summary>
     public static FaceDraft Face(ulong seed, string rootId)
@@ -203,7 +203,7 @@ public static class CharacterGenerator
             var keep = rng.Chance(table.KeepRootPartChance);
             var pickA = pool[rng.Index(pool.Count)];
             var pickB = pool[rng.Index(pool.Count)];
-            var blend = rng.Chance(table.BlendPartChance) && category is not ("eyes" or "brows") && pickA != pickB;
+            var blend = rng.Chance(table.BlendPartChance) && pickA != pickB;
             var mix = 0.3f + (0.4f * rng.Next());
             if (!present)
             {
@@ -227,7 +227,7 @@ public static class CharacterGenerator
         foreach (var field in FaceParts.Fields)
         {
             var bell = rng.Bell(); // 引く数は値ごとに固定（-2..2 の釣り鐘）
-            if (field.Inert || field.Key == "freckles")
+            if (field.Key == "freckles")
             {
                 continue;
             }

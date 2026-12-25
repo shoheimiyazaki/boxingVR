@@ -299,7 +299,9 @@ public sealed class ShieldTests
     [TestMethod]
     public void TheSwordsmanWithAShield_DoesNotCutItselfOrItsShieldMuchWhileFighting()
     {
-        var cells = 0;
+        // 2026-12-25（体の版 173）: 頭の傷のほとんどは顔の層（1 辺 1/3 のセル）で、セルの数は細かさで変わる。体のセル（14 mm）の体積に直して数え、上限も直した
+        //（前の 150 は 1 辺 1/2 の顔のセルで、体のセルの 19 個分）。
+        var cells = 0f;
         var touches = 0;
         var swings = 0;
         foreach (var seed in new[] { 1, 2 })
@@ -315,14 +317,14 @@ public sealed class ShieldTests
                 foreach (var t in game.SelfTouches.Where(t => t.Fighter == game.Player))
                 {
                     touches++;
-                    cells += t.Removed;
+                    cells += t.Removed * (t.Part == BodyPartKind.Head ? FaceLayer.CellVolumeRatio : 1f);
                 }
             }
         }
 
-        TestContext.WriteLine($"self touches {touches}, cells {cells} in 2 × 33.6 s");
+        TestContext.WriteLine($"self touches {touches}, cells {cells:F1} in 2 × 33.6 s");
         Assert.IsGreaterThan(0, swings, "the sword actually fought (the bound is not met by standing still)");
-        Assert.IsLessThan(150, cells, "the sword's cuts on its own body stay small");
+        Assert.IsLessThan(20f, cells, "the sword's cuts on its own body stay small");
     }
 
     // ── 教科書・キャラクター ──

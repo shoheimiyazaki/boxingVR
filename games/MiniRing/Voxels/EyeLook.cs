@@ -11,7 +11,7 @@ namespace MiniRing.Voxels;
 public readonly record struct EyePose(float Closure, Vector3? Target);
 
 /// <summary>
-/// 頭の格子のどのセルを黒目の色で塗るか・どの段までまぶたの色にするか（<see cref="EyeGaze.Scan"/> の結果）。
+/// 頭の格子のどのセルを黒目の色で塗るか・どの段までまぶたの色にするか（<c>EyeGaze.Scan</c> の結果）。
 /// </summary>
 /// <param name="Pupil0">+X 側の目の黒目のセルの番号（その目の白目が無ければ -1）。</param>
 /// <param name="Pupil1">−X 側の目の黒目のセルの番号。</param>
@@ -19,42 +19,86 @@ public readonly record struct EyePose(float Closure, Vector3? Target);
 /// <param name="ClosedAbove1">−X 側の目の同じ値。</param>
 public readonly record struct EyeScan(int Pupil0, int Pupil1, int ClosedAbove0, int ClosedAbove1)
 {
+    /// <summary>
+    /// 目のセル (<paramref name="x"/>, <paramref name="y"/>) が、黒目の中心 <paramref name="pupil"/> から見て瞳孔・虹彩・白目のどこか。
+    /// 虹彩は顔の設計と同じ実寸の円（<see cref="FaceDesign.IrisRadius"/>）なので、粗い格子では中心の 1 セルだけ、細かい格子では数セルの丸になる。
+    /// </summary>
+    public static EyeZone ZoneOf(VoxelGrid grid, int pupil, int x, int y)
+    {
+        if (pupil < 0)
+        {
+            return EyeZone.White;
+        }
+
+        var (px, py, _) = grid.Coordinates(pupil);
+        var (dx, dy) = ((x - px) * grid.CellSize.X, (y - py) * grid.CellSize.Y);
+        var r = MathF.Sqrt((dx * dx) + (dy * dy)) / Centimeter;
+        var iris = grid.CellSize.X <= FaceDesign.IrisRadius * Centimeter; // 虹彩が 1 セルより大きい: 中心と縁を描き分けられる
+        return r <= (iris ? FaceDesign.PupilRadius : 0f) ? (iris ? EyeZone.Pupil : EyeZone.Iris) : r <= FaceDesign.IrisRadius ? EyeZone.Iris : EyeZone.White;
+    }
+
+    private const float Centimeter = 0.01f;
+
     /// <summary>目が 1 つも無い（描き替える物が無い）ときの値。</summary>
     public static EyeScan None { get; } = new(-1, -1, int.MaxValue, int.MaxValue);
 }
 
+/// <summary>目の表の色の分かれ目。</summary>
+public enum EyeZone
+{
+    White,
+    Iris,
+    Pupil,
+}
+
+/// <summary>
+/// 頭の格子の目のセル（<see cref="EyeGaze.Cells"/>）。格子の版（<see cref="VoxelGrid.Version"/>）が変わるまで使い回す（毎フレーム全部のセルを走査しない）。
+/// </summary>
+/// <param name="Version">数えたときの格子の版。</param>
+/// <param name="Side0">+X 側の目の、表に出ているセル（1 つも出ていなければ残っているセル全部）。</param>
+/// <param name="Side1">−X 側の目の同じ物。</param>
+/// <param name="All">両目のセル全部（格子の番号。視線・まぶたが変わったとき、描き直すのはここだけ）。</param>
+public sealed record EyeCells(int Version, IReadOnlyList<(int X, int Y, int Z)> Side0, IReadOnlyList<(int X, int Y, int Z)> Side1, IReadOnlyList<int> All);
+
 /// <summary>
 /// 黒目の向き: 描くときに、見ている点にいちばん近い白目のセルを黒目の色で塗る（材質の <see cref="BoxerAnatomy.Pupil"/> は動かさない。
 /// 打撃・視覚の計算は材質のセルを使い続けるので、チェックサムは変わらない）。
-/// <para>眼球は、目の表のセルの重心から奥へ <see cref="BallRadiusCells"/> 個ぶん下がった所を中心とする球と見なし、黒目は
+/// <para>眼球は、目の表のセルの重心から奥へ <see cref="BallRadius"/> 下がった所を中心とする球と見なし、黒目は
 /// 「球の中心から見て見ている向きにいちばん近い向きにある、表に出ている白目のセル」。削れて残った白目の中だけで動く。</para>
 /// <para>まぶた: 目のセル（白目・黒目）を上の段から順に、顔の皮膚の色へ塗り替える（<see cref="EyeBlink"/> の閉じ具合）。</para>
 /// </summary>
 public static class EyeGaze
 {
-    /// <summary>眼球の半径 [セル]。目は 3 セルほどの平たい面なので、見る向きに対して黒目が端のセルまで動くのに十分な小ささ。</summary>
-    public const float BallRadiusCells = 2.5f;
+    /// <summary>眼球の半径 [m]。目は幅 3 cm ほどの平たい面なので、見る向きに対して黒目が端のセルまで動くのに十分な小ささ。</summary>
+    public const float BallRadius = 0.019f;
 
     /// <summary>目が向けられる向きの限界: 正面(+Z)への成分が、横・縦の成分の長さのこの割合より小さくならない（真後ろは見られない）。</summary>
     public const float MinForward = 0.35f;
 
-    [ThreadStatic]
-    private static List<(int X, int Y, int Z)>? _cells0;
-
-    [ThreadStatic]
-    private static List<(int X, int Y, int Z)>? _cells1;
-
     /// <summary>目の描き方を決める。<paramref name="worldToGrid"/> は頭の格子のワールド→格子の局所（メートル）の変換。</summary>
     public static EyeScan Scan(VoxelGrid grid, in Matrix4x4 worldToGrid, Vector3? targetWorld, float closure)
+        => Scan(grid, Cells(grid), worldToGrid, targetWorld, closure);
+
+    /// <summary>数えておいた目のセル <paramref name="cells"/> から、目の描き方を決める。</summary>
+    public static EyeScan Scan(VoxelGrid grid, EyeCells cells, in Matrix4x4 worldToGrid, Vector3? targetWorld, float closure)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(cells);
+        var (p0, c0) = ScanSide(grid, cells.Side0, worldToGrid, targetWorld, closure);
+        var (p1, c1) = ScanSide(grid, cells.Side1, worldToGrid, targetWorld, closure);
+        return new EyeScan(p0, p1, c0, c1);
+    }
+
+    /// <summary>格子の目のセルを数える。</summary>
+    public static EyeCells Cells(VoxelGrid grid)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var (dx, dy, dz) = grid.Dimensions;
-        var side0 = _cells0 ??= [];
-        var side1 = _cells1 ??= [];
-        side0.Clear();
-        side1.Clear();
+        var side0 = new List<(int X, int Y, int Z)>();
+        var side1 = new List<(int X, int Y, int Z)>();
         var any0 = new List<(int X, int Y, int Z)>();
         var any1 = new List<(int X, int Y, int Z)>();
+        var all = new List<int>();
         for (var z = 0; z < dz; z++)
         {
             for (var y = 0; y < dy; y++)
@@ -69,6 +113,7 @@ public static class EyeGaze
 
                     var first = x >= dx / 2;
                     (first ? any0 : any1).Add((x, y, z));
+                    all.Add(grid.Index(x, y, z));
                     // 表に出ている（前の面が空いている）セルだけが見える白目。
                     if (z + 1 >= dz || grid.At(x, y, z + 1) == 0)
                     {
@@ -78,12 +123,10 @@ public static class EyeGaze
             }
         }
 
-        var (p0, c0) = ScanSide(grid, side0.Count > 0 ? side0 : any0, worldToGrid, targetWorld, closure);
-        var (p1, c1) = ScanSide(grid, side1.Count > 0 ? side1 : any1, worldToGrid, targetWorld, closure);
-        return new EyeScan(p0, p1, c0, c1);
+        return new EyeCells(grid.Version, side0.Count > 0 ? side0 : any0, side1.Count > 0 ? side1 : any1, all);
     }
 
-    private static (int Pupil, int ClosedAbove) ScanSide(VoxelGrid grid, List<(int X, int Y, int Z)> cells, in Matrix4x4 worldToGrid, Vector3? targetWorld, float closure)
+    private static (int Pupil, int ClosedAbove) ScanSide(VoxelGrid grid, IReadOnlyList<(int X, int Y, int Z)> cells, in Matrix4x4 worldToGrid, Vector3? targetWorld, float closure)
     {
         if (cells.Count == 0)
         {
@@ -124,12 +167,13 @@ public static class EyeGaze
         }
 
         // 眼球の中心（セル座標）: 表のセルの重心から奥へ半径ぶん。
-        var centerZ = zFront - BallRadiusCells;
+        var size = grid.CellSize;
+        var centerZ = zFront - (BallRadius / size.Z);
         var best = float.MinValue;
         var pick = -1;
         foreach (var (x, y, z) in cells)
         {
-            var v = new Vector3(x - cx, y - cy, z - centerZ);
+            var v = new Vector3(x - cx, y - cy, z - centerZ) * size;
             var score = Vector3.Dot(Vector3.Normalize(v), dir);
             // 同点は番号の小さい方（走査の順で決まっている）。
             if (score > best + 1e-6f)

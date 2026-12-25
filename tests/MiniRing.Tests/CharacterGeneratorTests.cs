@@ -41,9 +41,7 @@ public sealed class CharacterGeneratorTests
             Assert.AreEqual(json, CharacterFile.Write(back), $"seed {seed}: 書いて読んで書いた物が同じ");
             Assert.IsGreaterThan(0, loaded.Name.Length);
             _ = draft.Face.ToSpec(); // FaceSpec.Validate（部位・部品・重み・色・FaceParts の幅）
-            Assert.AreEqual(1, draft.Face.Parts["eyes"].Count, $"seed {seed}: 目は 1 部品（名簿の決まり）");
-            Assert.IsLessThanOrEqualTo(1, draft.Face.Parts["brows"].Count, $"seed {seed}: 眉は無いか 1 部品");
-            Assert.IsTrue(draft.Face.Parts.Where(p => p.Key is not ("eyes" or "brows")).All(p => p.Value.Count <= 2), $"seed {seed}: 混ぜるのは 2 つまで");
+            Assert.IsTrue(draft.Face.Parts.All(p => p.Value.Count <= 2), $"seed {seed}: 混ぜるのは 2 つまで");
         }
     }
 

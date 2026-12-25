@@ -214,7 +214,7 @@ try
         "feature" => FeatureCommand.Run(Options.Parse(argv[1..], FeatureCommand.OptionNames)),
         "video" => Video(Options.Parse(argv[1..], "attire", "cloth", "division", "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "daze-red", "daze-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", "tune", BalanceStage.OptionName, VenueOption.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
-        "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
+        "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster", "parts", "seeds")),
         "portraits" => Portraits(Options.Parse(argv[1..], "out", "scale")),
         "maker" => Maker(Options.Parse(argv[1..], "port", "save-dir", "open")),
         "voxexport" => VoxExport(Options.Parse(argv[1..], "out", "from")),
@@ -3514,7 +3514,20 @@ static int VisionLabCommand(Options o)
 
 static int Faces(Options o)
 {
+    // --parts <部位>: その部位の部品を 1 つずつ --roster の 1 人（既定 marcus）に付けて並べる。--seeds a-b: 種から作った顔。
     // --roster all か id の並び: 名簿のキャラ（体格・顔はキャラのファイルの値）。無ければ --names のボット。
+    if (o.Get("parts") is { } category)
+    {
+        return FaceSheet.RunParts(o.Get("out") ?? "docs/images/face_parts.png", CharacterArg(o.Get("roster") ?? "marcus"), category);
+    }
+
+    if (o.Get("seeds") is { } seeds)
+    {
+        var range = seeds.Split('-').Select(s => ulong.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var drafts = Enumerable.Range(0, (int)(range[^1] - range[0]) + 1).Select(i => MiniRing.Characters.CharacterGenerator.Generate(range[0] + (ulong)i, MiniRing.Characters.GenerateScope.All) with { Id = $"seed-{range[0] + (ulong)i}" });
+        return FaceSheet.RunRoster(o.Get("out") ?? "docs/images/seed_faces.png", [.. drafts.Select(d => MiniRing.Characters.CharacterMaker.ToFile(d, []).Character)]);
+    }
+
     if (o.Get("roster") is { } roster)
     {
         var characters = roster == "all" ? [.. MiniRing.Characters.CharacterRoster.All] : roster.Split(',').Select(CharacterArg).ToList();

@@ -33,13 +33,14 @@ public static class GroundGrabDrill
     /// <summary>
     /// 体重の比 <paramref name="massRatio"/>（身長の 3 乗で変える。<see cref="BodyBuild.MassRatio"/>）の相手で回す。持ち上げは <paramref name="liftSeconds"/> 秒、
     /// 引きずりは胸を少し上げたまま（<paramref name="dragLift"/>）<paramref name="dragSeconds"/> 秒。<paramref name="afterStep"/> は 1 歩ごと（動画）。
+    /// <paramref name="grabberFace"/>・<paramref name="downFace"/> は 2 人の顔（null なら名前から）: 倒れ方と足の拍子は頭の重さのわずかな違いで変わるので、替えて独立な標本を取る。
     /// </summary>
     public static Result Run(float massRatio, int seed, float liftSeconds = 3f, float dragSeconds = 8f, float dragLift = 0.8f,
-        Action<BoxingGame, Phase, float>? afterStep = null, Action<string>? log = null, GrabTuning? tuning = null)
+        Action<BoxingGame, Phase, float>? afterStep = null, Action<string>? log = null, GrabTuning? tuning = null, Voxels.FaceSpec? grabberFace = null, Voxels.FaceSpec? downFace = null)
     {
         var script = new ScriptControl();
         var corners = new BoxingCorners("still", _ => new StandGuard(), _ => script, Referee: false, Ring: RingLayout.BalanceStage,
-            CpuBody: new BodyBuild(Height: MathF.Cbrt(massRatio)), BreakActions: false);
+            CpuBody: new BodyBuild(Height: MathF.Cbrt(massRatio)), BreakActions: false, PlayerFaceSpec: grabberFace, CpuFaceSpec: downFace);
         // 足の突っ張りの下限（体の版 146）は切る: このドリルのしきい値は、バックグラウンドの踏みつけが入る 145 までの強さで決めた（掴みの強さを測るドリルで、踏みつけの強さは測らない）。
         using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = 0f, FloorSupportShare = 0f }, seed: seed, corners: corners);
         var me = game.Player;

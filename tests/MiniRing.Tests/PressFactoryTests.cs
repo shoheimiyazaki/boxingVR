@@ -138,7 +138,10 @@ public sealed class PressFactoryTests
             Assert.IsGreaterThan(drifts[i - 1], drifts[i], $"less conscious, carried faster: {string.Join(", ", drifts)}");
         }
 
-        Assert.IsLessThan(0.4f * speed, MathF.Abs(drifts[0]), $"a clear-headed fighter roughly holds the spot: {drifts[0]:0.00} m/s on a {speed:0.00} m/s belt");
+        // 意識のはっきりした選手はベルトに運ばれず、逆らって歩きすぎてもベルトより遅い。2026-12-25 に顔を 12 通りに替えて測ると、体の版 171・172 とも −0.11〜−0.19 m/s
+        //（上流へ歩きすぎる。前の「速さの大きさが 0.4 倍未満」は、171 でも 1 つの顔だけで通っていた）。
+        Assert.IsLessThan(0.1f * speed, drifts[0], $"a clear-headed fighter is not carried: {drifts[0]:0.00} m/s on a {speed:0.00} m/s belt");
+        Assert.IsGreaterThan(-speed, drifts[0], $"nor does he run up the belt: {drifts[0]:0.00} m/s on a {speed:0.00} m/s belt");
         Assert.IsGreaterThan(0.7f * speed, drifts[^1], $"a knocked-out body rides the belt: {drifts[^1]:0.00} m/s on a {speed:0.00} m/s belt");
     }
 

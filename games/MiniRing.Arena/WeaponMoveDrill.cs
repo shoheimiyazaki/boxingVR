@@ -219,7 +219,7 @@ internal static class WeaponMoveDrill
             hit.Count > 0 ? hit.Average(t => t.Momentum) : 0f, all.Average(t => t.Cells), all.Average(t => t.Self), all.Sum(t => t.Lost), all.Average(t => t.From), all.Average(t => t.Nearest), all.Average(t => t.Gap), all.Average(t => t.Seconds), all[0].Plan, all.Sum(t => t.Abandoned), all.Average(t => t.TipSpeed), all.Average(t => t.AskedSpeed), all.Average(t => t.RollError), all[0].Where);
     }
 
-    internal static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null, FighterTuning? tuning = null)
+    internal static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null, FighterTuning? tuning = null, Voxels.FaceSpec? strikerFace = null)
     {
         var kind = WeaponLibrary.Get(weapon).Kind;
         var body = CharacterRoster.Get(BodyId).Build;
@@ -236,7 +236,7 @@ internal static class WeaponMoveDrill
         SwordsmanBot? sword = null;
         using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
             s => FormSwordsman.Bot(kind, s, BodyReach, FighterTuning.Default, style) is var bot && (sword = (SwordsmanBot)bot.Armed) is not null ? bot : throw new InvalidOperationException(),
-            PlayerWeapon: kind, PlayerTwoHanded: twoHanded, PlayerWear: twoHanded ? HandWear.Glove : HandWear.Shield) { PlayerBody = body, CpuBody = target }.StartingAtCorners());
+            PlayerWeapon: kind, PlayerTwoHanded: twoHanded, PlayerWear: twoHanded ? HandWear.Glove : HandWear.Shield) { PlayerBody = body, CpuBody = target, PlayerFaceSpec = strikerFace }.StartingAtCorners());
         var (finished, self) = (float.MaxValue, 0);
         var whole = FilledCells(game.Cpu);
         var (nearest, gap) = (float.MaxValue, float.MaxValue);

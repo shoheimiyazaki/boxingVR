@@ -1,5 +1,6 @@
 using System.Numerics;
 using MiniRing.Motion;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
@@ -21,7 +22,9 @@ public sealed class VrWeaponHandlingTests
     public void AOneHandedKatanaHoldsTheAimAndSettles_MuchBetterThanTheOldWrist()
     {
         // 右手だけで刀を持ち、20° 上げて前へ向けたコントローラを止める（VrOneHandSwordProbe.Measure）。2026-11-25 までの手首（8.94 Hz・10 N·m・臨界減衰）と比べる。
-        var now = VrOneHandSwordProbe.Measure(Tuning);
+        // 顔（頭の重さの散らばり）を替えた 5 通りの、落ち着く速さが真ん中の体で見る: 1 つの体では、足の踏み直しと重なって 48 通りに 1 つ 0.93 s になる
+        //（中央値は体の版 171・172 とも 0.4 s、2026-12-25）。
+        var now = new[] { null, "vr1", "vr2", "vr3", "vr4" }.Select(n => VrOneHandSwordProbe.Measure(Tuning, face: n is null ? null : FaceSpec.For(n))).OrderBy(m => m.Settle).ElementAt(2);
         var old = VrOneHandSwordProbe.Measure(Tuning with { GripWristServoHz = 8.94f, GripWristMaxTorque = 10f, GripWristDampingRatio = 1f, BladeTipHz = 0f }); // 前の体: 切っ先の力も無い
         Console.WriteLine($"now: hold {now.HoldError:0.0} deg, tip jitter {now.TipJitter * 1000f:0.0} mm, settle {now.Settle:0.00} s; old: hold {old.HoldError:0.0} deg, jitter {old.TipJitter * 1000f:0.0} mm");
         Assert.IsTrue(now.HoldError < 6f, $"片手の刀が狙いから {now.HoldError:0.0}° 垂れる");

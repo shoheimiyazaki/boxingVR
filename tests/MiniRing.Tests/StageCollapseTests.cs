@@ -139,7 +139,7 @@ public sealed class StageCollapseTests
 
     private static float SiteWork(bool blind)
     {
-        const int Bouts = 16;
+        const int Bouts = 32; // 顔（頭の重さの散らばり）も替えて数えると、16 試合の合計でも 41 通りのうち 2〜6 通りが逆になる。32 試合なら無い（体の版 171・172、2026-12-25）
         var works = new float[Bouts]; // 試合ごとに別の世界なので並べて回せる（足す順は種の順）
         Parallel.For(0, Bouts, new ParallelOptions { MaxDegreeOfParallelism = 4 }, bout =>
         {

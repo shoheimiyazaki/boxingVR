@@ -190,6 +190,31 @@ public sealed class LegLossTests
         return fighter.CenterOfMass.Y + ballisticRise + (riseSpeed * Dt); // 観測間隔 1 フレーム分
     }
 
+    /// <summary>
+    /// 脚を断って（<paramref name="cut"/>）1.7 秒後もまだ立っている試合。断った体が 1.7 秒後に立っているのは 4 回に 3 回（体の版 171 で 78/96、172 で 72/96、
+    /// 2026-12-25）で、ここで見るのは立っている体を押したときの足なので、立っている種を 2 から順に探す。
+    /// </summary>
+    private static BoxingGame StandingAfterCut(bool cut)
+    {
+        for (var seed = 2; ; seed++)
+        {
+            var game = new BoxingGame(seed: seed);
+            Play(game, 1.678f);
+            if (cut)
+            {
+                Cut(game, game.Cpu, game.Cpu.Parts.LeftThigh, 0.5f);
+            }
+
+            Play(game, 1.678f);
+            if (game.Cpu.State == FighterState.Standing || seed == 9)
+            {
+                return game; // 8 つの種のどれでも立っていなければ、呼んだ側の確かめが落ちる
+            }
+
+            game.Dispose();
+        }
+    }
+
     private static (int Steps, float MinimumBalance, bool CanStand) ShoveAndWatch(bool cut)
     {
         var steps = 0;
@@ -197,15 +222,8 @@ public sealed class LegLossTests
         var canStand = true;
         foreach (var direction in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ })
         {
-            using var game = new BoxingGame(seed: 2);
+            using var game = StandingAfterCut(cut);
             var cpu = game.Cpu;
-            Play(game, 1.678f);
-            if (cut)
-            {
-                Cut(game, cpu, cpu.Parts.LeftThigh, 0.5f);
-            }
-
-            Play(game, 1.678f);
             Assert.AreEqual(FighterState.Standing, cpu.State);
             Assert.AreEqual(cut, cpu.LegSevered);
             var stepsBefore = cpu.Footwork.Steps;

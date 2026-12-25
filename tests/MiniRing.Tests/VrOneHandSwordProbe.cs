@@ -1,5 +1,6 @@
 using System.Numerics;
 using MiniRing.Motion;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
@@ -20,9 +21,9 @@ public sealed class VrOneHandSwordProbe
         Head, Quaternion.Identity, Left, Right, true, true,
         Vector2.Zero, Vector2.Zero, leftGrip, rightGrip, false, true, rotation, rotation);
 
-    internal static (float HoldError, float TipJitter, float Settle, float Overshoot, float TipSpeed) Measure(FighterTuning tuning, WeaponKind kind = WeaponKind.Katana)
+    internal static (float HoldError, float TipJitter, float Settle, float Overshoot, float TipSpeed) Measure(FighterTuning tuning, WeaponKind kind = WeaponKind.Katana, FaceSpec? face = null)
     {
-        using var game = new BoxingGame(tuning, corners: SwordTraining.Corners(kind, 2.535f)) { HidePlayerHead = true };
+        using var game = new BoxingGame(tuning, corners: SwordTraining.Corners(kind, 2.535f) with { PlayerFaceSpec = face }) { HidePlayerHead = true };
         var mapper = new VrPlayerMapper(weaponMode: true) { GripHolds = true, FirstPerson = true, HeldWeapon = kind };
         var aim = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.35f); // 切っ先を 20° 上げて前へ
         void Run(Quaternion r, float l, float rr, float seconds, Action<float>? each = null)

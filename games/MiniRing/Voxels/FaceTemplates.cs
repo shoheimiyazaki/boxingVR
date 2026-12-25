@@ -23,7 +23,7 @@ public sealed record FaceParts(
     /// <summary>
     /// 値の 1 つ: 名前（JSON と同じ camelCase）・日本語の名前・幅・読み書き。幅の出どころはここ 1 か所（<see cref="Validate"/>・ランダム生成・作成画面のスライダーが同じ表を使う）。
     /// </summary>
-    public sealed record Field(string Key, string Label, float Min, float Max, Func<FaceParts, float> Get, Func<FaceParts, float, FaceParts> With, bool Inert = false)
+    public sealed record Field(string Key, string Label, float Min, float Max, Func<FaceParts, float> Get, Func<FaceParts, float, FaceParts> With)
     {
         /// <summary>基準の顔の値。</summary>
         public float Default => Get(FaceParts.Default);
@@ -37,9 +37,9 @@ public sealed record FaceParts(
         new("cheekbones", "頬骨", 0.5f, 1.8f, p => p.Cheekbones, (p, v) => p with { Cheekbones = v }),
         new("hairline", "生え際", -0.25f, 0.12f, p => p.Hairline, (p, v) => p with { Hairline = v }), // 正へ広げると頭頂に地肌が出るので上だけ広げた
         new("eyeSpacing", "目の間隔", 0.7f, 1.4f, p => p.EyeSpacing, (p, v) => p with { EyeSpacing = v }),
-        new("eyeSize", "目の大きさ", 0.7f, 1.35f, p => p.EyeSize, (p, v) => p with { EyeSize = v }, Inert: true), // シンプルな顔では形に効かない（§2.0）
+        new("eyeSize", "目の大きさ", 0.7f, 1.35f, p => p.EyeSize, (p, v) => p with { EyeSize = v }),
         new("eyeHeight", "目の高さ", -0.2f, 0.2f, p => p.EyeHeight, (p, v) => p with { EyeHeight = v }),
-        new("eyeTilt", "目の傾き", -0.45f, 0.45f, p => p.EyeTilt, (p, v) => p with { EyeTilt = v }, Inert: true),
+        new("eyeTilt", "目の傾き", -0.45f, 0.45f, p => p.EyeTilt, (p, v) => p with { EyeTilt = v }),
         new("browHeight", "眉の高さ", -0.12f, 0.12f, p => p.BrowHeight, (p, v) => p with { BrowHeight = v }),
         new("browTilt", "眉の傾き", -0.5f, 0.5f, p => p.BrowTilt, (p, v) => p with { BrowTilt = v }),
         new("browThickness", "眉の太さ", 0.6f, 1.8f, p => p.BrowThickness, (p, v) => p with { BrowThickness = v }),
