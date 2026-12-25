@@ -48,6 +48,7 @@
 
 体の物理・当たり・静的な形（リング・部屋の当たり判定を含む）を変えたら上げる（材料だけの変更は材料の版）。22 以前は git の履歴を見る。
 
+- **173**（2026-12-25、枝 `claude/body-blow-study`、番号は仮。確定は統合役）: ボディ打ちの効き。皮膚の上からの 1 発（拳・肘・蹴り・床）の圧力を体の中のセルへ 1 回だけ伝え（`BoxerBody.Press`）、筋肉・臓器のセルに残る傷み（休みの再生でしか戻らない）と、数秒で抜ける神経の反射（腹の張り・横隔膜の痙攣・体を丸める腹筋）の両方をそこから出す。打撲・裂け・息の 3 つの式と 5 つの調整値（`BruisePerJoule`・`BruiseFalloff`・`BruiseRecoveryRate`・`OrganRupturePerExcess`・`WindPerBruise`）を消した。材料の表に `RibBending`・`DeepMuscleWear`・`DeepOrganWear` を足した（読むのは体の式だけなので材料の版は 9 のまま）。使っていない種 36 試合で、腹が効いて張りが 0.9 を割る時間 6 → 53 %、腹が主因のダウン 0 → 9、ダウンの合計は 57 → 58。`docs/VOXEL_DAMAGE.md`「体の中へ届く圧力」・`docs/arena/body_blow_2026-12-25.md`。
 - **172**（2026-12-25、枝 `claude/body-blow-study`、番号は仮。確定は統合役）: 休みの応急処置（`Fighter.FirstAid`: 包帯が傷の口の圧を減らす・添え木が折れた腕と脚を木の板の強さで支える）、全団体でゆっくりの前線の再生 0.1 mm/s（予算の再生 `RegenVoxelsPerSecond` をなくした）、つながった手のグローブが床へ落ちない。`MatchRules` に `BandageSeconds`・`SplintSeconds` が増えたが、体の版が違う記録は再生しないので、記録の形式は 32 のまま。
 - **171**（2026-12-24、枝 `claude/head-cut`）: 武器（刃物に限らない）が外の層（頭皮・顔）を斬り抜けて止まらなかったとき、武器の後ろの腕と体の運動量を渡す後始末（`BoxingGame.Cut` → `CarryBody`）を、同じ歩に同じ部位の下の層（頭蓋骨）を解いた後へ回した。前は頭皮に触れた所で渡したので、頭が武器から逃げ（例: 近づく速さ 19 → 9 m/s）、頭蓋骨へ届く刃が遅くなっていた。docs/BLADE_CUT_STUDY.md §12。
 - **170**（枝 `claude/bojutsu-grip-a518a6`、枝の中では 165、2026-12-24）: 棒・長柄を持つ手が、武器の重さを両手のてこで先に支える（`Fighter.HeldLoad`。前は位置のバネの誤差で支え、先が 0.4〜0.8 m 垂れた）。始めは重心をはさんで握り、両手で握れてから端へ滑らせる（`SlideGripsTo`。偃月刀・鉄棒は左手が一度も届かなかった）。`handling` が staff のカタログの武器も左手前（`WeaponDesign.TwoHandGrips`、grip は後ろの端）。docs/BOJUTSU.md「長柄も左手前」。

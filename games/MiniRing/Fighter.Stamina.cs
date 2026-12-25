@@ -372,7 +372,7 @@ public sealed partial class Fighter
             StepMuscleBudget += _budget[i];
         }
 
-        Voxels?.HealBruises(dt, _tuning.BruiseRecoveryRate);
+        Voxels?.CalmReflexes(dt, _tuning.ReflexFadeSeconds);
     }
 
     /// <summary>

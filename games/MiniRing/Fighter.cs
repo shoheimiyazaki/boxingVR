@@ -309,7 +309,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 172; // 172（枝 claude/body-blow-study）: 休みの応急処置（包帯・添え木）と、全団体でゆっくりの前線の再生。171（枝 claude/head-cut）: 頭皮を斬り抜けた刃の後ろの腕と体の運動量は、同じ歩に下の頭蓋骨を解いた後で渡す。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 173; // 173（枝 claude/body-blow-study）: 皮膚の上からの圧力を体の中へ伝え、残る傷みと神経の反射を出す（古い打撲・裂け・息の式を消した）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1640,6 +1640,20 @@ public sealed partial class Fighter
         return total;
     }
 
+    /// <summary>打った部位の剛体: 肘は前腕、蹴りは当たった所（<paramref name="kick"/>。分からなければすね）。</summary>
+    internal int StrikingPart(Hand side, KickPart kick, bool elbow)
+    {
+        var leg = _legParts[(int)side];
+        return elbow ? _arms[(int)side].Forearm
+            : kick switch
+            {
+                KickPart.Thigh => side == Hand.Left ? Parts.RightThigh : Parts.LeftThigh,
+                KickPart.Foot => leg.Heel,
+                KickPart.Toe => leg.Toe,
+                _ => leg.Shin,
+            };
+    }
+
     /// <summary>
     /// 部位 <paramref name="part"/> のどこに <paramref name="point"/> が当たったか（部位ローカルを半径で割った値）と、
     /// 腕の部位ならその腕の手（肩寄り・肘寄りの判定と、どちらの肩・肘が痛むかに使う）。
@@ -2266,21 +2280,21 @@ public sealed partial class Fighter
     public float Tone => Rallied(ConsciousTone) * CoreTone;
 
     /// <summary>
-    /// 腹の臓器（肝臓・腸）の働き（打撲で一時的・削れて恒久的に落ちる）から決まる、体の張りの上限（<see cref="FighterTuning.CoreToneFloor"/>〜1）。
+    /// 腹の臓器（肝臓・腸）の働き（神経の反射で一時的・傷みと削れで長く落ちる）から決まる、体の張りの上限（<see cref="FighterTuning.CoreToneFloor"/>〜1）。
     /// 腹を打たれると、意識がはっきりしていても膝から力が抜ける。
     /// </summary>
     public float CoreTone => Lerp(_tuning.CoreToneFloor, 1f, Core);
 
-    /// <summary>腹の働き（0..1）: 肝臓と腸の働きの小さい方（物理の歩ごとに数え直す。打たれた直後は打撲の分をすぐ足す）。</summary>
+    /// <summary>腹の働き（0..1）: 肝臓と腸の働きの小さい方（物理の歩ごとに数え直す。打たれた直後は反射の分をすぐ足す）。</summary>
     public float Core { get; private set; } = 1f;
 
     /// <summary>息の働き（0..1）: 心臓と肺（× 頸の脊髄）の働きの小さい方（中継の言葉・調べもの用。体の計算は心臓と肺を別々に使う）。</summary>
     public float Breath { get; private set; } = 1f;
 
-    /// <summary>心臓の働き（0..1）: 心臓のボクセルの残りと打撲から（<see cref="HeartCapacity"/> に掛かる）。</summary>
+    /// <summary>心臓の働き（0..1）: 心臓のボクセルの残りと傷みから（<see cref="HeartCapacity"/> に掛かる）。</summary>
     public float HeartFunction { get; private set; } = 1f;
 
-    /// <summary>肺の働き（0..1）: 肺のボクセルの残りと打撲から（<see cref="LungCapacity"/> に掛かる）。</summary>
+    /// <summary>肺の働き（0..1）: 肺のボクセルの残りと傷み・横隔膜の痙攣から（<see cref="LungCapacity"/> に掛かる）。</summary>
     public float LungFunction { get; private set; } = 1f;
 
     /// <summary>臓器の働き（腹・息）を数え直す（全部位の臓器のボクセルの残りを数えるので、歩に 1 回だけ）。</summary>
@@ -2337,36 +2351,37 @@ public sealed partial class Fighter
     /// <summary>スタミナがこれを下回ると拳を運ぶ力が落ち始める（<see cref="FighterTuning.TiredKnee"/>。メーターの「動きが鈍る」区域の上端）。</summary>
     public float SluggishBelow => _tuning.TiredKnee;
 
-    /// <summary>調べもの用: 打撲で息が詰まって失ったスタミナの合計 [J]（試合の数え方には使わない）。</summary>
-    internal float WindLost { get; private set; }
-
     /// <summary>
-    /// 打撃の衝撃を臓器へ伝える（<see cref="Voxels.BoxerBody.Bruise"/>）。打撲が増えた分だけ息が詰まってスタミナを失う
-    /// （<see cref="FighterTuning.WindPerBruise"/>）。ガードの上でも、拳でも武器でも同じ（当たった点と運動エネルギーだけで決まる）。
+    /// 外から押す 1 発の圧力を体の中へ伝える（<see cref="Voxels.BoxerBody.Press"/>）: セルに残る傷み（遅い効き）と、神経の反射（速い効き: 腹は体の張り、横隔膜は息）。
+    /// 拳・肘・蹴り・床のどれでも、ガードの上でも同じ式（当たった所・向き・エネルギー・面の広さだけで決まる）。
     /// </summary>
-    internal void BruiseOrgans(Vector3 point, float energy) => BruiseOrgans([(point, energy)], _tuning.OrganRupturePerExcess);
-
-    /// <summary>通り道に沿って残されたエネルギー（弾）を、1 つの衝撃として臓器へ伝える。<paramref name="rupturePerExcess"/> は裂ける分（裂け目を別に削っている弾は 0: 二重に数えない）。</summary>
-    internal void BruiseOrgans(IReadOnlyList<(Vector3 Point, float Energy)> deposits, float rupturePerExcess)
+    internal void TakePressure(in Voxels.PressingBlow blow)
     {
         if (Voxels is not { } body)
         {
             return;
         }
 
-        var added = body.BruiseAlong(deposits, _tuning.BruisePerJoule, _tuning.BruiseFalloff, rupturePerExcess);
-        var total = 0f;
-        foreach (var amount in added.Values)
+        if (body.Press(blow, Owns) is { } report)
         {
-            total += amount;
+            body.Feel(report.Strain, _tuning.ReflexPressureShare);
+            RefreshOrgans(); // 打たれた直後から効く（腹の張り・息）
         }
 
-        // 息が詰まる（横隔膜が止まる）: 血の酸素を失う。肺が取り込み直すまで、どの部位へも届く酸素が減る。
-        var blood = _blood * BloodCapacity;
-        var winded = MathF.Min(blood, _tuning.WindPerBruise * MuscleMassRatio * total);
-        _blood = (blood - winded) / BloodCapacity;
-        WindLost += winded;
-        RefreshOrgans(); // 打たれた直後から効く（腹の張り・息）
+        body.BruiseSkin(blow.Point, blow.Energy);
+    }
+
+    /// <summary>弾が通り道に残したエネルギーを、神経の反射として臓器へ伝える（傷は弾の穴と空洞がもう削っている）。</summary>
+    internal void TakeBurst(IReadOnlyList<(Vector3 Point, float Energy)> deposits)
+    {
+        if (Voxels is not { } body)
+        {
+            return;
+        }
+
+        body.Feel(body.BurstStrain(deposits, Owns), _tuning.ReflexPressureShare);
+        body.BruiseSkin(deposits[0].Point, deposits.Sum(d => d.Energy));
+        RefreshOrgans();
     }
 
     /// <summary>意識で決まる体の張り（下の説明）。</summary>

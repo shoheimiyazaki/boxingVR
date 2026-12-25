@@ -139,6 +139,7 @@ public sealed partial class Fighter
             DriveRelativeTorso(Parts.Pelvis, waist, _pelvisTarget, middleTarget, abdomenRate - _pelvisTwistRate, scale, dt);
             DriveRelativeTorso(waist, Parts.Chest, middleTarget, chestTarget, _twistRate - abdomenRate, scale * 0.9f, dt);
             ApplyBreathing(waist, Parts.Chest, dt);
+            ApplyGuarding(waist, Parts.Chest, dt);
             return;
         }
 

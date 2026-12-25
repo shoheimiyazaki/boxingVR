@@ -1394,8 +1394,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 hit.Zone is HitZone.Guard or HitZone.Elbow or HitZone.Shoulder);
         }
 
-        // 皮膚の上からでも、衝撃は組織を伝わって臓器を打つ（一時的な打撲。削れれば別に恒久的に効く）。
-        victim.BruiseOrgans(hit.Point, energy);
+        // 皮膚の上からでも、圧力は体の中へ届く（筋肉・臓器の傷みと、神経の反射）。
+        victim.TakePressure(new PressingBlow(victimBody, hit.Point, gloveVelocity, energy, StrikeRadius(hit)));
         victim.Eyes.Flinch(energy, Vector3.Distance(hit.Point, victim.HeadPosition)); // 打たれた瞬間の反射（見た目だけ）
         if (carve)
         {
@@ -1411,6 +1411,19 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ControlOf(victim)?.OnPunchTaken(hit);
+    }
+
+    /// <summary>打った面を同じ広さの円にした半径 [m]: 拳は拳の半径、肘・蹴りは当たった部位の、細い方の 2 辺が作る面。</summary>
+    private static float StrikeRadius(in HitEvent hit)
+    {
+        if (!hit.Kick && !hit.Elbow)
+        {
+            return hit.Attacker.GloveRadius;
+        }
+
+        var half = hit.Attacker.HalfExtentsOf(hit.Attacker.StrikingPart(hit.Hand, hit.KickerPart, hit.Elbow));
+        var longest = MathF.Max(half.X, MathF.Max(half.Y, half.Z));
+        return MathF.Sqrt(4f * half.X * half.Y * half.Z / (longest * MathF.PI));
     }
 
     /// <summary>

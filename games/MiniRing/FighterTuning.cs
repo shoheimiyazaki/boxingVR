@@ -1180,7 +1180,7 @@ public sealed record FighterTuning
 
     /// <summary>
     /// 血の酸素の蓄え [J]（基準体格）: 肺と部位のあいだのため。845 J（人形の単位で 30 J）: 心臓が全力で送って 1.7 秒ほど。小さいので、肺が追いつかなければすぐ空になり、
-    /// 打たれて息が詰まる（<see cref="WindPerBruise"/>）と、ここが減る。
+    /// 打たれて横隔膜が痙攣する（<see cref="ReflexPressureShare"/>）と、取り込みが止まってここが減る。
     /// </summary>
     public float BloodOxygenStore { get; init; } = 845.1f;
 
@@ -1262,26 +1262,22 @@ public sealed record FighterTuning
     /// </summary>
     public bool PlayerFatigue { get; init; } = true;
 
-    // ── 臓器への打撃（皮膚の上からの打撲 = 一時的、削れ = 恒久的）──
+    // ── 体の中へ届く圧力（Voxels/BoxerBody.Pressure.cs。傷みは材料の値だけで決まる（Materials/MaterialTable.cs））──
 
     /// <summary>
-    /// 打撃の運動エネルギー 1 J が、臓器の表面に直接届いたときに増やす打撲（0..1）。拳の重い 1 発（約 280 J）が肝臓の真上に入ると
-    /// 打撲はほぼいっぱいになる。
+    /// 臓器の神経が鳴り始める圧力の、組織が壊れる強さに対する割合（<see cref="Voxels.BoxerBody.Feel"/>）。痛みは組織が傷む前に来る: 壊れる強さの 3 分の 1 ほどの伸びで神経が鳴るとした仮の値。
+    /// 0.35 なら、肝臓の高さへまっすぐ入った 48 J（強めの 1 発）で反射が約 0.57、200 J でほぼいっぱい、15 J で約 0.23（docs/arena/body_blow_2026-12-25.md）。
     /// </summary>
-    public float BruisePerJoule { get; init; } = 0.004615f;
+    public float ReflexPressureShare { get; init; } = 0.35f;
+
+    /// <summary>神経の反射（腹の張りが抜ける・横隔膜が痙攣する）が鎮まる時定数 [s]。みぞおち・肝臓への 1 発は、数秒から 1 分ほどで息と脚が戻る（その間の下の方）。</summary>
+    public float ReflexFadeSeconds { get; init; } = 8f;
 
     /// <summary>
-    /// 1 回の打撲の量が上限の 1 を越えた分 1 あたりに、その置き場所の臓器が裂けて失う割合（<see cref="Voxels.BoxerBody.Bruise"/>。2026-12-12、段 S1）。
-    /// 高い所から落ちた kJ の衝撃で内臓が破れて死ぬ道（材料の壊れ方: 組織が伸びきって裂ける）。値は落下のドリル（<c>falllab</c>、docs/arena/falllab.md）で、
-    /// コンクリートへの落下で死ぬ高さが人の目安（半数が死ぬ落差 ≈ 10〜12 m、4 階ほど。2〜3 m はまず生き残る）に入るよう選んだ。
+    /// 腹を打たれた体が丸まる反射（腹筋のこわばり）が、腹と胸の関節を前へ折る最大のトルク [N·m]（反射がいっぱいのとき。<see cref="Voxels.BoxerBody.BellyReflex"/> に比例）。
+    /// 腹筋が出せる力（成人男性の体幹の屈曲 約 200 N·m）の 4 割。
     /// </summary>
-    public float OrganRupturePerExcess { get; init; } = 0.2f;
-
-    /// <summary>衝撃が組織を伝わって減る距離 [m]（この深さごとに 1/e）。胸の厚み約 25 cm の体で、真上の 1 発は効き、反対側には届かない。</summary>
-    public float BruiseFalloff { get; init; } = 0.0704f;
-
-    /// <summary>打撲が引く速さ [/s]（いっぱいの打撲は 26 秒ほどで引く）。</summary>
-    public float BruiseRecoveryRate { get; init; } = 0.0387f;
+    public float GuardingTorque { get; init; } = 80f;
 
     /// <summary>胴の臓器がこの割合だけ削られるごとに、その臓器の働きが半分になる（脳の <see cref="BrainHalvingLoss"/> と同じ形）。</summary>
     public float OrganHalvingLoss { get; init; } = 0.2f;
@@ -1291,12 +1287,6 @@ public sealed record FighterTuning
     /// （リバーブロー）。働きに比例して戻る。
     /// </summary>
     public float CoreToneFloor { get; init; } = 0.25f;
-
-    /// <summary>
-    /// 胴の臓器の打撲が 1 増えるごとに、その場で失うスタミナの蓄え [J]（息が詰まる。基準体格の値で、筋肉の量の比を掛ける）。338 J（人形の単位で 12 J）: 容量 120 J（人形の単位）のときの
-    /// 割合 0.1 と同じ量（2026-11-17 に割合からエネルギーへ。容量を増やしたとき、同じ打撃で失うエネルギーが容量に比例して増えないように）。
-    /// </summary>
-    public float WindPerBruise { get; init; } = 338f;
 
     /// <summary>
     /// 中腰でまだ立っている体の意識が <see cref="KnockoutConsciousness"/> を下回ったまま、これだけ続いたらダウン（審判の判断の値:

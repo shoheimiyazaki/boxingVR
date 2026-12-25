@@ -706,12 +706,11 @@ public sealed partial class BoxingGame
                 }
             }
 
-            // 弾が組織を押しのけた衝撃は、拳・落下と同じ式で臓器を打つ（1 歩に入った散弾の粒は 1 つの衝撃）。裂けた分は穴の太さ（Ballistics.HoleArea）で
-            // もう削っているので、破裂へは数えない。
+            // 弾が組織を押しのけた衝撃は、拳・落下と同じ神経の反射を起こす（1 歩に入った散弾の粒は 1 つの衝撃）。裂けた分は穴の太さ（Ballistics.HoleArea）と空洞でもう削っている。
             if (part.FragmentOf is null && wound.Deposits.Count > 0)
             {
                 var kept = energy > 0f ? 1f - (torn / energy) : 0f; // 千切るのに使った分は、もう衝撃にならない
-                victim.BruiseOrgans([.. wound.Deposits.Select(d => (d.Point, d.Energy * kept))], rupturePerExcess: 0f);
+                victim.TakeBurst([.. wound.Deposits.Select(d => (d.Point, d.Energy * kept))]);
             }
 
             if (part.FragmentOf is null)

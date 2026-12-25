@@ -78,8 +78,22 @@ public static class MaterialTable
     /// <summary>相似の値（<paramref name="doll"/>）の引張だけ、人の値の <see cref="WeaponTensileScale"/> 倍にする（<see cref="WeaponTensileScale"/> の注）。</summary>
     private static VoxelMechanics WeaponSnap(VoxelMechanics doll, VoxelMechanics human) => doll with { Tensile = human.Tensile * WeaponTensileScale };
 
+    /// <summary>
+    /// 肋骨の曲げの固さの、同じ厚みの詰まった骨の板に対する割合（胴のセルの骨は 1 辺 14 mm の詰まった帯だが、実物は 12 × 7 mm の楕円で皮質骨の厚みが 0.7 mm の筒）。
+    /// 断面二次モーメント π/4 × (6 × 3.5³ − 5.3 × 2.8³) = 110 mm⁴ × 17 GPa = 1.9 N·m² を肋骨の間隔 25 mm で割ると、板の固さ 75 N·m。
+    /// 14 mm の帯が半分を覆う板は 17 GPa × 14³ mm³ ÷ 12 ÷ 2 = 1,940 N·m なので 0.039（手足の骨で使っていた実効値 0.031 と同じ理由・同じ桁）。
+    /// </summary>
+    public const float RibBending = 0.039f;
+
     /// <summary>皮膚の強さいっぱいで押す 1 発が擦り減らす、丈夫さの割合（<see cref="VoxelMechanics.Wear"/>）。</summary>
     public const float SkinWear = 0.12f;
+
+    /// <summary>
+    /// 皮膚の上からの圧力が筋肉・臓器の強さに達したとき、1 発で失う丈夫さの割合（<c>BoxerBody.Press</c>。圧力の割合 r なら r² 倍、皮膚の <see cref="SkinWear"/> と同じ式）。
+    /// 筋肉は皮膚と同じ「コラーゲンの袋で束ねた繊維」で、潰れかけても繊維がつながっているので皮膚と同じ値。肝臓・腸・肺・心臓は束ねる繊維の少ない柔らかい塊で、
+    /// 強さに達した所はそのまま裂ける = 1。<see cref="VoxelMechanics.Wear"/> に書かないのは、そちらは触れた面のセル（露出した筋肉）も擦り減らすため。
+    /// </summary>
+    public const float DeepMuscleWear = SkinWear, DeepOrganWear = 1f;
 
     // ── 曲げを支える肉（2026-11-20、PhysicsVersion 61）: 腕・脚・首の梁（VoxelBending.FindBreak）では、骨のセルだけが曲げの応力を持つが、伸ばされる側の
     // 筋肉・皮膚は紐として先に曲げを受け持つ（紐の応力 × 面積 × 断面の中心からの距離まで。受けきれない分だけ骨へ行く）。首の柱は椎骨と椎間板・靭帯の

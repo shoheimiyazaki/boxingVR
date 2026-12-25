@@ -155,6 +155,21 @@ public sealed partial class Fighter
         ApplyMuscleCouple(parent, chest, -axis * (_tuning.BreathTorque * depth * pulse * pulse * dt), MuscleRegion.Trunk, dt, channel: 1);
     }
 
+    /// <summary>
+    /// 腹を打たれた体が丸まる反射: 腹筋が縮み、腹と胸の関節を前へ折るトルク（<see cref="FighterTuning.GuardingTorque"/> × 反射の強さ）。姿勢の書き込みではなく筋の力なので、
+    /// 胴を起こす筋・当たり・体の重さと釣り合った所まで折れ、反射が鎮まれば戻る。仕事は胴の酸素に数える。
+    /// </summary>
+    private void ApplyGuarding(int parent, int chest, float dt)
+    {
+        if (IsDead || Voxels is not { BellyReflex: > 0.02f and var reflex })
+        {
+            return;
+        }
+
+        var axis = Vector3.Transform(Vector3.UnitX, _world.GetState(parent).Orientation);
+        ApplyMuscleCouple(parent, chest, axis * (_tuning.GuardingTorque * reflex * Strength(parent) * dt), MuscleRegion.Trunk, dt, channel: 2);
+    }
+
     private Vector3 _hipEffort;
     private Vector3 _hipRate;
 

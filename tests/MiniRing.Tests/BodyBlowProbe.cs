@@ -12,7 +12,7 @@ namespace MiniRing.Tests;
 /// <summary>
 /// 調査用（2026-12-25、ユーザーの指摘「ボディ打ちが頭より大幅に弱い・目に見える効果が無い」）: 頭と胴への打撃が、当たり 1 発・試合・打ち続けのそれぞれで
 /// 体の張り（<see cref="Fighter.Tone"/>）・腰の高さ・酸素・ダウンへどれだけ効くかを同じ単位で比べる。
-/// 調整値は BODY_TUNE="BruiseRecoveryRate=0.01,…"。
+/// 調整値は BODY_TUNE="ReflexFadeSeconds=4,…"。
 /// </summary>
 [TestClass]
 [TestCategory("Probe")]
@@ -60,11 +60,12 @@ public sealed class BodyBlowProbe
     private static float[] Bruises(Fighter f) => [.. Organs.Select(o => f.Voxels!.BruiseOf(o))];
 
     /// <summary>名簿の拳の試合: 当たり 1 発ごとの量と、張りの低下を意識の分と腹の分に分けた時間の積分、ダウンの時の状態。</summary>
-    private static void Bouts(string label, FighterTuning tuning, AimWeights? redAim = null)
+    private static void Bouts(string label, FighterTuning tuning, AimWeights? redAim = null, int seeds = 0)
     {
         var blows = new ConcurrentBag<Blow>();
         var downs = new ConcurrentBag<Down>();
         var sums = new ConcurrentBag<(double N, double HeadLoss, double CoreLoss, double Core90, double Core70, double Head90, double Head70, double Oxygen, double Concussion, float CoreMin)>();
+        var worn = new ConcurrentBag<string>();
         var results = new ConcurrentBag<(int Red, int Blue)>();
         Parallel.ForEach(Pairs, new ParallelOptions { MaxDegreeOfParallelism = 8 }, pair =>
         {
@@ -79,7 +80,7 @@ public sealed class BodyBlowProbe
             var blueStyle = blue.Resolve(red.Id);
             var corners = new BoxingCorners(blueStyle.Name, s => new BoxerBot(blueStyle, s), s => new BoxerBot(redStyle, s),
                 PlayerWear: red.Wear, CpuWear: blue.Wear, PlayerBody: red.Build, CpuBody: blue.Build);
-            using var game = new BoxingGame(tuning, seed: pair.Seed, corners: corners, rules: new MatchRules(50.35f, 2, 16.78f));
+            using var game = new BoxingGame(tuning, seed: pair.Seed + seeds, corners: corners, rules: new MatchRules(50.35f, 2, 16.78f));
             double n = 0, headLoss = 0, coreLoss = 0, core90 = 0, core70 = 0, head90 = 0, head70 = 0, oxygen = 0, concussion = 0;
             var coreMin = 1f;
             var recent = new List<(float T, Fighter Victim, string Group, float Energy)>();
@@ -91,7 +92,7 @@ public sealed class BodyBlowProbe
                 var before = both.Select(Bruises).ToArray();
                 for (var c = 0; c < 2; c++)
                 {
-                    oldWind[c] = both[c].WindLost;
+                    oldWind[c] = both[c].Voxels!.DiaphragmSpasm;
                 }
 
                 game.Step(default, Dt);
@@ -112,7 +113,7 @@ public sealed class BodyBlowProbe
                         var after = Bruises(f);
                         var h = mine.MaxBy(x => x.Energy);
                         blows.Add(new Blow(Group(h.Zone), h.Zone, h.Energy, h.Speed, h.ImpactMass, f.StepConcussion,
-                            [.. after.Zip(before[c], (a, b) => MathF.Max(0f, a - b))], f.WindLost - oldWind[c], h.Damage));
+                            [.. after.Zip(before[c], (a, b) => MathF.Max(0f, a - b))], MathF.Max(0f, f.Voxels!.DiaphragmSpasm - oldWind[c]), h.Damage));
                         recent.Add((step * Dt, f, Group(h.Zone), h.Energy));
                     }
 
@@ -142,16 +143,24 @@ public sealed class BodyBlowProbe
             }
 
             sums.Add((n, headLoss, coreLoss, core90, core70, head90, head70, oxygen, concussion, coreMin));
+            foreach (var f in new[] { game.Player, game.Cpu })
+            {
+                var (v, q) = (f.Voxels!, f.Parts);
+                string M(int body) => F($"{v.Muscle(body):0.00}({v.MuscleVigorOf(body):0.00})");
+                worn.Add(F($"{M(q.LeftUpperArm)} {M(q.LeftForearm)} {M(q.RightUpperArm)} {M(q.RightForearm)} chest {M(q.Chest)} thigh {M(q.LeftThigh)} liver {v.OrganVigor(BoxerAnatomy.Liver):0.00} gut {v.OrganVigor(BoxerAnatomy.Gut):0.00}"));
+            }
+
             results.Add((game.PlayerWins, game.CpuWins));
         });
 
         var total = sums.Sum(s => s.N);
         Console.WriteLine($"==== {label}");
+        Console.WriteLine("  left at the end, strength(vigor) of arms upper/fore L, R:\n    " + string.Join("\n    ", worn));
         Console.WriteLine(F($"  standing time share: CoreTone<0.9 {sums.Sum(s => s.Core90) / total:P1}, <0.7 {sums.Sum(s => s.Core70) / total:P1} | conscious tone<0.9 {sums.Sum(s => s.Head90) / total:P1}, <0.7 {sums.Sum(s => s.Head70) / total:P1}"));
         Console.WriteLine(F($"  mean tone lost: by core {sums.Sum(s => s.CoreLoss) / total:0.0000}, by consciousness {sums.Sum(s => s.HeadLoss) / total:0.0000}; mean concussion {sums.Sum(s => s.Concussion) / total:0.000}; blood oxygen {sums.Sum(s => s.Oxygen) / total:0.000}; Core min per bout {string.Join(" ", sums.Select(s => s.CoreMin.ToString("0.00", CultureInfo.InvariantCulture)))}"));
         foreach (var g in blows.GroupBy(b => b.Group).OrderByDescending(g => g.Count()))
         {
-            Console.WriteLine(F($"  {g.Key,-6} n {g.Count(),4}  energy p50 {Q(g.Select(b => b.Energy), 0.5):0.0} p90 {Q(g.Select(b => b.Energy), 0.9):0.0} max {g.Max(b => b.Energy):0.0} J  mass p50 {Q(g.Select(b => b.Mass), 0.5):0.0} kg speed p50 {Q(g.Select(b => b.Speed), 0.5):0.0}  damage mean {g.Average(b => b.Damage):0.00}  concussion mean {g.Average(b => b.Concussion):0.0000} p90 {Q(g.Select(b => b.Concussion), 0.9):0.000}  belly bruise mean {g.Average(b => MathF.Max(b.Bruise[0], b.Bruise[1])):0.0000} p50 {Q(g.Select(b => MathF.Max(b.Bruise[0], b.Bruise[1])), 0.5):0.000} p90 {Q(g.Select(b => MathF.Max(b.Bruise[0], b.Bruise[1])), 0.9):0.000} max {g.Max(b => MathF.Max(b.Bruise[0], b.Bruise[1])):0.000}  wind mean {g.Average(b => b.Wind):0.0} J max {g.Max(b => b.Wind):0.0}"));
+            Console.WriteLine(F($"  {g.Key,-6} n {g.Count(),4}  energy p50 {Q(g.Select(b => b.Energy), 0.5):0.0} p90 {Q(g.Select(b => b.Energy), 0.9):0.0} max {g.Max(b => b.Energy):0.0} J  mass p50 {Q(g.Select(b => b.Mass), 0.5):0.0} kg speed p50 {Q(g.Select(b => b.Speed), 0.5):0.0}  damage mean {g.Average(b => b.Damage):0.00}  concussion mean {g.Average(b => b.Concussion):0.0000} p90 {Q(g.Select(b => b.Concussion), 0.9):0.000}  belly bruise mean {g.Average(b => MathF.Max(b.Bruise[0], b.Bruise[1])):0.0000} p50 {Q(g.Select(b => MathF.Max(b.Bruise[0], b.Bruise[1])), 0.5):0.000} p90 {Q(g.Select(b => MathF.Max(b.Bruise[0], b.Bruise[1])), 0.9):0.000} max {g.Max(b => MathF.Max(b.Bruise[0], b.Bruise[1])):0.000}  diaphragm spasm mean {g.Average(b => b.Wind):0.000} max {g.Max(b => b.Wind):0.000}"));
         }
 
         foreach (var g in blows.Where(b => b.Group == "body").GroupBy(b => b.Zone).OrderByDescending(g => g.Count()))
@@ -161,6 +170,13 @@ public sealed class BodyBlowProbe
 
         Console.WriteLine(F($"  downs {downs.Count}: core-led (1-CoreTone > 1-consciousTone) {downs.Count(d => 1f - d.CoreTone > 1f - d.ConsciousTone)}; mean at down: concussion {(downs.IsEmpty ? 0 : downs.Average(d => d.Concussion)):0.00} CoreTone {(downs.IsEmpty ? 1 : downs.Average(d => d.CoreTone)):0.00} consciousTone {(downs.IsEmpty ? 1 : downs.Average(d => d.ConsciousTone)):0.00}; last 3 s energy head {(downs.IsEmpty ? 0 : downs.Average(d => d.HeadEnergy)):0} body {(downs.IsEmpty ? 0 : downs.Average(d => d.BodyEnergy)):0} J; round wins red {results.Sum(r => r.Red)} blue {results.Sum(r => r.Blue)}"));
     }
+
+    /// <summary>調整に使っていない種の試合（変更の前後の比べ用）。</summary>
+    [TestMethod]
+    [DataRow(200)]
+    [DataRow(400)]
+    [DataRow(600)]
+    public void UnseenSeeds(int seeds) => Bouts($"unseen seeds +{seeds}", Tuning(), seeds: seeds);
 
     [TestMethod]
     public void MatchBlows() => Bouts("base " + Environment.GetEnvironmentVariable("BODY_TUNE"), Tuning());
@@ -209,20 +225,22 @@ public sealed class BodyBlowProbe
                 Strike(game, cpu, spot, 12f, energy);
                 var (tone, reach, oxygen) = (cpu.Tone, cpu.StandReach, cpu.BloodOxygen);
                 var (minTone, minReach, weak, oxygenLow) = (tone, reach, 0f, 0f);
+                var (spasm, winded) = (cpu.Voxels!.DiaphragmSpasm, 0f);
                 var concussion = cpu.Concussion;
-                var core = cpu.Core;
+                var (core, lungs) = (cpu.Core, cpu.LungFunction);
                 var down = false;
                 for (var t = 0f; t < 40f && game.Cpu == cpu; t += Dt)
                 {
                     game.Step(default, Dt);
                     minTone = MathF.Min(minTone, cpu.Tone);
                     minReach = MathF.Min(minReach, cpu.StandReach);
+                    winded = MathF.Max(winded, cpu.Winded);
                     weak += cpu.Tone < 0.95f ? Dt : 0f;
                     oxygenLow += cpu.BloodOxygen < 0.95f ? Dt : 0f;
                     down |= cpu.State != FighterState.Standing;
                 }
 
-                lines[i] = F($"  {energy,4:0} J {Spots[spot].Name,-10} concussion {concussion:0.00} Core {core:0.00} tone {tone:0.00} standReach {reach:0.00} (min {minTone:0.00}/{minReach:0.00}) weak {weak:0.0} s | blood O2 {oxygen:0.00}, below 95% for {oxygenLow:0.00} s | down {down}");
+                lines[i] = F($"  {energy,4:0} J {Spots[spot].Name,-10} concussion {concussion:0.00} Core {core:0.00} tone {tone:0.00} standReach {reach:0.00} (min {minTone:0.00}/{minReach:0.00}) weak {weak:0.0} s | spasm {spasm:0.00} lungs {lungs:0.00} winded max {winded:0.00} | blood O2 {oxygen:0.00}, below 95% for {oxygenLow:0.00} s | down {down}");
             }
         });
         Console.WriteLine("==== one blow, 12 kg behind it");
@@ -328,7 +346,7 @@ public sealed class BodyBlowProbe
     [TestMethod]
     public void Sensitivity()
     {
-        foreach (var spec in new[] { "BruiseRecoveryRate=0.0097", "BruisePerJoule=0.01385", "WindPerBruise=3380", "BruisePerJoule=0.01385,BruiseRecoveryRate=0.0097" })
+        foreach (var spec in new[] { "ReflexPressureShare=0.25", "ReflexPressureShare=0.5", "ReflexFadeSeconds=4", "ReflexFadeSeconds=16" })
         {
             Bouts(spec, Tuning(spec));
         }

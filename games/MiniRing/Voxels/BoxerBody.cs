@@ -112,7 +112,7 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         /// <summary>この部位の、いちばん新しくあざが増えた時刻。</summary>
         public float LastBruise { get; set; }
 
-        /// <summary>体の時計 [s]（<see cref="BoxerBody.HealBruises"/> が進める）。</summary>
+        /// <summary>体の時計 [s]（<see cref="BoxerBody.CalmReflexes"/> が進める）。</summary>
         public float Clock { get; set; }
     }
 
@@ -970,6 +970,7 @@ public sealed partial class BoxerBody
 
             if (restored > before)
             {
+                RecountBruises(part);
                 part.Body.UpdateMass();
                 if (limit is null && part.FragmentOf is null && AdvanceCut(part))
                 {
@@ -1356,10 +1357,6 @@ public sealed partial class BoxerBody
     private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius, int Cells = 0);
 
     private readonly List<OrganSite> _organSites = [];
-    private readonly Dictionary<byte, float> _bruise = [];
-
-    /// <summary>臓器ごとの、裂けて失った割合（0..1、恒久的。<see cref="Bruise"/> の 1 回の打撲が上限を越えた分から）。</summary>
-    private readonly Dictionary<byte, float> _rupture = [];
 
     private void AddOrganSites(VoxelPart part)
     {
@@ -1394,67 +1391,8 @@ public sealed partial class BoxerBody
     }
 
     /// <summary>
-    /// 打撃の衝撃を臓器へ伝える（皮膚の上からの打撲。削れなくても効く）。臓器ごとに、当たった点から臓器の表面までの距離 d について
-    /// <c>energy × perJoule × exp(−d / falloff)</c> だけ打撲が増える（0..1 で頭打ち）。衝撃は組織を伝わるうちに減る（距離の指数で）。
-    /// 臓器の名前で場合分けしない: どの臓器が効くかは、当たった所との位置関係だけで決まる。
-    /// </summary>
-    /// <para>
-    /// 1 回の打撲の量（dose）が上限の 1 を越えた分は、組織が伸びきって裂ける（docs/plans/STAGES_PLAN.md 段 S1: 高い所から落ちた体の内臓の破裂）:
-    /// その置き場所の臓器のうち (dose − 1) × <paramref name="rupturePerExcess"/>（1 まで）の割合を恒久的に失う（<see cref="OrganLoss"/>・<see cref="DeathCause"/> が数える）。
-    /// 打撲が続けて積もっても裂けない（1 回の衝撃の大きさだけで決まる）。拳のいちばん重い 1 発（≈ 280 J）が真上に入った量が ≈ 1.3 で、ほとんど裂けない。
-    /// </para>
-    /// <returns>臓器ごとの打撲の増え分（0 のものは含まない）。</returns>
-    public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff, float rupturePerExcess = 0f)
-        => BruiseAlong([(point, energy)], perJoule, falloff, rupturePerExcess);
-
-    /// <summary>同じ式で、何か所かに同時に残されたエネルギー（弾の通り道）を 1 回の衝撃として伝える: 臓器ごとの量は場所ごとの量の和。</summary>
-    public IReadOnlyDictionary<byte, float> BruiseAlong(IReadOnlyList<(Vector3 Point, float Energy)> deposits, float perJoule, float falloff, float rupturePerExcess = 0f)
-    {
-        var added = new Dictionary<byte, float>();
-        var energy = 0f;
-        foreach (var deposit in deposits)
-        {
-            energy += deposit.Energy;
-        }
-
-        if (energy <= 0f)
-        {
-            return added;
-        }
-
-        foreach (var site in _organSites)
-        {
-            var center = Vector3.Transform(site.LocalCentroid, site.Part.Body.GridToWorld());
-            var dose = 0f;
-            foreach (var (at, share) in deposits)
-            {
-                var depth = MathF.Max(0f, Vector3.Distance(at, center) - site.Radius);
-                dose += share * perJoule * MathF.Exp(-depth / MathF.Max(1e-4f, falloff));
-            }
-
-            if (dose > 1f && rupturePerExcess > 0f && site.Cells > 0)
-            {
-                var total = Initial(site.Organ);
-                var torn = MathF.Min(1f, (dose - 1f) * rupturePerExcess) * site.Cells / MathF.Max(1, total);
-                _rupture[site.Organ] = MathF.Min(1f, _rupture.GetValueOrDefault(site.Organ) + torn);
-            }
-
-            var before = _bruise.GetValueOrDefault(site.Organ);
-            var after = MathF.Min(1f, before + dose);
-            if (after > before)
-            {
-                _bruise[site.Organ] = after;
-                added[site.Organ] = added.GetValueOrDefault(site.Organ) + (after - before);
-            }
-        }
-
-        BruiseSkin(deposits[0].Point, energy);
-        return added;
-    }
-
-    /// <summary>
     /// 皮膚のあざ（見た目だけ。試合の計算には使わない）: 打たれた点の近くの皮膚に、エネルギー <paramref name="energy"/> [J] に比例した量を残す。
-    /// 拳・蹴りは臓器の打撲と同じ呼び出しから、武器は当たりの見積もりのエネルギーから呼ぶ（武器は臓器の打撲を起こさない作りのまま）。
+    /// 拳・蹴りは体の中の圧力（<see cref="Press"/>）と同じ呼び出しから、武器は当たりの見積もりのエネルギーから呼ぶ（武器は体の中の圧力を起こさない作りのまま）。
     /// </summary>
     public void BruiseSkin(Vector3 point, float energy)
     {
@@ -1469,7 +1407,7 @@ public sealed partial class BoxerBody
 
     /// <summary>
     /// 皮膚のあざの量 [/J]（見た目だけ。試合の計算には使わない）: 重い 1 発（85〜113 J）で打たれた点がはっきり色づき、
-    /// 同じ所へ 2〜3 発でどす黒くなる程度。臓器の打撲（<c>BruisePerJoule</c> 0.0046）より濃く、外から読めるようにした。
+    /// 同じ所へ 2〜3 発でどす黒くなる程度。外から読めるようにした。
     /// </summary>
     private const float SkinBruisePerJoule = 0.008875f;
 
@@ -1510,8 +1448,8 @@ public sealed partial class BoxerBody
     /// <summary>皮膚のあざの量の合計（全部位。見た目だけ。テスト・調べ用）。</summary>
     public float SkinBruiseTotal() => _layers.Sum(p => p.BruiseTotal());
 
-    /// <summary>打撲が時間とともに引く（一定の速さ <paramref name="rate"/> [/s]）。体の時計も進める（あざの色が時間で変わる）。</summary>
-    public void HealBruises(float dt, float rate)
+    /// <summary>神経の反射（<see cref="Feel"/>）が時間とともに鎮まる（指数、時定数 <paramref name="fadeSeconds"/>）。体の時計も進める（あざの色が時間で変わる）。</summary>
+    public void CalmReflexes(float dt, float fadeSeconds)
     {
         _clock += dt;
         foreach (var part in _layers)
@@ -1519,13 +1457,10 @@ public sealed partial class BoxerBody
             part.Tick(_clock);
         }
 
-        for (var i = 0; i < TrunkOrgans.Count; i++) // 毎歩: 一覧の foreach は回す物を割り当てる
+        var left = MathF.Exp(-dt / MathF.Max(1e-3f, fadeSeconds));
+        for (var k = 0; k < _reflex.Length; k++)
         {
-            var organ = TrunkOrgans[i];
-            if (_bruise.TryGetValue(organ, out var b) && b > 0f)
-            {
-                _bruise[organ] = MathF.Max(0f, b - (rate * dt));
-            }
+            _reflex[k] = _reflex[k] < 1e-4f ? 0f : _reflex[k] * left;
         }
     }
 
@@ -1559,10 +1494,10 @@ public sealed partial class BoxerBody
         return best is { } s ? new BodyLandmarks.Site(s.Part, s.LocalCentroid) : null;
     }
 
-    /// <summary>臓器の今の打撲（0..1、一時的）。</summary>
-    public float BruiseOf(byte organ) => _bruise.GetValueOrDefault(organ);
+    /// <summary>臓器の今の効き（0..1）: 神経の反射（数秒で抜ける）と、残った組織の傷み（休みの再生でしか戻らない）で失っている働きの割合。削れた・潰れた分は <see cref="OrganLoss"/>。</summary>
+    public float BruiseOf(byte organ) => OrganSlot(organ) < 0 ? 0f : 1f - (ReflexShare(organ) * OrganVigor(organ));
 
-    /// <summary>臓器が削られた・裂けた割合（0..1、恒久的）。</summary>
+    /// <summary>臓器が削られた・押し潰された割合（0..1、恒久的）。</summary>
     public float OrganLoss(byte organ)
     {
         int left = 0, start = 0;
@@ -1572,26 +1507,11 @@ public sealed partial class BoxerBody
             start += part.Body.Grid.Initial(organ);
         }
 
-        return start == 0 ? 0f : Math.Clamp(1f - ((float)left / start) + _rupture.GetValueOrDefault(organ), 0f, 1f);
-    }
-
-    /// <summary>臓器の裂けて失った割合（0..1、恒久的。<see cref="Bruise"/>）。</summary>
-    public float RuptureOf(byte organ) => _rupture.GetValueOrDefault(organ);
-
-    /// <summary>臓器の始めのセルの数（体のすべての部位の和）。</summary>
-    private int Initial(byte organ)
-    {
-        var start = 0;
-        foreach (var part in _parts)
-        {
-            start += part.Body.Grid.Initial(organ);
-        }
-
-        return start;
+        return start == 0 ? 0f : Math.Clamp(1f - ((float)(left - CrushedCells(organ)) / start), 0f, 1f);
     }
 
     /// <summary>
-    /// 臓器の働き（0..1）= 打撲で一時的に落ちる分（1 − 打撲）× 削れて恒久的に落ちる分（<c>0.5^(削れた割合 / halvingLoss)</c>、脳と同じ形）。
+    /// 臓器の働き（0..1）= 神経の反射で一時的に落ちる分 × 残った組織の HP（<see cref="OrganVigor"/>）× 削れて・潰れて恒久的に落ちる分（<c>0.5^(削れた割合 / halvingLoss)</c>、脳と同じ形）。
     /// </summary>
     public float OrganFunction(byte organ, float halvingLoss) => (1f - BruiseOf(organ)) * BrainFunctionOf(OrganLoss(organ), halvingLoss);
 
@@ -1717,7 +1637,7 @@ public sealed partial class BoxerBody
         var grid = part.Body.Grid;
         if (part.Body.BeamAxis is not { } axis || !_originals.TryGetValue(part, out var original))
         {
-            return grid.Fraction(VoxelTissue.Flesh);
+            return grid.Fraction(VoxelTissue.Flesh) * MuscleVigor(part);
         }
 
         if (_sectionCache.TryGetValue(bodyId, out var cached) && cached.Version == grid.Version)
@@ -1728,7 +1648,8 @@ public sealed partial class BoxerBody
         var dims = grid.Dimensions;
         var slices = axis == 0 ? dims.X : axis == 1 ? dims.Y : dims.Z;
         var initial = new int[slices];
-        var left = new int[slices];
+        var left = new float[slices];
+        var bruised = _bruisedParts.ContainsKey(part);
         var palette = grid.Palette;
         for (var i = 0; i < original.Materials.Length; i++)
         {
@@ -1747,7 +1668,8 @@ public sealed partial class BoxerBody
 
             initial[slice]++;
             var now = grid.AtIndex(i);
-            left[slice] += now != 0 && palette[now].Tissue == VoxelTissue.Flesh ? 1 : 0;
+            left[slice] += now == 0 || palette[now].Tissue != VoxelTissue.Flesh ? 0f
+                : bruised && now == BoxerAnatomy.Muscle ? MathF.Min(1f, grid.HealthAt(i) / palette[now].Toughness) : 1f; // 押されて傷んだ筋肉は、残った HP の分だけ力を出す
         }
 
         // 丸い端・骨が断面の大半を占める所の薄切り（肉のセルが少ない）は数えない: 1 セル欠けただけで割合が大きく動くため。
@@ -1757,7 +1679,7 @@ public sealed partial class BoxerBody
         {
             if (initial[k] > 0 && initial[k] * 4 >= thick)
             {
-                fractions.Add((float)left[k] / initial[k]);
+                fractions.Add(left[k] / initial[k]);
             }
         }
 
@@ -1817,7 +1739,7 @@ public sealed partial class BoxerBody
                 start += part.Body.Grid.Initial((byte)m);
             }
 
-            if (start > 0 && left - (_rupture.GetValueOrDefault((byte)m) * start) < _deathFraction * start)
+            if (start > 0 && left - CrushedCells((byte)m) < _deathFraction * start)
             {
                 return material.Name;
             }
