@@ -1286,13 +1286,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <paramref name="torsoBody"/>（胸・骨盤）、打たれた点の速度 <paramref name="struckVelocity"/>（どれも歩の前）。押し出しの根元を肩・股でなく重心にするのは、胴の回転が運ぶ
     /// フック・肘打ちでは肩も一緒に回り、肩に対する伸びが小さいため。体自身の動きは、突っ張り（付け根の速度: クロスで後ろの肩が前へ出る・踏み込み）と、
     /// 梃子（手足と握った武器を胴に固めたとして当たる点が胴と一緒に動く速度: フック・武器の振り）を、連結度と同じ重みで混ぜる（<see cref="PunchMechanics.BodyClosingSpeed"/>）。
-    /// 混ぜる重みの手足の線は、連結度と同じ線（付け根から <paramref name="limbEnd"/>: 拳・はめた物・握った武器は拳、肘・蹴りは当たる点。null なら当たる点）。
+    /// 混ぜる重みの手足の線は、連結度と同じ線（付け根から当たる点）。
     /// </summary>
-    private float BodyFactor(Fighter striker, Vector3 strikeVelocity, Vector3 contact, Vector3 root, int torsoBody, Vector3 struckVelocity, Vector3 direction, Vector3? limbEnd = null)
+    private float BodyFactor(Fighter striker, Vector3 strikeVelocity, Vector3 contact, Vector3 root, int torsoBody, Vector3 struckVelocity, Vector3 direction)
     {
         var center = PreStepBodyVelocity(striker);
         var closing = PunchMechanics.ClosingSpeed(strikeVelocity, struckVelocity, direction);
-        var body = PunchMechanics.BodyClosingSpeed(PreStepVelocityAt(torsoBody, root), PreStepVelocityAt(torsoBody, contact), struckVelocity, (limbEnd ?? contact) - root, direction);
+        var body = PunchMechanics.BodyClosingSpeed(PreStepVelocityAt(torsoBody, root), PreStepVelocityAt(torsoBody, contact), struckVelocity, contact - root, direction);
         return PunchMechanics.LimbDrive(strikeVelocity, center, struckVelocity, direction) * PunchMechanics.BodyCarry(body, closing);
     }
 
