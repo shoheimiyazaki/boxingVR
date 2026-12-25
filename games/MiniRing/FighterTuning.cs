@@ -1003,12 +1003,6 @@ public sealed record FighterTuning
     public float CanvasMinCarve { get; init; } = 0.5f;
 
     /// <summary>
-    /// 素の武器（木・鉄）の打撃が、同じ運動エネルギーの拳（グローブ）の何倍深く潰して掘るか（上限 <see cref="MaxCarve"/> にも掛ける）。
-    /// グローブの詰め物は当たる面を広げて衝撃を和らげるが、硬い武器は狭い面へ一気に掛ける。
-    /// </summary>
-    public float WeaponCarveScale { get; init; } = 3f;
-
-    /// <summary>
     /// 打撃で相手へ運ぶ体の運動量のうち、当たった部位に残る（当たった点に掛かる）割合の上限。残りは全身を押す。
     /// 部位に残る分は頭を首の上でのけぞらせ、急所（あご・こめかみ）のように回転の中心から外れた所では頭を強くねじる。
     /// </summary>

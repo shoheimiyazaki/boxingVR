@@ -309,7 +309,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 173; // 173（枝 claude/face-engine、枝の中では 172）: 顔の層を実寸の連続の形から作り直し（セルは 7 mm のまま）、首の粗いセルは顔の中だけに残す。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 174; // 174（枝 claude/blunt-contact、枝の中では 173）: 刃の無い武器の打撃も、ボクセルの接触が壊した分だけ体を壊す（エネルギーで掘る近道をやめた）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

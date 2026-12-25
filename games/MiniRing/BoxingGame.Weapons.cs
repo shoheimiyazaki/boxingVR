@@ -2399,7 +2399,7 @@ public sealed partial class BoxingGame
                 // しなる武器（竹刀）は、当たっている間にばねが伝える分まで。
                 var behindMomentum = MathF.Min(bodyMomentum + armMomentum, WeaponDesign.MassThroughFlex(weapon.Kind) * contactSpeed);
                 var momentum = hit.Direction * (behindMomentum * KnockbackTransfer * HeldShare(swinger, contactVelocity, struckVelocity, hit.Direction));
-                var push = CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
+                CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
                 _weaponCooldown[weapon] = RehitCooldown;
                 carried = true;
 
@@ -2412,18 +2412,15 @@ public sealed partial class BoxingGame
                 victim.Condition.ApplyHit(zone, damage);
                 NoteHit(swinger, victim, zone, damage);
 
-                // 打撲: 刃の無い硬い武器が運んだ運動エネルギーで、当たった所を拳と同じく潰して掘る（グローブの詰め物が無い分、深く）。
-                // 刃のある武器は、刃が当たった所をボクセル同士の接触そのもので斬る（潰しはしない）。
-                var crushed = 0;
-                if (Weapon.IsBlunt(weapon.Kind))
-                {
-                    Strike(victim, part.Body.BodyId, hit.Point, hit.Direction, strength, swinger, push, BluntCarve(weapon.Kind, delivered, contactSpeed));
-                    crushed = _chips.Count + _chunks.Sum(c => c.Cells.Count); // 潰れて飛んだセル（切り落とされた先は数えない）
-                }
-
+                // 体が壊れるのは、刃があってもなくても、ボクセル同士の接触（材質の圧力と骨の曲げ）が壊した分だけ（下の Wound）。
                 // 見た目のあざ（皮膚の色だけ。臓器の打撲・スタミナには触れない）: 運んだ運動量 × 当たった速さ ÷ 2 を当たりのエネルギーの見積もりにする。
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
-                WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed,
+                if (hit.RemovedA.Count + hit.RemovedB.Count == 0)
+                {
+                    ImpactFlash(hit.Point, hit.Direction, HitStrength(strength), swinger); // 何も削れなかった重い打撃も、当たったことを光で伝える（削れた当たりの光は Shatter）
+                }
+
+                WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
                     ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit))
                 {
@@ -2434,7 +2431,7 @@ public sealed partial class BoxingGame
         }
 
         WeaponHitEvent? selfHit = null;
-        // 自分の体を打った: 体の重さは乗らない（自分の体の中で押し合うだけ）。武器そのものの運動量で、相手を打つときと同じく潰して掘る。
+        // 自分の体を打った: 体の重さは乗らない（自分の体の中で押し合うだけ）。壊れるのは、相手を打つときと同じく接触が壊した分だけ。
         if (!RoundOver && !Holding && part.FragmentOf is null && HolderOf(weapon) == victim && !InReset && _selfCooldown.GetValueOrDefault(weapon) <= 0f
             && _beforeStep.TryGetValue(weapon.Body.BodyId, out var selfBefore))
         {
@@ -2450,14 +2447,7 @@ public sealed partial class BoxingGame
                 var strength = PunchMechanics.Damage(delivered) * PunchMechanics.Sharpness(contactSpeed);
                 var damage = strength * ZoneDamage.Multiplier(zone);
                 victim.Condition.ApplyHit(zone, damage);
-                var crushed = 0;
-                if (Weapon.IsBlunt(weapon.Kind))
-                {
-                    Strike(victim, part.Body.BodyId, hit.Point, hit.Direction, strength, victim, Vector3.Zero, BluntCarve(weapon.Kind, delivered, contactSpeed));
-                    crushed = _chips.Count + _chunks.Sum(c => c.Cells.Count);
-                }
-
-                selfHit = new WeaponHitEvent(victim, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed, delivered, 0f, damage, hit.FaceA,
+                selfHit = new WeaponHitEvent(victim, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count, contactSpeed, delivered, 0f, damage, hit.FaceA,
                     ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, CutCells: CutCellsOf(weapon, hit));
             }
         }
@@ -3112,18 +3102,6 @@ public sealed partial class BoxingGame
         var p = _world.GetState(struck.BodyId);
         var swing = (w.LinearVelocity + Vector3.Cross(w.AngularVelocity, point - w.Position)) - (p.LinearVelocity + Vector3.Cross(p.AngularVelocity, point - p.Position));
         return (swing, Vector3.Transform(Vector3.UnitX, w.Orientation));
-    }
-
-    /// <summary>
-    /// 武器の打撃で潰して掘る量（肉 1 ボクセル = 1）。拳と同じく運動エネルギーに比例するが、エネルギーは運んだ運動量 p と当たる速さ v から
-    /// ½ p v（梃子で速い武器の先ほど大きい）。グローブの詰め物は当たる面を広げて時間を延ばすが、素の木や鉄は狭い面へ一気に
-    /// 掛けるので、同じエネルギーで <see cref="FighterTuning.WeaponCarveScale"/> 倍深く掘る（上限も同じ倍率）。
-    /// しなる武器は、しなりに溜まる分を除いた割合だけ（<see cref="WeaponDesign.CrushShare"/>）。
-    /// </summary>
-    private float BluntCarve(WeaponKind kind, float momentum, float contactSpeed)
-    {
-        var energy = 0.5f * momentum * contactSpeed * PunchMechanics.Sharpness(contactSpeed);
-        return MathF.Min(_tuning.MaxCarve, energy * _tuning.CarvePerJoule) * _tuning.WeaponCarveScale * WeaponDesign.CrushShare(kind);
     }
 
     /// <summary>武器ごとの、つながりを最後に調べたときの格子の形の版（削れていなければ調べ直さない）。</summary>

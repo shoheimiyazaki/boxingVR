@@ -49,17 +49,14 @@ public sealed class KendoTests
         }
     }
 
-    /// <summary>しなる武器のエネルギーは、固さの割合だけが体を潰す側へ行く。しならない武器は全部（今までと同じ）。</summary>
+    /// <summary>しなる武器の後ろの腕と体は、当たっている間にしなりを通る分しか伝わらない。しならない武器は全部。</summary>
     [TestMethod]
-    public void AFlexibleWeaponKeepsMostOfItsEnergy()
+    public void AFlexibleWeaponPassesOnlyPartOfTheBodyBehindIt()
     {
         var shinai = WeaponLibrary.Get("shinai").Kind;
-        Assert.IsLessThan(0.1f, WeaponDesign.CrushShare(shinai), "竹刀のエネルギーのほとんどは、しなりに溜まって返る");
-        Assert.IsGreaterThan(0f, WeaponDesign.CrushShare(shinai));
         Assert.IsLessThan(1f, WeaponDesign.MassThroughFlex(shinai), "後ろの腕と体は、しなりを通る分しか伝わらない");
         foreach (var rigid in new[] { WeaponKind.Bat, WeaponKind.Katana, WeaponLibrary.Get("iron-staff").Kind })
         {
-            Assert.AreEqual(1f, WeaponDesign.CrushShare(rigid), $"{rigid}");
             Assert.AreEqual(float.PositiveInfinity, WeaponDesign.MassThroughFlex(rigid), $"{rigid}");
         }
     }
