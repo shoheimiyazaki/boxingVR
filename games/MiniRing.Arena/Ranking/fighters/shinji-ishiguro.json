@@ -8,7 +8,7 @@
   "hudName": "しんじ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「逆胴」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 0.9268
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -92,7 +92,7 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.193,
+      "Rest": 0.947,
       "HitAndAway": {
         "PatienceSpread": 0.8,
         "Circle": 0.7

@@ -8,7 +8,7 @@
   "hudName": "ボフダン",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「小手」",
+  "tagline": "木刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.788, 0.659, 0.416],
@@ -71,7 +71,7 @@
       "muscle": 1.1194
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -86,13 +86,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.875,
+      "Rest": 0.695,
       "Defense": {
         "Counter": false,
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

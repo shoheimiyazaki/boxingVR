@@ -8,7 +8,7 @@
   "hudName": "ティムール",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「小手」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「切り返し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
@@ -75,7 +75,7 @@
       "muscle": 0.867
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -92,7 +92,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-kote": 25
+        "flow-kirikaeshi": 10
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "テホ",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「切り返し」",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.106, 0.106, 0.114],
@@ -77,7 +77,7 @@
       "muscle": 0.9583
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -98,7 +98,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ハーベイ",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「逆袈裟」",
+  "tagline": "木刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「突き」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -71,7 +71,7 @@
       "muscle": 1.1502
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -86,12 +86,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.864,
+      "Rest": 0.686,
       "HitAndAway": {
         "Circle": 1
       },
       "TechniqueWeights": {
-        "flow-gyaku-kesa": 4
+        "flow-tsuki": 1.2
       }
     }
   },

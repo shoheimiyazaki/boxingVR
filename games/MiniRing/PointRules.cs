@@ -15,7 +15,7 @@ public sealed record PointTarget(string Name, IReadOnlyList<HitZone> Zones, bool
     public override int GetHashCode() => HashCode.Combine(Name, Thrust, Zones.Count, Parts?.Count ?? 0, MinFlankDegrees, MaxDownDegrees);
 }
 
-/// <summary>竹刀が相手に触れた 1 回の、審判が見る量。</summary>
+/// <summary>武器が相手に触れた 1 回の、審判が見る量。</summary>
 /// <param name="Zone">当たった所。</param>
 /// <param name="Part">当たった部位。</param>
 /// <param name="Speed">当たった点の速さ [m/s]。</param>
@@ -28,7 +28,7 @@ public readonly record struct StrikeReading(HitZone Zone, BodyPartKind Part, flo
 
 /// <summary>
 /// 有効打突で一本を取り合う決まり（剣道の三本勝負、docs/KENDO.md）。審判の判定の線で、体・当たりの物理は変えない。
-/// 線は竹刀どうしの試合の当たりを測って引いた（KendoStrikeProbe）: 振った打ちは 8〜25 m/s で刃筋 5〜34°、触れただけ・押し当ては 1〜7 m/s で刃筋がばらばら。
+/// 線は竹刀どうしの試合の当たりを測って引き、木刀でも振った打ちが通ることを確かめた（KendoStrikeProbe、docs/KENDO.md）: 振った打ちは 8〜25 m/s で刃筋 5〜34°、触れただけ・押し当ては 1〜7 m/s で刃筋がばらばら。
 /// </summary>
 /// <param name="Targets">一本になる的。</param>
 public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
@@ -90,10 +90,13 @@ public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
     }
 
     /// <summary>
-    /// 「やめ」で時計の止まる時間の合計の上限 [s]: 一本ごと（両者で 2 × 本数 − 1 回まで）・一本になる前の反則・延長の始まりのたびに、長くて <see cref="ResetSeconds"/>。
+    /// 「やめ」で時計の止まる時間の合計の上限 [s]: 一本ごと（両者で 2 × 本数 − 1 回まで）・一本になる前の反則・延長の始まり・ダウンの後（1 ラウンドに <see cref="DownsPerRound"/> 回を見込む）のたびに、長くて <see cref="ResetSeconds"/>。
     /// 試合を回す側が「終わらない試合」を打ち切る時刻に足す（<see cref="MatchRules.TotalSeconds"/>）。
     /// </summary>
-    public float MaxResetSeconds(int rounds) => (((((2 * Points) - 1) * FoulLimit) + (2 * (FoulLimit - 1)) + Math.Max(0, rounds - 1)) * ResetSeconds);
+    public float MaxResetSeconds(int rounds) => (((((2 * Points) - 1) * FoulLimit) + (2 * (FoulLimit - 1)) + Math.Max(0, rounds - 1) + (DownsPerRound * rounds)) * ResetSeconds);
+
+    /// <summary>打ち切りの時刻の見積もりに使う、1 ラウンドのダウンの数。1 回に数えと「やめ」で 10 秒以上かかるので、60 秒の間にこれより多くはまず続かない。試合の決まりではない。</summary>
+    private const int DownsPerRound = 3;
 
     /// <summary>値の検査（壊れた団体のファイル・記録を断る）。</summary>
     public void Validate()

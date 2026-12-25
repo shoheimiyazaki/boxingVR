@@ -8,7 +8,7 @@
   "hudName": "ロドリゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「胴」",
+  "tagline": "木刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.129, 0.106, 0.09],
@@ -75,7 +75,7 @@
       "muscle": 1.1383
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -90,13 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.154,
+      "Rest": 0.917,
       "Defense": {
         "Counter": false,
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-do": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

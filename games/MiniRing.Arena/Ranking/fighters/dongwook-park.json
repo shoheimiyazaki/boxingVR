@@ -8,7 +8,7 @@
   "hudName": "ドンウク",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「袈裟斬り」",
+  "tagline": "木刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「切り返し」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.09, 0.11, 0.133],
@@ -77,7 +77,7 @@
       "muscle": 0.9027
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -92,13 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.945,
+      "Rest": 0.751,
       "Defense": {
         "Counter": false,
         "BlockShare": 0.9
       },
       "TechniqueWeights": {
-        "flow-kesa": 4
+        "flow-kirikaeshi": 1.6
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "エミリアーノ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「小手」",
+  "tagline": "木刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「面」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -75,7 +75,7 @@
       "muscle": 1.1947
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -90,12 +90,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.812,
+      "Rest": 0.645,
       "Defense": {
         "BlockShare": 0.05
       },
       "TechniqueWeights": {
-        "flow-kote": 4
+        "flow-men": 8
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ミッチェル",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "竹刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「突き」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.533, 0.439, 0.267],
@@ -73,7 +73,7 @@
       "muscle": 1.0867
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "counter",
   "education": {
@@ -94,7 +94,7 @@
         "Counter": true
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-tsuki": 1.2
       }
     }
   },

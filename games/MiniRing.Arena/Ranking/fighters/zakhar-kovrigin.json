@@ -8,7 +8,7 @@
   "hudName": "ザハール",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「切り返し」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「小手」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -73,7 +73,7 @@
       "muscle": 0.9404
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "outboxer",
   "education": {
@@ -93,7 +93,7 @@
         "Patience": 3.5
       },
       "TechniqueWeights": {
-        "flow-kirikaeshi": 4
+        "flow-kote": 8
       }
     }
   },

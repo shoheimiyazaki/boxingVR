@@ -8,7 +8,7 @@
   "hudName": "けんた",
   "origin": "日本",
   "country": "japan",
-  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「袈裟斬り」",
+  "tagline": "木刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「小手」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.09, 0.11, 0.133],
@@ -77,7 +77,7 @@
       "muscle": 0.8819
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -93,12 +93,12 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.951,
+      "Rest": 0.756,
       "HitAndAway": {
         "Margin": 0.65
       },
       "TechniqueWeights": {
-        "flow-kesa": 4
+        "flow-kote": 8
       }
     }
   },

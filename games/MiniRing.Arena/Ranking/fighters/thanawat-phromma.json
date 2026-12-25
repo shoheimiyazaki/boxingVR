@@ -8,7 +8,7 @@
   "hudName": "タナワット",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「小手面」",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「突き」",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.137, 0.11, 0.09],
@@ -76,7 +76,7 @@
       "muscle": 0.8791
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -97,7 +97,7 @@
         "Margin": 0
       },
       "TechniqueWeights": {
-        "flow-kote-men": 2
+        "flow-tsuki": 1.2
       }
     }
   },

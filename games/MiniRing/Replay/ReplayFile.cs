@@ -49,6 +49,8 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 ///                | v5: 左右の手形 int32 | 左右の脚指令（有無、目標、膝目標・向きの有無と値、Spring）
 ///   0x02 Checksum: int32 step（そのステップを終えた直後）| uint64 BoxingGame.StateChecksum()
 /// </code>
+/// 版 33（枝 claude/kendo-bokuto、仮番号。確定は統合役）: 並びは版 32 と同じ。三本勝負（Rules.PointRules）でダウンを数える間は反則と時間切れを見ず、立ち直ったら開始線へ戻すように進行が変わった。
+/// 前の版の三本勝負の記録だけを断る（ほかの試合の記録は前と同じに再生できる）。
 /// 版 18: Step の最後に構えの足の置き方（bool 有無 + float × 4。<see cref="FighterCommand.Stance"/>。版 17 までの記録は null = 体の調整の構え）。
 /// 版 20（枝 claude/wonderful-curie-c1fd51、段 S1b）: 並びは版 19 と同じで、matchSettings の Venue に Presses（周期で下りるプレス）と部品の Belt（動く床）が入りうる。動く物は試合を変えるので、前の版のビルドが黙って動かない会場で再生しないよう版を上げた。
 /// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
@@ -84,7 +86,10 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 32;
+    public const int Version = 33;
+
+    /// <summary>この版より前の三本勝負（<see cref="MatchRules.PointRules"/>）の記録は、ダウンの扱いが違うので読まない。</summary>
+    private const int FirstDownAwarePointsVersion = 33;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -230,6 +235,11 @@ public static class ReplayFile
                     throw new InvalidDataException("Replay match settings are invalid.", e);
                 }
             }
+            if (version < FirstDownAwarePointsVersion && header.MatchSettings?.Rules?.PointRules is not null)
+            {
+                throw new InvalidDataException($"Replay format v{version} was recorded with the old point-match rules around knockdowns; this build cannot reproduce it.");
+            }
+
             if (version < 31 && header.MatchSettings?.Venue?.Crowd is { Count: > 0 })
             {
                 throw new InvalidDataException($"Replay format v{version} was recorded with the old venue crowd (body and mind); this build cannot reproduce it.");

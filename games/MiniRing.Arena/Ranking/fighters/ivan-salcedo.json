@@ -8,7 +8,7 @@
   "hudName": "イバン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "竹刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「小手面」",
+  "tagline": "木刀の使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「切り返し」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -75,7 +75,7 @@
       "muscle": 1.0771
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "boxer",
   "education": {
@@ -90,7 +90,7 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.867,
+      "Rest": 0.689,
       "HitAndAway": {
         "PatienceSpread": 0.8,
         "Circle": 0.7

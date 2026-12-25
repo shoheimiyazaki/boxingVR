@@ -8,7 +8,7 @@
   "hudName": "カリム",
   "origin": "フランス",
   "country": "france",
-  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「燕返し」",
+  "tagline": "木刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「突き」",
   "look": {
     "skin": [0.773, 0.624, 0.506],
     "hair": [0.204, 0.157, 0.129],
@@ -73,7 +73,7 @@
       "muscle": 0.9009
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "champion",
   "education": {
@@ -90,7 +90,7 @@
     "weaponBot": {
       "Rest": 0.8,
       "TechniqueWeights": {
-        "flow-tsubame": 25
+        "flow-tsuki": 7.5
       }
     }
   },

@@ -8,7 +8,7 @@
   "hudName": "ピーター",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「逆胴」",
+  "tagline": "木刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「逆胴」",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.09, 0.082, 0.078],
@@ -79,7 +79,7 @@
       "muscle": 1.0736
     },
     "wear": "none",
-    "weapon": "catalog:shinai"
+    "weapon": "catalog:bokken"
   },
   "textbook": "swarmer",
   "education": {
@@ -99,7 +99,7 @@
         "Patience": 3.5
       },
       "TechniqueWeights": {
-        "flow-gyaku-do": 4
+        "flow-gyaku-do": 3.2
       }
     }
   },
