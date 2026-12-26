@@ -202,10 +202,15 @@ def shares(f, x):
     return sorted(out, key=lambda r: -r[3])
 
 
+TORN_ML = 15.0  # 働きが残っていても、札に出す臓器の削れた量 [mL]
+
+
 def tissue(x, organs):
     """つながりの帯の「組織」: (壊れた・働きの落ちた物を 3 つまで, それがあった部位を 2 つまで)。organs は働きの落ちた臓器。"""
     parts = {}
-    for names in (("骨", "頭蓋骨"), ("動脈",), *((k,) for k in organs)):
+    lost = {n: sum(g.get(n, 0) for g in x["cut"].values()) for n in ORGANS.values()}
+    torn = sorted((n for n in lost if n not in organs and lost[n] >= TORN_ML), key=lambda n: -lost[n])
+    for names in (("骨", "頭蓋骨"), ("動脈",), *((k,) for k in (*organs, *torn))):
         cut = {k: sum(g.get(n, 0) for n in names) for k, g in x["cut"].items()}
         most = max(cut, key=cut.get, default=None)
         if most and cut[most] > 0:

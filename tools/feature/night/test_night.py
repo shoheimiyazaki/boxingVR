@@ -217,6 +217,7 @@ def test_the_tissue_box_names_the_part_that_holds_the_tissue():
     x = {"ml": 90, "cut": {("Chest", ""): {"皮膚": 60.0}, ("UpperArm", "L"): {"動脈": 2.0, "皮膚": 9.0}}}
     assert F.tissue(x, {}) == ("動脈", "左上腕") and F.tissue(x, {"肺": (1, .5)}) == ("動脈・肺", "左上腕・胸")
     assert F.tissue({"ml": 90, "cut": {("Chest", ""): {"皮膚": 60.0}}}, {}) == ("皮膚と筋肉", "胸")
+    assert F.tissue({"ml": 240, "cut": {("Pelvis", ""): {"腸": 171.0, "筋肉": 50.0}, ("Chest", ""): {"心臓": 4.0}}}, {}) == ("腸", "腰")
 
 
 def test_the_table_draws_a_word_in_a_number_column():
