@@ -116,6 +116,11 @@ def broken(path):
     return out
 
 
+def awake(parries, mind):
+    """受けのうち、意識のある選手の物だけ（倒れて動かない選手の武器に、相手の武器が触れただけの物は、受けと呼ばない）。"""
+    return [p for p in parries if mind(p[1], p[0]) > .05]
+
+
 class Table:
     """時刻の順の数の表を、列の名前と時刻で引く。"""
 
@@ -190,6 +195,7 @@ class Fight:
         for x in self.blows:
             x["weight"] = weight(x)
         self.losses = self._losses()
+        self.b.parries = awake(self.b.parries, lambda who, t: self.mind(who, t)["consciousness"])
 
     def _losses(self):
         """手足が体から離れた瞬間 [{"t", "who", "part"（体に近い側の、離れた部位）, "side", "blow"（その当たり。無ければ None）, "clash"（その時の受け。無ければ None）}]。"""
