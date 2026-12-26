@@ -220,6 +220,15 @@ def test_the_tissue_box_names_the_part_that_holds_the_tissue():
     assert F.tissue({"ml": 240, "cut": {("Pelvis", ""): {"腸": 171.0, "筋肉": 50.0}, ("Chest", ""): {"心臓": 4.0}}}, {}) == ("腸", "腰")
 
 
+def test_the_tissue_box_is_read_from_the_record_and_not_from_the_saved_words():
+    x = {"cut": {("Pelvis", ""): {"腸": 171.0}}}
+    keep, F.organs_hit = F.organs_hit, lambda f, x: {}
+    try:
+        assert F.chain_now(None, x, [["当たり", "時速 47 km", "斬り"], ["組織", "皮膚と筋肉", "腹"], ["結果", "立ち続ける", ""]]) == [("当たり", "時速 47 km", "斬り"), ("組織", "腸", "腰"), ("結果", "立ち続ける", "")]
+    finally:
+        F.organs_hit = keep
+
+
 def test_the_table_draws_a_word_in_a_number_column():
     f = np.zeros((L.H, L.W, 3), np.uint8)
     L.sheet(L.THEMES["vfc"], "表", [("武器", 170, "lm", None, 0), ("重さ", 860, "rm", "kg", 1)], [["刀", 1.0], ["カタール", "はめる"]])(f, 3.0, 5.0)

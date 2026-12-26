@@ -205,6 +205,11 @@ def shares(f, x):
 TORN_ML = 15.0  # 働きが残っていても、札に出す臓器の削れた量 [mL]
 
 
+def chain_now(f, x, chain):
+    """組み立ての時の「つながりの帯」。words.json に残した帯のうち「組織」は、台詞を書いた時の式の値なので、今の記録から出し直す。"""
+    return [("組織", *tissue(x, organs_hit(f, x))) if row[0] == "組織" else tuple(row) for row in chain]
+
+
 def tissue(x, organs):
     """つながりの帯の「組織」: (壊れた・働きの落ちた物を 3 つまで, それがあった部位を 2 つまで)。organs は働きの落ちた臓器。"""
     parts = {}

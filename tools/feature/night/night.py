@@ -422,6 +422,8 @@ def analysis(s, f, w, p, t, th, left):
     title = title_of(f, t)
     chain = t["chain"]
     x = min((x for x in f.blows if x["by"] == t["by"]), key=lambda x: abs(x["t"] - t["t"]), default=None) if t["kind"] in ("blow", "ippon") else None
+    if t["kind"] == "blow":
+        chain = F.chain_now(f, x, chain)
     names = [b["name"] for b in t["beats"]]
     for no, beat in enumerate(names):
         lines, plan_, item = w["topics"][name].get(beat, []), beats[beat], s.t
