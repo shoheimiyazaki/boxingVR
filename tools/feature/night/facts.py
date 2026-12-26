@@ -200,6 +200,22 @@ def shares(f, x):
     return sorted(out, key=lambda r: -r[3])
 
 
+def tissue(x, organs):
+    """つながりの帯の「組織」: (壊れた・働きの落ちた物を 3 つまで, それがあった部位を 2 つまで)。organs は働きの落ちた臓器。"""
+    parts = {}
+    for names in (("骨", "頭蓋骨"), ("動脈",), *((k,) for k in organs)):
+        cut = {k: sum(g.get(n, 0) for n in names) for k, g in x["cut"].items()}
+        most = max(cut, key=cut.get, default=None)
+        if most and cut[most] > 0:
+            parts[names[0]] = where(*most)
+        elif names[0] in organs:  # 削られずに、伝わった圧力で働きが落ちた臓器は、それのある部位
+            parts[names[0]] = "胸" if names[0] in ("肺", "心臓") else "腹"
+    if parts:
+        shown = list(parts)[:3]
+        return "・".join(shown), "・".join(list(dict.fromkeys(parts[k] for k in shown))[:2])
+    return "皮膚と筋肉" if x["ml"] > 40 else "ほぼ無傷", where(*max(x["cut"], key=lambda k: sum(x["cut"][k].values()))) if x["cut"] else spot(x)
+
+
 def blow(f, x, name, until=None):
     """1 回の当たりが、体の中の何を変え、どうなったか。until までに起きたことしか書かない。"""
     until = until or f.end
@@ -298,9 +314,8 @@ def blow(f, x, name, until=None):
         body.append(F.add(f"当たった後も、意識は {tenths(x['mind'][1])}、出血もほとんど増えていない"))
     if not move:
         move.append(F.add(f"当たった時、{n[to]}はもう倒れていた。倒れている相手への当たり" if x["grounded"] else f"{n[to]}は倒れずに、試合を続けた"))
-    broken = [k for k in ("骨",) if any(g.get("骨") or g.get("頭蓋骨") for g in x["cut"].values())] + [k for k in ("動脈",) if k in x["deep"]] + list(organs)
     chain = [("当たり", f"時速 {kmh(x['speed'])} km", f"{manner(f, x)}・乗った重さ {x['mass']:.1f} kg"),
-             ("組織", "・".join(broken[:3]) or ("皮膚と筋肉" if x["ml"] > 40 else "ほぼ無傷"), where(*max(x["cut"], key=lambda k: sum(x["cut"][k].values()))) if x["cut"] else spot(x)),
+             ("組織", *tissue(x, organs)),
              ("体の中", f"出血 毎秒 {x['bleed']:.0f} mL" if x["bleed"] > 1.5 else f"意識 {round(x['mind'][1] * 100)}%" if x["mind"][0] - x["mind"][1] > .08 else "息が詰まる" if x["winded"] > .15 else "変化は小さい", "脳しんとう" if x["shake"] > .04 else "動脈からの出血" if "動脈" in x["deep"] else ""),
              ("結果", (f"{lost(x)}を失う" if x["severed"] else "武器を手放す" if x["disarmed"] else "倒れる" if x["down"] else f"{slow['t'] - x['t']:.0f} 秒後に倒れる" if slow else "倒れたまま" if x["grounded"] else "立ち続ける"), "")]
     return {"name": name, "kind": "blow", "t": x["t"], "last": x["last"], "by": by, "to": to, "facts": F.rows, "chain": chain, "until": until,
