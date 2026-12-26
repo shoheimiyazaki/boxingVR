@@ -1,0 +1,179 @@
+"""大会の番組の道具の確かめ（試合も LLM も声も要らない分）。  py -3 -X utf8 tools/feature/night/test_night.py"""
+import os
+import sys
+import tempfile
+from types import SimpleNamespace
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
+import facts as F  # noqa: E402
+import farm  # noqa: E402
+import night as N  # noqa: E402
+from fight import Table, share_wounds  # noqa: E402
+import look as L  # noqa: E402
+import shots as SH  # noqa: E402
+import words as WD  # noqa: E402
+
+NAMES = {"red": "アカ", "blue": "アオ"}
+
+
+def test_line_must_match_the_record():
+    ground = "アカの刀が、アオの左上腕に当たった。時速 34 キロ。血を 2.7 リットル（3 割）失った"
+    assert WD.faults("時速34キロで左上腕に入りました。", ground, NAMES) == []
+    assert WD.faults("左腕に入りました。", ground, NAMES) == [], "上腕は腕と言ってよい"
+    assert WD.faults("血は残り7割です。", ground, NAMES) == [], "3 割を失えば、残りは 7 割"
+    assert any("数" in x for x in WD.faults("時速50キロです。", ground, NAMES))
+    assert any("左右" in x for x in WD.faults("右腕に入りました。", ground, NAMES))
+    assert any("使わない" in x for x in WD.faults("運命の一撃でした。", ground, NAMES))
+    assert any("使わない" in x for x in WD.faults("彼は倒れました。", ground, NAMES))
+
+
+def bout(rounds, end, downs=(), counted=False):
+    return SimpleNamespace(rounds=rounds, end=end, counted=counted, b=SimpleNamespace(downs=list(downs)))
+
+
+def test_quiet_stretches_are_cut_and_long_ones_split():
+    f = bout([(8, 58)], 58)
+    events = [(12.0, 1, "", "red"), (40.0, 2, "", "red"), (41.0, 1, "", "blue")]
+    rows = SH.spans(f, events)
+    assert rows[0]["a"] == 8 and rows[-1]["z"] > 58, "始まりと決着は必ず見せる"
+    assert not any(s["a"] < 25 < s["z"] for s in rows), "何も起きない間は抜く"
+    assert all(any(s["a"] <= t <= s["z"] for s in rows) for t, _, _, _ in events), "出来事は必ず入る"
+    busy = SH.spans(f, [(8 + i * 1.5, 1, "", "red") for i in range(33)])
+    assert all(s["z"] - s["a"] <= 21 for s in busy)
+    assert all(abs(x["z"] - y["a"]) < 1e-6 for x, y in zip(busy, busy[1:])), "分けた所で映像は飛ばない"
+
+
+def test_long_bouts_are_kept_within_the_limit():
+    rounds = [(i * 92, i * 92 + 50) for i in range(5)]
+    events = [(a + i * 2.0, 1 + (i % 7 == 0), "", "red") for a, _ in rounds for i in range(25)]
+    rows = SH.spans(bout(rounds, rounds[-1][1]), events, 120)
+    assert sum(s["z"] - s["a"] for s in rows) < 135
+    assert {s["round"] for s in rows} == {1, 2, 3, 4, 5}
+
+
+def test_counted_down_is_shown_until_it_ends():
+    f = bout([(0, 50)], 50, [{"t": 20.0, "up": 31.0, "who": "red"}], counted=True)
+    rows = SH.spans(f, [(20.0, 3, "", "red")])
+    assert all(any(s["a"] <= t <= s["z"] for s in rows) for t in np.arange(20, 32, .5))
+
+
+def test_bundles_keep_every_take_in_time_order():
+    takes = [{"name": str(i), "from": 50 - i, "to": 60 - i, "speed": .5} for i in range(20)]
+    out = farm.bundles(takes)
+    assert sorted(t["name"] for b in out for t in b) == sorted(t["name"] for t in takes)
+    assert [t["from"] for b in out for t in b] == sorted(t["from"] for t in takes)
+    assert all(sum(map(farm.frames, b)) <= farm.BUNDLE for b in out)
+
+
+def test_camera_puts_points_on_the_picture():
+    with tempfile.TemporaryDirectory() as d:
+        path = f"{d}/x.cam.csv"
+        rows = ["frame,t," + ",".join(f"m{i}{j}" for i in range(1, 5) for j in range(1, 5))]
+        eye = np.eye(4)
+        for i in range(3):
+            rows.append(f"{i},{i / 60}," + ",".join(str(v) for v in eye.ravel()))
+        open(path, "w").write("\n".join(rows))
+        cam = L.Camera(path)
+        x, y = cam.see(0, [(0, 0, 0)])[0]
+        assert (x, y) == (L.W / 2, L.H / 2)
+        assert cam.frame(1 / 60) == 1 and cam.frame(99) == 2
+
+
+def test_digits_sit_in_the_middle():
+    f = np.zeros((L.H, L.W, 3), np.uint8)
+    L.figure(f, L.THEMES["vfc"], "88", 60, 500, 500, "mm", (255, 255, 255))
+    ys = np.nonzero(f.max(axis=(1, 2)) > 60)[0]
+    assert abs((ys[0] + ys[-1]) / 2 - 500) <= 2
+
+
+def test_shares_are_said_in_plain_words():
+    assert F.tenths(0) == "ほぼゼロ" and F.tenths(.05) == "1 割未満" and F.tenths(.34) == "3 割"
+    assert F.litres(1375) == "1.4 リットル" and F.litres(430) == "430 ミリリットル"
+
+
+def test_every_basic_weapon_has_a_drawing():
+    for name in L.BASIC:
+        assert L.drawing(name, 700, 190) is not None, name
+
+
+def test_stopping_the_clock_splits_the_picture_there():
+    f = bout([(0, 50)], 50)
+    rows = SH.spans(f, [(20.0, 2, "", "red"), (24.0, 1, "", "blue")], stops=[(21.5, "p1")])
+    s = next(s for s in rows if s.get("stop"))
+    assert s["stop"] == ["p1"] and abs(s["z"] - 21.5) < 1e-6
+    after = rows[rows.index(s) + 1]
+    assert after["a"] == s["z"] and "stop" not in after, "解析の後は、止めた所から続ける"
+
+
+def test_rest_shows_the_worst_bandage_and_a_splint():
+    aid = [{"t": t, "who": "red", "part": part, "side": "L", "kind": kind} for t, part, kind in ((52, "Thigh", "bandage"), (58, "Forearm", "bandage"), (64, "Forearm", "splint"), (75, "Shin", "splint"))]
+    flow = lambda v: Table([{"t": "0", "bleed_ml_s": str(v)}], ["bleed_ml_s"])
+    f = SimpleNamespace(aid=aid, wounds={("red", "Thigh", "L"): flow(3), ("red", "Forearm", "L"): flow(20)})
+    assert [(x["part"], x["kind"]) for x in N.dressings(f, 50, 90)] == [("Forearm", "bandage"), ("Forearm", "splint")]
+
+
+def fallen(**after):
+    """青が 40 秒に倒れて 10 カウントを聞いた試合。after は、倒れるまでの 8 秒でその値まで落ちていく体の値。"""
+    ts = np.arange(0, 56, .1)
+    base = dict(consciousness=1, brain_tissue=1, brain_work=1, brain_oxygen=1, concussion=0, blood_lost=0, blood_lost_ml=0, pressure=1, winded=0, blood_oxygen=1, lung=1, liver=1, gut=1, core=1, tone=1, bleed_ml_s=0)
+    cols = {k: v + (after.get(k, v) - v) * np.clip((ts - 32) / 8, 0, 1) for k, v in base.items()}
+    rows = [{"t": str(t), "limiter": "oxygen" if after.get("brain_oxygen", 1) < .5 and t > 39 else "none", "state": "Down" if t >= 40 else "Standing"} | {k: str(v[i]) for k, v in cols.items()} for i, t in enumerate(ts)]
+    f = bout([(0, 50)], 55, [{"t": 40.0, "up": None, "who": "blue"}], counted=True)
+    main = {"zone": "Body", "part": "Abdomen", "side": "", "damage": 1}
+    hit = {"by": "red", "to": "blue", "t": 38.0, "last": 38.0, "tool": "左のボディブロー", "kind": "fist", "speed": 5.0, "mass": 4.0, "main": main, "core": (1.0, after.get("core", 1)), "winded": after.get("winded", 0), "shake": 0, "weight": 9}
+    f.vitals, f.names, f.blows, f.finish, f.loser = {"blue": Table(rows, list(base), ("limiter", "state"))}, NAMES, [hit], "10 COUNT K.O.", "blue"
+    f.mind = lambda side, t: {k: (v if isinstance(v, str) else float(v)) if k not in ("limiter", "state") else str(v) for k, v in f.vitals[side].at(t).items()}
+    f.round_of, f.clock = lambda t: 1, lambda t: (1, t)
+    return f
+
+
+def test_a_body_shot_ending_is_about_legs_not_the_head():
+    t = F.why(fallen(core=.1, gut=.1, tone=.3))
+    said = " ".join(r["text"] for r in t["facts"])
+    assert t["kind"] == "fold" and "意識は、いちばん低い時で 10 割" in said and "立ち上がれなかった" in said
+    assert t["chain"][-1][1] == "立てない"
+
+
+def test_an_ending_without_breath_blames_the_oxygen_in_the_blood():
+    t = F.why(fallen(winded=1, blood_oxygen=0, brain_oxygen=.34, brain_work=.1, consciousness=.1, lung=0))
+    said = " ".join(r["text"] for r in t["facts"])
+    assert t["kind"] == "breath" and "血圧は落ちていない" in said and "血の中の酸素" in said and "脳の酸素不足" in said
+
+
+def test_the_cause_names_everything_that_lowers_the_mind():
+    m = {"brain_work": .4, "concussion": .3, "brain_tissue": 1.0}
+    assert F.culprits(m) == "脳の酸素不足と脳しんとう"
+    assert F.culprits(m | {"brain_work": 1.0}) == "脳しんとう"
+
+
+def test_the_shaft_is_not_called_the_blade():
+    assert .4 < F.head_span("ハルバード", 1.961) < .55 and .6 < F.head_span("刀", .896) < .7
+    assert F.head_span("六尺棒", 1.75) is None and F.head_span("つるはし", .9) is None, "端から端まで同じ武器と、頭が横へ長い武器は分けない"
+    f = SimpleNamespace(people={"red": {"weapon": {"lengthM": 1.961, "blunt": False}}}, weapon_name=lambda side: "ハルバード")
+    hit = lambda at: {"by": "red", "kind": "weapon", "main": {"from_tip": at, "axis": 80, "edge": 2}}
+    assert F.manner(f, hit(.1)) == "刃の立った斬り" and F.manner(f, hit(1.0)) == F.SHAFT
+
+
+def test_a_wound_belongs_to_the_blow_that_took_the_flesh():
+    waist = ("Pelvis", "")
+    push = {"to": "blue", "t": 10.0, "last": 10.0, "wounds": {waist: 48.0}, "bleed": 48.0, "cut": {}}
+    pin = {"to": "blue", "t": 10.2, "last": 10.5, "wounds": {waist: 47.0}, "bleed": 47.0, "cut": {waist: {"腸": 90.0}}}
+    share_wounds([push, pin])
+    assert push["wounds"] == {} and push["bleed"] == 0 and pin["wounds"] == {waist: 47.0}
+
+
+def test_wrong_readings_are_replaced_only_for_the_voice():
+    with tempfile.TemporaryDirectory() as d:
+        r = WD.Readings(f"{d}/readings.json")
+        r.words = {"深い": "ふかい", "深い傷": "ふかいきず"}
+        assert r.apply("深い傷です。深い。") == "ふかいきずです。ふかい。"
+
+
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)

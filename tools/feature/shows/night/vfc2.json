@@ -1,0 +1,279 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "2メートル近いハルバード。4.7キロの鉄棒。そして、両手にはめたカタール。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "長い武器は、先に届きます。でも中へ入られると、刃でなく柄が当たるんです。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "VFCケージ中継、第2夜。届く武器、入る武器。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "今夜は6試合。久世と鷹宮さんでお送りします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "武器のどこが当たったのか。先なのか、途中なのか。そこを1つずつ見ていきます。"
+  }
+ ],
+ "org": "vfc",
+ "hall": "warehouse",
+ "cloth": "voxel",
+ "light": {
+  "ambient": 0.42,
+  "key": 0.4,
+  "lamp": 0.4,
+  "window": 0.12,
+  "cageSpotIntensity": 0.55,
+  "cageSpotColor": [
+   1,
+   0.95,
+   0.88
+  ],
+  "vignette": 0.5,
+  "exposure": 0.95
+ },
+ "file": "vfc_2_reach",
+ "lead": "VFC ケージ中継　第 2 夜",
+ "title": "届く武器、入る武器",
+ "note": "武器戦 6 試合　損傷解析つき生中継",
+ "about": "VFC の深夜の生中継、2 夜の 2 夜目。武器の大会で、今夜は 6 試合。長さで先に届く武器と、中へ入って使う武器が並ぶ。",
+ "fights": [
+  {
+   "id": "bd",
+   "label": "第 1 試合",
+   "seed": 4,
+   "card": {
+    "fighters": [
+     "bekzod-ergashev",
+     "daichi"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 11.98
+     },
+     {
+      "kind": "blow",
+      "t": 23.88
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 131.44
+     }
+    ]
+   }
+  },
+  {
+   "id": "mv",
+   "label": "第 2 試合",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "mathis-marchand",
+     "vikram"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    null,
+    "カタール"
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 16.2
+     },
+     {
+      "kind": "blow",
+      "t": 31.3
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 106.45
+     },
+     {
+      "kind": "blow",
+      "t": 106.97
+     }
+    ]
+   }
+  },
+  {
+   "id": "as",
+   "label": "第 3 試合",
+   "seed": 2,
+   "card": {
+    "fighters": [
+     "matias-aguirre",
+     "sean"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 13.12
+     },
+     {
+      "kind": "loss",
+      "t": 20.7
+     }
+    ]
+   }
+  },
+  {
+   "id": "bh",
+   "label": "第 4 試合",
+   "seed": 20,
+   "card": {
+    "fighters": [
+     "baurzhan-zhunusov",
+     "henrik-dietrich"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 12.05
+     },
+     {
+      "kind": "blow",
+      "t": 26.86
+     }
+    ],
+    "stop": [
+     {
+      "kind": "blow",
+      "t": 104.85
+     }
+    ]
+   }
+  },
+  {
+   "id": "ol",
+   "label": "第 5 試合",
+   "seed": 23,
+   "card": {
+    "fighters": [
+     "oisin-mulcahy",
+     "lwazi-mokoena"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    "大鋸",
+    null
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 32.1
+     },
+     {
+      "kind": "blow",
+      "t": 27.28
+     }
+    ]
+   }
+  },
+  {
+   "id": "rc",
+   "label": "メインイベント",
+   "seed": 19,
+   "card": {
+    "fighters": [
+     "ramiro-mendoza",
+     "caleb-stroud"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 23.14
+     },
+     {
+      "kind": "blow",
+      "t": 49.62
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 135.65
+     },
+     {
+      "kind": "blow",
+      "t": 147.97
+     }
+    ]
+   }
+  }
+ ]
+}

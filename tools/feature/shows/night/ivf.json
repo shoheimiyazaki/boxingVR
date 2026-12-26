@@ -1,0 +1,230 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "ライト級から、ヘビー級まで。今夜は5つの階級を、1試合ずつ。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "頭への一発だけが、ボクシングじゃないよ。腹が効くと、頭がはっきりしてても脚が動かない。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "IVFナイトボクシング。5階級の夜です。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "メインはライトヘビー級の王座戦。水城と、権田さんでお伝えします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "どの1発が効いてたのか。今夜はデータで、答え合わせといこう。"
+  }
+ ],
+ "org": "ivf",
+ "hall": "modernArena",
+ "cloth": "voxel",
+ "file": "ivf_five_classes",
+ "lead": "IVF ナイトボクシング",
+ "title": "5 階級の夜",
+ "note": "ライト級からヘビー級まで　データルーム解析",
+ "about": "IVF の世界興行の生中継。階級制のボクシングで、今夜は 5 つの階級から 1 試合ずつ。",
+ "fights": [
+  {
+   "id": "ae",
+   "label": "第 1 試合",
+   "seed": 4,
+   "card": {
+    "fighters": [
+     "andre-bishop",
+     "saul-escobedo"
+    ],
+    "org": "ivf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "ivf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "sub": "ライト級",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "auto"
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 104.19
+     },
+     {
+      "kind": "blow",
+      "t": 132.25
+     }
+    ]
+   }
+  },
+  {
+   "id": "zc",
+   "label": "第 2 試合",
+   "seed": 9,
+   "card": {
+    "fighters": [
+     "saul-zamora",
+     "connor-kinnear"
+    ],
+    "org": "ivf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "ivf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "sub": "ミドル級",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "fold",
+      "who": "red",
+      "t": 16.6
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 118.03
+     },
+     {
+      "kind": "blow",
+      "t": 124.52
+     }
+    ]
+   }
+  },
+  {
+   "id": "gn",
+   "label": "第 3 試合",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "grady-booker",
+     "nattapong-chaiyaphum"
+    ],
+    "org": "ivf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "ivf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "sub": "クルーザー級",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "auto"
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "fold",
+      "who": "red",
+      "t": 134.9
+     }
+    ],
+    "end": [
+     {
+      "kind": "breath",
+      "who": "blue",
+      "t": 217.2
+     }
+    ]
+   }
+  },
+  {
+   "id": "mt",
+   "label": "第 4 試合",
+   "seed": 3,
+   "card": {
+    "fighters": [
+     "mauricio-villegas",
+     "takumi-ishiguro"
+    ],
+    "org": "ivf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "ivf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "sub": "ヘビー級",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 16.31
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "fold",
+      "who": "blue",
+      "t": 118.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm",
+   "label": "メインイベント",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "ramiro-escobedo",
+     "marcus-mercer"
+    ],
+    "org": "ivf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "ivf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "sub": "ライトヘビー級 王座戦",
+   "note": "ライトヘビー級の王座戦。ラミロが王者、マーカスは 1 位の挑戦者。",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 25.7
+     },
+     {
+      "kind": "blow",
+      "t": 19.21
+     }
+    ]
+   }
+  }
+ ]
+}

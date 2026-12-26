@@ -1,0 +1,88 @@
+"""撮影: 要る撮りだけを、いくつかの束に分けて並べて撮る。NIGHT_FILM=tower32 なら、その PC で撮って持ってくる（無ければこの PC で 1 束ずつ）。
+
+束は時刻の順に切る（試合は毎回はじめから計算するので、早い時刻の束は早く終わる）。何を撮ったかは taken.json に残し、指定の変わらない撮りは撮り直さない。
+"""
+import json
+import os
+import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HOST = os.environ.get("NIGHT_FILM", "")
+REMOTE = "D:/LegacyCFDWork/miyazaki/rt-arena-sword-snap-2-34dbd8"  # この PC の決められた作業場所の中（docs/WORKFLOW.md §5.1）
+BUNDLE = 3600    # 1 束のコマ数の目安
+WORKERS = int(os.environ.get("NIGHT_WORKERS", 6 if HOST else 1))
+
+
+def frames(t):
+    return (t["to"] - t["from"]) / t.get("speed", 1.0) * 60
+
+
+def bundles(takes):
+    out, size = [[]], 0
+    for t in sorted(takes, key=lambda t: t["from"]):
+        if out[-1] and size + frames(t) > BUNDLE:
+            out.append([])
+            size = 0
+        out[-1].append(t)
+        size += frames(t)
+    return [b for b in out if b]
+
+
+def run(cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode:
+        raise RuntimeError(f"{' '.join(cmd)[:200]}: {(r.stderr or r.stdout)[-600:]}")
+    return r.stdout
+
+
+def shoot(job, exe):
+    root, card, takes, name = job
+    began = time.time()
+    path = f"{root}/clips/{name}.json"
+    json.dump(card | {"takes": takes}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    if HOST:
+        win = REMOTE.replace("/", "\\")
+        run(["scp", "-q", path, f"{HOST}:{REMOTE}/night/{name}.json"])
+        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\v3;%PATH%&& v3\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
+        run(["scp", "-q", f"{HOST}:{REMOTE}/night/{name}/*", f"{root}/clips/"])
+        run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json"])
+    else:
+        run([exe, "feature", "--card", path, "--film", f"{root}/clips", "--supersample", "1.5"])
+    os.remove(path)
+    return time.time() - began
+
+
+def film(jobs, exe):
+    """jobs は [(部品の場所, 札, 撮り)]。"""
+    todo, lock = [], threading.Lock()
+    for root, card, takes in jobs:
+        os.makedirs(f"{root}/clips", exist_ok=True)
+        have = {t["name"]: t for t in json.load(open(f"{root}/taken.json", encoding="utf-8"))} if os.path.exists(f"{root}/taken.json") else {}
+        need = [t for t in takes if have.get(t["name"]) != t or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv"))]
+        tag = f"{os.path.basename(os.path.dirname(root))}-{os.path.basename(root)}"
+        todo += [(root, card, b, f"{tag}-{i}") for i, b in enumerate(bundles(need))]
+    if HOST and todo:
+        subprocess.run(["ssh", HOST, f"mkdir {REMOTE}/night".replace("/", "\\")], capture_output=True)
+    print(f"撮影: {len(todo)} 束・{sum(frames(t) for j in todo for t in j[2]):.0f} コマ", flush=True)
+
+    def one(job):
+        for attempt in range(2):
+            try:
+                spent = shoot(job, exe)
+                break
+            except RuntimeError as e:
+                print(f"{job[3]} 失敗（{attempt + 1} 回目）: {e}", flush=True)
+        else:
+            return job[3]
+        with lock:
+            path = f"{job[0]}/taken.json"
+            old = {t["name"]: t for t in json.load(open(path, encoding="utf-8"))} if os.path.exists(path) else {}
+            json.dump(list((old | {t["name"]: t for t in job[2]}).values()), open(path, "w", encoding="utf-8"), ensure_ascii=False)
+        print(f"{job[3]}: {len(job[2])} 撮り・{sum(map(frames, job[2])):.0f} コマ・{spent:.0f} 秒", flush=True)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        bad = [x for x in pool.map(one, todo) if x]
+    if bad:
+        raise SystemExit(f"撮れなかった束: {bad}")

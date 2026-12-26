@@ -1,0 +1,160 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "防具はありません。手にするのは、600グラムの木刀1本です。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "当たれば一本、ではありません。速さと、当てた所と、刃筋。3つがそろって、一本です。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "VKF剣道選手権。木刀の三本勝負です。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "今日は6試合。相沢と、桐生さんでお送りします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "一本が決まるたびに時計を止めて、その打ちの、何が良かったのかを確かめます。"
+  }
+ ],
+ "org": "vkf",
+ "hall": "dojo",
+ "cloth": "voxel",
+ "file": "vkf_three_points",
+ "lead": "VKF 剣道選手権",
+ "title": "木刀の三本勝負",
+ "note": "6 試合　一本の検証つき中継",
+ "about": "VKF の選手権の昼の中継。防具を着けず、木刀で行う剣道の三本勝負。今日は 6 試合。",
+ "fights": [
+  {
+   "id": "ds",
+   "label": "第 1 試合",
+   "seed": 4,
+   "card": {
+    "fighters": [
+     "declan-beddoes",
+     "seojin-kim"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   }
+  },
+  {
+   "id": "dh",
+   "label": "第 2 試合",
+   "seed": 3,
+   "card": {
+    "fighters": [
+     "daisuke-morioka",
+     "haruki-tsuchiya"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   }
+  },
+  {
+   "id": "ks",
+   "label": "第 3 試合",
+   "seed": 9,
+   "card": {
+    "fighters": [
+     "kenta-nishikawa",
+     "soma-kitazume"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   }
+  },
+  {
+   "id": "uh",
+   "label": "第 4 試合",
+   "seed": 4,
+   "card": {
+    "fighters": [
+     "ulises-ibarra",
+     "hyunwoo-bae"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   }
+  },
+  {
+   "id": "ph",
+   "label": "第 5 試合",
+   "seed": 2,
+   "card": {
+    "fighters": [
+     "dongwook-park",
+     "henrik-hartmann"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   }
+  },
+  {
+   "id": "rs",
+   "label": "メインイベント",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "ryo-kurosawa",
+     "santiago-barrientos"
+    ],
+    "org": "vkf",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vkf",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true
+   },
+   "note": "王者リョウと、1 位のサンティアゴの王座戦。"
+  }
+ ]
+}

@@ -25,6 +25,8 @@ def font(size, face=SERIF, weight=700):
         f = ImageFont.truetype(face, size)
         if "-VF" in face:  # 太さを変えられる字だけ
             f.set_variation_by_axes([weight])
+        elif "bahnschrift" in face.lower():  # 数字の字体: 太さと幅
+            f.set_variation_by_axes([min(700, weight), 100])
         _fonts[key] = f
     return _fonts[key]
 
@@ -330,18 +332,22 @@ class Show:
         a, b = self.range(chapter)
         subs = [c for c in self.captions() if c[0] < b and c[1] > a]
         size = ["-vf", "scale=960:-2"] if preview else []
-        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *size, "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                                "-crf", "18", "-preset", "veryfast", "-g", "120", "-video_track_timescale", "15360", out], stdin=subprocess.PIPE)
+        codec = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-b:v", "0", "-maxrate", "40M", "-bufsize", "80M"] if os.environ.get("FEATURE_ENC") == "nvenc" else ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast"]
+        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *size, *codec, "-pix_fmt", "yuv420p",
+                                "-g", "120", "-video_track_timescale", "15360", out], stdin=subprocess.PIPE)
         for it in self.items:
             if it.start + 1e-6 < a or it.start >= b - 1e-6:
                 continue
             n = int(round(it.dur * FPS))
             last, count = None, 0
             src = it.make(self, it)
+            ahead = next(src, None)
             for i in range(n):
-                f = next(src, None)
-                f = last.copy() if f is None else f
-                last = f.copy()  # 字を重ねる前の絵（素材が先に尽きたら、これを出し続ける）
+                f, ahead = ahead, next(src, None) if ahead is not None else None
+                if f is None:
+                    f = last.copy()
+                elif ahead is None:
+                    last = f.copy()  # 字を重ねる前の絵（素材が先に尽きたら、これを出し続ける）
                 t = i / FPS
                 for o in it.over:
                     o(f, t, it.dur)
@@ -349,7 +355,7 @@ class Show:
                 for s0, s1, s in subs:
                     if s0 <= now < s1:
                         subtitle(f, s, min(1, (now - s0) / .08, (s1 - now) / .08))
-                enc.stdin.write(f.tobytes())
+                enc.stdin.write(memoryview(f).cast("B"))
                 count += 1
             src.close()
         enc.stdin.close()
@@ -469,10 +475,10 @@ def decode(path, a, dur, look=""):
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-i", path, "-t", f"{dur + .1:.4f}", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, bufsize=W * H * 3)
     try:
         while True:
-            b = p.stdout.read(W * H * 3)
-            if len(b) < W * H * 3:
+            f = np.empty((H, W, 3), np.uint8)
+            if p.stdout.readinto(memoryview(f).cast("B")) < W * H * 3:
                 return
-            yield np.frombuffer(b, np.uint8).reshape(H, W, 3).copy()
+            yield f
     finally:
         p.stdout.close()
         p.kill()

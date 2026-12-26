@@ -271,8 +271,8 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>皮膚を外して体の中を見せている人か。服（布も板も）は描かない。</summary>
-    private bool Opened(Fighter wearer) => Anatomy is { } view && (view.Depth > 0 || view.Cut is not null) && (view.Seat < 0 || view.Seat == SeatOf(wearer));
+    /// <summary>体の中を見せている人・描かない人か。服（布も板も）は描かない。</summary>
+    private bool Opened(Fighter wearer) => ReferenceEquals(wearer, Unseen) || Anatomy is { } view && (view.Depth > 0 || view.Cut is not null) && (view.Seat < 0 || view.Seat == SeatOf(wearer));
 
     internal void AddPanels(List<PrimitiveInstance> instances)
     {

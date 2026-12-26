@@ -1,0 +1,240 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "つるはしに消防斧。槍に、片手剣。そして刀に、ロングソード。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "同じ所に当たっても、重さで潰れた傷と、刃で切れた傷では、体の中で起きることが違います。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "VFCケージ中継、第1夜。重さか、刃か。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "今夜は5試合。私、久世と、救急医だった鷹宮さんでお送りします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "見る所は2つ。武器の先に、どれだけの重さが乗ったか。開いた傷から、血がどれだけ流れたか。"
+  }
+ ],
+ "org": "vfc",
+ "hall": "warehouse",
+ "cloth": "voxel",
+ "light": {
+  "ambient": 0.42,
+  "key": 0.4,
+  "lamp": 0.4,
+  "window": 0.12,
+  "cageSpotIntensity": 0.55,
+  "cageSpotColor": [
+   1,
+   0.95,
+   0.88
+  ],
+  "vignette": 0.5,
+  "exposure": 0.95
+ },
+ "file": "vfc_1_weight_or_edge",
+ "lead": "VFC ケージ中継　第 1 夜",
+ "title": "重さか、刃か",
+ "note": "武器戦 5 試合　損傷解析つき生中継",
+ "about": "VFC の深夜の生中継、2 夜の 1 夜目。武器の大会で、今夜は 5 試合。重さで潰す武器と、刃で斬る武器が並ぶ。",
+ "fights": [
+  {
+   "id": "rh",
+   "label": "第 1 試合",
+   "seed": 1,
+   "card": {
+    "fighters": [
+     "ruben-steinbach",
+     "heitor-araujo"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 13.35
+     },
+     {
+      "kind": "loss",
+      "t": 29.3
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 117.49
+     }
+    ]
+   }
+  },
+  {
+   "id": "se",
+   "label": "第 2 試合",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "sakda-rattanakul",
+     "edgar"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 12.92
+     },
+     {
+      "kind": "blow",
+      "t": 17.07
+     }
+    ],
+    "stop": [
+     {
+      "kind": "guard",
+      "t": 117.2
+     }
+    ]
+   }
+  },
+  {
+   "id": "sj",
+   "label": "第 3 試合",
+   "seed": 9,
+   "card": {
+    "fighters": [
+     "surasak-saelim",
+     "joao"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    null,
+    "ナックル"
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 17.35
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 113.91
+     },
+     {
+      "kind": "blow",
+      "t": 118.52
+     }
+    ]
+   }
+  },
+  {
+   "id": "ri",
+   "label": "第 4 試合",
+   "seed": 7,
+   "card": {
+    "fighters": [
+     "raudel-valdes",
+     "isaiah-mercer"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 26.38
+     },
+     {
+      "kind": "blow",
+      "t": 32.38
+     }
+    ]
+   }
+  },
+  {
+   "id": "jk",
+   "label": "メインイベント",
+   "seed": 7,
+   "card": {
+    "fighters": [
+     "jin",
+     "konrad"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 36.4
+     },
+     {
+      "kind": "blow",
+      "t": 52.73
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 123.17
+     },
+     {
+      "kind": "blow",
+      "t": 138.06
+     }
+    ]
+   }
+  }
+ ]
+}

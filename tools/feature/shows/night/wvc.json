@@ -1,0 +1,273 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "武器はなし。体重の区切りもなし。75キロが、158キロと向かい合う。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "体が大きいほど、拳に乗る重さは増えます。では、軽い選手はどう倒すのか。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "WVC無差別級中継！拳と蹴りの6試合！"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "ボクシング部門と総合部門を3試合ずつ。立花と、佐伯さんでお送りします！"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "頭に当たった時と、腹に当たった時。倒れ方の違いを、体の中から見ていきましょう。"
+  }
+ ],
+ "org": "wvc",
+ "hall": "grandArena",
+ "cloth": "voxel",
+ "file": "wvc_open_weight",
+ "lead": "WVC 無差別級中継",
+ "title": "拳と蹴りの 6 試合",
+ "note": "ボクシング部門・総合部門　一撃の科学",
+ "about": "WVC の看板興行の生中継。武器なし・無差別級で、今夜は 6 試合。グローブのボクシング部門と、蹴りも投げもある総合部門が 3 試合ずつ。メインは総合部門の王座戦。",
+ "fights": [
+  {
+   "id": "ry",
+   "label": "第 1 試合",
+   "seed": 1,
+   "card": {
+    "fighters": [
+     "ramon",
+     "yoandry"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 39.53
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 55.4
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 122.55
+     }
+    ]
+   }
+  },
+  {
+   "id": "nr",
+   "label": "第 2 試合",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "narong",
+     "ren"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 38.7
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 58.0
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 115.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sk",
+   "label": "第 3 試合",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "sipho-mokoena",
+     "kofi-hargreaves"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 39.47
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 126.9
+     }
+    ]
+   }
+  },
+  {
+   "id": "at",
+   "label": "第 4 試合",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "akira",
+     "taeyun"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 12.7
+     },
+     {
+      "kind": "blow",
+      "t": 17.88
+     }
+    ]
+   }
+  },
+  {
+   "id": "da",
+   "label": "第 5 試合",
+   "seed": 1,
+   "card": {
+    "fighters": [
+     "dmitri",
+     "albert"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 45.1
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 103.89
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 140.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "km",
+   "label": "メインイベント",
+   "seed": 5,
+   "card": {
+    "fighters": [
+     "kittisak-boonmee",
+     "mandla-mokoena"
+    ],
+    "org": "wvc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門 王座戦",
+   "note": "総合部門の王座戦。キティサックが王者、マンドラは 4 位の挑戦者。",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 45.5
+     },
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 53.0
+     }
+    ]
+   }
+  }
+ ]
+}
