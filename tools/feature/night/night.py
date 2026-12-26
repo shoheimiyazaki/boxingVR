@@ -25,7 +25,7 @@ import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 from bout import BoutShow, voices  # noqa: E402
 from edit import FPS, SR, db, decode, load, write  # noqa: E402
-from fight import SIDES, Fight, on_head  # noqa: E402
+from fight import LOOSE, SIDES, Fight, broken, on_head  # noqa: E402
 
 EXE = os.environ.get("ARENA", os.path.abspath(f"{HERE}/../../../games/MiniRing.Arena/bin/Release/net10.0/miniring-arena.exe"))
 URL = "http://127.0.0.1:47811"
@@ -58,6 +58,9 @@ def do_record(show, spec, one):
     runs = [subprocess.Popen([EXE, "feature", "--card", f"{root}/card.json", *x], stdout=subprocess.DEVNULL) for x in (["--clinic", f"{root}/record/bout"], ["--seeds", f"{one['seed']}-{one['seed']}", "--out", f"{root}/record/bout.jsonl"])]
     if any(p.wait() for p in runs):
         raise SystemExit(f"{one['id']}: 試合の記録が失敗しました")
+    loose = [x for x in broken(f"{root}/record/bout.gear.csv") if x["gap"] > LOOSE]
+    if loose:
+        raise SystemExit(f"{one['id']}: {loose[0]['t']:.1f} 秒から、握る所の柄が無くなった武器が、手から離れて浮いて見えます。別の種か別のカードにしてください")
 
 
 # ---- 語り ----
@@ -106,6 +109,7 @@ def dressings(f, a, z):
 def do_words(show, spec, one):
     import words as WD
     root = root_of(show, one)
+    WD.director.TURN.root = root
     f = Fight(root)
     org = spec["org"]
     events = F.events(f)

@@ -7,6 +7,8 @@ import json
 import os
 import re
 import subprocess
+import threading
+import time
 import urllib.request
 
 VOICE = {"voice": "Yuki", "speed": 1.02}
@@ -50,7 +52,37 @@ def first_json(text):
     return json.JSONDecoder().raw_decode(text)[0]
 
 
+TURN = threading.local()  # いま問いを出している仕事の場所（root）。問いをファイルで渡すとき、どの試合の物かが分かるように
+
+
+def by_hand(prompt, system=None):
+    """問いをファイルで渡す: <root>/desk/001.q.md に問いを書き、答え 001.a.md が置かれるのを待つ（環境変数 NIGHT_WRITER=desk。`claude -p` を使わずに、ほかの書き手に書いてもらう）。
+    決まり（system）の無い問いは照合なので、書き手と別の目が答えられるように <root>/check/ へ分ける。"""
+    folder = f"{TURN.root}/{'desk' if system else 'check'}"
+    os.makedirs(folder, exist_ok=True)
+    n = 1 + max([int(x[:3]) for x in os.listdir(folder) if x.endswith(".q.md")], default=0)
+    if system:
+        put(f"{folder}/system.md", system)
+    put(f"{folder}/{n:03d}.q.md", prompt)
+    answer = f"{folder}/{n:03d}.a.md"
+    end = time.time() + 3600
+    while not os.path.exists(answer):
+        if time.time() > end:
+            raise RuntimeError(f"答えが 1 時間届きません: {answer}")
+        time.sleep(.5)
+    return open(answer, encoding="utf-8").read()
+
+
+def put(path, text):
+    """書き終わってから名前を付ける（読む側が書きかけを見ない）。"""
+    with open(path + ".part", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".part", path)
+
+
 def ask(prompt, model):
+    if os.environ.get("NIGHT_WRITER") == "desk":
+        return first_json(re.search(r"\[\s*\{.*\}\s*\]|\{.*\}", by_hand(prompt), re.S)[0])
     r = subprocess.run(["claude", "-p", "--model", model, "--setting-sources", "", "--strict-mcp-config", "--tools", ""], input=prompt, capture_output=True, text=True, encoding="utf-8", shell=os.name == "nt",
                        env=os.environ | {"CLAUDECODE": ""}, timeout=300)
     m = re.search(r"\[\s*\{.*\}\s*\]|\{.*\}", r.stdout, re.S)

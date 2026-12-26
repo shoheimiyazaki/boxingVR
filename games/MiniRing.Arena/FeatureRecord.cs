@@ -39,6 +39,8 @@ internal sealed class FeatureRecord : IDisposable
     private readonly StreamWriter _wounds;
     private readonly StreamWriter _strikes;
     private readonly StreamWriter _aid;
+    private readonly StreamWriter _gear;
+    private readonly Dictionary<int, (Weapon Weapon, int Version)> _lastGear = [];
     private readonly Dictionary<(int Seat, int Body), string> _lastWound = [];
 
     /// <param name="game">試合（見るだけ）。</param>
@@ -52,6 +54,7 @@ internal sealed class FeatureRecord : IDisposable
         _wounds = Open(path + ".wounds.csv", "t,seat,part,side,skin,skin0,muscle,muscle0,bone,bone0,organ,organ0,cell_ml,bleed_ml_s,attached");
         _strikes = Open(path + ".strikes.csv", "t,seat,victim,part,side,zone,speed,momentum,head_twist,damage,cells,cut_cells,from_tip,edge_deg,axis_deg,flank_deg,down_deg,swing_x,swing_y,swing_z,x,y,z,target");
         _aid = Open(path + ".aid.csv", "t,seat,part,side,kind");
+        _gear = Open(path + ".gear.csv", "t,seat,kind,mass_kg,cells,reach_m,grip_gap_m");
         File.WriteAllText(path + ".info.json", JsonSerializer.Serialize(Describe(game, people), Json));
     }
 
@@ -87,6 +90,7 @@ internal sealed class FeatureRecord : IDisposable
 
             if (step % WoundsEvery == 0)
             {
+                Gear(t, seat, f);
                 Wounds(t, seat, f);
             }
         }
@@ -109,6 +113,48 @@ internal sealed class FeatureRecord : IDisposable
         var tip = Weapon.TipOf(weapon.Kind);
         var length = weapon.Body.Grid.HalfExtents.X * 2f;
         return (state.Position + Vector3.Transform(tip, state.Orientation), state.Position + Vector3.Transform(tip - new Vector3(length, tip.Y, 0f), state.Orientation));
+    }
+
+    /// <summary>
+    /// 握っている武器の、いま残っている形（形が変わったときだけ 1 行）: 重さ、セルの数、握りから先端までの長さ、握る点から最も近いセルまでの隙間。
+    /// 隙間が柄の太さより大きければ、握りの所の柄が無くなっていて、残りは手に触れていない。
+    /// </summary>
+    private void Gear(float t, int seat, Fighter f)
+    {
+        if (_game.WeaponOf(f) is not { } weapon)
+        {
+            if (_lastGear.Remove(seat))
+            {
+                _gear.WriteLine(Line($"{t:0.000},{seat},,0,0,0,"));
+            }
+
+            return;
+        }
+
+        var body = weapon.Body;
+        var version = body.Grid.GeometryVersion;
+        if (_lastGear.TryGetValue(seat, out var last) && last == (weapon, version))
+        {
+            return;
+        }
+
+        _lastGear[seat] = (weapon, version);
+        var hand = f.WieldedBody(Hand.Right) == body.BodyId ? Hand.Right : Hand.Left;
+        var grip = (f.WieldedGrip(hand) ?? Weapon.GripOf(weapon.Kind)) - body.GridCenterLocal;
+        var (cells, gap, tip) = (0, float.MaxValue, float.MinValue);
+        for (var i = 0; i < body.Grid.CellCount; i++)
+        {
+            if (body.Grid.AtIndex(i) == 0)
+            {
+                continue;
+            }
+
+            var (x, y, z) = body.Grid.Coordinates(i);
+            var center = body.Grid.CellCenter(x, y, z);
+            (cells, gap, tip) = (cells + 1, MathF.Min(gap, Vector3.Distance(center, grip)), MathF.Max(tip, center.X));
+        }
+
+        _gear.WriteLine(Line($"{t:0.000},{seat},{weapon.Kind},{body.World.GetMass(body.BodyId):0.000},{cells},{tip - grip.X:0.000},{gap:0.0000}"));
     }
 
     private void Vitals(float t, int seat, Fighter f)
@@ -267,7 +313,7 @@ internal sealed class FeatureRecord : IDisposable
 
     public void Dispose()
     {
-        foreach (var writer in new[] { _motion, _vitals, _wounds, _strikes, _aid })
+        foreach (var writer in new[] { _motion, _vitals, _wounds, _strikes, _aid, _gear })
         {
             writer.Dispose();
         }

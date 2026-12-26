@@ -142,6 +142,8 @@ def events(f):
     for q in f.losses:
         if q["blow"] is None:
             out.append((q["t"], 3, f"{n[q['who']]}の{limb(q)}が体から離れて落ちた" + ("。自分の武器の刃が、自分の体に当たっていた" if q["own"] else "。2 人の武器が激しくぶつかった瞬間だった" if q["clash"] else ""), FOE[q["who"]]))
+    for x in f.broke:
+        out.append((x["t"], 3, f"{n[x['who']]}の{f.people[x['who']]['gear']}が壊れて 2 つに分かれた。{x['was']:.1f} キロのうち、手に残ったのは {x['left']:.1f} キロ", FOE[x["who"]]))
     for d in f.b.downs:
         out.append((d["t"], 3, f"{n[d['who']]}が倒れた", d["who"]))
         if d["up"]:

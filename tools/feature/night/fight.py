@@ -97,6 +97,25 @@ def side_name(side):
 
 ROOTS = ("Head", "UpperArm", "Thigh", "Forearm", "Shin", "Hand", "Foot")   # 体に近い順
 
+LOOSE = .03  # 握る点から最も近い柄までの隙間 [m]。無事な武器は 1 センチに届かない。これより離れると、武器が手から浮いて見える
+
+
+def broken(path):
+    """握った武器が壊れて分かれた所: [{t, who, was, left, gap}]。1 度に 7 % 以上軽くなったら、分かれたとみなす（削れは 1 度に 1 % に届かない）。"""
+    if not os.path.exists(path):  # この欄を持たない、前に撮った記録
+        return []
+    last, out = {}, []
+    for x in rows(path):
+        if x["seat"] not in "01":
+            continue
+        who, kg, gap = SIDES[int(x["seat"])], num(x["mass_kg"]), num(x["grip_gap_m"])
+        was = last.get(who)
+        if was and was[0] == x["kind"] and kg < was[1] * .93:
+            out.append({"t": num(x["t"]), "who": who, "was": was[1], "left": kg, "gap": gap})
+        last[who] = (x["kind"], kg) if x["kind"] else None
+    return out
+
+
 class Table:
     """時刻の順の数の表を、列の名前と時刻で引く。"""
 
@@ -153,6 +172,7 @@ class Fight:
                 self.wounds.setdefault((SIDES[int(x["seat"])], x["part"], x["side"]), []).append(x)
         self.wounds = {k: Table(v, [c for c in v[0] if c not in ("t", "seat", "part", "side")]) for k, v in self.wounds.items()}
         self.aid = [{"t": num(x["t"]), "who": SIDES[int(x["seat"])], "part": x["part"], "side": x["side"], "kind": x["kind"]} for x in rows(r + ".aid.csv") if x["seat"] in "01"]
+        self.broke = [x for x in broken(r + ".gear.csv") if x["t"] < self.end]
         self.cuts = [x for x in hits if x["kind"] == "Cut" and x["attacker"] in SIDES and x["victim"] in SIDES and x["attacker"] != x["victim"]]
         self.own = [{"t": num(x["time"]), "who": x["victim"], "part": x["part"], "speed": num(x["speed"])} for x in hits if x["kind"] == "Cut" and x["attacker"] in SIDES and x["attacker"] == x["victim"] and any(k + ":" in (x["removed_victim"] or "") for k in FLESH)]  # 自分の刃が自分の体を削った時
         raw = np.loadtxt(r + ".motion.csv", delimiter=",", skiprows=1)

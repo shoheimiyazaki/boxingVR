@@ -11,7 +11,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE),
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
-from fight import Table, share_head, share_wounds  # noqa: E402
+from fight import LOOSE, Table, broken, share_head, share_wounds  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import words as WD  # noqa: E402
@@ -234,6 +234,26 @@ def test_the_sent_pieces_cover_the_whole_show():
     import frame as R
     marks = [{"part": p, "at": a} for p, a in (("open", 0), ("a", 27), ("b", 300), ("c", 600), ("close", 900))]
     assert R.pieces(marks, 950) == [("a", 0.0, 300), ("b", 300, 600), ("c", 600, 950)]
+
+
+def test_a_weapon_that_leaves_the_hand_is_found():
+    with tempfile.TemporaryDirectory() as d:
+        path = f"{d}/bout.gear.csv"
+        with open(path, "w", encoding="utf-8") as g:
+            g.write("t,seat,kind,mass_kg,cells,reach_m,grip_gap_m\n0,0,Axe,1.550,9000,0.577,0.0001\n0,1,Pick,2.684,9000,0.560,0.0002\n9,0,Axe,1.545,8990,0.577,0.0001\n16.1,0,Axe,0.820,5000,0.577,0.1829\n26.9,1,Pick,1.570,6000,0.461,0.0002\n40,1,,0,0,0,\n50,1,Pick,2.684,9000,0.560,0.0002\n")
+        found = broken(path)
+    assert [(x["t"], x["who"]) for x in found] == [(16.1, "red"), (26.9, "blue")], "削れ・手放し・渡し直しは数えない"
+    assert [x["gap"] > LOOSE for x in found] == [True, False], "頭が取れただけの棒は、手に残っている"
+    assert broken("無い.csv") == []
+
+
+def test_questions_can_be_answered_through_files():
+    with tempfile.TemporaryDirectory() as d:
+        WD.director.TURN.root = d
+        os.makedirs(f"{d}/desk")
+        open(f"{d}/desk/001.a.md", "w", encoding="utf-8").write("答え")
+        assert WD.director.by_hand("問い", "決まり") == "答え"
+        assert open(f"{d}/desk/001.q.md", encoding="utf-8").read() == "問い" and open(f"{d}/desk/system.md", encoding="utf-8").read() == "決まり"
 
 
 def test_wrong_readings_are_replaced_only_for_the_voice():
