@@ -117,8 +117,10 @@ class Readings:
         self.words = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
 
     def apply(self, say):
+        """数で始まる言葉は、大きい数の途中（12発 の 2発）には当てない。漢字 1 字の言葉は、ほかの漢字と続く所（大柄 の 柄）には当てない。"""
         for word in sorted(self.words, key=len, reverse=True):
-            say = say.replace(word, self.words[word])
+            before, after = ("(?<![0-9.])", "") if word[0].isdigit() else ("(?<![一-龥々])", "(?![一-龥々])") if len(word) == 1 else ("", "")
+            say = re.sub(before + re.escape(word) + after, self.words[word], say)
         return say
 
     def check(self, rows):

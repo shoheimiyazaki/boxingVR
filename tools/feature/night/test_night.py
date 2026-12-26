@@ -173,11 +173,18 @@ def test_two_punches_at_once_do_not_swap_their_effects():
     assert temple["mind"] == (1.0, .5) and temple["winded"] == 0 and temple["core"] == (1.0, 1.0)
 
 
+def test_an_answer_with_two_jsons_uses_the_first():
+    from director import first_json
+    assert first_json('{"wrong": []}\n{"wrong": [1]}') == {"wrong": []}
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")
         r.words = {"深い": "ふかい", "深い傷": "ふかいきず"}
         assert r.apply("深い傷です。深い。") == "ふかいきずです。ふかい。"
+        r.words = {"2発": "にはつ", "柄": "え"}
+        assert r.apply("12発、2発。大柄が柄で打つ。") == "12発、にはつ。大柄がえで打つ。"
 
 
 if __name__ == "__main__":

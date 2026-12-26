@@ -45,13 +45,18 @@ def facts(b, people):
     return "\n".join(head + [r for _, r in sorted(r for r in rows if not isinstance(r, str))] + [f"- 決着: {b.end:.1f} 秒、{b.names[b.winner] + 'の勝ち' if b.winner else '引き分け'}（{b.finish.split('—')[0].strip()}）"])
 
 
+def first_json(text):
+    """文字列の始めの JSON を読む。答えの後ろに、もう 1 つの JSON や説明が続いていても、始めの 1 つだけを使う。"""
+    return json.JSONDecoder().raw_decode(text)[0]
+
+
 def ask(prompt, model):
     r = subprocess.run(["claude", "-p", "--model", model, "--setting-sources", "", "--strict-mcp-config", "--tools", ""], input=prompt, capture_output=True, text=True, encoding="utf-8", shell=os.name == "nt",
                        env=os.environ | {"CLAUDECODE": ""}, timeout=300)
     m = re.search(r"\[\s*\{.*\}\s*\]|\{.*\}", r.stdout, re.S)
     if not m:
         raise RuntimeError(f"演出役の答えが読めません: {(r.stdout + r.stderr)[:300]}")
-    return json.loads(m[0])
+    return first_json(m[0])
 
 
 SHAPE = """番組の形: 冒頭の {question:.1f} 秒は、試合の中の 1 つの場面のスロー映像です（下の「冒頭に使える場面」から選ぶ）。映像は結末の直前で止まり、題名が出ます。そのあと試合を始めから最後まで見せ（実況と解説が付く）、倒れた所はスローでもう一度見せます。最後の {answer:.1f} 秒で、番組の語りが冒頭の問いに答えて終わります。
