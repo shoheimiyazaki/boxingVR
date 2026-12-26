@@ -707,7 +707,7 @@ def verdict(th, fight, how, detail):
 def stats(th, fight, rows):
     """試合の数字の表: rows は [(見出し, 赤の値, 青の値, 単位)]。長い方の帯が伸びる。"""
     def draw(f, t, dur):
-        x0, x1 = 260, W - 260
+        x0, x1 = 170, W - 170
         plate(f, th, x0, 130, x1, 900)
         box(f, x0, 130, x1, 136, th["accent"])
         word(f, th, "試合の数字", 34, W / 2, 178, "mm", th["accent"], 1, 800)
