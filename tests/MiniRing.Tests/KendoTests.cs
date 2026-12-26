@@ -222,6 +222,45 @@ public sealed class KendoTests
         Assert.AreEqual(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, plain).X, "線が無ければ、まだ縁は遠い");
     }
 
+    /// <summary>真剣之部は木刀之部と握る物だけが違う: 審判の線・時間・試合場・使ってよい型は同じで、刀には木刀に合わせた型の補正を掛けない（docs/BOKUTO.md §5）。</summary>
+    [TestMethod]
+    public void TheLiveBladeDivisionChangesOnlyTheSword()
+    {
+        var live = Vkf.In(Vkf.Division("shinken"));
+        Assert.AreEqual(Vkf.Match, live.Match);
+        CollectionAssert.AreEqual(Vkf.Entry.Forms!.ToList(), live.Entry.Forms!.ToList());
+        Assert.AreEqual(WeaponKind.Katana, live.Entry.Issue);
+
+        var (jin, yoandry, division) = OrgBouts.Enter(live, CharacterRoster.Get("jin"), CharacterRoster.Get("yoandry"));
+        Assert.AreEqual("shinken", division.Id);
+        foreach (var fighter in new[] { jin, yoandry })
+        {
+            Assert.AreEqual(WeaponKind.Katana, fighter.Weapon);
+            var used = fighter.WeaponStyle!.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
+            CollectionAssert.AreEquivalent(live.Entry.Forms!.ToList(), used, fighter.Id);
+        }
+
+        var textbook = WeaponCatalog.Textbook(WeaponKind.Katana).Forms?.GetValueOrDefault("flow-men");
+        Assert.AreEqual(textbook, yoandry.WeaponStyle!.Forms?.GetValueOrDefault("flow-men"), "刀の教科書のまま");
+    }
+
+    /// <summary>誰も本籍を置かない真剣之部には、キャンペーンの大会を置かない。木刀之部の大会の id は前のまま（作ったボクサーの戦績が引く）。</summary>
+    [TestMethod]
+    public void OnlyTheWoodenSwordDivisionHasCampaignEvents()
+    {
+        var events = MiniRing.Arena.Campaign.CampaignEvents.All.Where(e => e.Org == "vkf").ToList();
+        Assert.AreEqual("vkf-rookie vkf-ranking vkf-title", string.Join(' ', events.Select(e => e.Id)));
+        Assert.IsTrue(events.All(e => e.Division.Id == "open"));
+        Assert.AreEqual("open", OrgBouts.DivisionOf(Vkf, CharacterRoster.Get("jin"))!.Id, "本籍は木刀之部");
+        Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Arena.Campaign.CampaignEvents.FromJson(
+            """{ "events": [ { "id": "x", "name": "x", "org": "vkf", "tier": "title", "divisions": ["nope"] } ] }"""));
+    }
+
+    /// <summary>構えられなくなった決着にも、画面に出す言葉がある。</summary>
+    [TestMethod]
+    public void LosingTheGripIsCalledByItsOwnWord()
+        => Assert.AreEqual("体崩れ", new TvResult(1, "UNABLE TO CONTINUE  RED WINS", 1, 10f, [], []).Cause);
+
     /// <summary>しなる武器は、ほかの武器と同じ材質のまま、止まるまでの距離だけが長い（接触の力 = エネルギー ÷ 距離が下がる）。</summary>
     [TestMethod]
     public void AFlexibleWeaponStopsOverALongerDistance()

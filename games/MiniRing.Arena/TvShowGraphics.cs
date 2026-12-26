@@ -124,6 +124,7 @@ internal sealed record TvResult(int Winner, string? Finish, int Round, float Rou
         "RING OUT" => "リングの外へ",
         "10 COUNT K.O." => "10 カウント",
         "K.O. — OUT COLD" => "失神",
+        "UNABLE TO CONTINUE" => "体崩れ", // 武器を持てず構えられない（有効打突の試合だけ、docs/BOKUTO.md §4）
         { } tko when tko.StartsWith("TKO — ", StringComparison.Ordinal) => $"1 ラウンドに {tko["TKO — ".Length..].Split(' ')[0]} 度のダウン",
         { } ko when ko.StartsWith("K.O. — ", StringComparison.Ordinal) => Organ(ko["K.O. — ".Length..].Replace(" DESTROYED", "", StringComparison.Ordinal)) is var organ && organ is "失血" or "酸欠" ? organ : organ + "の破壊",
         _ => "",

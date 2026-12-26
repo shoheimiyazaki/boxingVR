@@ -1,10 +1,11 @@
 {
-  // VKF（Voxel Kendo Federation、ボクセル剣道連盟。2026-12-23 ユーザーの指定。架空の団体）: 防具なし・木刀の三本勝負（2026-12-25 ユーザーの指定。それまでは竹刀と防具）。藍・朱・白、板の間の試合場。
-  // 決まりは全日本の剣道の試合をなぞる: 面・小手・胴・突きの有効打突で一本、先に 2 本。木刀を落とす・場外で反則、2 回で相手に一本。本戦が同数なら延長（先に 1 本）。docs/KENDO.md
+  // 全日本撲刀連盟（競技は撲刀。2026-12-27 ユーザーの指定で VKF 剣道から改名。架空の団体。設定は docs/BOKUTO.md）: 防具なし・木刀の三本勝負。藍・朱・白、板の間の試合場。
+  // id の vkf は選手のファイル・試合の記録・順位が引く内部の名前なので変えない（画面には出ない）。
+  // 決まり: 面・小手・胴・突きの有効打突で一本、先に 2 本。木刀を落とす・場外で反則、2 回で相手に一本。本戦が同数なら延長（先に 1 本）。docs/KENDO.md
   "id": "vkf",
-  "name": "Voxel Kendo Federation",
-  "logoText": "VKF",
-  "sport": "Kendo",
+  "name": "全日本撲刀連盟",
+  "logoText": "全撲連",
+  "sport": "撲刀",
   "emblem": "vkf",
   "colors": {
     // accent = 朱、ink = 藍。
@@ -103,23 +104,50 @@
     "forms": ["flow-men", "flow-kote", "flow-do", "flow-gyaku-do", "flow-tsuki", "flow-katate-tsuki", "flow-kirikaeshi", "flow-kote-men", "flow-men-do", "flow-men-tsuki",
       "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-hiki-do"]
   },
-  "divisions": [ { "id": "open", "name": "無差別", "limitKg": null } ],
-  "titles": { "belt": "{org} 選手権", "titleBout": "選手権試合", "bout": "" },
+  // どちらの部も無差別。並びの先（木刀之部）が本籍で、ランキングを持つ。真剣之部は握る物だけが違い、規則は同じ（docs/BOKUTO.md §5）。順位はまだ無い。
+  "divisions": [
+    { "id": "open", "name": "木刀之部", "limitKg": null },
+    { "id": "shinken", "name": "真剣之部", "limitKg": null }
+  ],
+  "divisionRules": {
+    "shinken": {
+      // 刀（日本刀）を渡す。型の補正（Forms）は木刀の振りに合わせた値なので外し、刀の教科書のままにする。
+      "entry": { "issue": "katana", "weaponBot": { "Forms": null } },
+      "titles": { "belt": "全日本撲刀選手権 {division}", "titleBout": "全日本撲刀選手権大会 {division}", "bout": "全日本撲刀選手権大会 {division}" },
+      "text": {
+        "openingRule": "一刀一礼　・　防具なし・真剣の三本勝負　・　規則は木刀之部に同じ",
+        "pointWords": { "DROP": "刀落とし 反則" }
+      },
+      "rulesSheet": [
+        "この記録は全日本撲刀連盟の「全日本撲刀選手権大会 真剣之部」のテレビ中継のためのもの。競技の名前は撲刀（ぼくとう）。大会標語は「一刀一礼」（一刀にも礼節を忘れない）。防具を着けず、日本刀で立ち合う三本勝負。",
+        "\"for\" が 実況 の出来事は画面で見えること（誰がどこを打った・一本・反則・開始線へ戻る・延長）。解説 の出来事は選手の狙いと体の中で起きていること。",
+        "実況は見えたことを伝えて解説に問いを振り、解説は間合いと機会の言葉で答える。数字は本数と時間と順位だけ言う。",
+        "放送席は、どんなにひどい傷でも、武道の中継の品位を崩さない。傷は見えたとおりに言い、驚きも冗談も言わず、すぐに技量・残心・礼法の話へ戻る。",
+        "規則は木刀之部と同じ。面・小手・胴・突きを、刃筋を立てて、刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
+        "刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
+        "倒れて 10 カウントで立てない、または刀を持てなければ、体崩れでそこで負け。"
+      ],
+      "commentary": { "intro": "全日本撲刀連盟が主催する全日本撲刀選手権大会の真剣之部。防具なしで日本刀を握り、面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。連盟は、木刀之部と同じ規則で足りるとしている。" }
+    }
+  },
+  // 木刀之部の王座は世界撲刀選手権者 1 つ。
+  "titles": { "belt": "世界撲刀選手権", "titleBout": "世界撲刀選手権大会", "bout": "" },
   // ランキング: 所属の選手だけ。勝ち 3・引き分け 1。
   "ranking": { "membersOnly": true, "win": 3, "draw": 1, "finishBonus": 0 },
   "text": {
-    "openingRule": "防具なし・木刀の三本勝負　・　先に2本　・　本戦{seconds}秒、同数なら延長",
+    "openingRule": "打受相成　・　防具なし・木刀の三本勝負　・　本戦{seconds}秒、同数なら延長",
     "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "木刀落とし 反則", "AIUCHI": "相打ち" },
     "finishWord": "勝負あり",
     "decisionLine": "延長終了　・　引き分け"
   },
   "rulesSheet": [
-    "この記録は VKF（Voxel Kendo Federation）の大会のテレビ中継のためのもの。防具を着けず、上半身は裸か T シャツ、下は袴で、木刀で打ち合う剣道の三本勝負。",
+    "この記録は全日本撲刀連盟の大会のテレビ中継のためのもの。競技の名前は撲刀（ぼくとう）で、剣道とは別の競技。連盟の標語は「打受相成」（打つ者と受ける者が互いに成長する）。防具を着けず、上半身は裸か T シャツ、下は袴で、木刀で打ち合う三本勝負。",
     "\"for\" が 実況 の出来事は画面で見えること（誰がどこを打った・一本・反則・開始線へ戻る・延長）。解説 の出来事は選手の狙いと体の中で起きていること。",
     "実況は見えたことを伝えて解説に問いを振り、解説は間合いと機会の言葉で答える。数字は本数と時間と順位だけ言う。",
+    "放送席は、どんなにひどい傷でも、武道の中継の品位を崩さない。傷は見えたとおりに言い、驚きも冗談も言わず、すぐに技量・残心・礼法の話へ戻る。",
     "面・小手・胴・突きを、刃筋を立てて、木刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
     "木刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
-    "倒れて 10 カウントで立てなければ、そこで負け。"
+    "倒れて 10 カウントで立てない、または木刀を持てなければ、体崩れでそこで負け。"
   ],
   "draft": {
     "bellWord": "始め",
@@ -147,23 +175,38 @@
     "drawPenalty": 1
   },
   "commentary": {
-    "intro": "VKF（Voxel Kendo Federation）は防具なし・木刀の剣道の団体。面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。",
-    "announcerTone": "静かに間合いを伝え、一本の瞬間に声を張る。",
-    "analystTone": "間合いと機会の解説。なぜその打ちが届いたか・なぜ一本にならなかったかを一言にまとめる。",
+    "intro": "全日本撲刀連盟は撲刀（ぼくとう）の団体。撲刀は、防具なしで木刀を打ち合う、剣道とは別の競技。面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。",
+    "announcerTone": "静かに間合いを伝え、一本の瞬間だけ声を張る。大けがでも騒がず、武道の中継の品位を保つ。",
+    "analystTone": "間合いと機会の解説。どれほど凄惨な場面も、修錬と礼節の言葉で真顔に語る。なぜその打ちが届いたか・なぜ一本にならなかったかを一言にまとめる。",
     "callThing": "一本・決着",
     "callExamples": "「面あり」「小手あり」「胴あり」「勝負あり」など"
   },
   // 英語版（--lang en）: ここの値が本体へ深く重なる。
   "locales": {
     "en": {
+      "name": "All Japan Bokuto Federation",
+      "logoText": "AJBF",
+      "sport": "Bokuto",
       "text": {
         "openingRule": "Wooden swords, no armour  ·  First to two points  ·  {seconds} sec, then overtime",
         "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SWORD", "AIUCHI": "SIMULTANEOUS" },
         "finishWord": "MATCH",
         "decisionLine": "Overtime complete  ·  Draw"
       },
-      "divisions": [ { "id": "open", "name": "Open", "limitKg": null } ],
-      "titles": { "belt": "{org} Championship", "titleBout": "Championship Bout", "bout": "" },
+      "divisions": [
+        { "id": "open", "name": "Wooden Sword Division", "limitKg": null },
+        { "id": "shinken", "name": "Live Blade Division", "limitKg": null }
+      ],
+      "divisionRules": {
+        "shinken": {
+          "titles": { "belt": "All Japan Bokuto Championship, {division}", "titleBout": "All Japan Bokuto Championship, {division}", "bout": "All Japan Bokuto Championship, {division}" },
+          "text": {
+            "openingRule": "One cut, one bow  ·  Live blades, no armour, first to two points  ·  Rules as for wooden swords",
+            "pointWords": { "DROP": "FOUL — DROPPED SWORD" }
+          }
+        }
+      },
+      "titles": { "belt": "World Bokuto Championship", "titleBout": "World Bokuto Championship", "bout": "" },
       "draft": {
         "bellWord": "Hajime",
         "finishCall": "That's the match!",

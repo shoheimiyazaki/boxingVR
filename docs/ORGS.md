@@ -1,12 +1,12 @@
-# 団体（WVC・VFC・IVF・VKF）の決まり・王座・ランキング
+# 団体（WVC・VFC・IVF・全撲連）の決まり・王座・ランキング
 
 2026-11-19、IVF（Interesting Voxing Federation）を足したときに 3 団体の違いを整理した（ユーザーの指定: 「階級別にして WVC と差別化」「王座・ランキング・勝ち負けのルールは他の団体も含め、整理して差別化」）。
 体・物理・材料・ボットの判断は団体によらず同じ（CLAUDE.md §1.5）。違うのは**試合の決まり・出場の条件・王座とランキング・中継の見せ方**で、すべて団体のファイル `games/MiniRing.Arena/Orgs/<id>.json` の値（コードに団体名の分岐を書かない）。
 
 ## 3 団体の比べ
 
-剣道の団体 **VKF** の決まりは [KENDO.md](KENDO.md)。**WVC は 2026-12-23 から 2 部門**（ユーザーの指定）: **ボクシング部門**（グローブとボクシングの教科書だけ。決まりは今までの WVC）と
-**総合格闘技部門**（グローブか素手、武器なし。決まりは `Orgs/wvc.json` の `divisionRules.mma`）。部門ごとに王座とランキングを持つ。武器の選手は WVC に出られない（VFC と VKF へ）。
+撲刀の団体 **全日本撲刀連盟**（全撲連、id は `vkf`。2026-12-27 に VKF から改名）の設定は [BOKUTO.md](BOKUTO.md)、決まりは [KENDO.md](KENDO.md)。木刀之部と真剣之部の 2 部門で、握る物だけが違う（`divisionRules.shinken`）。**WVC は 2026-12-23 から 2 部門**（ユーザーの指定）: **ボクシング部門**（グローブとボクシングの教科書だけ。決まりは今までの WVC）と
+**総合格闘技部門**（グローブか素手、武器なし。決まりは `Orgs/wvc.json` の `divisionRules.mma`）。部門ごとに王座とランキングを持つ。武器の選手は WVC に出られない（VFC と全撲連へ）。
 部門の決まりはファイルの `divisionRules.<部門>` が団体の決まりに重なるだけで（`Organization.In(部門)`・`Sections`）、コードに部門名の分岐は無い。
 
 | | WVC（Wonderful Voxing Council） | VFC（Voxel Fighting Championship） | IVF（Interesting Voxing Federation） |
@@ -39,7 +39,7 @@
 | `entry.weapons` | 武器の選手が出られるか |
 | `entry.textbooks` | 出られる教科書（書かなければ何でも） |
 | `entry.issue` / `entry.forms` | 団体が全員に渡す武器（`catalog:<id>`）と、使ってよい型（ほかの型・武器の種類ごとの技の重みは 0 になる） |
-| `entry.weaponBot` | 渡す武器の教科書への差分（型の重み `TechniqueWeights`・型の補正 `Forms`）。選手の教育はこの上に重なる。入力の側だけ（2026-12-25、VKF の木刀） |
+| `entry.weaponBot` | 渡す武器の教科書への差分（型の重み `TechniqueWeights`・型の補正 `Forms`）。選手の教育はこの上に重なる。入力の側だけ（2026-12-25、撲刀の木刀）。欄を `null` にすると差分なし（部門が団体の差分を外すとき） |
 | `match.attire` | 選手に着せる服の場（描画だけ、[CLOTHING.md](CLOTHING.md) §3） |
 | `divisions` | 階級（軽い順。`limitKg` はその体重ちょうどまで。最後の 1 つだけ `null` = 上限なし） |
 | `titles.belt` / `titleBout` / `bout` | 王座・王者が出る試合・出ない試合の呼び方（`{org}`・`{division}` を差し込む） |
