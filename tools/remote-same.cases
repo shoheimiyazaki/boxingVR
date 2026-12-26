@@ -1,0 +1,22 @@
+# remote-same.sh の既定の場面。1 行 = Arena のコマンド 1 つ（--out は道具が足す）。2 つのビルドで同じ出力になるかを見る。
+# 体の作り・武器・会場の種類を一通り通す。新しい種類（武器・体・会場・仕掛け）を足したら 1 行足す。長さは 1 本 2 分以内。
+statedump --scene fist --seed 1 --seconds 30 --every 240
+statedump --scene katana --seed 1 --seconds 20 --every 240
+statedump --scene vfc2 --seed 1 --seconds 30 --every 240
+statedump --scene royale --seed 1 --seconds 8 --every 240
+statedump --scene bout --venue building --seed 1 --seconds 15 --every 240
+statedump --scene bout --venue press-factory --seed 1 --seconds 15 --every 240
+statedump --scene bout --venue restaurant --seed 1 --seconds 15 --every 240
+statedump --scene bout --venue demolition --seed 1 --seconds 15 --every 240
+statedump --scene bout --venue station --seed 1 --seconds 15 --every 240
+statedump --scene bout --venue hatchery --seed 1 --seconds 15 --every 240
+hitlog --scene chars --red marcus --blue dmitri --seed 1 --seconds 25
+hitlog --scene chars --red jin --blue konrad --seed 1 --seconds 25
+hitlog --scene chars --red sean --blue edgar --seed 1 --seconds 25
+hitlog --scene chars --red daichi --blue hikaru --seed 1 --seconds 25
+hitlog --scene chars --red akira --blue taeyun --seed 1 --seconds 25
+hitlog --scene chars --red narong --blue ren --seed 1 --seconds 25
+hitlog --scene chars --red tsuyoshi --blue vikram --seed 1 --seconds 25
+hitlog --scene chars --red gaston --blue yoandry --seed 1 --seconds 25
+hitlog --scene chars --red galva --blue albert --seed 1 --seconds 25
+hitlog --scene chars --red orgud --blue ramon --seed 1 --seconds 25
