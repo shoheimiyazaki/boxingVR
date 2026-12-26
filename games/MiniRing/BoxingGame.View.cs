@@ -38,6 +38,18 @@ public sealed partial class BoxingGame
         return _renderVoxels;
     }
 
+    /// <summary>中継の会場（描画だけ。null なら今までの居間）。リングのある試合で、会場（<see cref="Venue"/>）の無いときに使う。</summary>
+    public Presentation.BroadcastHall? Hall { get; set; }
+
+    /// <summary>中継の会場を、物理の空間で足す。</summary>
+    internal void WriteHall(List<PrimitiveInstance> instances)
+    {
+        if (HasRing && !FlatBodies)
+        {
+            Hall?.Write(instances, _lookTime);
+        }
+    }
+
     /// <summary>当たった瞬間の光と会場の空気の粒（返すリストは使い回し）。</summary>
     public IReadOnlyList<ParticleInstance> BuildParticles()
     {

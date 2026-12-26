@@ -75,8 +75,10 @@ public static class BoxingRenderer
             figure.WriteInstances(instances); // 這う生き物
         }
 
+        game.WriteHall(instances); // 中継の会場（居間の代わり）
+
         var roomStart = instances.Count;
-        if (game.HasRing && !game.FlatBodies)
+        if (game.HasRing && !game.FlatBodies && game.Hall is null)
         {
             instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目・足場だけの会場では部屋を描かない
         }
@@ -283,7 +285,7 @@ public static class BoxingRenderer
         var staging = game.Staging;
         foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
         {
-            if (fighter.Voxels is not { } body)
+            if (fighter.Voxels is not { } body || ReferenceEquals(fighter, game.Unseen))
             {
                 continue;
             }

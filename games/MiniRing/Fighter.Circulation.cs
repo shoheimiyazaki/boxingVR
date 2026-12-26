@@ -1002,6 +1002,24 @@ public sealed partial class Fighter
         return new PieceDrain(best, bestLocal, blood, MathF.Max(source.OpenArea, 0f), head);
     }
 
+    /// <summary>部位（剛体の番号）ごとの、今の出血の速さ [m³/s]（番組の記録・調べもの用。読むだけ）。</summary>
+    internal Dictionary<int, float> BleedingByPart()
+    {
+        var rates = new Dictionary<int, float>();
+        if (Voxels is { } body)
+        {
+            foreach (var source in _bleeds)
+            {
+                if (source.Rate > 0f && (source.Part ?? WoundPartOf(source, body)) is { } part)
+                {
+                    rates[part.Body.BodyId] = rates.GetValueOrDefault(part.Body.BodyId) + source.Rate;
+                }
+            }
+        }
+
+        return rates;
+    }
+
     /// <summary>臓器の出血が、どの部位の傷から出ているか（その臓器を失った量のいちばん多い部位）。</summary>
     private static VoxelPart? WoundPartOf(BleedSource source, BoxerBody body)
     {
