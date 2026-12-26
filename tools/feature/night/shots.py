@@ -182,6 +182,19 @@ def body_point(f, side, part, lr, t):
             "Thigh": pelvis * .65 + P(foot) * .35, "Shin": pelvis * .25 + P(foot) * .75, "Foot": P(foot)}.get(part, chest)
 
 
+def joint(f, side, part, lr, t):
+    """腕・脚の付け根（肩・腰）の場所: 胸・骨盤から、体の左右（足の並びから見る）へ肩幅・腰幅の半分だけ出た所。"""
+    P = lambda k: np.array(f.place(side, k, t), float)
+    other = "blue" if side == "red" else "red"
+    face = (f.place(other, "chest", t) - P("chest")) * [1, 0, 1]
+    face /= max(1e-6, np.linalg.norm(face))
+    left = np.cross([0, 1, 0], face)
+    feet = (P("left_foot") - P("right_foot")) * [1, 0, 1]
+    left *= math.copysign(1, float(left @ feet) or 1)
+    out = left * (1 if lr == "L" else -1)
+    return P("chest") + out * .2 + [0, .1, 0] if part == "UpperArm" else P("pelvis") + out * .1 - [0, .05, 0]
+
+
 # ---- 紹介・休み・解析の撮り ----
 def tale(f, side, dur, name):
     """名乗りの間の選手: 体を画面の片側に置き、空いた側に札を出す。"""

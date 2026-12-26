@@ -178,6 +178,14 @@ def test_an_answer_with_two_jsons_uses_the_first():
     assert first_json('{"wrong": []}\n{"wrong": [1]}') == {"wrong": []}
 
 
+def test_the_joint_mark_sits_beside_the_chest_on_the_side_of_the_lost_arm():
+    at = {"chest": (0, 3.5, 0), "pelvis": (0, 3, 0), "left_foot": (.2, 2.1, .1), "right_foot": (-.2, 2.1, -.1)}
+    f = SimpleNamespace(place=lambda side, spot, t: np.array(at[spot] if side == "blue" else (0, 3.5, 1.2), float))
+    left, right = SH.joint(f, "blue", "UpperArm", "L", 1.0), SH.joint(f, "blue", "UpperArm", "R", 1.0)
+    assert left[0] > .15 and right[0] < -.15 and left[1] > 3.5
+    assert SH.joint(f, "blue", "Thigh", "L", 1.0)[1] < 3
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")

@@ -519,7 +519,8 @@ def wounds(f, t, at):
     """透視の体に出す札 [(点, 見出し, 一言, 左右)]。"""
     out = []
     if t["kind"] == "loss":
-        out.append((SH.contact(f, t), f"{F.ROOT_NAME[t['part'][0]]}のつなぎ目", f"ここで{t['what']}が離れた"))
+        at_root = SH.joint(f, t["to"], *t["part"], t["t"] - .02) if t["part"][0] in ("UpperArm", "Thigh") else SH.contact(f, t)
+        out.append((at_root, f"{F.ROOT_NAME[t['part'][0]]}のつなぎ目", f"ここで{t['what']}が離れた"))
     elif t["kind"] == "blow":
         x = min((x for x in f.blows if x["by"] == t["by"]), key=lambda x: abs(x["t"] - t["t"]))
         for (part, side), g in sorted(x["cut"].items(), key=lambda kv: -sum(kv[1].values()))[:3]:
