@@ -66,11 +66,17 @@ def by_hand(prompt, system=None):
     put(f"{folder}/{n:03d}.q.md", prompt)
     answer = f"{folder}/{n:03d}.a.md"
     end = time.time() + 3600
-    while not os.path.exists(answer):
-        if time.time() > end:
-            raise RuntimeError(f"答えが 1 時間届きません: {answer}")
+    was = None
+    while time.time() < end:
+        try:
+            now = open(answer, encoding="utf-8").read()
+        except (FileNotFoundError, PermissionError, UnicodeDecodeError):  # まだ無い・書いている途中
+            now = None
+        if now and now == was:  # 2 度続けて同じなら、書き終わっている
+            return now
+        was = now
         time.sleep(.5)
-    return open(answer, encoding="utf-8").read()
+    raise RuntimeError(f"答えが 1 時間届きません: {answer}")
 
 
 def put(path, text):
