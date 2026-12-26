@@ -376,6 +376,20 @@ public static class FighterPackage
         }
     }
 
+    /// <summary>
+    /// 専用の武器を握らないキャラを、専用の武器が残るフォルダへ上書きしようとしたら断る（書いた後では、目録と武器が食い違って読めなくなる。人の作った武器なので黙って消さない）。
+    /// 何かを書く前に呼ぶ。
+    /// </summary>
+    public static void RefuseLeftoverWeapon(string directory, FighterCharacter character)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        var left = Path.Combine(directory, WeaponPath);
+        if (CharacterFile.CustomWeapon(character) is null && File.Exists(left))
+        {
+            throw new InvalidDataException($"このフォルダには専用の武器が残っています（{left}）。ほかの武器で上書きするなら {WeaponFolder}/ を先にどけるか、別の id で保存してください。");
+        }
+    }
+
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
     {

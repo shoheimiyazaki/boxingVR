@@ -93,6 +93,12 @@ public sealed class CharacterMakerTests
             Assert.IsTrue(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, FighterPackage.WeaponPath)));
             var outside = new Weapons.WeaponSource("""{"format": 1, "name": "x", "handling": "club", "vox": "../x.vox"}""", "AAAA");
             Assert.ThrowsExactly<InvalidDataException>(() => FighterPackage.WriteWeapon(Path.Combine(root, "sean-copy"), outside), "フォルダの外へは書かない");
+
+            // 武器を持ち替えて上書きすると、残った weapon/ と目録が食い違って読めなくなる: 書く前に断り、前の選手はそのまま読める。
+            var before = File.ReadAllText(path);
+            Assert.ThrowsExactly<InvalidDataException>(() => UserFighters.Save(CharacterMaker.FromCharacter(sean) with { Id = "sean-copy", Weapon = "katana", WeaponFile = null }, root, overwrite: true));
+            Assert.AreEqual(before, File.ReadAllText(path));
+            Assert.AreEqual(0, UserFighters.Load(root).Errors.Count);
         }
         finally
         {

@@ -407,6 +407,10 @@ internal sealed class MakerServer
 
             FighterPackage.WriteWeapon(FighterPackage.DirectoryOf(dir, character.Id), weapon);
         }
+        else if (target == "roster")
+        {
+            FighterPackage.RefuseLeftoverWeapon(FighterPackage.DirectoryOf(dir, character.Id), character);
+        }
 
         File.WriteAllText(path, json, new UTF8Encoding(false));
         Console.WriteLine($"キャラメイク: 保存 {path}");

@@ -94,6 +94,7 @@ public static class UserFighters
             throw new InvalidDataException($"id '{id}' のファイターは既にあります（{path}）。別の名前にするか、上書きしてください。");
         }
 
+        FighterPackage.RefuseLeftoverWeapon(FighterPackage.DirectoryOf(root, id), checkedCharacter);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
