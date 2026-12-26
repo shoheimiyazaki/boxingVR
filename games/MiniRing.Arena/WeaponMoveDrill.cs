@@ -60,7 +60,7 @@ internal static class WeaponMoveDrill
         var seeds = o.Int("bouts", 2, min: 1);
         if (o.Get("video") is { } video)
         {
-            var shots = jobs.Select(j => new SwingVideo.Shot(WeaponLibrary.Get(j.Weapon).Name, WeaponMovesets.Names.TryGetValue(j.Move, out var n) ? n.Ja : j.Move, j.Move, after =>
+            var shots = jobs.Select(j => new SwingVideo.Shot(Weapon.NameOf(KindOf(j.Weapon)), WeaponMovesets.Names.TryGetValue(j.Move, out var n) ? n.Ja : j.Move, j.Move, after =>
             {
                 var r = One(j.Weapon, j.Move, 1, after);
                 return $"{j.Weapon} {r.Zones} self {r.Self:0}";
@@ -108,7 +108,11 @@ internal static class WeaponMoveDrill
     internal static List<(string Weapon, string Move)> Jobs(IReadOnlyList<string> ids, string? only) =>
         [.. ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).Where(j => only is null || only.Split(',').Contains(j.Move))];
 
-    private static IReadOnlyList<string> MovesOf(string id) => WeaponMovesets.FamilyOf(WeaponLibrary.Get(id).Kind) is { } f ? [.. f.Moves.Keys, .. f.Base.Keys] : [];
+    private static IReadOnlyList<string> MovesOf(string id) => WeaponMovesets.FamilyOf(KindOf(id)) is { } f ? [.. f.Moves.Keys, .. f.Base.Keys]
+        : FormSwordsman.HasForms(KindOf(id)) ? [.. FormSwordsman.Forms(KindOf(id)).Select(m => m.Name)] : [];
+
+    /// <summary>武器カタログの id か、組み込みの武器の名前（<c>staff</c>・<c>club</c>…）。</summary>
+    private static WeaponKind KindOf(string weapon) => WeaponLibrary.Ids.Contains(weapon) ? WeaponLibrary.Get(weapon).Kind : CharacterRoster.ParseWeaponName(weapon);
 
     private static List<MoveTrial> Workers(IReadOnlyList<string> ids, Options o, int workers)
     {
@@ -154,7 +158,7 @@ internal static class WeaponMoveDrill
     private static List<string> Trace(string weapon, string move)
     {
         var rows = new List<string> { string.Create(CultureInfo.InvariantCulture, $"# {weapon} {move}: 秒 | 実際 高さ 方位 速さ 刃筋 | 指令 高さ 方位 速さ 刃筋 | 左手 | 胸の間 | 当たり") };
-        var kind = WeaponLibrary.Get(weapon).Kind;
+        var kind = KindOf(weapon);
         var (grip, tip) = (Weapon.GripOf(kind), Weapon.TipOf(kind));
         var at = new System.Numerics.Vector3(grip.X + (0.9f * (tip.X - grip.X)), 0f, 0f);
         System.Numerics.Vector3? was = null, wasAsked = null;
@@ -221,10 +225,16 @@ internal static class WeaponMoveDrill
 
     internal static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null, FighterTuning? tuning = null, Voxels.FaceSpec? strikerFace = null)
     {
-        var kind = WeaponLibrary.Get(weapon).Kind;
+        var kind = KindOf(weapon);
         var body = CharacterRoster.Get(BodyId).Build;
         var target = CharacterRoster.Get(TargetId).Build;
         var textbook = WeaponCatalog.Textbook(kind);
+        if (!FormSwordsman.FormNames(kind, textbook.FlowMoves).Contains(move))
+        {
+            // その武器の技に無い名前は、技のファイル（種類の技か --dir の候補）から足して測る。
+            textbook = textbook with { FlowMoves = new Dictionary<string, Motion.MoveFile>(textbook.FlowMoves ?? new Dictionary<string, Motion.MoveFile>()) { [move] = WeaponMovesets.Move(move) } };
+        }
+
         var style = _trying.On(textbook, move) with
         {
             Defense = SwordDefense.None,

@@ -35,7 +35,7 @@ internal static class FeatureCommand
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
     /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, string? Overlay = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -83,7 +83,8 @@ internal static class FeatureCommand
     private static BoxingGame Create(Card card)
     {
         var org = card.Org is { } id ? Organizations.Get(id) : null;
-        var fighters = card.Fighters.Select(f => RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。")).Select(f => org is null ? f : OrgBouts.Equip(org, f)).ToArray();
+        var fighters = card.Fighters.Select(f => f.Contains('@', StringComparison.Ordinal) ? WeaponExcitementLab.Named(f) : RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。"))
+            .Select(f => WeaponExcitementLab.WithOverlay(f, card.Overlay)).Select(f => org is null ? f : OrgBouts.Equip(org, f)).ToArray(); // 候補の経路・教育を重ねて比べる（weaponexcitement の --overlay と同じファイル）
         var rules = MatchRules.Vfc with { Rounds = 1, RoundSeconds = card.Seconds, UnconsciousCountSeconds = card.OutCount, IntroSeconds = 0f, EndSeconds = 0f };
         var mood = card.Light ?? Organizations.Get(card.Mood).ArenaMood;
         if (fighters.Length > 2)

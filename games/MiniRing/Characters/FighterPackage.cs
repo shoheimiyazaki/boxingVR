@@ -357,6 +357,25 @@ public static class FighterPackage
         return new WeaponSource(json, voxes.Count == 0 ? null : Convert.ToBase64String(voxes[0].Bytes));
     }
 
+    /// <summary>オリジナルの武器の中身を、パッケージのフォルダの <c>weapon/</c> へ書く（形が .vox なら、weapon.json に書いた名前で隣に）。</summary>
+    public static void WriteWeapon(string directory, WeaponSource weapon)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentNullException.ThrowIfNull(weapon);
+        var name = WeaponFile.Parse(weapon.Json).Vox;
+        if (name is not null && name.AsSpan().IndexOfAny("/\\:") >= 0)
+        {
+            throw new InvalidDataException($"{WeaponPath} の vox '{name}' はファイルの名前だけを書いてください（フォルダの外へは書けません）。");
+        }
+
+        Directory.CreateDirectory(Path.Combine(directory, WeaponFolder));
+        File.WriteAllText(Path.Combine(directory, WeaponPath), weapon.Json, new UTF8Encoding(false));
+        if (weapon.VoxBase64 is { } vox && name is not null)
+        {
+            File.WriteAllBytes(Path.Combine(directory, WeaponFolder, name), Convert.FromBase64String(vox));
+        }
+    }
+
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
     {

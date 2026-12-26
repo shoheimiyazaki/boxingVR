@@ -23,7 +23,7 @@ public sealed class CharacterMakerTests
         foreach (var c in CharacterRoster.All)
         {
             var json = CharacterFile.Write(c);
-            var back = Reload(c.Id, json);
+            var back = CharacterRoster.FromFile($"{c.Id}.json", json, CharacterFile.CustomWeapon(c), BuiltIn); // 専用の武器は目録の隣のファイル
             Assert.AreEqual(json, CharacterFile.Write(back), $"{c.Id}: 書いて読んで書いた物が同じ");
             Assert.AreEqual(c.Build, back.Build, c.Id);
             Assert.AreEqual(c.Order, back.Order, c.Id);
@@ -69,6 +69,7 @@ public sealed class CharacterMakerTests
             var (back, json) = CharacterMaker.ToFile(CharacterMaker.FromCharacter(c));
             Assert.AreEqual(c.Style.ToJson(), back.Style.ToJson(), $"{c.Id}: 育てた教育が残る");
             Assert.AreEqual(c.WeaponStyle?.ToJson(), back.WeaponStyle?.ToJson(), c.Id);
+            Assert.AreEqual(c.Weapon, back.Weapon, $"{c.Id}: 専用の武器も中身ごと残る");
             Assert.AreEqual(c.Record.Count, back.Record.Count, c.Id);
             Assert.AreEqual(c.Build, back.Build, c.Id);
             Assert.AreEqual(c.Order, back.Order, c.Id);
@@ -76,6 +77,26 @@ public sealed class CharacterMakerTests
             var again = CharacterMaker.ToFile(CharacterMaker.FromCharacter(back)).Json;
             var diff = json.Split('\n').Zip(again.Split('\n')).FirstOrDefault(p => p.First != p.Second);
             Assert.AreEqual(json, again, $"{c.Id}: {diff.First} → {diff.Second}");
+        }
+    }
+
+    /// <summary>専用の武器を持つ選手（ショーンの棍棒）の写しをユーザーのフォルダへ保存しても、武器の形ごと残る。</summary>
+    [TestMethod]
+    public void SavingACopyOfAFighterWithItsOwnWeapon_WritesTheWeaponBesideIt()
+    {
+        var root = Directory.CreateTempSubdirectory("maker-weapon-").FullName;
+        try
+        {
+            var sean = CharacterRoster.Get("sean");
+            var (copy, path) = UserFighters.Save(CharacterMaker.FromCharacter(sean) with { Id = "sean-copy" }, root);
+            Assert.AreEqual(sean.Weapon, copy.Weapon);
+            Assert.IsTrue(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, FighterPackage.WeaponPath)));
+            var outside = new Weapons.WeaponSource("""{"format": 1, "name": "x", "handling": "club", "vox": "../x.vox"}""", "AAAA");
+            Assert.ThrowsExactly<InvalidDataException>(() => FighterPackage.WriteWeapon(Path.Combine(root, "sean-copy"), outside), "フォルダの外へは書かない");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 

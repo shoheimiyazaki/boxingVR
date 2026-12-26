@@ -99,6 +99,11 @@ public static class UserFighters
         File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
         try
         {
+            if (CharacterFile.CustomWeapon(checkedCharacter) is { } weapon)
+            {
+                FighterPackage.WriteWeapon(FighterPackage.DirectoryOf(root, id), weapon);
+            }
+
             File.Move(temp, path, overwrite: true);
             var reread = CharacterRoster.LoadFile(FighterPackage.DirectoryOf(root, id), [.. others.Where(other => other != id)]);
             return (reread, path);

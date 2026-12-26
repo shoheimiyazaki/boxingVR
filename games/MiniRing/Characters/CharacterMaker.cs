@@ -91,6 +91,9 @@ public sealed record CharacterDraft
     /// <summary>握る武器（名簿の名前、無ければ null）。</summary>
     public string? Weapon { get; init; }
 
+    /// <summary><see cref="Weapon"/> が <c>custom</c> のときの武器の中身（パッケージの <c>weapon/</c>）。保存する側が目録の隣に書く（<see cref="FighterPackage.WriteWeapon"/>）。</summary>
+    public WeaponSource? WeaponFile { get; init; }
+
     /// <summary>プロフィール（任意。身長・体重は体から入れ直すので、書かなくてよい）。</summary>
     public CharacterProfile? Profile { get; init; }
 
@@ -308,6 +311,7 @@ public static class CharacterMaker
             Textbook = character.StyleName,
             Wear = CharacterFile.WearName(character.Wear),
             Weapon = character.Weapon is { } w ? CharacterFile.WeaponName(w) : null,
+            WeaponFile = CharacterFile.CustomWeapon(character),
             Profile = character.Profile,
             Education = CharacterFile.ToNode(character)["education"]!.AsObject(),
             Record = CharacterFile.ToNode(character)["record"]!.AsArray(),
@@ -334,7 +338,7 @@ public static class CharacterMaker
         }
 
         var json = CharacterFile.Format(node);
-        var loaded = CharacterRoster.FromFiles([($"{character.Id}.json", json)], knownIds ?? [.. CharacterRoster.All.Select(c => c.Id)]).Single();
+        var loaded = CharacterRoster.FromFile($"{character.Id}.json", json, CharacterFile.CustomWeapon(character), knownIds ?? [.. CharacterRoster.All.Select(c => c.Id)]);
         return (loaded, json);
     }
 
@@ -394,6 +398,8 @@ public static class CharacterMaker
         }
 
         WeaponKind? weapon = string.IsNullOrWhiteSpace(d.Weapon) ? null
+            : d.Weapon.Trim().Equals(FighterPackage.CustomWeaponName, StringComparison.OrdinalIgnoreCase)
+                ? WeaponDesign.Load(d.WeaponFile ?? throw new InvalidDataException($"武器 \"{FighterPackage.CustomWeaponName}\" には、武器の中身（weaponFile）が要ります。")).Kind
             : WeaponLibrary.TryParse(d.Weapon, out var listed) ? listed.Kind
             : CharacterFile.Weapons.Cast<WeaponKind?>().FirstOrDefault(w => CharacterFile.WeaponName(w!.Value).Equals(d.Weapon.Trim(), StringComparison.OrdinalIgnoreCase))
               ?? throw new InvalidDataException($"武器 '{d.Weapon}' は知りません（{string.Join(", ", CharacterFile.Weapons.Select(CharacterFile.WeaponName))}）。");
