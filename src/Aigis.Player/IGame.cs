@@ -45,7 +45,7 @@ public interface IGame<in TInput> : IDisposable
 
     /// <summary>
     /// This frame's particle billboards — footstep dust, blood spray, explosions (see
-    /// <see cref="ParticleSystem"/>, whose <c>BuildInstances()</c> is the usual one-line body).
+    /// <c>ParticleSystem</c>, whose <c>BuildInstances()</c> is the usual one-line body).
     /// Drawn over the scene from <see cref="BuildRenderables"/> and under its debug lines.
     /// <para>
     /// A separate member with a default rather than a third element in

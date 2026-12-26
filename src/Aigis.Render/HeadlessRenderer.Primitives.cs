@@ -61,7 +61,7 @@ public sealed unsafe partial class HeadlessRenderer
     /// camera-independent (see <see cref="ScreenText"/>/<c>HeadlessRenderer.Overlay.cs</c>).
     /// Optional and defaults to none so existing callers are unaffected.</param>
     /// <param name="particles">Camera-facing billboards (dust, blood, fire — see
-    /// <see cref="ParticleSystem"/>), blended over <paramref name="instances"/> but UNDER
+    /// <c>ParticleSystem</c>), blended over <paramref name="instances"/> but UNDER
     /// <paramref name="lines"/>: debug gizmos have to stay readable through an effect, which is
     /// the whole reason to draw them. Last in the parameter list, not in draw order, so the
     /// existing positional callers that pass <paramref name="text"/> keep compiling.</param>
@@ -144,7 +144,7 @@ public sealed unsafe partial class HeadlessRenderer
 
     /// <summary><see cref="RenderPrimitiveScene"/>
     /// with the finishing pass's taps confined to <paramref name="postProcessSampleRect"/> (whole-target
-    /// uv, top-left origin) — the split-screen view's rectangle, for <see cref="MultiViewHeadlessRenderer"/>.
+    /// uv, top-left origin) — the split-screen view's rectangle, for <c>MultiViewHeadlessRenderer</c>.
     /// <see langword="null"/> samples the whole target.</summary>
     internal byte[] RenderPrimitiveSceneForView(
         Vector4 clearColor,
