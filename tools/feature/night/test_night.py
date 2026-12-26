@@ -186,6 +186,16 @@ def test_the_joint_mark_sits_beside_the_chest_on_the_side_of_the_lost_arm():
     assert SH.joint(f, "blue", "Thigh", "L", 1.0)[1] < 3
 
 
+def test_wound_clips_follow_the_order_the_analyst_names_them():
+    say = lambda text, sec: {"say": text, "voice": {"seconds": sec}}
+    lines = [say("どこから血を失ったんでしょう。", 2.0), say("まず左太ももです。", 3.0), say("そして第2ラウンドの胸。", 4.0)]
+    rows = N.spoken_order(["胸の上", "左太もも"], lines, 11.0)
+    assert [i for i, _, _ in rows] == [1, 0]
+    assert rows[0][1] == 0 and 5 < rows[1][1] < 9 and rows[1][2] == 11.0
+    assert N.spoken_order(["腹"], lines, 8.0) == [(0, 0.0, 8.0)], "名の出ない傷も出す"
+    assert N.spoken_order(["", ""], lines, 10.0) == [(0, 0.0, 5.0), (1, 5.0, 10.0)], "名の無い当たりは、同じ長さずつ元の順で"
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")

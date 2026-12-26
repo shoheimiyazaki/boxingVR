@@ -473,14 +473,15 @@ def analysis(s, f, w, p, t, th, left):
             z = a + d * speed
             s.clip(take, 0, d, look=look, over=[L.graph(th, f, t["to"], keys, t["t"] - 1.0, max(z, t["t"] + 3), (1190, 330, 1660, 640), now, marks=[(t["t"], "当たり")], title=f"{f.names[t['to']]}の体"), L.slow_tag(th, speed), frame], gain=-4)
         elif beat == "open":
-            each = d / max(1, len(takes))
-            for i, k in enumerate(takes):
+            srcs = [next((q for q in t["sources"] if abs(q["t"] - t["opened"][i][0]) < 1), None) if t["kind"] == "blood" else None for i in range(len(takes))]
+            for no, (i, a, z) in enumerate(spoken_order([q["name"] if q else "" for q in srcs], lines, d)):
+                k, each, src = takes[i], z - a, srcs[i]
                 n = s.length(k) - .02
-                src = next((q for q in t["sources"] if abs(q["t"] - t["opened"][i][0]) < 1), None)
+                stretch = max(1.0, min(2.4, (each - .8) / n))  # 解説が長い所は、もっとゆっくり流して止め絵を短くする
                 note = L.source_tag(th, src, f) if src else None
                 start = s.t
-                s.put(each, held(k, int(n * FPS), look), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[v for v in (note, L.slow_tag(th, SH.OPEN_SLOW), L.lab(th, title, step, chain, (lambda q, i=start: left(q, i)) if left else None)) if v], name=k)
-                if i:
+                s.put(each, held(k, int(n * FPS), look, stretch), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[v for v in (note, L.slow_tag(th, SH.OPEN_SLOW / stretch), L.lab(th, title, step, chain, (lambda q, i=start: left(q, i)) if left else None)) if v], name=k)
+                if no:
                     s.sound("tick", gain=-9, last=True)
         elif beat == "curve":
             until = min(t["until"], t["down"] + 1.5 if t["down"] and t["kind"] != "fold" else t["until"])
@@ -493,14 +494,38 @@ def analysis(s, f, w, p, t, th, left):
         s.talk(lines, item + .35)
 
 
-def held(take, last, look):
-    """撮りを last コマ目まで流し、そこで止める。"""
+def spoken_order(names, lines, total, least=1.8):
+    """傷の映像を、解説がその傷の名を言う順と時刻に合わせる。[(何番目の傷, 始まり [s], 終わり [s])]。名の出ない傷は、残りの時間に元の順で出す。"""
+    said = {}
+    for i, name in enumerate(names):
+        for key in dict.fromkeys((name, name.replace("の上", ""), name.lstrip("左右"), "腕" if name.endswith("腕") else name)):
+            at = 0.0
+            for x in lines:
+                spot, sec = x["say"].find(key), x["voice"]["seconds"]
+                if key and spot >= 0:
+                    said[i] = at + sec * spot / len(x["say"])
+                    break
+                at += sec + .12
+            if i in said:
+                break
+    order = sorted(said, key=said.get) + [i for i in range(len(names)) if i not in said]
+    begin = [0.0]
+    for no, i in enumerate(order[1:], 1):
+        rest = len(order) - no
+        want = said[i] if i in said else begin[-1] + (total - begin[-1]) / (rest + 1)
+        begin.append(min(max(want, begin[-1] + least), total - least * rest))
+    return [(i, a, z) for i, a, z in zip(order, begin, begin[1:] + [total])]
+
+
+def held(take, last, look, stretch=1.0):
+    """撮りを last コマ目まで流し、そこで止める。stretch 倍の長さに伸ばして流せる。"""
     def make(show, it):
         n, frame = 0, None
         for g in decode(f"{show.root}/clips/{take}.mp4", 0, it.dur, look):
             if n <= last:
                 frame = g
-            yield frame.copy()
+            for _ in range(int((n + 1) * stretch) - int(n * stretch)):
+                yield frame.copy()
             n += 1
         while True:
             yield frame.copy()
