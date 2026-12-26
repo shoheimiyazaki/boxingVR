@@ -230,6 +230,12 @@ def test_written_lines_are_given_a_seat():
     assert [x["who"] for x in R.seated([{"who": "実況"}, {"who": "解説"}, {"who": "announcer"}])] == ["announcer", "commentator", "announcer"]
 
 
+def test_the_sent_pieces_cover_the_whole_show():
+    import frame as R
+    marks = [{"part": p, "at": a} for p, a in (("open", 0), ("a", 27), ("b", 300), ("c", 600), ("close", 900))]
+    assert R.pieces(marks, 950) == [("a", 0.0, 300), ("b", 300, 600), ("c", 600, 950)]
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")

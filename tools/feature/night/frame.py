@@ -210,7 +210,31 @@ def do_join(show, spec):
     at, marks = 0.0, []
     for p in parts:
         with wave.open(f"{p}/part.wav") as w:
-            marks.append({"part": os.path.basename(p), "at": round(at, 2)})
+            marks.append({"part": os.path.basename(p), "at": round(at, 2), "seconds": round(w.getnframes() / 48000, 2)})
             at += w.getnframes() / 48000
     save(f"{show}/marks.json", marks)
     print(name, f"{at:.1f} 秒", json.dumps(marks, ensure_ascii=False))
+
+
+SEND_MIB, SEND_AUDIO = 28.5, 96  # 1 本の上限 [MiB]（送れるのは 30 まで）と、音 [kbit/s]
+
+
+def pieces(marks, total):
+    """つないだ番組を、送る 1 本ずつに分ける [(名前, 始まり, 終わり)]。冒頭は始めの試合に、結びは最後の試合に付ける。"""
+    fights = [m for m in marks if m["part"] not in ("open", "close")]
+    starts = [0.0] + [m["at"] for m in fights[1:]] + [total]
+    return [(m["part"], a, z) for m, a, z in zip(fights, starts, starts[1:])]
+
+
+def do_send(show, spec):
+    """送る用: 試合ごとに切り、960x540・30 fps へ縮める（音は残す）。1 本が SEND_MIB に収まる速さで書く。"""
+    marks = read(f"{show}/marks.json")
+    out = f"{os.path.dirname(os.path.dirname(show))}/send"
+    os.makedirs(out, exist_ok=True)
+    for n, (name, a, z) in enumerate(pieces(marks, marks[-1]["at"] + marks[-1]["seconds"]), 1):
+        rate = min(1500, int(SEND_MIB * 8 * 1024 * 1.024 / (z - a) - SEND_AUDIO - 12))
+        path = f"{out}/{spec['file']}-{n}-{name}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{z - a:.3f}", "-i", f"{os.path.dirname(out)}/{spec['file']}.mp4", "-vf", "fps=30,scale=960:540:flags=lanczos",
+                        "-c:v", "h264_nvenc", "-preset", "p7", "-multipass", "fullres", "-rc", "vbr", "-b:v", f"{rate}k", "-maxrate", f"{rate * 2}k", "-bufsize", f"{rate * 4}k", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", f"{SEND_AUDIO}k", "-movflags", "+faststart", path], check=True)
+        print(path, f"{os.path.getsize(path) / 2 ** 20:.1f} MiB", f"{z - a:.0f} 秒", f"{rate} kbit/s")

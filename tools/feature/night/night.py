@@ -1,7 +1,7 @@
 """団体の大会を、1 本の中継番組にする。
 
   py -3 -X utf8 tools/feature/night/night.py <番組の場所> [段 ...]       場所には show.json（shows/night/*.json の写し）
-  段: record 試合の記録 / words 語り / film 撮影 / build 試合ごとの組み立て / open 冒頭と結び / join つなぐ（省けば全部）
+  段: record 試合の記録 / words 語り / film 撮影 / build 試合ごとの組み立て / open 冒頭と結び / join つなぐ（省けば全部）/ send 送る用に試合ごとに切って縮める
   --only <試合の id,...> で試合を絞る。
 
 試合 1 つが、1 つの番組の部品（<場所>/<id>/: card.json・record/・plan.json・words.json・clips/・part.mp4・part.wav）。説明は docs/commentary/NIGHT_SHOW.md。
@@ -608,7 +608,7 @@ def main():
     for stage in stages:
         if stage == "film":
             do_film(show, spec, ones)
-        elif stage in ("open", "join"):
+        elif stage in ("open", "join", "send"):
             import frame
             getattr(frame, "do_" + stage)(show, spec)
         elif stage in ("record", "words"):  # 記録は 2 試合ずつ、語りは（LLM と声を待つだけなので）4 試合ずつ
