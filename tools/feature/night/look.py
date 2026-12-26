@@ -799,7 +799,7 @@ def weapon_plot(th, rows, picks):
             blend(f, _dot(11, color[n]), 1400, y, k, "mm")
             word(f, th, n, 30, 1424, y, "lm", th["ink"], k * (1 if now or t > .4 + len(names) * each else .5), 800)
             if mine:
-                mid = sorted(r[2] for r in mine)[len(mine) // 2]
+                mid = float(np.median([r[2] for r in mine]))
                 figure(f, th, f"{mid:.1f} kg", 28, W - 90, y, "rm", th["soft"], k)
     return draw
 
@@ -811,7 +811,7 @@ def sheet(th, title, heads, rows):
         box(f, 150, 140, W - 150, 146, th["accent"])
         for h, x, a, _, _ in heads:
             word(f, th, h, 25, x, 186, a, th["soft"], 1, 700)
-        gap = min(74, 740 / max(1, len(rows)))
+        gap = min(74, 690 / max(1, len(rows)))  # 字幕に掛からない高さまで
         size = 34 if gap > 55 else 28
         for i, r in enumerate(rows):
             k = ease((t - .3 - i * .16) / .3)

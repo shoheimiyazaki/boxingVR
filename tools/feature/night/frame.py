@@ -49,7 +49,7 @@ def data(show, spec):
                 w = p["weapon"]
                 real = [x for x in mine if x["weight"] >= F.SMALL]
                 rows.append([p["gear"] or "拳と蹴り", f.names[s], w["massKg"] if w else "はめる", F.kmh(max(x["speed"] for x in mine)), middle([x["mass"] for x in real]), middle([x["ml"] for x in real]), sum(x["bleed"] for x in mine), "刃なし" if w and w["blunt"] else "刃"])
-                dots += [(p["gear"] or "拳と蹴り", F.kmh(x["speed"]), x["mass"], x["ml"]) for x in mine if x["speed"] > 2]
+                dots += [(p["gear"] or "拳と蹴り", F.kmh(x["speed"]), x["mass"], x["ml"]) for x in real]  # 表と同じ、主な当たりだけ
             elif org == "vkf":
                 for t, who, call, good in f.points():
                     if who == s and good:
