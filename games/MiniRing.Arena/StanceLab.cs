@@ -407,10 +407,7 @@ internal static class StanceLab
 
         var report = text.ToString();
         Console.WriteLine(report);
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, report);
-        }
+        o.WriteOut(report);
 
         return 0;
     }

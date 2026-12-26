@@ -43,7 +43,7 @@ internal static class PerfCommand
     {
         var scene = o.Get("scene") ?? "katana";
         var seconds = o.Float("seconds", 60f, min: 1f);
-        var seeds = o.List("seeds", ["1"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
+        var seeds = o.Seeds([1]).ToList();
         var render = o.Get("render") is "1" or "true";
         var check = o.Get("check") is not ("0" or "false");
         var budget = o.Get("budget") is { } budgetPath ? PerfBudget.Load(budgetPath) : null; // 走る前に読む（壊れたファイルを、長い測りの後で知らせない）

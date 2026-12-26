@@ -98,8 +98,7 @@ internal static class BotTraceCommand
         return 0;
     }
 
-    private static MiniRing.Characters.FighterCharacter? Character(string? id) => id is null ? null
-        : id.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(id) ? MiniRing.Characters.CharacterRoster.LoadFile(id) : MiniRing.Characters.CharacterRoster.Get(id);
+    private static MiniRing.Characters.FighterCharacter? Character(string? id) => id is null ? null : CharacterArg.Resolve(id);
 
     /// <summary>その側のボット（包まれていても中身の <see cref="BoxerBot"/>。<see cref="BotTraceReport.BotOf"/>）。ボットでなければ null。</summary>
     internal static BoxerBot? BotOf(IFighterControl? control) => BotTraceReport.BotOf(control);

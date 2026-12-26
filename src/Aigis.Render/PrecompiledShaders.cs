@@ -18,19 +18,14 @@ namespace Aigis.Render;
 /// <para>
 /// <b>Regenerating</b> (whenever any of the GLSL in <see cref="ShaderSource"/>/
 /// <c>OverlaySource</c>/<c>UiShapeSource</c>/<c>DecalSource</c> changes):
-/// <code>dotnet run --project sandbox/ShaderRegenerator</code>
+/// <code>dotnet run --project games/MiniRing.Arena -c Release -- shaders --out src/Aigis.Render/PrecompiledShaders.cs</code>
 /// It recompiles every shader listed above via <see cref="ShaderCompiler"/> and rewrites
-/// the <c>uint[]</c> literals in THIS file in place, touching only the arrays whose SPIR-V
-/// actually changed (and their <c>// N words</c> size notes), so the diff is exactly the
-/// shaders you edited. It lives under <c>sandbox/</c> because it is a developer tool that
-/// must stay outside the build gate — see CLAUDE.md's sandbox invariants. There is still no
-/// build-time step; this replaces the "write a scratch console app and paste the output
-/// back" procedure this comment used to prescribe (2026-08-20).
+/// the <c>uint[]</c> literals in THIS file, touching only the arrays whose SPIR-V
+/// actually changed, so the diff is exactly the shaders you edited. There is no
+/// build-time step.
 /// <para>
-/// Then run <c>dotnet test Aigis.slnx --filter
-/// FullyQualifiedName~PrecompiledShadersSyncTests</c>. That test recompiles
-/// <see cref="ShaderSource"/> at test time and asserts it matches these arrays
-/// byte-for-byte, so a forgotten regeneration fails loudly instead of silently shipping
+/// <c>PrecompiledShadersSyncTests</c> recompiles the sources at test time and asserts they match
+/// these arrays word for word, so a forgotten regeneration fails loudly instead of silently shipping
 /// stale SPIR-V — and it is also what proves the regenerator did what it claimed.
 /// </para>
 /// </para>

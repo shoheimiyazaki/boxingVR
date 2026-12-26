@@ -83,14 +83,14 @@ internal static class ForecastAudit
     {
         ArgumentNullException.ThrowIfNull(o);
         var whoArg = o.Get("who") ?? throw new ArgumentException("--who に赤の剣士（名簿の id かキャラのファイル）を渡してください。");
-        var who = whoArg.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(whoArg) ? CharacterRoster.LoadFile(whoArg) : CharacterRoster.Get(whoArg);
+        var who = CharacterArg.Resolve(whoArg);
         var opponents = o.List("opponents", []).Select(CharacterRoster.Get).ToList();
         if (opponents.Count == 0)
         {
             throw new ArgumentException("--opponents に相手の名簿の id をカンマで区切って渡してください。");
         }
 
-        var seeds = o.List("seeds", ["101", "102", "103", "104"]).Select(s => int.Parse(s, Inv)).ToList();
+        var seeds = o.Seeds([101, 102, 103, 104]).ToList();
         var seconds = o.Float("seconds", 40f, min: 1f);
         if (o.Get("video") is { } videoPath)
         {
@@ -111,10 +111,7 @@ internal static class ForecastAudit
 
         var text = Report(who.Id, opponents, seeds, seconds, strikeSpeed, results.SelectMany(r => r).ToList(), reads);
         Console.WriteLine(text);
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, text);
-        }
+        o.WriteOut(text);
 
         return 0;
     }

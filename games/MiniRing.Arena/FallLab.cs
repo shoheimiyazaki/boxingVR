@@ -23,7 +23,7 @@ internal static class FallLab
     {
         var heights = (o.Get("heights") ?? "1,2,3,5,10,20,30").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
         var materials = (o.Get("materials") ?? "concrete,wood,net").Split(',').Select(SurfaceMaterials.Get).ToArray();
-        var seeds = (o.Get("seeds") ?? "1,2,3").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var seeds = o.Seeds([1, 2, 3]).ToArray();
         var after = o.Float("after", 5f, min: 0.5f);
         Verbose = o.Get("verbose") is not null;
         var rows = new List<Result>();

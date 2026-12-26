@@ -70,10 +70,7 @@ internal static class DramaPanel
             MeanChangeInterval95 = meanChangeInterval,
         };
         var json = JsonSerializer.Serialize(result, JsonOptions);
-        if (options.Get("out") is { } path)
-        {
-            File.WriteAllText(path, json);
-        }
+        options.WriteOut(json);
 
         Console.WriteLine(json);
         return 0;

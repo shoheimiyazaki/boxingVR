@@ -390,11 +390,9 @@ internal static class HuntLab
     public static string Summary(IReadOnlyList<HuntRun> runs)
     {
         var times = runs.Select(r => (double)r.Seconds).OrderBy(x => x).ToArray();
-        var median = times.Length == 0 ? double.NaN : times.Length % 2 == 1 ? times[times.Length / 2] : 0.5 * (times[(times.Length / 2) - 1] + times[times.Length / 2]);
         var downs = runs.Where(r => r.DownAt is not null).Select(r => (double)r.DownAt!.Value).OrderBy(x => x).ToArray();
-        var downMedian = downs.Length == 0 ? double.NaN : downs[downs.Length / 2];
         return string.Create(CultureInfo.InvariantCulture,
-            $"killed {runs.Count(r => r.Killed)}/{runs.Count}  time median {median:0.00} s  mean {times.DefaultIfEmpty().Average():0.00} s  (q1 {Quantile(times, 0.25):0.00}, q3 {Quantile(times, 0.75):0.00})  first down median {downMedian:0.00} s ({downs.Length}/{runs.Count})  lethal {runs.Average(r => r.Lethal):0.00}  beheaded {runs.Count(r => r.Beheaded)}/{runs.Count}  neck {runs.Average(r => r.Neck):0.00}  score {runs.Average(Score):0.00}{FormSummary(runs)}");
+            $"killed {runs.Count(r => r.Killed)}/{runs.Count}  time median {Quantile(times, 0.5):0.00} s  mean {times.DefaultIfEmpty().Average():0.00} s  (q1 {Quantile(times, 0.25):0.00}, q3 {Quantile(times, 0.75):0.00})  first down median {Quantile(downs, 0.5):0.00} s ({downs.Length}/{runs.Count})  lethal {runs.Average(r => r.Lethal):0.00}  beheaded {runs.Count(r => r.Beheaded)}/{runs.Count}  neck {runs.Average(r => r.Neck):0.00}  score {runs.Average(Score):0.00}{FormSummary(runs)}");
     }
 
     /// <summary>鎌の振りの形の平均（<see cref="ClawForm"/>）: 1 振りの仕事（人の満タン = 1）・部位の偏り・部位ごとの仕事の割合・先端のジャーク・速さ・刃筋・点。</summary>
@@ -581,7 +579,7 @@ internal static class HuntLab
             return 0;
         }
 
-        var seeds = o.List("seeds", ["1", "2", "3", "4"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var seeds = o.Seeds([1, 2, 3, 4]).ToArray();
         if (o.Get("confirm") is not null)
         {
             Confirm(hunter, set, o.List("victims", Holdout), seeds, seconds, parallel, log);

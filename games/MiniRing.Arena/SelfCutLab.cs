@@ -23,7 +23,7 @@ internal static class SelfCutLab
     private const float Dt = 1f / 60f;
 
     /// <summary>接触を掃き直す回数（<see cref="BoxingGame.MaxContactPasses"/>。1 なら掃き直し前の解き方）。<c>--passes</c> で変える。</summary>
-    public static int Passes { get; set; } = 3;
+    public static int Passes { get; set; } = BoxingGame.DefaultMaxContactPasses;
 
     /// <summary>打たれてからこの秒数のうちは、体勢が崩れている（事故）とみなす。</summary>
     public const float AccidentWindow = 0.671f;

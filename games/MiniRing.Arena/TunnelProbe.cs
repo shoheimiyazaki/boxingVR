@@ -22,7 +22,7 @@ internal static class TunnelProbe
     private static float Dt => 1f / Hz;
 
     /// <summary>接触を掃き直す回数（<see cref="BoxingGame.MaxContactPasses"/>）。<c>--passes</c> で変える。</summary>
-    public static int Passes { get; set; } = 3;
+    public static int Passes { get; set; } = BoxingGame.DefaultMaxContactPasses;
     private static int SubSteps => (int)MathF.Round(16f * 240f / Hz); // 歩が長いほど姿勢の補いを細かく（既定は 16）
 
     // Chord: 掃く区間（BoxingGame.WeaponContactEvery 歩）の始めと終わりを結ぶ直線の姿勢では体に入らないが、区間の途中の歩の実際の姿勢では入っていた（区間の掃きが見ない曲がった通り道）。

@@ -98,10 +98,7 @@ internal static class HallCommand
         }
 
         Console.WriteLine(sb.ToString());
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, sb.ToString());
-        }
+        o.WriteOut(sb.ToString());
 
         return 0;
 
@@ -240,10 +237,7 @@ internal static class HallCommand
         }
 
         Console.WriteLine(text.ToString());
-        if (o.Get("out") is { } outPath)
-        {
-            File.WriteAllText(outPath, text.ToString());
-        }
+        o.WriteOut(text.ToString());
 
         return verdict.Passed ? 0 : 1;
     }
@@ -253,10 +247,7 @@ internal static class HallCommand
         var text = TableText(store);
         File.WriteAllText(Path.Combine(store.Directory, "table.md"), text);
         Console.WriteLine(text);
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, text);
-        }
+        o.WriteOut(text);
 
         return 0;
     }
