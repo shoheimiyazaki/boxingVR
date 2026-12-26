@@ -1073,7 +1073,7 @@
 仮説: 旧 `karatelab` の総欠損だけでは、手形が急所そのものを壊したか判断できない。
 急所の欠損と機能、狙い周辺/外側、発動/命中を分けて測る。中心狙い混入をドリル専用 `forcedAim` で除き、名前由来の体の差も固定した（LogicVersion31、通常の判断は未指定で従来どおり）。
 
-測定: 全6形 × 5急所 × 種1～3、各上限30秒。貫手の目狙いで眼組織2セルを失い左視界0.6となる1本を確認した。一方、全90本の脳欠損は0、腹部臓器欠損は一本拳のみぞおち狙いの腸1セルだけ。臓器の打撲と機能低下は欠損なしでも発生した。詳細と正拳比は [急所報告](plans/CODEX_REPORT_KARATE_VITALS_2026-11-16.md)、生値は [karate_vitals.md](arena/karate_vitals.md)。
+測定: 全6形 × 5急所 × 種1～3、各上限30秒。貫手の目狙いで眼組織2セルを失い左視界0.6となる1本を確認した。一方、全90本の脳欠損は0、腹部臓器欠損は一本拳のみぞおち狙いの腸1セルだけ。臓器の打撲と機能低下は欠損なしでも発生した。詳細と正拳比は [急所報告](plans/done/CODEX_REPORT_KARATE_VITALS_2026-11-16.md)、生値は [karate_vitals.md](arena/karate_vitals.md)。
 
 採否: 測定器とドリル条件の修正を採用。手形の万能な優位、指骨が必ず折れるという解釈は採用しない。物理・材料・スタイルの値は変更しない。狙いのクランプ、実眼セルとの位置ずれ、手形の幾何変換と接触面の調査を次の候補として残す。
 
@@ -1222,7 +1222,7 @@ CLAUDE.md §1.8 の「教科書」のうち、剣士（刀・ロングソード�
 
 数値テストは速さに対する単調性・連続性、頭上の水平な刀、突きの横への押し、決定性、同じ打ちの途中での負荷更新、返し計画の中断・時間切れを追加。レビューで接触集合が自分のグローブ・破片を含む既存の誤集計を直した。
 
-式・表: [WEAPON_DEFENSE.md §11](WEAPON_DEFENSE.md#11-受けそらし流しを連続にする2026-11-18logicversion-44)。生の記録: [練習](arena/sword_defense_train.md) / [未使用種](arena/sword_defense_holdout.md) / [Step の試合](arena/sword_defense_matches_step.md) / [連続の試合](arena/sword_defense_matches_continuous.md)。動画・コマ・残り: [報告](plans/CODEX_REPORT_SWORD_DEFENSE_2026-11-18.md)。
+式・表: [WEAPON_DEFENSE.md §11](WEAPON_DEFENSE.md#11-受けそらし流しを連続にする2026-11-18logicversion-44)。生の記録: [練習](arena/sword_defense_train.md) / [未使用種](arena/sword_defense_holdout.md) / [Step の試合](arena/sword_defense_matches_step.md) / [連続の試合](arena/sword_defense_matches_continuous.md)。動画・コマ・残り: [報告](plans/done/CODEX_REPORT_SWORD_DEFENSE_2026-11-18.md)。
 
 ## 剣の守り 2 周目: 間に合う受け（2026-11-18、LogicVersion 44 のまま）
 
@@ -1232,7 +1232,7 @@ CLAUDE.md §1.8 の「教科書」のうち、剣士（刀・ロングソード�
 
 **採否**: 教科書には採らない（既定は Step、`LogicVersion` は 44 のまま）。`Reach`・`Economy`・`Arc` と `guardlab --compare cycle2` は選択肢として残す。H3・H4 は採らない。次: 突き・横で受けを試みる割合を増やす（向きを回さず位置だけで遮る候補）、ロングソードの自傷、弧に肩だけでなく手首・肘の回りを入れる。
 
-式・表・コマの所見: [WEAPON_DEFENSE.md §12](WEAPON_DEFENSE.md#12-間に合う受け2-周目2026-11-18logicversion-44-のまま)。生の記録: [練習](arena/sword_defense2_train.md) / [追加掃引](arena/sword_defense2_train_b.md) / [未使用種](arena/sword_defense2_holdout.md) / [試合 Step 3001](arena/sword_defense2_matches_step_3001.md)・[H1+H2 3001](arena/sword_defense2_matches_h12_3001.md)・[Step 4001](arena/sword_defense2_matches_step_4001.md)・[H1+H2 4001](arena/sword_defense2_matches_h12_4001.md)。報告: [Sonnet 報告](plans/SONNET_REPORT_SWORD_DEFENSE2_2026-11-18.md)。
+式・表・コマの所見: [WEAPON_DEFENSE.md §12](WEAPON_DEFENSE.md#12-間に合う受け2-周目2026-11-18logicversion-44-のまま)。生の記録: [練習](arena/sword_defense2_train.md) / [追加掃引](arena/sword_defense2_train_b.md) / [未使用種](arena/sword_defense2_holdout.md) / [試合 Step 3001](arena/sword_defense2_matches_step_3001.md)・[H1+H2 3001](arena/sword_defense2_matches_h12_3001.md)・[Step 4001](arena/sword_defense2_matches_step_4001.md)・[H1+H2 4001](arena/sword_defense2_matches_h12_4001.md)。報告: [Sonnet 報告](plans/done/SONNET_REPORT_SWORD_DEFENSE2_2026-11-18.md)。
 
 ## 剣の技を増やす（2026-11-18、LogicVersion 43 → 46）
 
