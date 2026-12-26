@@ -16,18 +16,7 @@ public sealed class MenuPagesVisualTests
     private const int Width = 960;
     private const int Height = 540;
 
-    private static string OutDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        var path = Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, ".visualcheck");
-        Directory.CreateDirectory(path);
-        return path;
-    }
+    private static string OutDir() => TestPaths.VisualCheck();
 
     /// <summary>撮った画面で、1 倍（16 px）でも収まらずに末尾を切った文字・OS のフォントの文字（ドットのフォントでない）。配置の直し漏れ。</summary>
     private static readonly List<string> Unfit = [];

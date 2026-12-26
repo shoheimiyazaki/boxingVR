@@ -63,15 +63,7 @@ public sealed class BruiseColorVisualProbe
             Buffer.BlockCopy(right, y * Width * 4, both, (y * Width * 8) + (Width * 4), Width * 4);
         }
 
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(dir);
+        var dir = TestPaths.VisualCheck();
         PngWriter.WriteRgba(Path.Combine(dir, "bruise_vs_cyanosis.png"), Width * 2, Height, both);
     }
 }

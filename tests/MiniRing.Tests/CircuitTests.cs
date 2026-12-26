@@ -287,18 +287,7 @@ public sealed class CircuitTests
         BlueDealt = 5f,
     };
 
-    private static string RepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")) && Directory.Exists(Path.Combine(dir.FullName, "games")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("リポジトリの根が見つからない。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 }
 
 /// <summary>新人リーグの 1 試合を 2 度回すと、終わりの状態のチェックサムまで同じ（記録から再現できる）。</summary>

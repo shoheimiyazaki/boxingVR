@@ -133,14 +133,8 @@ public sealed class GroundSelfCutProbe
 
             return $"seed {seed}";
         })).ToList();
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, "media_tmp", "ground");
+        var root = TestPaths.RepoRoot;
+        var dir = Path.Combine(root, "media_tmp", "ground");
         Directory.CreateDirectory(dir);
         new SwingVideo(1280, 720, 30, 2f).Make(shots, Path.Combine(dir, Environment.GetEnvironmentVariable("GROUND_VIDEO") ?? "ground_selfcut.mp4"), Console.Out);
     }

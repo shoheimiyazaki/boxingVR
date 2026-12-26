@@ -43,17 +43,5 @@ public sealed class FirstPersonHeadVisualTests
         PngWriter.WriteRgba(Path.Combine(VisualDir(), "first_person_head.png"), Size * 2, Size, sheet);
     }
 
-    private static string VisualDir()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    private static string VisualDir() => TestPaths.VisualCheck();
 }

@@ -108,17 +108,5 @@ public sealed class FaceLayerVisualTests
         PngWriter.WriteRgba(Path.Combine(VisualDir(), file), Size * columns, Size * rows, sheet);
     }
 
-    private static string VisualDir()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    private static string VisualDir() => TestPaths.VisualCheck();
 }

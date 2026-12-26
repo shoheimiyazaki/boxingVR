@@ -74,13 +74,7 @@ public sealed class StaminaLeagueProbe
                 $"| {style} | {rows.Average(r => r.Points):F2} | {1f - rows.Average(r => r.Points):F2} | {rows.Average(r => r.Damage):F1} | {rows.Average(r => r.Against):F1} | {rows.Average(r => r.Hits):F1} | {rows.Average(r => r.FullHits):F1} | {rows.Average(r => r.Stamina):F3} | {rows.Average(r => r.FullStamina):F3} |"));
         }
 
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "CLAUDE.md")))
-        {
-            root = Directory.GetParent(root)?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-        }
-
-        File.WriteAllText(Path.Combine(root, "docs/arena/gen13_stamina_empty_vs_full.md"), text.ToString());
+        File.WriteAllText(Path.Combine(TestPaths.RepoRoot, "docs/arena/gen13_stamina_empty_vs_full.md"), text.ToString());
         Console.WriteLine(text);
     }
 

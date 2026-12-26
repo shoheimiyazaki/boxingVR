@@ -52,15 +52,7 @@ public sealed class FaceColorVisualTests
             }
         }
 
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(dir);
+        var dir = TestPaths.VisualCheck();
         PngWriter.WriteRgba(Path.Combine(dir, "face_pallor_cyanosis.png"), Size * shots.Length, Size, sheet);
     }
 }

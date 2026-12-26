@@ -6,6 +6,7 @@ namespace MiniRing.Tests;
 
 /// <summary>スタジオの窓（vgv-studio）の窓を出さない部分: つなぎの合言葉・変わった部位の比べ・見張り・読み込み・活動の流れ。</summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class StudioWindowTests
 {
     [TestMethod]

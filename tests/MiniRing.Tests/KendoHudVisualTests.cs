@@ -30,10 +30,6 @@ public sealed class KendoHudVisualTests
         Assert.AreNotEqual(game.RedLabel, game.BlueLabel, "同じ呼び名の 2 人");
         var pixels = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, [.. text], shapes: game.BuildOverlayShapes(vp, size),
             lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye, voxels: game.BuildVoxelVolumes());
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-        var path = Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, ".visualcheck");
-        Directory.CreateDirectory(path);
-        PngWriter.WriteRgba(Path.Combine(path, "kendo_call.png"), Width, Height, pixels);
+        PngWriter.WriteRgba(Path.Combine(TestPaths.VisualCheck(), "kendo_call.png"), Width, Height, pixels);
     }
 }

@@ -347,16 +347,7 @@ public sealed class OrganizationTests
 
     private static string RosterDirectory() => Path.Combine(RepoRoot(), "games", "MiniRing", "Characters", "roster");
 
-    internal static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? AppContext.BaseDirectory;
-    }
+    internal static string RepoRoot() => TestPaths.RepoRoot;
 }
 
 /// <summary>

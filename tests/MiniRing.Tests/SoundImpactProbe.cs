@@ -80,13 +80,5 @@ public sealed class SoundImpactProbe
         Console.WriteLine($"Actual katana geometry: scale={profile.DecayScale:F4}, -20dB={SoundAnalysis.FallTime(ringing, HitSound.SampleRate, -20f):F3}s");
     }
 
-    private static string FindRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "CLAUDE.md")))
-        {
-            folder = folder.Parent;
-        }
-        return folder?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
-    }
+    private static string FindRoot() => TestPaths.RepoRoot;
 }
