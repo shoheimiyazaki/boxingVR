@@ -388,7 +388,7 @@ async function preview() {
 }
 
 // ---- 読み込み ----
-async function loadDraft(d) { draft = d; draft.weapon = draft.weapon ?? null; showDraft(); clampWeight(); }
+async function loadDraft(d) { draft = d; draft.weapon = draft.weapon ?? null; if (draft.weaponFile && !$('f-weapon').querySelector('[value=custom]')) $('f-weapon').add(new Option('専用の武器', 'custom')); showDraft(); clampWeight(); }
 
 $('loadRoster').onchange = async e => { if (e.target.value) { await loadDraft((await api('/api/load', { id: e.target.value })).draft); e.target.value = ''; } };
 $('loadFile').onchange = async e => {

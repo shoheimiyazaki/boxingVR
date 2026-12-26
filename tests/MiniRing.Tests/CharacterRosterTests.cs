@@ -120,7 +120,7 @@ public sealed class CharacterRosterTests
         foreach (var d in Decided)
         {
             var c = CharacterRoster.Get(d.Id);
-            Assert.AreEqual(d.Weapon, c.Weapon, d.Id);
+            Assert.AreEqual(d.Weapon, d.Id == "sean" ? Weapon.HandlingOf(c.Weapon) : c.Weapon, d.Id); // ショーンは自分の樫の棍棒（roster/sean/weapon）をこん棒の型で振る
             Assert.AreEqual(d.Wear, c.Wear, d.Id);
             Assert.AreEqual(d.Style, c.StyleName, d.Id);
             Assert.AreEqual(new BodyBuild(d.H, d.A, d.L, d.M), c.Build, d.Id);
@@ -190,7 +190,10 @@ public sealed class CharacterRosterTests
         var sean = CharacterRoster.Get("sean");
         var jin = CharacterRoster.Get("jin");
         var single = new MatchSelection(MatchMode.Single, sean, jin, Referee: false).Corners;
-        Assert.AreEqual(WeaponKind.WoodenClub, single.PlayerWeapon);
+        Assert.AreEqual(sean.Weapon, single.PlayerWeapon);
+        Assert.AreEqual(WeaponKind.WoodenClub, Weapon.HandlingOf(single.PlayerWeapon));
+        Console.WriteLine($"plain club {Weapon.MassOf(WeaponKind.WoodenClub):0.00} kg, his own {Weapon.MassOf(sean.Weapon!.Value):0.00} kg");
+        Assert.IsGreaterThan(Weapon.MassOf(WeaponKind.WoodenClub), Weapon.MassOf(sean.Weapon!.Value), "his own oak club is longer and thicker, so heavier, than the plain one");
         Assert.AreEqual(WeaponKind.Katana, single.CpuWeapon);
         Assert.IsFalse(single.PlayerTwoHanded, "the club is one-handed");
         Assert.IsTrue(single.CpuTwoHanded, "the katana is two-handed");

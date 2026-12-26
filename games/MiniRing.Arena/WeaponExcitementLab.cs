@@ -203,6 +203,13 @@ internal static class WeaponExcitementLab
             overlay.Remove("flows");
         }
 
+        // 武器の入れ替え（教育は残す。名前の @武器 は教育を外す）: 武器の形の候補を、同じ戦い方のまま比べる。
+        if (overlay["weapon"] is JsonValue weapon)
+        {
+            c = c with { Weapon = CharacterRoster.ParseWeaponName(weapon.GetValue<string>()) };
+            overlay.Remove("weapon");
+        }
+
         // 体格の入れ替え（測りだけ: 差が体と戦い方のどちらから来るかを切り分ける。教育の案には使わない）。
         if (overlay["build"] is JsonObject build)
         {
