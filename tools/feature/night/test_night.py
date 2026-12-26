@@ -196,6 +196,13 @@ def test_wound_clips_follow_the_order_the_analyst_names_them():
     assert N.spoken_order(["", ""], lines, 10.0) == [(0, 0.0, 5.0), (1, 5.0, 10.0)], "名の無い当たりは、同じ長さずつ元の順で"
 
 
+def test_wound_marks_move_with_the_body():
+    where = lambda side, spot, t: np.array((t, 3.5 if spot == "chest" else 3.0, 0.0), float)
+    f = SimpleNamespace(place=where, blows=[{"by": "red", "t": 1.0, "kind": "weapon", "cut": {("Chest", ""): {"皮膚": 20.0}}, "wounds": {}, "touch": [{"part": "Chest", "side": "", "at": (1.1, 3.6, .1), "t": 1.0}]}])
+    (mark, head, _, _), = N.wounds(f, {"kind": "blow", "by": "red", "to": "blue", "t": 1.0})
+    assert head == "胸" and np.allclose(mark(1.0), (1.1, 3.6, .1)) and np.allclose(mark(1.5), (1.6, 3.6, .1))
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")

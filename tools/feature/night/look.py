@@ -447,7 +447,7 @@ def scan(th, layers, holds):
 
 
 def wound_labels(th, cam, rows, start):
-    """透視の体の、傷と臓器の札: rows は [(点, 見出し, 一言, 左右 -1/1)]。線で結ぶ。"""
+    """透視の体の、傷と臓器の札: rows は [(点か、時刻から点を返す関数, 見出し, 一言, 左右 -1/1)]。線で結ぶ。"""
     def over(f, t, dur):
         i = int(t * FPS)
         used = {-1: 0, 1: 0}
@@ -457,7 +457,7 @@ def wound_labels(th, cam, rows, start):
             used[side] += 1
             if k <= 0:
                 continue
-            x, py = cam.see(i, [point])[0]
+            x, py = cam.see(i, [point(float(cam.t[min(i, len(cam.t) - 1)])) if callable(point) else point])[0]
             w = 410
             x0 = 60 if side < 0 else W - 60 - w
             edge = x0 + w if side < 0 else x0

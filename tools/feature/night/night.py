@@ -25,7 +25,7 @@ import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 from bout import BoutShow, voices  # noqa: E402
 from edit import FPS, SR, db, decode, load, write  # noqa: E402
-from fight import SIDES, Fight  # noqa: E402
+from fight import SIDES, Fight, on_head  # noqa: E402
 
 EXE = os.environ.get("ARENA", os.path.abspath(f"{HERE}/../../../games/MiniRing.Arena/bin/Release/net10.0/miniring-arena.exe"))
 URL = "http://127.0.0.1:47811"
@@ -459,9 +459,8 @@ def analysis(s, f, w, p, t, th, left):
         elif beat == "inside":
             base = [f"{s.root}/clips/{k}" for k in takes]
             cam = L.Camera(base[0] + ".cam.csv")
-            at = t["last"] + .05 if t["kind"] in CAUSED else float(cam.t[0])
             q1, q2 = min(1.4, d * .15), min(4.2, d * .42)
-            s.put(d, L.scan(th, base, (q1, q2)), over=[L.layer_tag(th, (q1, q2)), L.wound_labels(th, cam, wounds(f, t, at), q1 + .6), frame], name=takes[0], audio=None)
+            s.put(d, L.scan(th, base, (q1, q2)), over=[L.layer_tag(th, (q1, q2)), L.wound_labels(th, cam, wounds(f, t), q1 + .6), frame], name=takes[0], audio=None)
             s.sound("static", at=q1, gain=-20, last=True)
             s.sound("static", at=q2, gain=-20, last=True)
         elif beat == "body":
@@ -540,28 +539,35 @@ def nearest_hand(f, side, point, t):
     return min(("left", "right", "left_foot", "right_foot"), key=lambda k: float(np.linalg.norm(f.place(side, k, t) - point)))
 
 
-def wounds(f, t, at):
-    """透視の体に出す札 [(点, 見出し, 一言, 左右)]。"""
-    out = []
+def wounds(f, t):
+    """透視の体に出す札 [(時刻 → 点, 見出し, 一言, 左右)]。透視の間も体は少しずつ動くので、点は体と一緒に動かす。"""
+    out, to = [], t["to"]
+
+    def ride(point, part, side, ref):
+        """ref の時の点を、その部位の動きに乗せる。"""
+        return lambda now: np.array(point, float) + SH.body_point(f, to, part, side, now) - SH.body_point(f, to, part, side, ref)
+
     if t["kind"] == "loss":
-        at_root = SH.joint(f, t["to"], *t["part"], t["t"] - .02) if t["part"][0] in ("UpperArm", "Thigh") else SH.contact(f, t)
-        out.append((at_root, f"{F.ROOT_NAME[t['part'][0]]}のつなぎ目", f"ここで{t['what']}が離れた"))
+        part, side = t["part"]
+        rooted = part in ("UpperArm", "Thigh")
+        mark = (lambda now: SH.joint(f, to, part, side, now)) if rooted else ride(SH.contact(f, t), "Chest", "", t["t"] - .02)
+        out.append((mark, f"{F.ROOT_NAME[part]}のつなぎ目", f"ここで{t['what']}が離れた"))
     elif t["kind"] == "blow":
         x = min((x for x in f.blows if x["by"] == t["by"]), key=lambda x: abs(x["t"] - t["t"]))
         for (part, side), g in sorted(x["cut"].items(), key=lambda kv: -sum(kv[1].values()))[:3]:
             if part == "Face" and ("Head", side) in x["cut"] or sum(g.values()) < 4:
                 continue
             deep = [k for k in g if k in ("動脈", "肺", "心臓", "肝臓", "腸", "脳", "目")]
-            near = [s["at"] for s in x["touch"] if s["part"] == part and (s["side"] in ("", side) or not side)]
-            p = np.array(near[0]) if near else SH.body_point(f, t["to"], part, side, at)
+            near = next((s for s in x["touch"] if s["part"] == part and (s["side"] in ("", side) or not side)), None)
+            mark = ride(near["at"], part, side, near.get("t", x["t"])) if near else (lambda now, part=part, side=side: SH.body_point(f, to, part, side, now))
             what = "・".join([k for k in ("皮膚", "筋肉", "骨", "頭蓋骨") if k in g]) + "を失う"
             grow = x["wounds"].get((part, side), 0)
-            out.append((p, F.where(part, side) + ("　" + "・".join(deep) + "に届く" if deep else ""), f"出血 毎秒 {grow:.0f} mL" if grow > 1 else what))
+            out.append((mark, F.where(part, side) + ("　" + "・".join(deep) + "に届く" if deep else ""), f"出血 毎秒 {grow:.0f} mL" if grow > 1 else what))
         if not out:
-            out.append((np.array(x["main"]["at"]), F.spot(x), "皮膚の下まで届いた傷はほとんど無い" if x["kind"] == "weapon" else "体の表面は切れていない"))
+            out.append((ride(x["main"]["at"], "Head" if on_head(x) else "Chest", "", x["t"]), F.spot(x), "皮膚の下まで届いた傷はほとんど無い" if x["kind"] == "weapon" else "体の表面は切れていない"))
     else:
         for src in t["sources"]:
-            out.append((SH.body_point(f, t["to"], *src["part"], at), src["name"], f"流れた血の {F.tenths(src['share'])}"))
+            out.append(((lambda now, part=src["part"]: SH.body_point(f, to, *part, now)), src["name"], f"流れた血の {F.tenths(src['share'])}"))
     return [(p, a, b, -1 if i % 2 == 0 else 1) for i, (p, a, b) in enumerate(out)]
 
 
