@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "樫の棍棒",
+  "handling": "club",
+  "grip": 0.042,
+  "handle": { "from": 0, "to": 0.3 },
+  "tip": [0.82, 0],
+  "parts": [
+    { "shape": "rod", "material": "wood", "from": [0, 0, 0], "to": [0.85, 0, 0], "radius": 0.0197, "endRadius": 0.0358 }
+  ]
+}

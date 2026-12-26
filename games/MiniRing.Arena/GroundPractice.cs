@@ -88,7 +88,7 @@ internal sealed class GroundPractice(Action<string> log, int parallel = 1)
     private static List<Knob> Knobs(FighterCharacter c, bool fixedAim)
     {
         var armed = WeaponCatalog.HasBot(c.Weapon);
-        var club = c.Weapon is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
+        var club = MiniRing.Weapons.Weapon.HandlingOf(c.Weapon) is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
         var knobs = new List<Knob>
         {
             S("GroundDrive", 0.3f, 1f, s => s.GroundDrive, (s, v) => s with { GroundDrive = v }),

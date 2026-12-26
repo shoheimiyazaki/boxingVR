@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>しばらくの実装・実証の計画（2026-12-26）</title>
+<style>
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#191919;--sub:#5c5c5c;--line:#dddad3;--accent:#a3261f;--accent-soft:#f7e9e6;--bar:#257de0;--grid:#e6e4de}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121212;--card:#191919;--ink:#efefef;--sub:#a8a8a8;--line:#333;--accent:#f0857c;--accent-soft:#2c1c1a;--bar:#338ced;--grid:#2c2c2c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:880px;margin:0 auto;padding:32px 18px 72px}
+h1{font-size:clamp(25px,6vw,36px);line-height:1.35;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;line-height:1.45;margin:56px 0 12px}
+h3{font-size:17px;line-height:1.5;margin:0 0 6px}
+p{margin:0 0 14px}
+.sub{color:var(--sub);font-size:14px}
+.lead{font-size:18px}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:20px 0 0;font-size:15px}
+a{color:var(--accent)}
+.key{background:var(--accent-soft);border-radius:10px;padding:20px 22px;margin:26px 0}
+.key p:last-child{margin:0}
+.flow{list-style:none;margin:20px 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.flow li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.flow b{display:block;font-size:16px;line-height:1.5}
+.flow span{font-size:14px;color:var(--sub);line-height:1.6;display:block}
+.flow .gate{border-color:var(--accent);background:var(--accent-soft)}
+.decide{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 20px}
+.decide>div{padding:16px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.5fr;gap:4px 24px}
+.decide>div:first-child{border-top:0}
+.decide .pick{font-weight:600}
+.job{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:0 0 12px}
+.job dl{display:grid;grid-template-columns:5.5em 1fr;gap:4px 12px;margin:0}
+.job dt{color:var(--sub);font-size:14px;line-height:2}
+.job dd{margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--sub);font-weight:600;white-space:nowrap}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+figure{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:0 0 16px}
+figcaption{font-weight:600;line-height:1.6;margin-bottom:2px}
+.chart{position:relative;margin:36px 0 8px}
+.row{display:grid;grid-template-columns:8em 1fr;align-items:center;gap:12px;min-height:44px}
+.row .name{font-size:14px;line-height:1.4}.row .name span{display:block;font-size:13px;color:var(--sub)}
+.track{position:relative;height:44px;margin-right:3.4em}
+.bar{position:absolute;left:0;top:13px;height:18px;background:var(--bar);border-radius:0 4px 4px 0}
+.val{position:absolute;top:9px;font-size:14px;line-height:26px;margin-left:3px;padding:0 4px;background:var(--card);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ref{position:absolute;top:0;bottom:0;border-left:1.5px dashed var(--sub)}
+.row:first-child .ref::before{content:attr(data-l);position:absolute;bottom:100%;left:0;transform:translateX(-50%);font-size:13px;color:var(--sub);white-space:nowrap;padding-bottom:4px}
+.row:hover .bar,.row:focus .bar{filter:brightness(1.15)}
+.row:focus{outline:2px solid var(--bar);outline-offset:2px;border-radius:4px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.6;padding:6px 10px;border-radius:6px;max-width:260px;opacity:0}
+details{margin-top:8px;font-size:15px}
+summary{cursor:pointer;color:var(--sub);font-size:14px}
+ol,ul{padding-left:1.4em;margin:0 0 14px}
+li{margin:0 0 8px}
+@media (max-width:700px){
+ .flow{grid-template-columns:1fr}
+ .decide>div{grid-template-columns:1fr}
+ .job dl{grid-template-columns:1fr}.job dd{margin-bottom:6px}
+ .row{grid-template-columns:6.6em 1fr;gap:8px}
+ .stack thead{display:none}.stack tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}
+ .stack td{display:block;border:0;padding:2px 0}.stack td:first-child{font-weight:600}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>しばらくの実装・実証の計画</h1>
+<p class="sub">Mini Ring Boxing（Voxing）　2026年12月26日　統合役</p>
+<p class="lead">体の作りが 2 日で 7 回変わり、順位も強さの数字も番組も、すぐ古くなっています。体の直しをまとめて済ませ、いったん固定してから、全部を測り直します。</p>
+<nav aria-label="目次"><a href="#decide">決めてほしいこと</a><a href="#now">今いる所</a><a href="#s0">段 0</a><a href="#s1">段 1</a><a href="#s2">段 2</a><a href="#s3">段 3</a><a href="#s4">段 4</a><a href="#rules">実証の決まり</a><a href="#risk">危ないところ</a></nav>
+
+<ol class="flow" aria-label="進める順番">
+<li><b>段 0　着地</b><span>いま残っている 4 つの作業を終わらせる</span></li>
+<li><b>段 1　体の直し</b><span>残った体の直しを 5 つに絞って済ませる</span></li>
+<li class="gate"><b>体を固定</b><span>ここから体と材料を変えない</span></li>
+<li><b>段 2　測り直し</b><span>強さ・順位・速さ・音・VR をまとめて確かめる</span></li>
+<li><b>段 3・4　伸ばす</b><span>武器の守り、VR、会場、番組</span></li>
+</ol>
+
+<div class="key">
+<h3>固定の間の約束</h3>
+<p>体と材料を変える変更は入れません。遊べない・落ちる・止まる不具合だけは例外で、直したら測り直しもやり直します。</p>
+<p>ボットの判断、教育、会場の見た目、VR の画面、番組は、固定の間も進めます。</p>
+</div>
+
+<h2 id="decide">決めてほしいこと</h2>
+<p>推しを付けました。返事が無くても、段 0 と原因の調べは進められます。</p>
+<div class="decide">
+<div><div><h3>体を固定してから測る進め方</h3><span class="sub">段 1 の前まで</span></div><div><span class="pick">推し: そうする。</span>変えるたびに順位と番組が古くなるためです。</div></div>
+<div><div><h3>剣道は三本勝負か、一本勝負か</h3><span class="sub">順位の取り直しの前まで</span></div><div><span class="pick">推し: 一本勝負。</span>防具が無く、2 本取る前にけがか K.O. で終わる試合が多いためです。</div></div>
+<div><div><h3>会場の人に倒されたダウン</h3><span class="sub">順位の取り直しの前まで</span></div><div><span class="pick">推し: 得点には数えない。</span>相手が取ったダウンではないためです。10 カウントは今のまま残します。</div></div>
+<div><div><h3>ダウンから立つまで 3.5 秒</h3><span class="sub">原因が分かった後</span></div><div><span class="pick">推し: 動画を見て決める。</span>打撃が効いているとも、間延びしているとも見えます。</div></div>
+<div><div><h3>コンラートの強さ（勝ち比 87 %）</h3><span class="sub">武器の守りを直した後</span></div><div><span class="pick">推し: 体と武器は触らない。</span>先に相手の守りを直し、それでも強すぎるかを見ます。</div></div>
+<div><div><h3>使い終わった作業フォルダ</h3><span class="sub">いつでも</span></div><div><span class="pick">推し: 中身を確かめて片付ける。</span>E: ドライブの空きが約 60 GB しかありません。</div></div>
+</div>
+
+<h2 id="now">今いる所</h2>
+<p>本体は体の版 178 です。握った武器の打撃が体の中へ届くようになり、ショーンが新しい棍棒を持ちました。全テスト 3,014 件のうち 2,982 件が合格、失敗は 0 件、32 件は対象外です。</p>
+
+<figure>
+<figcaption>長い剣と片手剣が強く、棒と棍棒が弱い</figcaption>
+<p class="sub">使っていない種で各 80 試合の勝ち比（引き分けは半分）。体の版 178</p>
+<div class="chart" id="c1"></div>
+<details><summary>表で見る</summary><div class="scroll"><table><thead><tr><th>選手</th><th>武器</th><th class="n">勝ち比</th></tr></thead><tbody id="t1"></tbody></table></div></details>
+</figure>
+
+<figure>
+<figcaption>はっきり重いのはプレス工場だけ</figcaption>
+<p class="sub">上限を超えた 5 場面。上限を 100 % とした時間。体の版 176、raytrek で測定。残り 8 場面は上限の中</p>
+<div class="chart" id="c2"></div>
+<details><summary>表で見る</summary><div class="scroll"><table><thead><tr><th>場面</th><th>見た値</th><th class="n">測定</th><th class="n">上限</th></tr></thead><tbody id="t2"></tbody></table></div></details>
+</figure>
+
+<div class="scroll"><table class="stack"><thead><tr><th>ほかの数字</th><th>今</th></tr></thead><tbody>
+<tr><td>ダウンから立つまでの中央値</td><td>2.35 秒 → 3.50 秒に延びた</td></tr>
+<tr><td>頭への当たり（36 試合）</td><td>535 → 438 に減った（−18 %）</td></tr>
+<tr><td>4 団体の順位</td><td>体の版 171 の試合のまま</td></tr>
+<tr><td>まだ誰も確かめていない物</td><td>武器の打撃の音、VR 実機での服と会場</td></tr>
+</tbody></table></div>
+
+<h2 id="s0">段 0　いま動いている物を着地させる</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>作業</th><th>終わりの条件</th></tr></thead><tbody>
+<tr><td>握る所が無くなった武器を手から落とす</td><td>武器が浮いた 4 試合で、もう浮かない</td></tr>
+<tr><td>コードの整備</td><td>試合の結果が 1 つも変わらない</td></tr>
+<tr><td>4 団体の番組</td><td>全部を送り、感想を反映し、道具を本体に入れる</td></tr>
+<tr><td>速さの切り分けの続き</td><td>重くなったのか、試合の流れが違うだけかを言える</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">速さの切り分けは、担当のセッションが途中で止まっています。体を変える作業は、同時に 1 本だけにします。</p>
+
+<h2 id="s1">段 1　体の直しをまとめる</h2>
+<div class="job"><h3>起き上がりが遅くなった</h3><dl><dt>問い</dt><dd>延びた 1.15 秒は、腹の反射、臓器の傷み、ふらつきのどれから来たか</dd><dt>測り方</dt><dd>同じ試合で、1 つずつ外して比べる</dd><dt>合格</dt><dd>原因を言える。直すかどうかは動画を見て決めてもらう</dd></dl></div>
+<div class="job"><h3>頭への当たりが減った</h3><dl><dt>問い</dt><dd>前かがみで頭が外れたのか、手数が減ったのか</dd><dt>測り方</dt><dd>打ちを 1 本ずつ読み、どの段で外れたかを数える</dd><dt>合格</dt><dd>手数と命中に分けて説明できる。狙いの外れなら狙いを直す</dd></dl></div>
+<div class="job"><h3>重い場面</h3><dl><dt>問い</dt><dd>変更で重くなったなら、どの処理か</dd><dt>測り方</dt><dd>遊ぶ PC の下限に合わせた raytrek で、13 場面を測る</dd><dt>合格</dt><dd>13 場面とも上限の中に収まる</dd></dl></div>
+<div class="job"><h3>頭が取れた武器</h3><dl><dt>問い</dt><dd>斧の頭が取れて棒だけになっても、斧として振っていないか</dd><dt>測り方</dt><dd>頭が取れた試合を選び、動画と判断の記録で見る</dd><dt>合格</dt><dd>残った形に合う振り方をするか、捨てる</dd></dl></div>
+<div class="job"><h3>弱い六尺棒</h3><dl><dt>問い</dt><dd>握り、間合い、手数のどれが足りないか。先を速くするだけでは勝てなかった</dd><dt>測り方</dt><dd>打ちの段ごとの数と、間合いの記録</dd><dt>合格</dt><dd>使っていない種で勝ち比が上がる。見えない重さは足さない。2 回試してだめなら記録して止める</dd></dl></div>
+<div class="key"><h3>固定の関門</h3><p>全テスト、raytrek での 13 場面の速さ、武器と拳の動画の目視。3 つとも通ったら固定します。</p></div>
+
+<h2 id="s2">段 2　固定した体で、まとめて測る</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>測る物</th><th>答える問い</th><th>やり方</th></tr></thead><tbody>
+<tr><td>名簿の総当たり</td><td>誰が強く、何で決着しているか</td><td>raytrek で約 2 時間。画像入りのレポートにする</td></tr>
+<tr><td>武器カタログ</td><td>強さや壊れ方がおかしい武器は無いか</td><td>120 本から系統ごとに選び、同じ相手と比べる</td></tr>
+<tr><td>4 団体の順位</td><td>今の体での王者は誰か</td><td>約 1,200 試合、30〜40 分</td></tr>
+<tr><td>人が操作する試合</td><td>倒しきれないと感じないか</td><td>45 秒以内の決着の割合を測り、実際に遊んでもらう</td></tr>
+<tr><td>音</td><td>軽くなった武器の 1 打が弱く聞こえないか</td><td>武器ごとの 1 打を並べた動画を聴いてもらう</td></tr>
+<tr><td>VR 実機</td><td>服、レストラン、武器が快適か</td><td>3 場面を実機で遊び、時間も記録する</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">強さの目安として、武器の選手の勝ち比が 20〜80 % に収まることを提案します。外れた選手は、教育、間合い、武器の形で直し、体の倍率では直しません。</p>
+
+<h2 id="s3">段 3　遊びの手応えを伸ばす</h2>
+<p>段 2 の結果で順番を入れ替えます。今の推しはこの順です。</p>
+<ol>
+<li><b>武器の守り。</b>剣士が受け損ねる一番の理由は、自分が技を出している最中に打たれることです。直す所を 1 つずつ外して確かめ、受けと払いの回数も一緒に見ます。</li>
+<li><b>VR の使い勝手。</b>三人称で自分とキャラの向きをそろえ、視点の切り替え、VR の中の画面、人形を手でつかむ操作へ進みます。</li>
+<li><b>プレイヤーにも効く疲れとふらつき。</b>今は打たれても画面の見え方が落ちず、VR では疲れも効きません。</li>
+<li><b>会場の仕上げ。</b>駅の音、打ち合い中に電車を避ける動き、プレスと電車の前触れの音です。</li>
+<li><b>ランキング挑戦を通しで遊ぶ。</b>新しい順位で下から王者まで進み、難しさの上がり方を見ます。</li>
+<li><b>ファイター作り。</b>IVF の各階級の新人を、固定した体の上で鍛えます。</li>
+</ol>
+
+<h2 id="s4">段 4　見せ方</h2>
+<ul>
+<li>4 団体の番組への感想を型に反映し、新しい順位で 2 回目を撮ります。</li>
+<li>武器が手から離れていないかの点検を、撮影の前に毎回通します。</li>
+<li>長尺の企画番組も、同じ企画を繰り返さずに続けます。</li>
+</ul>
+<h3 style="margin-top:28px">今はやらないこと</h3>
+<p>オンラインと 16 人戦、拳の速さを実物へ寄せる大工事、関節の力だけで立つ・歩く体、GPU での当たりの計算、CT から作る体、柔術の技です。どれも土台を大きく動かすので、測り直しの後に、選んでもらった物だけ始めます。</p>
+
+<h2 id="rules">実証の決まり</h2>
+<ul>
+<li><b>同じ条件で前と後を比べます。</b>調整に使った試合と、採るかを決める試合は分けます。</li>
+<li><b>偶然で起きる幅を超えた時だけ「差がある」と言います。</b>80 試合では、勝ち比におよそ ±10 点の誤差があります。5 点の差を見るには、約 320 試合が要る見積もりです。</li>
+<li><b>数字と目の両方で合格にします。</b>見た目は、あなたの言葉を正とします。</li>
+<li><b>2 回試して良くならなければ止めます。</b>だめだった理由も記録に残します。</li>
+<li><b>本体に入れるのは、全テストが通ってからです。</b>プッシュは頼まれた時だけです。</li>
+</ul>
+
+<h2 id="risk">危ないところ</h2>
+<ul>
+<li><b>利用の上限。</b>今日も番組作りが途中で止まりました。長い作業は、部品と引き継ぎを残しながら進めます。</li>
+<li><b>固定が長引くこと。</b>段 1 は 5 つまでにします。新しく見つかった体の直しは、次の回へ回します。</li>
+<li><b>ディスク。</b>E: はほぼ満杯で、読み書きも遅くなっています。新しい記録は F: に置きます。</li>
+</ul>
+<p class="sub" style="margin-top:36px">数字の出どころと担当の枝は、同じ場所の <a href="ROADMAP_2026-12-26.md">ROADMAP_2026-12-26.md</a> にあります。</p>
+</main>
+<div id="tip" role="status"></div>
+<script>
+const wins=[["コンラート","ロングソード",87],["エドガー","片手剣",82],["ジン","刀",52],["マーカス","拳",36],["ダイチ","六尺棒",22],["ショーン","樫の棍棒",21]];
+const slow=[["プレス工場","重いフレーム",6.26,4.10],["VFC 2 人","重いフレーム",9.61,8.70],["刀（種 3）","平均",2.20,2.10],["刀（種 2）","平均",2.34,2.30],["建設中のビル","平均",1.21,1.20]];
+const tip=document.getElementById('tip');
+function draw(id,rows,max,ref,label){const c=document.getElementById(id);
+ for(const r of rows){const d=document.createElement('div');d.className='row';d.tabIndex=0;d.setAttribute('aria-label',r.name+' '+r.text);
+  const n=document.createElement('div');n.className='name';n.textContent=r.name;const m=document.createElement('span');m.textContent=r.sub;n.append(m);
+  const t=document.createElement('div');t.className='track';
+  const b=document.createElement('div');b.className='bar';b.style.width=r.v/max*100+'%';
+  const f=document.createElement('div');f.className='ref';f.style.left=ref/max*100+'%';f.dataset.l=label;
+  const v=document.createElement('div');v.className='val';v.style.left=r.v/max*100+'%';v.textContent=Math.round(r.v)+' %';
+  t.append(b,f,v);d.append(n,t);c.append(d);
+  const show=(x,y)=>{tip.textContent=r.text;tip.style.opacity=1;tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-10)+'px'};
+  d.addEventListener('pointermove',e=>show(e.clientX,e.clientY));d.addEventListener('pointerleave',()=>tip.style.opacity=0);
+  d.addEventListener('focus',()=>{const q=d.getBoundingClientRect();show(q.left,q.top)});d.addEventListener('blur',()=>tip.style.opacity=0);}}
+draw('c1',wins.map(w=>({name:w[0],sub:w[1],v:w[2],text:w[0]+': 勝ち比 '+w[2]+' %（互角は 50 %）'})),100,50,'互角 50 %');
+draw('c2',slow.map(s=>({name:s[0],sub:s[1],v:s[2]/s[3]*100,text:s[0]+'の'+s[1]+': '+s[2].toFixed(2)+' ms（上限 '+s[3].toFixed(2)+' ms = 100 %）'})),160,100,'上限 100 %');
+function table(id,rows){const b=document.getElementById(id);for(const r of rows){const tr=document.createElement('tr');r.forEach((x,i)=>{const td=document.createElement('td');td.textContent=x.t??x;if(x.t)td.className='n';tr.append(td)});b.append(tr)}}
+table('t1',wins.map(w=>[w[0],w[1],{t:w[2]+' %'}]));
+table('t2',slow.map(s=>[s[0],s[1]==='平均'?'平均':'重いフレーム（p99）',{t:s[2].toFixed(2)+' ms'},{t:s[3].toFixed(2)+' ms'}]));
+</script>
+</body>
+</html>
