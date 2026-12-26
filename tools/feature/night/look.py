@@ -822,7 +822,10 @@ def sheet(th, title, heads, rows):
                 if unit is None:
                     word(f, th, v, size if j == 0 else size - 8, x, y, a, th["ink"] if j == 0 else th["soft"], k, 800 if j == 0 else 600)
                     continue
-                hot = v >= max(q[j] for q in rows) * .999
+                if isinstance(v, str):  # 数の無い欄（はめる武器の重さなど）
+                    word(f, th, v, size - 10, x, y, "rm", th["soft"], k, 600)
+                    continue
+                hot = v >= max(q[j] for q in rows if not isinstance(q[j], str)) * .999
                 word(f, th, unit, 20, x, y + 4, "rm", th["soft"], k, 600)
                 figure(f, th, f"{v:.{digits}f}", size + 2, x - text(unit, 20, th["soft"], SANS, 600).shape[1] + 4, y, "rm", th["accent"] if hot else th["ink"], k)
     return draw

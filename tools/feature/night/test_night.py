@@ -219,6 +219,12 @@ def test_the_tissue_box_names_the_part_that_holds_the_tissue():
     assert F.tissue({"ml": 90, "cut": {("Chest", ""): {"皮膚": 60.0}}}, {}) == ("皮膚と筋肉", "胸")
 
 
+def test_the_table_draws_a_word_in_a_number_column():
+    f = np.zeros((L.H, L.W, 3), np.uint8)
+    L.sheet(L.THEMES["vfc"], "表", [("武器", 170, "lm", None, 0), ("重さ", 860, "rm", "kg", 1)], [["刀", 1.0], ["カタール", "はめる"]])(f, 3.0, 5.0)
+    assert f[250:300, 700:870].any() and f[330:380, 700:870].any()
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")
