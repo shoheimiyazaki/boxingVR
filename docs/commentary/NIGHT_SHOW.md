@@ -19,6 +19,9 @@ ARENA=<miniring-arena.exe> py -3 -X utf8 tools/feature/night/night.py <番組の
 | `build` | 1 試合を 1 つの部品（`part.mp4`・`part.wav`）に組み立てる | `FEATURE_ENC=nvenc JOBS=3` |
 | `open`・`join` | 冒頭と結び（今夜のデータ）を作り、全部をつなぐ | 冒頭の台詞は `show.json` の `open`（結果を明かさない） |
 
+- **組む前に画面だけを見る**: `py -3 -X utf8 tools/feature/night/peek.py <番組>/<id> <出力.png> [始まり 終わり]` が、区間ごとの途中の 1 コマを枠・札・字幕つきで並べる（語りと撮影ができていれば、書き出しの前に字の重なりや図の間違いが分かる）。
+- **一部の章だけを書き直す**: `CHAPTERS=rest1,end py -3 … night.py <番組> build --only <id>`。残りの章は前に書いた物を使い、音は全部作り直す。
+
 ## 番組の形
 
 - 選手の札（武器の計測図・体格）→ 生の区間（何も起きない間は抜き、「早送り」と出す）→ 休み（手当て → 解析）→ … → 決着 → 決着までのつながり → 試合の数字。

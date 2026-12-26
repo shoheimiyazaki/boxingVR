@@ -523,13 +523,17 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
         for e in ends:
             y = e[0] - max(0, over_by)
             word(f, th, CURVES[e[1]], 24, x1 + 12, y, "lm", e[2], k, 800)
-        for at, note in marks:
+        ends = [-1e9, x0 - 50 + (text(title, 30, th["ink"], SANS, 800).shape[1] if title else 0)]  # 前に出した札の右端（段ごと。2 段目には見出しがある）。重なる札は上の段へ
+        for at, note in sorted(marks):
             if at <= now and a <= at <= z:
                 q = ease((now - at) / max(1e-3, (z - a) * .03))
                 box(f, X(at) - 1.5, y0 - 8, X(at) + 1.5, y1, th["accent"], .8 * q)
                 p = text(note, 22, th["ink"], SANS, 700)
                 right = X(at) + p.shape[1] + 12 > x1 + 180
-                blend(f, p, X(at) - 6 if right else X(at) + 6, y0 - 14, q, "rm" if right else "lm")
+                left = X(at) - 6 - p.shape[1] if right else X(at) + 6
+                row = next((n for n, end in enumerate(ends) if left > end + 8), len(ends))
+                ends[row:row + 1] = [left + p.shape[1]]
+                blend(f, p, left, y0 - 14 - 26 * row, q, "lm")
         if n > 1 and now < z:
             box(f, X(now) - 1, y0, X(now) + 1, y1, th["ink"], .5 * k)
     return over
