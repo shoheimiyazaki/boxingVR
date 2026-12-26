@@ -269,5 +269,19 @@
     ]
    }
   }
- ]
+ ],
+ "light": {
+  "ambient": 0.54,
+  "key": 0.48,
+  "lamp": 0.46,
+  "window": 0.12,
+  "cageSpotIntensity": 0.5,
+  "cageSpotColor": [
+   1,
+   0.93,
+   0.8
+  ],
+  "vignette": 0.45,
+  "exposure": 0.97
+ }
 }

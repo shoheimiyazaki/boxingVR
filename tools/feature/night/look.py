@@ -383,9 +383,9 @@ def readouts(th, rows, start=.2, x=None, y0=300):
             k = ease((t - start - i * .28) / .35)
             if k <= 0:
                 continue
-            y = y0 + i * 150
-            box(f, x0 + 40 * (1 - k), y, x0 + w, y + 138, th["panel"], th["alpha"] * k)
-            box(f, x0 + 40 * (1 - k), y, x0 + 5 + 40 * (1 - k), y + 138, th["accent"], k)
+            y = y0 + i * 158
+            box(f, x0 + 40 * (1 - k), y, x0 + w, y + 148, th["panel"], th["alpha"] * k)
+            box(f, x0 + 40 * (1 - k), y, x0 + 5 + 40 * (1 - k), y + 148, th["accent"], k)
             word(f, th, head, 24, x0 + 24, y + 26, "lm", th["soft"], k, 700)
             if isinstance(value, str):
                 word(f, th, value, 44, x0 + 24, y + 72, "lm", th["ink"], k, 900)
@@ -395,7 +395,7 @@ def readouts(th, rows, start=.2, x=None, y0=300):
                 a = figure(f, th, f"{value * q:.{digits}f}", 62, x0 + 24, y + 76, "lm", th["ink"], k)
                 word(f, th, unit, 26, x0 + 34 + a, y + 84, "lm", th["ink"], k, 700)
             if share is not None:
-                bar(f, x0 + 24, y + 126, w - 48, 6, share * ease((t - start - i * .28) / .8), th["accent"], th["soft"], k)
+                bar(f, x0 + 24, y + 134, w - 48, 6, share * ease((t - start - i * .28) / .8), th["accent"], th["soft"], k)
             if note:
                 word(f, th, note, 21, x0 + 24, y + 112, "lm", th["soft"], k, 600)
     return over
@@ -736,10 +736,10 @@ def fight_list(th, title, rows, upto=None):
     def draw(f, t, dur):
         word(f, th, title, 60, 150, 120, "lm", th["ink"] if not light(th) else th["ink"], 1, 900, th["head"])
         box(f, 150, 172, 150 + 520 * ease(t / .5), 178, th["accent"])
-        gap = min(158, 800 / len(rows))
+        gap = min(150, 712 / len(rows))  # 字幕（下から 180）に掛からない高さまで
         for i, (label, a, b, note, result) in enumerate(rows):
             k = ease((t - .3 - i * .28) / .35)
-            y = 262 + i * gap
+            y = 196 + (i + .5) * gap
             on = upto is None or i == upto
             al = k * (1 if on else .45)
             box(f, 150 - 30 * (1 - k), y - gap * .42, W - 150, y + gap * .42, th["panel"] if light(th) else (28, 28, 34), .9 * al)
@@ -888,14 +888,12 @@ def layer_tag(th, holds):
 
 
 def source_tag(th, src, fight):
-    n, sec = fight.clock(src["t"])
-
     def over(f, t, dur):
         k = ease((t - .5) / .35)
         x0, y0 = W - 60 - 470, 420
         plate(f, th, x0, y0, x0 + 470, y0 + 230, k)
         box(f, x0, y0, x0 + 6, y0 + 230, th["accent"], k)
-        word(f, th, f"第 {n} ラウンド {sec:.0f} 秒", 25, x0 + 28, y0 + 32, "lm", th["soft"], k, 700)
+        word(f, th, fight.when(src["t"]), 25, x0 + 28, y0 + 32, "lm", th["soft"], k, 700)
         word(f, th, src["name"], 46, x0 + 28, y0 + 84, "lm", th["ink"], k, 900)
         word(f, th, "流れた血の", 24, x0 + 28, y0 + 148, "lm", th["soft"], k, 600)
         a = figure(f, th, f"{src['share'] * 100 * ease((t - .5) / .9):.0f}", 60, x0 + 176, y0 + 146, "lm", th["accent"], k)

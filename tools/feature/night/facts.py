@@ -7,10 +7,9 @@ import re
 
 import numpy as np
 
-from fight import LIMITS, PARTS, SIDES, where  # noqa: F401
+from fight import LIMITS, PARTS, SIDES, on_head, where  # noqa: F401
 from record import MOVES, ZONES, gap
 
-HEADS = {"Chin", "Temple", "Head", "Nose", "Eye", "Neck"}
 ORGANS = {"heart": "心臓", "lung": "肺", "liver": "肝臓", "gut": "腸"}
 FOE = {"red": "blue", "blue": "red"}
 ROOT_NAME = {"UpperArm": "肩", "Thigh": "腰", "Forearm": "ひじ", "Shin": "ひざ", "Hand": "手首", "Foot": "足首", "Head": "首"}   # 離れた部位の、つなぎ目の名
@@ -150,7 +149,7 @@ def events(f):
     for t, who, name, good in f.points():
         out.append((t, 3, f"{n[who]}の{GAUGE.get(name, name)}に一本" if good else f"{n[who]}に反則", who))
     for i, (a, _) in enumerate(f.rounds):
-        out.append((a, 2, f"第 {i + 1} ラウンド開始", None))
+        out.append((a, 2, "試合開始" if f.org == "vkf" else f"第 {i + 1} ラウンド開始", None))
     return sorted(out, key=lambda e: e[0])
 
 
@@ -177,6 +176,8 @@ class Facts:
 def organs_hit(f, x):
     """当たりで落ちた、臓器の働き {名前: (前, 後)}。働きは、神経の反射・傷み・削られた量を合わせた値（1 = いつもどおり）。壊れた割合ではない。"""
     v, out = f.vitals[x["to"]], {}
+    if x["kind"] == "fist" and on_head(x):
+        return out  # 頭への拳では、腹や胸の働きは変わらない（前の当たりの反射が、続いているだけ）
     a = v.at(x["t"] - .05)
     for k, name in ORGANS.items():
         z = float(v.span(k, x["t"], x["last"] + .6).min())
@@ -206,7 +207,7 @@ def blow(f, x, name, until=None):
     w = f.people[by]["weapon"] if x["kind"] == "weapon" else None
     v = f.vitals[to]
     rd, sec = f.clock(x["t"])
-    hit = [F.add(f"第 {rd} ラウンド、開始から {sec:.0f} 秒。{n[by]}の{x['tool']}が、{n[to]}の{spot(x)}に当たった。当たり方は{manner(f, x)}")]
+    hit = [F.add(f"{f.when(x['t'], '、開始から')}。{n[by]}の{x['tool']}が、{n[to]}の{spot(x)}に当たった。当たり方は{manner(f, x)}")]
     if x["swing"] > x["speed"] * 1.15:
         hit.append(F.add(f"武器の先は、当たる直前に時速 {kmh(x['swing'])} キロまで出ていた。当たった点の速さは時速 {kmh(x['speed'])} キロ", speed=x["speed"]))
     else:
@@ -325,7 +326,7 @@ def blood(f, side, until, name):
         x = o["blow"]
         rate = float(f.wounds[(side, *part)].at((x["last"] if x else o["t"]) + 1.0)["bleed_ml_s"])
         cause = f"{n[x['by']]}の{x['tool']}（{manner(f, x)}・時速 {kmh(x['speed'])} キロ）" if x else f"{n[side]}自身の武器の刃が当たった" if o["own"] else "傷んだ所が動きで裂けた（この時に大きな当たりは無い）"
-        a.append(F.add(f"流れた血の{'ほとんど全部' if share > .94 else ' ' + tenths(share)}は、{source(f, side, part, x)}の傷から。開いたのは第 {rd} ラウンド {sec:.0f} 秒、{cause}。毎秒 {rate:.0f} ミリリットル"))
+        a.append(F.add(f"流れた血の{'ほとんど全部' if share > .94 else ' ' + tenths(share)}は、{source(f, side, part, x)}の傷から。開いたのは{f.when(o['t'])}、{cause}。毎秒 {rate:.0f} ミリリットル"))
         sources.append({"part": part, "name": source(f, side, part, x), "ml": ml, "share": share, "rate": rate, "t": o["t"]})
         if x and all(abs(x["t"] - y["t"]) > 1 for y in opened):
             opened.append(x)
@@ -350,7 +351,7 @@ def blood(f, side, until, name):
     b.append(F.add((f"倒れてから {out - down['t']:.0f} 秒後に意識を失った。その時、" if late else "倒れた時、" if down else "この時点で、") + f"血圧はいつもの {tenths(e['pressure'])}、脳の酸素は {tenths(e['brain_oxygen'])}、意識は {tenths(e['consciousness'])}" + (f"。意識を下げていたのは{culprits(e)}" if e["limiter"] != "none" else "")))
     c = []
     if down:
-        c.append(F.add(f"{n[side]}が倒れたのは第 {f.clock(down['t'])[0]} ラウンド {f.clock(down['t'])[1]:.0f} 秒。そのまま立てなかった"))
+        c.append(F.add(f"{n[side]}が倒れたのは{f.when(down['t'])}。そのまま立てなかった"))
         rd, last = f.clock(down["t"])[0], f.clock(until)
         if last[0] > rd and until >= f.end - .1:
             c.append(F.add(f"倒れたまま休みに入り、休みが終わっても意識は戻らなかった。第 {last[0]} ラウンドの {last[1]:.0f} 秒で、失神の 10 カウントが数え終わった"))
@@ -375,7 +376,7 @@ def breath(f, side, until, name):
         count[spot(x)] = count.get(spot(x), 0) + 1
     a = [F.add(f"倒れるまでの {until - since:.0f} 秒で、{n[foe]}は{n[side]}の胴に {len(body)} 発当てた。" + "・".join(f"{k} {c} 発" for k, c in sorted(count.items(), key=lambda r: -r[1])))]
     for x in sorted(sorted(body, key=lambda x: -x["winded"])[:2], key=lambda x: x["t"]):
-        a.append(F.add(f"効いた 1 発: 第 {f.clock(x['t'])[0]} ラウンド {f.clock(x['t'])[1]:.0f} 秒、{x['tool']}が{spot(x)}へ。時速 {kmh(x['speed'])} キロ、乗った重さ {x['mass']:.1f} キロ"))
+        a.append(F.add(f"効いた 1 発: {f.when(x['t'])}、{x['tool']}が{spot(x)}へ。時速 {kmh(x['speed'])} キロ、乗った重さ {x['mass']:.1f} キロ"))
     low, wind, e = float(v.span("pressure", since, until).min()), float(v.span("winded", since, until).max()), f.mind(side, until)
     ts, air, brain = (v.t[v.index(since):v.index(until) + 1], v.span("blood_oxygen", since, until), v.span("brain_oxygen", since, until))
     near = v.index(until) - v.index(max(since, until - 15))
@@ -407,9 +408,9 @@ def fold(f, side, down, name, until=None):
     best = sorted(body, key=lambda x: x["core"][1] - x["core"][0])[:3]
     best = sorted([x for i, x in enumerate(best) if not i or x["core"][0] - x["core"][1] > .08], key=lambda x: x["t"])
     rd, sec = f.clock(down)
-    a = [F.add(f"第 {rd} ラウンド {sec:.0f} 秒に{n[side]}が倒れる" + (f"まで、試合の始めから腹の働きを落とした当たりは {len(body)} 発。倒れる直前に、腹の働きを大きく落とした当たりは無い" if whole else f"までの {down - since:.0f} 秒で、腹の働きを落とした当たりは {len(body)} 発"))]
+    a = [F.add(f"{f.when(down)}に{n[side]}が倒れる" + (f"まで、試合の始めから腹の働きを落とした当たりは {len(body)} 発。倒れる直前に、腹の働きを大きく落とした当たりは無い" if whole else f"までの {down - since:.0f} 秒で、腹の働きを落とした当たりは {len(body)} 発"))]
     for x in best:
-        a.append(F.add(f"第 {f.clock(x['t'])[0]} ラウンド {f.clock(x['t'])[1]:.0f} 秒、{n[foe]}の{x['tool']}が{spot(x)}へ。時速 {kmh(x['speed'])} キロ、乗った重さ {x['mass']:.1f} キロ。腹の働きは {tenths(x['core'][0])}から {tenths(x['core'][1])}へ"))
+        a.append(F.add(f"{f.when(x['t'])}、{n[foe]}の{x['tool']}が{spot(x)}へ。時速 {kmh(x['speed'])} キロ、乗った重さ {x['mass']:.1f} キロ。腹の働きは {tenths(x['core'][0])}から {tenths(x['core'][1])}へ"))
     low = {k: float(v.span(k, down - 1.5, min(until, down + 1)).min()) for k in ("core", "tone", "liver", "gut", "consciousness", "pressure")}
     was = v.at(since)
     b = [F.add(f"腹の働き（肝臓と腸の、低い方）は {tenths(was['core'])}から {tenths(low['core'])}へ。落ちた時の肝臓は {tenths(low['liver'])}、腸は {tenths(low['gut'])}。働きを落とすのは、圧力による神経の反射と、臓器の傷み"),
@@ -434,7 +435,7 @@ def guard(f, p, name, until=None):
     F, n, foe = Facts(), f.names, {"red": "blue", "blue": "red"}[p[1]]
     rd, sec = f.clock(t)
     tool = {k: f.people[k]["gear"] or "武器" for k in SIDES}
-    a = [F.add(f"第 {rd} ラウンド {sec:.0f} 秒、{n[foe]}の{tool[foe]}を、{n[who]}が受け止めた")]
+    a = [F.add(f"{f.when(t)}、{n[foe]}の{tool[foe]}を、{n[who]}が受け止めた")]
     if speed > .5:
         a.append(F.add(f"受けた時の{tool[foe]}の速さは時速 {kmh(speed)} キロ", speed=speed))
     a.append(F.add(f"{n[who]}がこの試合のここまでに受け止めた回数は {sum(1 for q in f.b.parries if q[1] == who and q[0] <= t + .01)} 回、{n[foe]}は {sum(1 for q in f.b.parries if q[1] == foe and q[0] <= t + .01)} 回"))
@@ -442,7 +443,7 @@ def guard(f, p, name, until=None):
     same = [x for x in f.blows if x["by"] == foe and x["to"] == who and x["t"] <= (until or f.end) and x["kind"] == "weapon" and abs(x["t"] - t) > .4]
     if same:
         x = max(same, key=lambda x: x["weight"])
-        b.append(F.add(f"受けられずに通った{tool[foe]}では、第 {f.clock(x['t'])[0]} ラウンド {f.clock(x['t'])[1]:.0f} 秒に時速 {kmh(x['speed'])} キロで{spot(x)}に入り、出血は毎秒 {x['bleed']:.0f} ミリリットル増えた"))
+        b.append(F.add(f"受けられずに通った{tool[foe]}では、{f.when(x['t'])}に時速 {kmh(x['speed'])} キロで{spot(x)}に入り、出血は毎秒 {x['bleed']:.0f} ミリリットル増えた"))
     back = next((x for x in f.blows if x["by"] == who and 0 < x["t"] - t < 1.6), None)
     if back:
         b.append(F.add(f"受けてから {back['t'] - t:.1f} 秒後に、{n[who]}の{back['tool']}が{n[foe]}の{spot(back)}に当たった（時速 {kmh(back['speed'])} キロ）"))
@@ -456,7 +457,7 @@ def loss(f, q, name, until=None):
     until, to, by, t = until or f.end, q["who"], FOE[q["who"]], q["t"]
     F, n, v, what = Facts(), f.names, f.vitals[to], limb(q)
     rd, sec = f.clock(t)
-    hit = [F.add(f"第 {rd} ラウンド、開始から {sec:.0f} 秒。{n[to]}の{what}が体から離れて落ちた")]
+    hit = [F.add(f"{f.when(t, '、開始から')}。{n[to]}の{what}が体から離れて落ちた")]
     tool = f.people[to]["gear"] or "武器"
     if q["own"]:
         hit.append(F.add(f"離れる直前、{n[to]}自身の{tool}の刃が、自分の{ROOT_NAME.get(q['part'], '体')}のまわりに当たっていた。速さは時速 {kmh(q['own'])} キロ。{n[by]}の当たりは、その瞬間には無い"))
@@ -500,16 +501,16 @@ def ippon(f, t, name):
     thrust = call == "TSUKI"
     a = [F.add(f"{n[who]}の{GAUGE.get(call, call)}に一本。試合開始から {f.clock(x['t'])[1]:.0f} 秒"),
          F.add(f"当たった時の木刀の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
-         F.add(f"当たった所は切っ先から {max(0, s['from_tip'] or 0) * 100:.0f} センチ。一本になるのは切っ先から 45 センチまでで打った時だけ")]
+         F.add(("当たった所は切っ先のいちばん先" if (s["from_tip"] or 0) < .02 else f"当たった所は切っ先から {s['from_tip'] * 100:.0f} センチ") + "。一本になるのは切っ先から 45 センチまでで打った時だけ")]
     if not thrust and s["edge"] is not None:
         a.append(F.add(f"刃筋（刃の向きと振りの向き）のずれは {s['edge']:.0f} 度。45 度までなら一本になる"))
     b = [F.add(f"乗っていた重さは {x['mass']:.1f} キロ" + (f"。頭は 1 秒に {x['spin']:.1f} 回転する速さで回された" if x["spin"] > .5 and spot(x) in ("頭", "こめかみ", "あご") else "")),
-         F.add(f"打たれた{n[foe]}の意識は {tenths(x['mind'][0])}から {tenths(x['mind'][1])}へ" if x["mind"][0] - x["mind"][1] > .02 else f"打たれた{n[foe]}の意識は落ちていない")]
+         F.add(f"打たれた{n[foe]}の意識は {tenths(x['mind'][0])}から {tenths(x['mind'][1])}へ" if tenths(x["mind"][0]) != tenths(x["mind"][1]) else f"打たれた{n[foe]}の意識は落ちていない")]
     fail = [(y, max(y["touch"], key=lambda q: q["speed"])) for y in f.blows if y["by"] == foe and x["t"] - 25 < y["t"] < x["t"] and spot(y) in ("頭", "こめかみ", "左前腕", "右前腕", "腹", "胸")]
     for y, q in fail[-1:]:
         why = [w for w in (f"速さが時速 {kmh(q['speed'])} キロで足りない" if q["speed"] < 8 else "", f"切っ先から {q['from_tip'] * 100:.0f} センチと、手元に近い" if (q["from_tip"] or 0) > .45 else "", f"刃筋が {q['edge']:.0f} 度ずれた" if (q["edge"] or 0) > 45 else "") if w]
         if why:
-            b.append(F.add(f"その {x['t'] - y['t']:.0f} 秒前、{n[foe]}の木刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
+            b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の木刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
     return {"name": name, "kind": "ippon", "t": s["t"], "last": s["t"], "to": foe, "by": who, "call": GAUGE.get(call, call), "gauge": {"speed": s["speed"], "need": 4 if thrust else 8, "tip": s["from_tip"] or 0, "edge": None if thrust else s["edge"]}, "facts": F.rows, "until": t, "chain": [],
             "beats": [{"name": "hit", "facts": a + b, "shows": "打った瞬間を、まず何も重ねずにスローで。もう 1 回、切っ先の通り道と、速さ・当たった所・刃筋の 3 つの計器を重ね、当たった所で止める"}]}
 
@@ -581,7 +582,7 @@ def topics(f, plan=None):
     def make(c, name, until):
         kind = c["kind"]
         if kind == "blow":
-            return blow(f, min(f.blows, key=lambda x: abs(x["t"] - c["t"])), name, until)
+            return blow(f, min(f.blows, key=lambda x: (round(abs(x["t"] - c["t"]), 2), -x["weight"])), name, until)
         if kind == "blood":
             return blood(f, c["who"], c.get("t", until), name)
         if kind == "down":

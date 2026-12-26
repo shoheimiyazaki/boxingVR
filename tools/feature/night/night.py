@@ -4,7 +4,7 @@
   段: record 試合の記録 / words 語り / film 撮影 / build 試合ごとの組み立て / open 冒頭と結び / join つなぐ（省けば全部）
   --only <試合の id,...> で試合を絞る。
 
-試合 1 つが、1 つの番組の部品（<場所>/<id>/: card.json・record/・plan.json・words.json・clips/・part.mp4・part.wav）。説明は docs/TV_BROADCAST.md の「大会の番組」。
+試合 1 つが、1 つの番組の部品（<場所>/<id>/: card.json・record/・plan.json・words.json・clips/・part.mp4・part.wav）。説明は docs/commentary/NIGHT_SHOW.md。
 環境変数 ARENA で exe、NIGHT_FILM=tower32 なら撮影をその PC で行う（tools/feature/night/farm.py）。
 """
 import json
@@ -50,7 +50,9 @@ def do_record(show, spec, one):
     root = root_of(show, one)
     os.makedirs(f"{root}/record", exist_ok=True)
     card = one["card"] | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
-    if os.path.exists(f"{root}/card.json") and read(f"{root}/card.json") == card and os.path.exists(f"{root}/record/bout.jsonl") and os.path.getsize(f"{root}/record/bout.jsonl"):  # 1 行の結果は、終わりに書かれる
+    same = lambda c: {k: v for k, v in c.items() if k != "light"}  # 照明は見た目だけなので、変えても記録し直さない
+    if os.path.exists(f"{root}/card.json") and same(read(f"{root}/card.json")) == same(card) and os.path.exists(f"{root}/record/bout.jsonl") and os.path.getsize(f"{root}/record/bout.jsonl"):  # 1 行の結果は、終わりに書かれる
+        save(f"{root}/card.json", card)
         return
     save(f"{root}/card.json", card)
     runs = [subprocess.Popen([EXE, "feature", "--card", f"{root}/card.json", *x], stdout=subprocess.DEVNULL) for x in (["--clinic", f"{root}/record/bout"], ["--seeds", f"{one['seed']}-{one['seed']}", "--out", f"{root}/record/bout.jsonl"])]
@@ -62,7 +64,7 @@ def do_record(show, spec, one):
 def finish_words(f, org):
     """決着を大きく出す言葉と、一言。"""
     n, sec = f.clock(f.end)
-    at = f"第 {n} ラウンド {int(sec // 60)}:{int(sec % 60):02d}"
+    at = f"試合開始から {sec:.0f} 秒" if org == "vkf" else f"第 {n} ラウンド {int(sec // 60)}:{int(sec % 60):02d}"
     raw = f.finish.split("—")[0].strip()
     if not f.winner:
         return "引き分け", "両者とも立ったまま、最後のラウンドを終えた" if org != "vkf" else "一本の数が並んだまま、延長を終えた"
@@ -315,7 +317,7 @@ def compose(root, spec, one):
                 s.n += 1
                 s.place(f"n{s.n}", x["say"], x["voice"], begin + x["p"], x["who"])
             for t, weight, text, _ in events:
-                if sp["a"] <= t < sp["z"] and weight >= 2 and "ラウンド開始" not in text:
+                if sp["a"] <= t < sp["z"] and weight >= 2 and not text.endswith("開始"):
                     big = weight >= 3
                     if not s.cheers or begin + t - sp["a"] - s.cheers[-1][0] > (1.2 if big else 2.4):
                         s.cheers.append((begin + t - sp["a"] + .12, "eruption" if "倒れた" in text or "一本" in text else "cheer" if big else "ooh", cheer - (0 if big else 4)))

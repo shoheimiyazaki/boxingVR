@@ -213,7 +213,7 @@ class Desk:
                 lost.append(f"全部を声にすると、終わりが {p - room:.1f} 秒はみ出します")
             return "。".join(lost) + "。台詞を減らすか短くしてください。" if lost else None
         skipped = f"\nこの前に {a - told:.0f} 秒を飛ばしています（画面に「早送り」と出ます）。その間: " + (" / ".join(e[2] for e in gone) if gone else "当たりは無い") if told and a - told > 1 else ""
-        lines = self.ask(f"""生の映像です。第 {rd} ラウンド、開始から {sec:.0f} 秒の所から、{room:.0f} 秒間。声に使えるのは全部で {int(room * 5.4)} 字くらいまでで、黙って見せる間があってもかまいません。{skipped}
+        lines = self.ask(f"""生の映像です。{f.when(a, "、開始から")}の所から、{room:.0f} 秒間。声に使えるのは全部で {int(room * 5.4)} 字くらいまでで、黙って見せる間があってもかまいません。{skipped}
 
 始まりの様子: {F.state(f, a)}
 {look(a)}

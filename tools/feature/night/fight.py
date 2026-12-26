@@ -55,6 +55,30 @@ def share_wounds(blows):
                 x["bleed"] -= x["wounds"].pop(spot)
 
 
+HEADS = {"Chin", "Temple", "Head", "Nose", "Eye", "Neck"}
+
+
+def on_head(x):
+    return x["main"]["part"] in ("Head", "Face") or x["kind"] == "fist" and x["main"]["zone"] in HEADS
+
+
+def share_head(blows):
+    """同じ時に当たった 2 発の拳: 頭の揺れは頭に当たった方、息と腹の働きは胴に当たった方だけに数える。"""
+    for x in blows:
+        others = [y for y in blows if y is not x and y["to"] == x["to"] and abs(y["t"] - x["t"]) < .15]
+        if x["kind"] != "fist":
+            continue
+        if on_head(x):
+            x["winded"], x["core"] = 0.0, (x["core"][0], x["core"][0])
+        elif any(on_head(y) for y in others):
+            x["mind"], x["shake"], x["spin"] = (x["mind"][0], x["mind"][0]), 0.0, 0.0
+
+
+def weight(x):
+    """その当たりが試合をどれだけ動かしたか。切断・骨折・失った組織・出血・意識・息・腹の働きを足した、見せる順のための点。"""
+    return 30 * len(x["severed"]) + 8 * len(x["breaks"]) + min(15, x["ml"] / 12) + 4 * len(x["deep"]) + min(12, x["bleed"] / 3) + 30 * (x["mind"][0] - x["mind"][1]) * (x["shake"] > .02) + 12 * x["winded"] + 20 * max(0.0, x["core"][0] - x["core"][1]) * (x["kind"] == "fist") + 6 * x["disarmed"] + 5 * bool(x["down"]) + 2 * x["main"]["damage"]
+
+
 def rows(path):
     return list(csv.DictReader(open(path, encoding="utf-8"))) if os.path.exists(path) else []
 
@@ -98,6 +122,7 @@ class Fight:
         self.root = root.replace("\\", "/")
         r = f"{root}/record/bout"
         self.card = json.load(open(f"{root}/card.json", encoding="utf-8"))
+        self.org = self.card.get("org", "vfc")
         self.line = json.loads(open(r + ".jsonl", encoding="utf-8").readline())
         self.info = json.load(open(r + ".info.json", encoding="utf-8"))
         self.people = {s: f["person"] | {"weapon": f["weapon"], "massKg": f["massKg"], "bloodMl": f["bloodMl"], "headY": f["headY"]} for s, f in zip(SIDES, self.info["fighters"])}
@@ -141,6 +166,9 @@ class Fight:
         for x in self.blows:
             self._effect(x)
         share_wounds(self.blows)
+        share_head(self.blows)
+        for x in self.blows:
+            x["weight"] = weight(x)
         self.losses = self._losses()
 
     def _losses(self):
@@ -199,7 +227,8 @@ class Fight:
                 continue
             note = dict(re.findall(r"(\w+)=(-?[\d.]+)", x["note"] or ""))
             t = num(x["time"])
-            near = min(self.b.hits, key=lambda h: abs(h["t"] - t) + (0 if h["by"] == x["attacker"] else 9), default=None)
+            other = {"fist:Left": "右", "fist:Right": "左"}.get(x["tool"], "-")  # 両手が同時に当たったら、技の名の左右で見分ける
+            near = min(self.b.hits, key=lambda h: abs(h["t"] - t) + (0 if h["by"] == x["attacker"] else 9) + .005 * (other in h["move"]), default=None)
             s = {"t": t, "part": x["part"], "side": "", "zone": x["zone"], "speed": num(x["speed"]), "momentum": num(note.get("mass")) * num(x["speed"]), "twist": 0.0, "damage": num(x["d_damage"]), "cells": 0, "from_tip": None, "edge": None, "axis": None,
                  "down": None, "flank": None, "swing": None, "at": (num(x["px"]), num(x["py"]), num(x["pz"])), "target": ""}
             out.append({"by": x["attacker"], "to": x["victim"], "t": t, "last": t, "touch": [s], "main": s, "kind": "fist", "speed": s["speed"], "mass": num(note.get("mass")), "share": num(note.get("bodyShare")), "energy": num(x["energy"]), "force": num(x["force"]),
@@ -258,7 +287,6 @@ class Fight:
         x["down"] = next((d for d in self.b.downs if d["who"] == to and x["t"] - .05 <= d["t"] <= x["last"] + 2.5), None)
         x["grounded"] = any(d["who"] == to and d["t"] < x["t"] - .05 and (d["up"] or 1e9) > x["t"] for d in self.b.downs)  # もう倒れている相手への当たり
         x["swing"] = self.fastest(x["by"], "tip", x["t"] - .35, x["t"]) if x["kind"] == "weapon" and self.people[x["by"]]["weapon"] else 0.0  # 当たる前の、武器の先の最高の速さ
-        x["weight"] = 30 * len(x["severed"]) + 8 * len(x["breaks"]) + min(15, x["ml"] / 12) + 4 * len(x["deep"]) + min(12, x["bleed"] / 3) + 30 * (x["mind"][0] - x["mind"][1]) * (x["shake"] > .02) + 12 * x["winded"] + 20 * max(0.0, x["core"][0] - x["core"][1]) * (x["kind"] == "fist") + 6 * x["disarmed"] + 5 * bool(x["down"]) + 2 * x["main"]["damage"]
 
     def along(self, side, t, spot):
         """その場所は、武器の先から柄尻へ向かって何 m の所か。"""
@@ -341,6 +369,11 @@ class Fight:
         n = self.round_of(t)
         a, z = self.rounds[n - 1]
         return n, min(max(0.0, t - a), z - a)
+
+    def when(self, t, link=""):
+        """時刻の言い方。剣道はラウンドが無いので、試合の始まりから。"""
+        n, sec = self.clock(t)
+        return f"試合開始から {sec:.0f} 秒" if self.org == "vkf" else f"第 {n} ラウンド{link} {sec:.0f} 秒"
 
     def points(self, a=0.0, z=1e9):
         """剣道の一本・反則 [(時刻, 取った側, 名前)]。"""

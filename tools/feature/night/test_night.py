@@ -11,7 +11,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE),
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
-from fight import Table, share_wounds  # noqa: E402
+from fight import Table, share_head, share_wounds  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import words as WD  # noqa: E402
@@ -126,7 +126,7 @@ def fallen(**after):
     hit = {"by": "red", "to": "blue", "t": 38.0, "last": 38.0, "tool": "左のボディブロー", "kind": "fist", "speed": 5.0, "mass": 4.0, "main": main, "core": (1.0, after.get("core", 1)), "winded": after.get("winded", 0), "shake": 0, "weight": 9}
     f.vitals, f.names, f.blows, f.finish, f.loser = {"blue": Table(rows, list(base), ("limiter", "state"))}, NAMES, [hit], "10 COUNT K.O.", "blue"
     f.mind = lambda side, t: {k: (v if isinstance(v, str) else float(v)) if k not in ("limiter", "state") else str(v) for k, v in f.vitals[side].at(t).items()}
-    f.round_of, f.clock = lambda t: 1, lambda t: (1, t)
+    f.round_of, f.clock, f.when = lambda t: 1, lambda t: (1, t), lambda t, link="": f"第 1 ラウンド{link} {t:.0f} 秒"
     return f
 
 
@@ -163,6 +163,14 @@ def test_a_wound_belongs_to_the_blow_that_took_the_flesh():
     pin = {"to": "blue", "t": 10.2, "last": 10.5, "wounds": {waist: 47.0}, "bleed": 47.0, "cut": {waist: {"腸": 90.0}}}
     share_wounds([push, pin])
     assert push["wounds"] == {} and push["bleed"] == 0 and pin["wounds"] == {waist: 47.0}
+
+
+def test_two_punches_at_once_do_not_swap_their_effects():
+    one = lambda zone: {"to": "blue", "t": 5.0, "last": 5.0, "kind": "fist", "main": {"part": "", "zone": zone}, "mind": (1.0, .5), "shake": .4, "spin": 3.0, "winded": .3, "core": (1.0, .6)}
+    shoulder, temple = one("Shoulder"), one("Temple")
+    share_head([shoulder, temple])
+    assert shoulder["mind"] == (1.0, 1.0) and shoulder["shake"] == 0 and shoulder["winded"] == .3
+    assert temple["mind"] == (1.0, .5) and temple["winded"] == 0 and temple["core"] == (1.0, 1.0)
 
 
 def test_wrong_readings_are_replaced_only_for_the_voice():

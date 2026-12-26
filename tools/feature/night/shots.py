@@ -198,10 +198,15 @@ def tale(f, side, dur, name):
 
 
 def rest(f, x, name):
-    """休みの処置: 巻いている所へ寄る。"""
-    a, z = x["t"] - 1.2, x["t"] + 4.6
-    front = x["who"]
-    return {"name": name, "from": round(a, 3), "to": round(z, 3), "on": front, "az": 24, "azTo": 8, "el": 12, "elTo": 6, "dist": 2.5, "distTo": 1.9, "fov": 38, "shake": 0}
+    """休みの処置: 巻いている所へ寄る。倒れているなら上から見下ろし、すぐ横に相手の体があれば、反対の側から写す（向き 0 度は相手の側）。"""
+    a, z, who = x["t"] - 1.2, x["t"] + 4.6, x["who"]
+    other = "blue" if who == "red" else "red"
+    head, waist = f.place(who, "head", x["t"]), f.place(who, "pelvis", x["t"])
+    low = head[1] - f.place(who, "left_foot", x["t"])[1] < .9
+    near = min(float(np.linalg.norm((p - q)[[0, 2]])) for p in (head, waist) for q in (f.place(other, "head", x["t"]), f.place(other, "pelvis", x["t"]))) < 1.5
+    face = x["part"] in ("Head", "Neck")
+    return {"name": name, "from": round(a, 3), "to": round(z, 3), "on": who + ("Head" if face else ""), "az": 152 if near else 24, "azTo": 172 if near else 8, "el": 40 if low else 12, "elTo": 32 if low else 6,
+         "dist": 1.7 if face else 2.5, "distTo": 1.35 if face else 1.9, "fov": 38, "shake": 0}
 
 
 def hit_takes(f, topic, name):

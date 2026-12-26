@@ -156,5 +156,19 @@
    },
    "note": "王者リョウと、1 位のサンティアゴの王座戦。"
   }
- ]
+ ],
+ "light": {
+  "ambient": 0.84,
+  "key": 0.85,
+  "lamp": 0.6,
+  "window": 0.7,
+  "cageSpotIntensity": 0.12,
+  "cageSpotColor": [
+   1,
+   0.95,
+   0.86
+  ],
+  "vignette": 0.38,
+  "exposure": 0.94
+ }
 }
