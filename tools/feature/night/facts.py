@@ -490,6 +490,13 @@ def loss(f, q, name, until=None):
                       {"name": "body", "facts": body, "shows": f"その後の{n[to]}の姿。横に、意識・脳の酸素・残った血の線が、映像と同じ時刻で伸びていく"}]}
 
 
+def not_do(x, s):
+    """胸か腹への当たりが胴にならないわけ（胴は脇を横へ払った打ちだけ。`Orgs/vkf.json` の MinFlankDegrees・MaxDownDegrees）。"""
+    if spot(x) not in ("胸", "腹"):
+        return []
+    return ["当たったのが脇でなく正面"] * ((s["flank"] or 0) < 45) + ["横へ払ったのでなく、上から振り下ろした打ち"] * ((s["down"] or 0) > 45)
+
+
 def ippon(f, t, name):
     """剣道の一本: 何が決まりの線を越えたか。"""
     who, call = next((w, c) for s, w, c, good in f.points() if abs(s - t) < .01 and good)
@@ -502,13 +509,15 @@ def ippon(f, t, name):
     a = [F.add(f"{n[who]}の{GAUGE.get(call, call)}に一本。試合開始から {f.clock(x['t'])[1]:.0f} 秒"),
          F.add(f"当たった時の木刀の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
          F.add(("当たった所は切っ先のいちばん先" if (s["from_tip"] or 0) < .02 else f"当たった所は切っ先から {s['from_tip'] * 100:.0f} センチ") + "。一本になるのは切っ先から 45 センチまでで打った時だけ")]
+    if call == "DO":
+        a.append(F.add("当たったのは胸か腹の脇で、横へ払った打ち。胴はこの打ち方だけが一本になる"))
     if not thrust and s["edge"] is not None:
         a.append(F.add(f"刃筋（刃の向きと振りの向き）のずれは {s['edge']:.0f} 度。45 度までなら一本になる"))
     b = [F.add(f"乗っていた重さは {x['mass']:.1f} キロ" + (f"。頭は 1 秒に {x['spin']:.1f} 回転する速さで回された" if x["spin"] > .5 and spot(x) in ("頭", "こめかみ", "あご") else "")),
          F.add(f"打たれた{n[foe]}の意識は {tenths(x['mind'][0])}から {tenths(x['mind'][1])}へ" if tenths(x["mind"][0]) != tenths(x["mind"][1]) else f"打たれた{n[foe]}の意識は落ちていない")]
     fail = [(y, max(y["touch"], key=lambda q: q["speed"])) for y in f.blows if y["by"] == foe and x["t"] - 25 < y["t"] < x["t"] and spot(y) in ("頭", "こめかみ", "左前腕", "右前腕", "腹", "胸")]
     for y, q in fail[-1:]:
-        why = [w for w in (f"速さが時速 {kmh(q['speed'])} キロで足りない" if q["speed"] < 8 else "", f"切っ先から {q['from_tip'] * 100:.0f} センチと、手元に近い" if (q["from_tip"] or 0) > .45 else "", f"刃筋が {q['edge']:.0f} 度ずれた" if (q["edge"] or 0) > 45 else "") if w]
+        why = [w for w in (f"速さが時速 {kmh(q['speed'])} キロで足りない" if q["speed"] < 8 else "", f"切っ先から {q['from_tip'] * 100:.0f} センチと、手元に近い" if (q["from_tip"] or 0) > .45 else "", f"刃筋が {q['edge']:.0f} 度ずれた" if (q["edge"] or 0) > 45 else "", *not_do(y, q)) if w]
         if why:
             b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の木刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
     return {"name": name, "kind": "ippon", "t": s["t"], "last": s["t"], "to": foe, "by": who, "call": GAUGE.get(call, call), "gauge": {"speed": s["speed"], "need": 4 if thrust else 8, "tip": s["from_tip"] or 0, "edge": None if thrust else s["edge"]}, "facts": F.rows, "until": t, "chain": [],

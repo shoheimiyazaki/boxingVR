@@ -203,6 +203,16 @@ def test_wound_marks_move_with_the_body():
     assert head == "胸" and np.allclose(mark(1.0), (1.1, 3.6, .1)) and np.allclose(mark(1.5), (1.6, 3.6, .1))
 
 
+def test_a_chest_hit_is_a_do_only_from_the_side_and_across():
+    chest = {"zone": "胸", "touch": [], "part": "Chest", "side": ""}
+    F.spot, keep = (lambda x: x["zone"]), F.spot
+    try:
+        assert F.not_do(chest, {"flank": 84, "down": 10}) == [] and F.not_do({"zone": "頭"}, {"flank": 0, "down": 80}) == []
+        assert len(F.not_do(chest, {"flank": 10, "down": 10})) == 1 and len(F.not_do(chest, {"flank": 84, "down": 75})) == 1
+    finally:
+        F.spot = keep
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")
