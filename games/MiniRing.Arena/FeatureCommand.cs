@@ -34,9 +34,9 @@ internal static class FeatureCommand
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
-    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
+    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、2 人の服をコーナーの色に染める Corners（描画だけ）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -47,12 +47,13 @@ internal static class FeatureCommand
     /// Az は水平の向きで、pair は 2 人の横（赤が左）から、1 人なら正面（相手の側）から測る。Zoom は Dist が無いときの、2 人が収まる距離への倍率。
     /// redCam / blueCam / seat2Cam は頭に付けたカメラ（頭の向きのまま。Gaze だけ相手へ目を向ける。倒れれば一緒に倒れる。Steady は揺れの収まりの速さ。Lift は頭の上へ持ち上げる高さ [m]。Tilt・Pan は下・左へ目を向ける角 [度]、To があればそこまで動かす）。Dim は会場の明るさの倍率、Lamp は手持ちの灯りの明るさ。
     /// Peel 1 は皮膚と服、2 は筋肉も外して描く（PeelSeat の席だけ、Ghost は外した物の薄さ）。Cut（redHead・blueLegs…）はその所を通る縦の面で切った断面（CutAz は面の向き、CutOff は面のずれ [m]）。
+    /// Faces なら、両選手の顔に付けたカメラ（左が赤、右が青。<see cref="FaceCam"/>）を <c>&lt;名前&gt;.face.mp4</c> にも撮る。
     /// Hide（red・blue）はその選手の体を描かない（武器は残る。傷を隠す相手を外す）。
     /// Spot（物理の座標 [m]。--clinic の記録の当たった点）があれば、向きは On のまま、その点を中心に写す。
     /// </summary>
     internal sealed record Take(string Name, float From, float To, float Speed = 1f, string On = "pair", float Az = 0f, float? AzTo = null, float El = 18f, float? ElTo = null,
         float? Dist = null, float? DistTo = null, float Zoom = 1f, float? ZoomTo = null, float Fov = 40f, float Rise = 0f, float Follow = 3f, float Shake = 1f, bool Fixed = false, float[]? Eye = null, float[]? Look = null, float[]? EyeTo = null, float[]? LookTo = null,
-        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f, float[]? Spot = null, string? Hide = null);
+        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f, float[]? Spot = null, string? Hide = null, bool Faces = false);
 
     public static int Run(Options o)
     {
@@ -495,6 +496,7 @@ internal static class FeatureCommand
         private readonly string _silent;
         private readonly string _path;
         private readonly Process _ffmpeg;
+        private readonly Process? _faces;
         private readonly StreamWriter _track;
         private readonly StreamWriter _camera;
         private readonly float[] _audio;
@@ -513,6 +515,8 @@ internal static class FeatureCommand
             _path = Path.Combine(directory, take.Name + ".mp4");
             _silent = Path.Combine(directory, take.Name + ".silent.mp4");
             _ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {width}x{height} -r {fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 15 -preset veryfast \"{_silent}\"")
+            { RedirectStandardInput = true, UseShellExecute = false }) ?? throw new IOException("ffmpeg を起動できません。");
+            _faces = !take.Faces ? null : Process.Start(new ProcessStartInfo("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {FacePixels}x{2 * FacePixels} -r {fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 15 -preset veryfast \"{Path.Combine(directory, take.Name + ".face.mp4")}\"")
             { RedirectStandardInput = true, UseShellExecute = false }) ?? throw new IOException("ffmpeg を起動できません。");
             _track = new StreamWriter(Path.Combine(directory, take.Name + ".track.csv"));
             _camera = new StreamWriter(Path.Combine(directory, take.Name + ".cam.csv"));
@@ -552,7 +556,10 @@ internal static class FeatureCommand
 
         public bool Wants(float t) => _frames / (float)_fps <= At(t) + 1e-4f && t < Take.To;
 
-        public void Write(BoxingGame game, float t, HeadlessRenderer renderer, float aspect, int width, int height)
+        /// <summary>顔のカメラの 1 枚の一辺 [px]（赤が上、青が下の 2 枚を縦に並べて 1 本にする）。</summary>
+        internal const int FacePixels = 360;
+
+        public void Write(BoxingGame game, float t, HeadlessRenderer renderer, HeadlessRenderer? faces, float aspect, int width, int height)
         {
             var (vp, eye) = Camera(game, aspect);
             EarRight = SceneAcoustics.RightOf(vp);
@@ -562,6 +569,16 @@ internal static class FeatureCommand
             BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
             _ffmpeg.StandardInput.BaseStream.Write(renderer.RenderPrimitiveScene(ArenaLook.BackgroundOf(game), vp, instances, lines, [], particles: game.BuildParticles(), decals: game.BuildDecals(),
                 lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes()));
+            if (_faces is { } film)
+            {
+                foreach (var fighter in new[] { game.Player, game.Cpu })
+                {
+                    var (faceVp, faceEye) = FaceCam.Default.Camera(game, fighter, 1f);
+                    film.StandardInput.BaseStream.Write((faces ?? throw new InvalidOperationException("顔のカメラの描き手がありません。")).RenderPrimitiveScene(ArenaLook.BackgroundOf(game), faceVp, instances, lines, [], particles: game.BuildParticles(), decals: game.BuildDecals(),
+                        lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: faceEye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes()));
+                }
+            }
+
             _track.Write(string.Create(CultureInfo.InvariantCulture, $"{_frames},{t:0.000}"));
             foreach (var f in game.AllFighters)
             {
@@ -758,6 +775,9 @@ internal static class FeatureCommand
             _ffmpeg.StandardInput.Close();
             _ffmpeg.WaitForExit();
             _ffmpeg.Dispose();
+            _faces?.StandardInput.Close();
+            _faces?.WaitForExit();
+            _faces?.Dispose();
             _track.Dispose();
             _camera.Dispose();
             _site.Finish();
@@ -778,10 +798,12 @@ internal static class FeatureCommand
         var end = waiting.Count == 0 ? card.Seconds + 6f : waiting.Max(t => t.To);
         var watch = Stopwatch.StartNew();
         using var game = Create(card);
+        game.CornerColors = card.Corners;
         game.StageSupersample = o.Float("supersample", 1f, min: 0.25f);
         VideoMaker.Dress(game, card.Attire, card.Org is { } host ? Organizations.Get(host) : Organization.Default, VideoMaker.PbdCloth(card.Cloth));
         game.Hall = HallOf(card, game.Layout);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
+        using var faces = waiting.Any(t => t.Faces) ? new HeadlessRenderer(Reel.FacePixels, Reel.FacePixels) : null;
         var ledger = new Ledger(game, card.Seconds);
         var reels = new List<Reel>();
         var impacts = new ImpactAudio();
@@ -823,7 +845,7 @@ internal static class FeatureCommand
                 {
                     while (reel.Wants(t))
                     {
-                        reel.Write(game, t, renderer, (float)width / height, width, height);
+                        reel.Write(game, t, renderer, faces, (float)width / height, width, height);
                         earRight = reel.EarRight;
                     }
 

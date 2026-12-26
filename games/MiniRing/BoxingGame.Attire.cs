@@ -50,6 +50,12 @@ public sealed partial class BoxingGame
     /// <summary>全部が布の服（調べ用）。</summary>
     internal IReadOnlyList<(Fighter Wearer, ClothGarment Garment)> Garments => _garments;
 
+    /// <summary>赤・青のコーナーの 2 人の服を、コーナーの色に染めるか（描画だけ）。<see cref="Dressed"/> の前に決める。</summary>
+    public bool CornerColors { get; set; }
+
+    /// <summary>コーナーの色（赤・青）。血の赤黒さと紛れない、明るい赤。</summary>
+    internal static readonly string[] CornerCloth = ["#d3202b", "#1f57c9"];
+
     /// <summary>場（<see cref="Wardrobe"/>）。null なら会場の見せ方（<see cref="Venues.VenueStaging.Attire"/>）から。どちらも無ければトランクスのまま。</summary>
     public string? Occasion
     {
@@ -87,6 +93,11 @@ public sealed partial class BoxingGame
 
         var people = Enumerable.Range(0, AllFighters.Count).Select(PersonOf).ToList();
         Costumes = Wardrobe.Shipped.For(occasion, people);
+        if (CornerColors)
+        {
+            Costumes = [.. Costumes.Select((c, seat) => seat < CornerCloth.Length ? c.InCorner(CornerCloth[seat]) : c)];
+        }
+
         for (var seat = 0; seat < AllFighters.Count; seat++)
         {
             var fighter = AllFighters[seat];
