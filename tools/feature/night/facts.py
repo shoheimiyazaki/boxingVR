@@ -213,7 +213,9 @@ def tissue(x, organs):
     if parts:
         shown = list(parts)[:3]
         return "・".join(shown), "・".join(list(dict.fromkeys(parts[k] for k in shown))[:2])
-    return "皮膚と筋肉" if x["ml"] > 40 else "ほぼ無傷", where(*max(x["cut"], key=lambda k: sum(x["cut"][k].values()))) if x["cut"] else spot(x)
+    if x["ml"] <= 40 or not x["cut"]:
+        return "ほぼ無傷", spot(x)
+    return "皮膚と筋肉", where(*max(x["cut"], key=lambda k: sum(x["cut"][k].values())))
 
 
 def blow(f, x, name, until=None):
