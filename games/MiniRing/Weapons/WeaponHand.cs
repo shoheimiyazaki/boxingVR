@@ -31,6 +31,15 @@ public sealed class WeaponHand
     /// <summary>手の格子の中心が、武器のローカル座標のどこにあるか。</summary>
     public Vector3 GridCenterLocal => Body.GridCenterLocal;
 
+    /// <summary>この拳の、物を包む内側（手の格子の中心から見た箱: <see cref="HandCavity"/>）。手に持つ物を握る手だけ（はめる物の中の手では使わない）。</summary>
+    internal (Vector3 Center, Vector3 HalfExtents) Cavity { get; set; }
+
+    /// <summary>この拳の握りの点（武器のローカル。柄の軸の上）。</summary>
+    internal Vector3 GripLocal { get; set; }
+
+    /// <summary>この拳が物を握っている所（武器のローカルの箱と、握りの点）。</summary>
+    internal VoxelHold Hold => new(GridCenterLocal + Cavity.Center, Cavity.HalfExtents, GripLocal);
+
     /// <summary>いま手の組織が置いてある（握り手が握っている）。はめる物の手はいつも true。</summary>
     public bool Occupied { get; private set; } = true;
 

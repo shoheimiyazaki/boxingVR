@@ -79,7 +79,7 @@ public sealed class SnapLog : IDisposable
             _events.Add(new SnapLogEvent(_time, holder == _game.Player ? "red" : holder == _game.Cpu ? "blue" : "other", weapon.Kind,
                 sample.ContactForce, sample.BeamForce, sample.Energy, worst.Ratio, RegionOf(grid, worst.Slice),
                 -grid.HalfExtents.X + ((worst.Slice + 0.5f) * grid.CellSize.X), sample.LocalPoint.X, lateral > 1e-6f ? MathF.Abs(across.Z) / lateral : 0f,
-                CellsLeft(weapon.Kind, grid, worst.Slice), worst.Ratio > 1f ? MassOf(grid, worst) : 0f));
+                CellsLeft(weapon.Kind, grid, worst.Slice), worst.Ratio > 1f ? MassOf(grid, sample.Body.LeavingSide(worst.Axis, worst.Slice, worst.TakeHigh)) : 0f));
         }
     }
 
@@ -109,7 +109,8 @@ public sealed class SnapLog : IDisposable
         return slice < counts.Length && counts[slice] > 0 ? Slice(grid, slice).Count(m => m != 0) / (float)counts[slice] : float.NaN;
     }
 
-    private static float MassOf(VoxelGrid grid, VoxelBreak at)
+    /// <summary>折れて飛ぶ側（<see cref="VoxelBody.LeavingSide"/>）の質量 [kg]。</summary>
+    private static float MassOf(VoxelGrid grid, (int Slice, bool TakeHigh) at)
     {
         var (from, to) = at.TakeHigh ? (at.Slice + 1, grid.Dimensions.X) : (0, at.Slice);
         return Enumerable.Range(from, Math.Max(0, to - from)).Sum(x => Slice(grid, x).Sum(m => m == 0 ? 0f : grid.Palette[m].MechanicsOrDefault.Density * grid.CellVolume));

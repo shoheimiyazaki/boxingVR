@@ -217,6 +217,9 @@ public sealed class Weapon
 
     private readonly List<(object Owner, Hand Hand, WeaponHand Grip)> _gripHands = [];
 
+    /// <summary>手に持つ物を握ったことのある拳（持ち主・手・格子。今は放している手も含む: <see cref="WeaponHand.Occupied"/>）。</summary>
+    internal List<(object Owner, Hand Hand, WeaponHand Grip)> GripHands => _gripHands;
+
     /// <summary>
     /// <see cref="Grids"/> の <paramref name="index"/> 番目が、手に持つ物を握っている拳（<see cref="GripHandFor"/>）の格子か。拳は持ち主の手なので、
     /// 持ち主の体・持ち主のほかの物とは打ち合わない（素手の拳と同じ）。はめる物の中の手は物の一部として今まで通り。

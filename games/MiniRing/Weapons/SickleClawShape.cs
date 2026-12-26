@@ -1,5 +1,6 @@
 using System.Numerics;
 using Aigis.Foundation.Voxels;
+using Aigis.Physics.Voxels;
 using MiniRing.Voxels;
 
 namespace MiniRing.Weapons;
@@ -13,6 +14,10 @@ internal static class SickleClawShape
     private static readonly Vector3 Half = new((Length + Root) * 0.5f, 0.035f, Curve + 0.019f);
 
     public static Vector3 Grip => new(Root - Half.X, 0f, 0f);
+
+    /// <summary>腕に付いている根元（取り付けの点から後ろの端までの長さを、前後左右に取った箱）: 折れた・削れて分かれた鎌は、こちらが腕に残る。</summary>
+    public static VoxelHold Mount => new(Grip, new Vector3(Root), Grip);
+
     public static Vector3 Tip => new(Half.X, 0f, Curve);
     public static Vector3 Edge(Hand hand) => (Tip - Grip) with { Z = hand == Hand.Left ? -Curve : Curve };
     public static Vector3 ConcaveSide(Hand hand) => -hand.LocalSide() * Vector3.Normalize(Vector3.Cross(Edge(hand), Vector3.UnitY));

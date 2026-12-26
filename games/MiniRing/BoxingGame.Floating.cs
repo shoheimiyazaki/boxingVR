@@ -85,6 +85,15 @@ public sealed partial class BoxingGame
                 continue; // 折れて消えた・外した
             }
 
+            if (OwnerOf(weapon) is null && HoldPoint(weapon) is null)
+            {
+                // 握る所のセルが無くなった: 手の前へ浮かせても握れない。浮いていれば落とし、もう戻さない（次の休みに新しい武器が支給される）。
+                Unfloat(weapon);
+                _floatHome.Remove(weapon);
+                _floatRest.Remove(weapon);
+                continue;
+            }
+
             var id = weapon.Body.BodyId;
             if (_floating.ContainsKey(weapon))
             {

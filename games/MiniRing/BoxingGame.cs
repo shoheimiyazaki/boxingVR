@@ -2113,6 +2113,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _smoke.Clear();
         _tracers.Clear();
         _connectedAt.Clear();
+        _holdable.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
         _beforeStep.Clear();

@@ -69,6 +69,15 @@ public sealed class DisarmedFallback(IFighterControl armed, IFighterControl fist
         }
 
         var weapon = sense.SelfWeapon;
+        if (weapon is { Held: true, OffHand: true })
+        {
+            // 主の手の握る所が削れて無くなり、添える手だけに残った: 武器の型は主の手が武器を回す前提で、添える手だけで振る型は無い（DEBT「折れた武器の判断」）。
+            Discarded = true;
+            FightsWithBrokenWeapon = false;
+            var bare = Fists.Read(sense, dt);
+            return bare with { Left = bare.Left with { LetGo = true }, Right = bare.Right with { LetGo = true } };
+        }
+
         var command = _footing.Apply(sense, Armed.Read(sense, dt), dt); // 足場の会場: 武器の型の足運びも、拳のボットと同じ地形の読みで曲げる（拳の側は BoxerBot が自分で曲げる）
         if (!weapon.Held || weapon.Lost <= 0f)
         {
