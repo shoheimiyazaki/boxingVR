@@ -11,7 +11,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE),
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
-from fight import LOOSE, Table, awake, broken, share_head, share_wounds  # noqa: E402
+from fight import LOOSE, Fight, Table, awake, broken, share_head, share_wounds  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import words as WD  # noqa: E402
@@ -245,6 +245,11 @@ def test_a_weapon_that_leaves_the_hand_is_found():
     assert [(x["t"], x["who"]) for x in found] == [(16.1, "red"), (26.9, "blue")], "削れ・手放し・渡し直しは数えない"
     assert [x["gap"] > LOOSE for x in found] == [True, False], "頭が取れただけの棒は、手に残っている"
     assert broken("無い.csv") == []
+
+
+def test_a_broken_weapon_weighs_what_is_left():
+    f = SimpleNamespace(broke=[{"t": 9, "who": "red", "left": 2.5}, {"t": 20, "who": "red", "left": 2.3}], people={"red": {"weapon": {"massKg": 4.0}}})
+    assert [Fight.gear_kg(f, "red", t) for t in (5, 12, 25)] == [4.0, 2.5, 2.3]
 
 
 def test_a_sleeping_fighter_does_not_block():

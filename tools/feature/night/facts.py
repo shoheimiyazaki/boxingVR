@@ -225,6 +225,7 @@ def blow(f, x, name, until=None):
     until = until or f.end
     F, n, to, by, m = Facts(), f.names, x["to"], x["by"], x["main"]
     w = f.people[by]["weapon"] if x["kind"] == "weapon" else None
+    w = w and w | {"massKg": f.gear_kg(by, x["t"])}
     v = f.vitals[to]
     rd, sec = f.clock(x["t"])
     hit = [F.add(f"{f.when(x['t'], '、開始から')}。{n[by]}の{x['tool']}が、{n[to]}の{spot(x)}に当たった。当たり方は{manner(f, x)}")]

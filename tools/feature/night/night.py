@@ -451,7 +451,7 @@ def analysis(s, f, w, p, t, th, left):
                 over.append(L.readouts(th, [("自分の刃の速さ" if t["own"] else "武器どうしがぶつかる速さ", F.kmh(t["speed"]), "km/h", "", min(1, t["speed"] / 22))], start=wait))
             elif x:
                 g = f.people[t["by"]]["weapon"] if x["kind"] == "weapon" else None
-                cards = [("ぶつかる速さ", F.kmh(x["speed"]), "km/h", "相手の動きも込み", min(1, x["speed"] / 22)), ("乗っていた重さ", round(x["mass"], 1), "kg", f"{x['tool']}全体は {g['massKg']:.1f} kg" if g else (f"うち体の分 {round(100 * x.get('share', 0))}%" if x.get("share") else ""), min(1, x["mass"] / 6))]
+                cards = [("ぶつかる速さ", F.kmh(x["speed"]), "km/h", "相手の動きも込み", min(1, x["speed"] / 22)), ("乗っていた重さ", round(x["mass"], 1), "kg", f"{x['tool']}{'の残りは' if f.gear_kg(x['by'], x['t']) < g['massKg'] else '全体は'} {f.gear_kg(x['by'], x['t']):.1f} kg" if g else (f"うち体の分 {round(100 * x.get('share', 0))}%" if x.get("share") else ""), min(1, x["mass"] / 6))]
                 if g and x["main"]["edge"] is not None and not g["blunt"]:
                     cards.append(("当たり方", F.manner(f, x), "", "刃の無い所が当たった" if F.manner(f, x) == F.SHAFT else "武器の軸に沿って進んだ" if F.manner(f, x) == "突き" else f"刃の向きのずれ {x['main']['edge']:.0f} 度" if x["main"]["edge"] <= 90 else "刃と逆の側", None))
                 elif g:

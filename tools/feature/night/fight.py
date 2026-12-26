@@ -387,6 +387,10 @@ class Fight:
         v = self.vitals[side].at(t)
         return {k: (float(x) if not isinstance(x, str) and k not in ("limiter", "state") else str(x)) for k, x in v.items()}
 
+    def gear_kg(self, side, t):
+        """その時刻に握っている武器の重さ [kg]（途中で壊れて分かれていれば、手に残った分）。"""
+        return next((x["left"] for x in reversed(self.broke) if x["who"] == side and x["t"] <= t), self.people[side]["weapon"]["massKg"])
+
     def round_of(self, t):
         return next((i + 1 for i, (a, z) in reversed(list(enumerate(self.rounds))) if t >= a - .01), 1)
 
