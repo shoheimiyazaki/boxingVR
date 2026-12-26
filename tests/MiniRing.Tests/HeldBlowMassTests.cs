@@ -40,4 +40,31 @@ public sealed class HeldBlowMassTests
         // 続く当たりは見ない: 振り終わりに柄寄りで遅く押し込むと、手首が持ちこたえて腕が乗る（体 177 の Side: 先から 21 cm・1.5 m/s で、武器 0.63 kg + 腕 0.46 kg）。
         Assert.IsLessThan((1f + VoxelContact.Restitution) * held, blows[0].Momentum / blows[0].Speed, "the arms and the trunk cannot reach the striking end through the wrists");
     }
+
+    /// <summary>
+    /// 握った武器の打撃も、拳・肘・蹴りと同じ圧力で体の中へ届く（体の版 178。前は皮膚のあざだけで、棒で胴を打っても息が詰まらなかった）。
+    /// 神経の反射は圧力のモデルだけが起こすので、胴に当たった振りの後で反射が立っていれば、圧力が通っている。
+    /// </summary>
+    [TestMethod]
+    public void AHeldBlowToTheTrunk_IsFeltInsideTheBody()
+    {
+        var (trunk, felt) = (0, 0f);
+        var swing = WeaponSwing.Default(SwingFamily.Side);
+        foreach (var range in new[] { 0.80f, 0.88f, 0.9577f, 1.03f })
+        {
+            SwingTest.Run(swing, range, (game, t, _) =>
+            {
+                var hits = game.WeaponHits.Where(h => h.Attacker == game.Player && h.Part is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.Pelvis).ToList();
+                trunk += hits.Count;
+                if (hits.Count > 0)
+                {
+                    felt = MathF.Max(felt, game.Cpu.Voxels!.BellyReflex + game.Cpu.Voxels.DiaphragmSpasm);
+                    Console.WriteLine($"{range:F2} m, t {t:F2}: {string.Join(", ", hits.Select(h => $"{h.Part} {h.Speed:F1} m/s {h.Momentum:F1} kg m/s"))}, reflex {felt:F3}");
+                }
+            }, gloves: false);
+        }
+
+        Assert.IsGreaterThan(0, trunk, "a side swing lands on the trunk at one of these ranges");
+        Assert.IsGreaterThan(0f, felt, "the pressure of the blow reaches the nerves of the trunk");
+    }
 }

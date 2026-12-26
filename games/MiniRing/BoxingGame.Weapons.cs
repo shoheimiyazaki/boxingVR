@@ -2410,8 +2410,11 @@ public sealed partial class BoxingGame
                 NoteHit(swinger, victim, zone, damage);
 
                 // 体が壊れるのは、刃があってもなくても、ボクセル同士の接触（材質の圧力と骨の曲げ）が壊した分だけ（下の Wound）。
-                // 見た目のあざ（皮膚の色だけ。臓器の打撲・スタミナには触れない）: 運んだ運動量 × 当たった速さ ÷ 2 を当たりのエネルギーの見積もりにする。
-                victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
+                // 皮膚の上からの圧力が体の中へ届くのは、拳・肘・蹴りと同じ（HeldPressure）。
+                if (HeldPressure(part, hit, delivered, contactVelocity - struckVelocity, contactSpeed) is { } pressing)
+                {
+                    victim.TakePressure(pressing);
+                }
                 if (hit.RemovedA.Count + hit.RemovedB.Count == 0)
                 {
                     ImpactFlash(hit.Point, hit.Direction, HitStrength(strength), swinger); // 何も削れなかった重い打撃も、当たったことを光で伝える（削れた当たりの光は Shatter）
