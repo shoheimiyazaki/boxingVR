@@ -309,7 +309,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 177; // 177（枝 claude/weapon-head-mass）: 握った武器の打撃が運ぶ運動量も、斬るエネルギーと同じ有効質量の衝突で解く。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 178; // 178（枝 claude/blunt-weapon-speed）: 握った武器の打撃も、拳・肘・蹴りと同じ圧力で体の中へ届く。177: 握った武器の打撃が運ぶ運動量も、斬るエネルギーと同じ有効質量の衝突で解く。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

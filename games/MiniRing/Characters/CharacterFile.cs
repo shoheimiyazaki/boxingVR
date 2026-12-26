@@ -220,6 +220,13 @@ public static partial class CharacterFile
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "名簿のキャラが握れる武器ではありません。"),
     };
 
+    /// <summary>目録の <c>body.weapon</c> が <c>custom</c> になるキャラの、武器の中身（ほかは null）。目録だけでは読み直せないので、一緒に運ぶ。</summary>
+    public static WeaponSource? CustomWeapon(FighterCharacter character)
+    {
+        ArgumentNullException.ThrowIfNull(character);
+        return character.Weapon is { } w && WeaponName(w) == FighterPackage.CustomWeaponName ? WeaponDesign.Find(w)!.Source : null;
+    }
+
     /// <summary>名簿のキャラが握れる武器（<see cref="WeaponName"/> が書ける種類）。</summary>
     public static IReadOnlyList<WeaponKind> Weapons { get; } =
         [WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.WoodenClub, WeaponKind.Staff, WeaponKind.Jo, WeaponKind.Bat, WeaponKind.Lightsaber];

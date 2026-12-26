@@ -995,7 +995,7 @@ public sealed partial class BoxerBody
 
     /// <summary>
     /// 皮膚のあざ（見た目だけ。試合の計算には使わない）: 打たれた点の近くの皮膚に、エネルギー <paramref name="energy"/> [J] に比例した量を残す。
-    /// 拳・蹴りは体の中の圧力（<see cref="Press"/>）と同じ呼び出しから、武器は当たりの見積もりのエネルギーから呼ぶ（武器は体の中の圧力を起こさない作りのまま）。
+    /// 拳・蹴り・握った武器とも、体の中の圧力（<see cref="Press"/>）と同じ呼び出しから、同じエネルギーで呼ぶ。
     /// </summary>
     public void BruiseSkin(Vector3 point, float energy)
     {

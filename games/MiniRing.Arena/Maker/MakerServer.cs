@@ -398,6 +398,20 @@ internal sealed class MakerServer
             return new JsonObject { ["exists"] = true, ["path"] = path };
         }
 
+        if (CharacterFile.CustomWeapon(character) is { } weapon)
+        {
+            if (target != "roster")
+            {
+                throw new InvalidDataException("専用の武器を持つキャラは 1 つのファイルに保存できません。武器を選び直すか、名簿へ保存してください。");
+            }
+
+            FighterPackage.WriteWeapon(FighterPackage.DirectoryOf(dir, character.Id), weapon);
+        }
+        else if (target == "roster")
+        {
+            FighterPackage.RefuseLeftoverWeapon(FighterPackage.DirectoryOf(dir, character.Id), character);
+        }
+
         File.WriteAllText(path, json, new UTF8Encoding(false));
         Console.WriteLine($"キャラメイク: 保存 {path}");
         return new JsonObject
