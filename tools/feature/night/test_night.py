@@ -225,6 +225,11 @@ def test_the_table_draws_a_word_in_a_number_column():
     assert f[250:300, 700:870].any() and f[330:380, 700:870].any()
 
 
+def test_written_lines_are_given_a_seat():
+    import frame as R
+    assert [x["who"] for x in R.seated([{"who": "実況"}, {"who": "解説"}, {"who": "announcer"}])] == ["announcer", "commentator", "announcer"]
+
+
 def test_wrong_readings_are_replaced_only_for_the_voice():
     with tempfile.TemporaryDirectory() as d:
         r = WD.Readings(f"{d}/readings.json")

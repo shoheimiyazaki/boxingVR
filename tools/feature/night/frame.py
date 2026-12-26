@@ -71,6 +71,12 @@ HEADS = {
 HEADS["ivf"] = HEADS["wvc"]
 
 
+def seated(lines):
+    """show.json の台詞 [{"on", "who": 実況|解説, "say"}] の話し手を、放送席の席の名にする。"""
+    import words as WD
+    return [x | {"who": WD.SEATS.get(x["who"], x["who"])} for x in lines]
+
+
 def words(show, spec):
     """冒頭と結びの声。"""
     import words as WD
@@ -81,7 +87,7 @@ def words(show, spec):
     os.makedirs(f"{show}/close", exist_ok=True)
     desk = WD.Desk(SimpleNamespace(names=everyone), org, spec["about"], f"{show}/close", URL)
     opening = []
-    for x in spec["open"]:
+    for x in seated(spec["open"]):
         opening.append(x | {"voice": desk.voice(x)})
     results = rows_of(show, spec, True)
     heads = HEADS[org]
@@ -91,7 +97,7 @@ def words(show, spec):
              "wvc": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。拳に乗った重さのうち、体の分がどれだけあったかが、今夜の決着とどう結び付いていたかを話します。",
              "ivf": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。階級の違う選手の数字を比べて、今夜何が決着を分けたかを話します。",
              "vkf": "画面は 1 つ、\"table\": 今夜の一本の表。一本になった打ちに共通していたことと、技による違いを話します。"}[org]
-    closing = [x | {"voice": desk.voice(x)} for x in spec["close"]] if spec.get("close") else desk.ask(f"""今夜の全部の試合が終わりました。番組の最後に、今夜のデータをまとめます。
+    closing = [x | {"voice": desk.voice(x)} for x in seated(spec["close"])] if spec.get("close") else desk.ask(f"""今夜の全部の試合が終わりました。番組の最後に、今夜のデータをまとめます。
 {extra}
 その後、"results" の画面で今夜の結果の一覧を出して、放送を締めます（ここは 9 秒くらい）。
 
