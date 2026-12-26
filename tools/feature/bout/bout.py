@@ -166,14 +166,16 @@ class BoutShow(Show):
         return [(a, min(z, out[i + 1][0] - .02) if i + 1 < len(out) else z, q, w) for i, (a, z, q, w) in enumerate(out)]
 
     def render_all(self, out, preview=False):
-        """章に分けて並べて書き、1 本につなぐ。"""
+        """章に分けて並べて書き、1 本につなぐ。環境変数 CHAPTERS（rest1,stats など）があれば、その章だけを書き直し、残りは前に書いた物を使う。"""
         from concurrent.futures import ThreadPoolExecutor
         names = [m[0] for m in self.marks]
         folder = f"{self.root}/build"
         os.makedirs(folder, exist_ok=True)
         files = [f"{folder}/{n}{'.preview' if preview else ''}.mp4" for n in names]
+        only = [c for c in os.environ.get("CHAPTERS", "").split(",") if c]
+        todo = [(n, f) for n, f in zip(names, files) if not only or n in only or not os.path.exists(f)]
         with ThreadPoolExecutor(int(os.environ.get("JOBS", 3))) as pool:
-            for r in pool.map(lambda x: subprocess.run([sys.executable, "-X", "utf8", self.script, self.root, "chapter", x[0], x[1], "1" if preview else ""], capture_output=True, text=True, encoding="utf-8", errors="replace"), zip(names, files)):
+            for r in pool.map(lambda x: subprocess.run([sys.executable, "-X", "utf8", self.script, self.root, "chapter", x[0], x[1], "1" if preview else ""], capture_output=True, text=True, encoding="utf-8", errors="replace"), todo):
                 if r.returncode:
                     raise SystemExit(r.stderr[-800:])
         open(f"{folder}/list.txt", "w").writelines(f"file '{f}'\n" for f in files)

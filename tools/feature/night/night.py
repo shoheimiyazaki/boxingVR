@@ -344,10 +344,10 @@ def compose(root, spec, one):
                 first, d = s.t, lasts(r["lines"], 5.0 * len(r["aids"]), .4) / len(r["aids"])
                 for i, x in enumerate(r["aids"]):
                     take, item = f"aid{k + 1}{'ab'[i]}", s.t
-                    s.clip(take, 0, min(d, s.length(take) - .05), look=look, over=[L.dressing(th, f, x, lambda t, o=x["t"] - 1.2: o + t), L.resting(th, lambda t, i=item: left(t, i))], gain=-3)
+                    s.clip(take, 0, min(d, s.length(take) - .05), look=look, over=[L.dressing(th, f, x, lambda t, o=x["t"] - 1.2: o + t), L.resting(th, lambda t, i=item, left=left: left(t, i))], gain=-3)
                 s.talk(r["lines"], first + .3)
             for t in w["tops"][f"rest{k + 1}"]:
-                analysis(s, f, w, p, t, th, lambda t_, i: left(t_, i))
+                analysis(s, f, w, p, t, th, left)
             s.stop(at=-.6, fade=.8)
             s.crowd.append((began, s.t, amb - 9))
     # --- 決着 ---
