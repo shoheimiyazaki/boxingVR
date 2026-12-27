@@ -258,7 +258,7 @@ public sealed class HitSoundPlayer : IDisposable
         }
     }
 
-    /// <summary>主審の声（<see cref="OfficialVoice"/>）。ゴングと同じく、ほかの音が多くても必ず鳴らす。</summary>
+    /// <summary>主審の笛（<see cref="OfficialWhistle"/>）。ゴングと同じく、ほかの音が多くても必ず鳴らす。</summary>
     public void PlayOfficial(IReadOnlyList<string> words)
     {
         ArgumentNullException.ThrowIfNull(words);
@@ -268,10 +268,10 @@ public sealed class HitSoundPlayer : IDisposable
         }
 
         OpenAlAudioBackend.MakeCurrentOnThisThread();
-        foreach (var word in words)
+        foreach (var whistle in words.Select(OfficialWhistle.Synthesize).OfType<byte[]>())
         {
             Reap();
-            Start(new AudioClip("official", AudioSampleFormat.Mono16, HitSound.SampleRate, OfficialVoice.Synthesize(word), IsGenerated: true), 1f);
+            Start(new AudioClip("official", AudioSampleFormat.Mono16, HitSound.SampleRate, whistle, IsGenerated: true), 1f);
         }
     }
 

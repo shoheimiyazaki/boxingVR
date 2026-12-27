@@ -3,7 +3,7 @@ namespace MiniRing.Audio;
 /// <summary>
 /// ラウンドの合図の音の選択（団体のファイルの <c>bell</c>）。<c>gong</c> は <see cref="GongSound"/>（今のゴング、音のバイト列は変えない）、
 /// <c>horn</c> は <see cref="HornSound"/>（低く太いホーン）、
-/// <c>none</c> は鳴らさない（主審の声 <see cref="OfficialVoice"/> で始めて終わる撲刀）。
+/// <c>none</c> は鳴らさない（主審の笛 <see cref="OfficialWhistle"/> で始めて終わる撲刀）。
 /// </summary>
 public static class BellSound
 {

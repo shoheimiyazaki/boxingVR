@@ -8,7 +8,7 @@ using MiniRing.Replay;
 
 namespace MiniRing.Tests;
 
-/// <summary>撲刀の主審（docs/BOKUTO.md）: 物理の体で動き、旗の手の側に選手を見続け、声と旗で試合を進め、倒れたら規則が無くなる。</summary>
+/// <summary>撲刀の主審（docs/BOKUTO.md）: 物理の体で動き、旗の手の側に選手を見続け、笛と旗で試合を進め、倒れたら規則が無くなる。</summary>
 [TestClass]
 [TestCategory("slow")]
 public sealed class OfficialTests
@@ -185,15 +185,18 @@ public sealed class OfficialTests
     }
 
     [TestMethod]
-    public void EveryCallHasAVoice()
+    public void TheWhistleTellsTheCallsApartByLengthAndCount()
     {
         var rules = Arena.Organizations.Get("vkf").Match.Points!;
-        string[] words = [.. rules.Targets.Select(t => t.Name), "HAJIME", "YAME", "IPPON", "NIHONME", "SHOBU", "ENCHO", "SHOBUARI", "HANSOKU", "AIUCHI", "HIKIWAKE", .. Enumerable.Range(1, BoxingGame.CountNumbers).Select(n => $"COUNT{n}")];
-        foreach (var word in words)
+        foreach (var word in rules.Targets.Select(t => t.Name).Concat(["HAJIME", "NIHONME", "SHOBU", "ENCHO", "YAME", "IPPON"]))
         {
-            Assert.IsGreaterThan(HitSound.SampleRate / 2, OfficialVoice.Synthesize(word).Length, word);
+            Assert.IsTrue(OfficialWhistle.Blows(word) is [< 0.3f], $"{word} は短く 1 回");
+            Assert.IsNotNull(OfficialWhistle.Synthesize(word));
         }
 
-        Assert.IsEmpty(OfficialVoice.Words.Except(words).ToArray(), "使わない声");
+        Assert.IsTrue(OfficialWhistle.Blows("HANSOKU") is [< 0.3f, < 0.3f], "反則は 2 回");
+        Assert.IsTrue(OfficialWhistle.Blows("SHOBUARI") is [> 0.8f], "終わりは長く 1 回");
+        Assert.IsTrue(OfficialWhistle.Blows("HIKIWAKE") is [> 0.8f]);
+        Assert.IsNull(OfficialWhistle.Synthesize("AIUCHI"), "相打ちは一本でないので吹かない");
     }
 }

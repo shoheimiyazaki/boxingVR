@@ -701,11 +701,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, gong, at, 1f);
                         }
 
-                        foreach (var word in OfficialVoice.Gather(game))
+                        foreach (var word in OfficialWhistle.Gather(game))
                         {
-                            if (audioOn)
+                            if (audioOn && OfficialWhistle.Synthesize(word) is { } whistle)
                             {
-                                Mix(audio, OfficialVoice.Synthesize(word), at, 1f);
+                                Mix(audio, whistle, at, 1f);
                             }
 
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"official at {time:0.00} s (video {at:0.00} s): {word}"));

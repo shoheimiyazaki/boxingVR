@@ -10,13 +10,13 @@ namespace MiniRing;
 
 /// <summary>
 /// 試合場の主審（<see cref="MatchRules.Official"/>、撲刀）。体は選手・会場の人と同じ <see cref="Fighter"/>（<see cref="CrowdBody"/>）で、当たり・壊れ方も同じ道を通る。
-/// 入力元だけが <see cref="OfficialMind"/>。声（<see cref="RecentOfficialCalls"/>）と旗は同じ歩に出る。
+/// 入力元だけが <see cref="OfficialMind"/>。笛（<see cref="RecentOfficialCalls"/>、鳴らし方は <see cref="Audio.OfficialWhistle"/>）と旗は同じ歩に出る。
 /// 主審が倒れるか死ぬと <see cref="Lawless"/>: 本数・反則・「やめ」・10 カウントが無くなり、死か、意識を失って倒れたまま 10 カウントで決まる。
 /// 主審のいない試合では何も足さない（今までの試合と同じ計算の順）。
 /// </summary>
 public sealed partial class BoxingGame
 {
-    /// <summary>1 つの声の後、次の声まで空ける時間 [s]（「一本」の声の長さ）。</summary>
+    /// <summary>1 つの合図の後、次の合図まで空ける時間 [s]（笛と旗を、続けて来る次の物と見分けられる間）。</summary>
     private const float CallSeconds = 1.05f;
 
     /// <summary>旗 1 本（両手に 1 本ずつ）: 木の柄。布は描画だけ（<see cref="FlagCloth"/>）。</summary>
@@ -157,7 +157,7 @@ public sealed partial class BoxingGame
         _recentOfficialCalls.Add(new OfficialCall(next.Word, next.For, _time));
     }
 
-    /// <summary>主審に言わせる（声と旗。主審がいなければ・倒れていれば何もしない）。</summary>
+    /// <summary>主審に合図させる（笛と旗。主審がいなければ・倒れていれば何もしない）。</summary>
     private void Call(string word, FlagSignal signal, Fighter? side = null)
     {
         if (_official is not null && !Lawless)

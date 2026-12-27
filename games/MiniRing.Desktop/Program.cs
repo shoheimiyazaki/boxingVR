@@ -315,7 +315,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
             () => game.RecentShatters, () => game.RecentLandings, () => game.RecentSwings, () => game.RecentBell,
             () => game.RecentGrazes, () => game.RecentSevers, null,
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
-            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game), CaptureOfficial = () => OfficialVoice.Gather(game),
+            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game), CaptureOfficial = () => OfficialWhistle.Gather(game),
                 CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
         var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile);
         var previousStep = -1L;

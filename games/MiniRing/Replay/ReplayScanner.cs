@@ -277,7 +277,7 @@ public sealed class ReplayScanner : IDisposable
             _swings.AddRange(game.RecentSwings);
             _severs.AddRange(game.RecentSevers.Select(s => s with { Victim = null }));
             _site.AddRange(_siteAudio.Gather(game, dt));
-            _calls.AddRange(OfficialVoice.Gather(game));
+            _calls.AddRange(OfficialWhistle.Gather(game));
             _listener = SoundListener.Of(game);
             _bell = game.RecentBell != RoundBell.None ? game.RecentBell : _bell;
             _dt += dt;

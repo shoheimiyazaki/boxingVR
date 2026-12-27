@@ -19,5 +19,5 @@ public sealed record OfficialSpec(CrowdLook? Look = null, float Distance = 2f, f
     }
 }
 
-/// <summary>主審の声 1 つ（<see cref="BoxingGame.RecentOfficialCalls"/>）。<paramref name="Word"/> は言葉の id（<see cref="Audio.OfficialVoice"/>）、<paramref name="For"/> は旗を示した側（両旗なら null）。</summary>
+/// <summary>主審の合図 1 つ（<see cref="BoxingGame.RecentOfficialCalls"/>）。<paramref name="Word"/> は言葉の id（<see cref="Audio.OfficialWhistle"/>）、<paramref name="For"/> は旗を示した側（両旗なら null）。</summary>
 public sealed record OfficialCall(string Word, Fighter? For, float Time);

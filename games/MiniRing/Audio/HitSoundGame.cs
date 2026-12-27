@@ -41,7 +41,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     /// <summary>その歩の銃の音の合図（<see cref="GunAudio.Gather"/>）。無ければ鳴らさない。</summary>
     public Func<IReadOnlyList<GunCue>>? CaptureGuns { get; init; }
 
-    /// <summary>その歩の主審の声の言葉（<see cref="OfficialVoice.Gather"/>）。無ければ鳴らさない。</summary>
+    /// <summary>その歩の主審の合図の言葉（<see cref="OfficialWhistle.Gather"/>。笛で鳴らす）。無ければ鳴らさない。</summary>
     public Func<IReadOnlyList<string>>? CaptureOfficial { get; init; }
 
     /// <param name="inner">包む試合。</param>
