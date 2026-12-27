@@ -172,7 +172,7 @@ def retell(f, t):
             hits = sum(1 for y in f.blows if y["to"] == to and y["t"] <= a1 and on_head(y) == head)
             rows = [G.add(f"右の画は {f.when(a1)}。ここまでに、{n[to]}の{'頭' if head else '胴'}には {hits} 発当たっている")]
             torn = [(k, v) for k, v in skin_lost(f, to, a0, a1) if (k in ("頭", "顔")) == head][:2]
-            rows.append(G.add("外から見える傷: " + "、".join(f"{k}の皮膚が{'少し' if v < .03 else 'はっきり'}削れて、下の赤い色が出ている" for k, v in torn) if torn else "皮膚は切れていない。打たれた所が赤くなっているだけ"))
+            rows.append(G.add("外から見える傷: " + "、".join(f"{k}の皮膚が{'少し' if v < .03 else 'はっきり'}削れて、下の赤い色が出ている" for k, v in torn) if torn else unbroken(f.mind(to, a1)["blood_lost_ml"])))
             air = f.mind(to, a1)["blood_oxygen"]
             if air < .6:
                 rows.append(G.add("右の画では、顔が青紫色になっている。息が続かず、血の中の酸素が減った時の顔色"))
@@ -180,6 +180,11 @@ def retell(f, t):
             beats.append({"name": "mark", "facts": rows, "shows": f"{n[to]}の{'顔' if head else '胴'}の寄りを、左に試合開始の時、右にこのパンチの後で並べる"})
             out["marks"] = [a0, a1]
     return t | out | {"facts": G.rows, "beats": beats}
+
+
+def unbroken(lost_ml):
+    """皮膚の削れが見つからない時の言い方。血が出ているのに「切れていない」と言わせない。"""
+    return f"皮膚の大きな削れは無いが、ここまでに {lost_ml:.0f} mL の血が出ている。「切れていない」とは言えない" if lost_ml >= .5 else "皮膚は切れていない。打たれた所が赤くなっているだけ"
 
 
 # ---- 撮り ----

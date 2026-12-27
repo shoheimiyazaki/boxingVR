@@ -391,6 +391,12 @@ def test_a_southpaw_jabs_with_the_right():
         assert "左" in R.punch(k, 0) and "右" in R.punch(k, 1), k
 
 
+def test_a_bleeding_body_is_never_called_unbroken():
+    import views as V
+    assert V.unbroken(0).startswith("皮膚は切れていない")
+    assert "6 mL" in V.unbroken(6) and not V.unbroken(6).startswith("皮膚は切れていない")
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):
