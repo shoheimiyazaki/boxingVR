@@ -322,6 +322,46 @@ public sealed class BloodLookTests
         Assert.AreEqual(restrained.Cpu.BloodLoss, dramatic.Cpu.BloodLoss);
     }
 
+    /// <summary>体の先から、流れ込む量 <paramref name="inflow"/> [m³/s] で 4 秒垂らし、離れて見える塊の数の平均と、糸がつながっている長さの平均、落ちた量を返す。</summary>
+    private static (float Pieces, float Thread, float Volume) Drip(float inflow)
+    {
+        const float h = 1f / 240f;
+        var look = BloodLook.Default;
+        var streams = new BloodStreams(new BloodNoise());
+        var tip = new BodyBlood.Tip(null!, BloodFluid.DripVolumeAt(0.014f)) { At = Vector3.UnitY };
+        var noise = new BloodNoise();
+        var landed = new List<BloodStreams.Parcel>();
+        var (pieces, thread) = (0f, 0f);
+        const int steps = 960;
+        for (var i = 0; i < steps; i++)
+        {
+            tip.Pending += inflow * h;
+            BodyBlood.PourFrom(tip, h, 0f, streams, noise, look);
+            streams.Step(h, 0f, landed, null, look);
+            pieces += streams.Pieces() / (float)steps;
+            thread += streams.PourLength(tip) / steps;
+        }
+
+        return (pieces, thread, landed.Sum(p => p.Volume) + streams.AirborneVolume() + tip.Pending + tip.Owed);
+    }
+
+    /// <summary>
+    /// 体の先から垂れる血は、量が多ければ途切れにくい糸、少なければ間の空いた滴になる（同じ式の流量だけの違い）。
+    /// どちらも同じ高さに何十個もの粒が並ぶことはなく、量は保たれる（2026-12-27、ユーザーの指摘「全て粒なのが変」）。
+    /// </summary>
+    [TestMethod]
+    public void BloodFallingFromTheBody_IsAThreadWhenPlenty_AndSparseDropsWhenLittle()
+    {
+        var little = Drip(5e-7f);
+        var plenty = Drip(1e-5f);
+        Console.WriteLine($"少ない: 塊 {little.Pieces:F1}・糸 {little.Thread * 100f:F0} cm、多い: 塊 {plenty.Pieces:F1}・糸 {plenty.Thread * 100f:F0} cm");
+        Assert.AreEqual(5e-7f * 4f, little.Volume, 2e-9f, "量は保たれる");
+        Assert.AreEqual(1e-5f * 4f, plenty.Volume, 4e-8f, "量は保たれる");
+        Assert.IsTrue(little.Pieces < 2f, $"少ない血は、間の空いた滴（宙に平均 {little.Pieces:F1} 個）");
+        Assert.IsTrue(plenty.Thread > 0.15f && plenty.Thread > 4f * little.Thread, $"多い血は、つながった糸（{plenty.Thread:F2} m）");
+        Assert.IsTrue(plenty.Pieces < 12f, $"20 倍の血でも粒の群れにならない（{plenty.Pieces:F1} 個）");
+    }
+
     /// <summary>
     /// 体から滴る血の 1 滴は、ぶら下がる接触の面が広いほど大きい（タテの法則 V ∝ r）。セル 1 つ分の接触（14 mm）の滴は傷の口（3 mm）の滴より大きく、
     /// 描く下限（MinDropVolume）以上になる。細かい点の霧にならず、同じ量の血が少ない数の滴になる。

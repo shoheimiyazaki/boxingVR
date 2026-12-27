@@ -42,16 +42,22 @@ public sealed record BloodLook
     public float RadiusGain { get; init; } = 3.2f;
 
     /// <summary>滴の半径に掛ける見やすさの倍率（糸より控えめ: 滴は体積の立方根で大きくなるので、同じ倍率だと糸から切れた滴が大きすぎる）。</summary>
-    public float DropGain { get; init; } = 2.2f;
+    public float DropGain { get; init; } = 1.6f;
+
+    /// <summary>実物の半径 <paramref name="radius"/> [m] の滴に掛ける倍率。小さくて見えない分を補う倍率なので、4 mm より大きな塊では 1 へ近づく。</summary>
+    public float DropGainAt(float radius) => 1f + ((DropGain - 1f) * MathF.Min(1f, 4e-3f / MathF.Max(radius, 1e-4f)));
+
+    /// <summary>実物の半径 <paramref name="radius"/> [m] の筋に掛ける倍率（<see cref="DropGainAt"/> と同じ考え。1.2 mm より太い筋では 1 へ近づく）。</summary>
+    public float ThreadGainAt(float radius) => 1f + ((RadiusGain - 1f) * MathF.Min(1f, 1.2e-3f / MathF.Max(radius, 1e-5f)));
 
     /// <summary>描く筋・滴の半径の下限 [m]（これより細い筋は画面で消える）。</summary>
     public float MinRadius { get; init; } = 2.5e-3f;
 
     /// <summary>飛んでいる滴の、速さに応じた伸び（1 + 速さ × これ。上限は <see cref="MaxStretch"/>）。速く動く滴は進む向きに伸びる（見た目のぶれ）。</summary>
-    public float StretchPerSpeed { get; init; } = 0.07f;
+    public float StretchPerSpeed { get; init; } = 0.3f;
 
     /// <summary>滴の伸びの上限（長さ / 幅）。</summary>
-    public float MaxStretch { get; init; } = 1.8f;
+    public float MaxStretch { get; init; } = 3f;
 
     /// <summary>
     /// 噴き出す勢い（動脈の血圧から出る速さ √(2P/ρ) に掛ける）。<b>描画の初速度</b>だけを決め、出血量・血の減る速さには効かない。
@@ -77,7 +83,25 @@ public sealed record BloodLook
     /// 傷の口を出たときの筋の表面の乱れ（筋の半径に対する割合）: 乱れが大きいほど、くびれが育ちきるまでが短い（切れる時間 ∝ ln(1 / これ)）。
     /// <see cref="BloodFluid.BreakupFactor"/> の 22 はなめらかな管の口（乱れ 0.05 %）の値で、裂けた傷の縁では 1 割ほど。小さすぎると、着地まで切れない 1 本のひもに見える。
     /// </summary>
-    public float JetRoughness { get; init; } = 0.1f;
+    public float JetRoughness { get; init; } = 0.2f;
+
+    /// <summary>
+    /// 体の先から垂れる糸の表面の乱れ（<see cref="JetRoughness"/> と同じ意味）。裂けた口でなく、濡れた縁から自分の重さで離れるので、噴流より静か
+    /// （同じ太さでも長くつながる）。
+    /// </summary>
+    public float PourRoughness { get; init; } = 0.02f;
+
+    /// <summary>
+    /// 体の先に血が集まる距離 [m]: 濡れた布・皮膚の縁を伝って、この中でいちばん低い所の 1 か所から落ちる
+    /// （毛管の長さ √(σ/ρg) = 2.3 mm より広い。布が含んだ血が縁を伝う分をまとめた値。DEBT「血の液膜」）。
+    /// </summary>
+    public float DripGather { get; init; } = 0.09f;
+
+    /// <summary>
+    /// ぶら下がった血が落ち始めてから、流れ出て尽きるまでの時定数 [s]。流れ込む量が多ければ尽きる前に足されて切れ目のない糸になり、
+    /// 少なければ、膨らんだ先と細る尾を持つ 1 滴ずつになる。
+    /// </summary>
+    public float PourSeconds { get; init; } = 0.08f;
 
     /// <summary>傷の口の乱れによる、噴く速さのむら（平均に対する割合）。速い所が遅い所から離れて筋が引き伸ばされ、そこから切れる。塊ごとに飛ぶ距離も違う。</summary>
     public float JetSpeedScatter { get; init; } = 0.07f;
@@ -95,7 +119,7 @@ public sealed record BloodLook
     public float FreeStrands { get; init; } = 2f;
 
     /// <summary>1 本の筋が運ぶ流量の下限 [m³/s]。</summary>
-    public float StrandFlow { get; init; } = 4e-6f;
+    public float StrandFlow { get; init; } = 6e-6f;
 
     /// <summary>1 本の筋が続く時間の平均 [s]: 傷の中で渦巻く血が、すき間を変えながら出る（膨らんで、細って消え、別の縁から出直す）。</summary>
     public float StrandSeconds { get; init; } = 0.28f;
@@ -126,7 +150,7 @@ public sealed record BloodLook
     public float PoolSpreadRate { get; init; } = 4e-3f;
 
     /// <summary>小さな滴が、近くの濡れた膜に引き寄せられて混ざる距離 [m]（縁の毛管力で滴が膜へ引き込まれる）。</summary>
-    public float PoolMergeRadius { get; init; } = 0.06f;
+    public float PoolMergeRadius { get; init; } = 0.1f;
 
     /// <summary>体表の膜が流れずに保つ厚さの倍率（濡れ・付着のしやすさ。大きいほど血が体に残って溜まる）。</summary>
     public float SurfaceAdhesion { get; init; } = 1.6f;
@@ -153,7 +177,7 @@ public sealed record BloodLook
     public float MinDropVolume { get; init; } = 2.5e-7f;
 
     /// <summary>切れた筋の塊が両端の速さをそろえる時間 [s]（粘性で塊の中の速さの差がならされる）。</summary>
-    public float SlugSettleSeconds { get; init; } = 0.06f;
+    public float SlugSettleSeconds { get; init; } = 0.03f;
 
     /// <summary>切り離された破片が抱えている、にじみ出る血の割合（破片の肉の体積に対して）。実物では灌流した肉の血は体積の数 %。</summary>
     public float FragmentBloodFraction { get; init; } = 0.03f;

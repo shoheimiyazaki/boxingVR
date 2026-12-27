@@ -86,6 +86,20 @@ public sealed class BloodFilmTests
         Assert.AreEqual(1, film.WetRegions(), "縁の近くに落ちた小さな滴は膜へ引き込まれて混ざる（離れた点にならない）");
     }
 
+    /// <summary>血だまりの近くに落ちた 1 滴（0.7 ml）は、離れた丸でなく、落ちた所から血だまりまでの細長い跡になる。量は変わらない。</summary>
+    [TestMethod]
+    public void ALoneDropNearAPuddle_ReachesItAsATongue()
+    {
+        var film = NewFilm();
+        film.Deposit(Center, 6e-6f, 0f, Vector2.Zero, 2f, Look);
+        var before = film.Volume();
+        var at = Center + new Vector2(0.11f, 0f);
+        film.Deposit(at, 7e-7f, 0f, Vector2.Zero, 2f, Look);
+        Assert.AreEqual(1, film.WetRegions(), "血だまりとつながる");
+        Assert.IsTrue(film.ThicknessAt(at - new Vector2(0.015f, 0f)) > 0f, "落ちた所にも跡が残る（血だまりへ瞬間に移らない）");
+        Assert.AreEqual(before + 7e-7f, film.Volume(), 1e-9f, "量は変わらない");
+    }
+
     [TestMethod]
     public void KeepingOnFeeding_GrowsBothTheAreaAndTheDepth()
     {
