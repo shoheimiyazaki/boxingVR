@@ -88,9 +88,10 @@ def put(f, s, size, x, y, anchor="lm", alpha=1.0, face=GOTHIC, most=None, **k):
 
 def slab(w, h, color, slant=0.0, shine=.22, low=None):
     """塗りの札: 上が明るく下が暗い。slant は両端の傾き。"""
-    key = ("slab", int(w), int(h), color, slant, shine, low)
+    w, h = max(1, int(w)), max(1, int(h))
+    key = ("slab", w, h, color, slant, shine, low)
     if key not in _patches:
-        w, h, n = int(w), int(h), 3
+        n = 3
         lean = h * slant
         mask = Image.new("L", (w * n, h * n), 0)
         ImageDraw.Draw(mask).polygon([(lean * n, 0), (w * n, 0), ((w - lean) * n, h * n), (0, h * n)], fill=255)

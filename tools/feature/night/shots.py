@@ -213,7 +213,7 @@ def tale(f, side, dur, name):
 
 def floor(f, a, name, seconds=9.0):
     """休みの始め: コーナーへ戻る 2 人を広く。"""
-    return {"name": name, "from": round(a, 3), "to": round(a + seconds, 3)} | pair(f, el=16, az=-24, zoom=1.0)
+    return {"name": name, "from": round(a, 3), "to": round(a + seconds, 3)} | pair(f, el=18, az=-10, zoom=1.35)
 
 
 def rest(f, x, name):

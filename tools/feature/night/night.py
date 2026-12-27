@@ -236,7 +236,7 @@ class Part(BoutShow):
         self.voices, self.who, self.th = {}, {}, th
         self.crowd, self.n = [], 0  # 客席: (始まり, 終わり, 大きさ dB) と、反応 (時刻, 種類, 大きさ)
         self.cheers, self.heat, self.turns = [], [], []  # 反応・盛り上がり（時刻, 重み）・場面の変わり目
-        self.crowd_duck = 4.0
+        self.crowd_duck = 7.0
 
     def talk(self, lines, at):
         """台詞を at（番組の秒）から順に置く。返り値は終わりの時刻。"""
@@ -495,6 +495,7 @@ def replay(s, f, w, p, t, org, left):
         if no >= len(chain):
             return []
         head, main, note = chain[no]
+        head = {"組織": "傷", "体の中": "体の変化"}.get(head, head)
         draw = TV.third(org, head, main, note, start=start)
         return [lambda g, q, d: draw(g, q, d) if q < until else None]
     for no, beat in enumerate(b["name"] for b in t["beats"]):
@@ -508,13 +509,14 @@ def replay(s, f, w, p, t, org, left):
             s.cheer(item + .5 / SH.HIT_SLOW, "ooh", CROWD[org][1] - 9)  # 会場も大画面で同じ物を見ている
             cam = L.Camera(f"{s.root}/clips/{two}.cam.csv")
             hit = cam.frame(t["t"])
-            fr = (lambda q, h=hit: min(int(q * FPS), h))
+            skip = max(0, hit - int(2.2 * FPS))  # 2 回目は、当たる少し前から
+            fr = (lambda q, h=hit, o=skip: min(o + int(q * FPS), h))
             over = []
             swung = t["to"] if t.get("own") else t["by"]  # 数字を付ける方の武器
             for side in ((swung,) if t["kind"] not in ("guard", "loss") or t.get("own") else SIDES):
                 spot = "tip" if f.people[side]["weapon"] and (x is None or x["kind"] == "weapon") else nearest_hand(f, side, SH.contact(f, t), t["t"])
                 over.append(L.trail(th, cam, f, side, spot, t["t"], fr, color=TV.STYLE[org]["hi"] if side == swung else (255, 255, 255), label=False))
-            wait, start = hit / FPS, s.t
+            wait, start = (hit - skip) / FPS, s.t
             if t["kind"] == "ippon":
                 over.append(L.gauges(th, t["gauge"], start=wait))
             elif t["kind"] == "loss" and t["speed"]:
@@ -522,7 +524,7 @@ def replay(s, f, w, p, t, org, left):
             elif x:
                 over.append(TV.meter(org, [("当たった速さ", F.kmh(x["speed"]), "km/h"), ("乗っていた重さ", round(x["mass"], 1), "kg")], start=wait))
                 over += [lambda g, q, d, v=v: v(g, q, d) for v in band(0, start=wait + .3)] if t["kind"] == "blow" else []
-            s.put(max(4.5, d - n1), held(two, hit, look), audio=f"{s.root}/clips/{two}.wav", audio_from=0, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW), *clocks(start)], name=two)
+            s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW), *clocks(start)], name=two)
         elif beat == "inside":
             base = [f"{s.root}/clips/{k}" for k in takes]
             cam = L.Camera(base[0] + ".cam.csv")
@@ -594,13 +596,16 @@ def spoken_order(names, lines, total, least=1.8):
     return [(i, a, z) for i, a, z in zip(order, begin, begin[1:] + [total])]
 
 
-def held(take, last, look, stretch=1.0):
+def held(take, last, look, stretch=1.0, skip=0):
     """撮りを last コマ目まで流し、そこで止める。stretch 倍の長さに伸ばして流せる。"""
     def make(show, it):
         n, frame = 0, None
-        for g in decode(f"{show.root}/clips/{take}.mp4", 0, it.dur, look):
+        for g in decode(f"{show.root}/clips/{take}.mp4", 0, it.dur + skip / FPS, look):
             if n <= last:
                 frame = g
+            if n < skip:
+                n += 1
+                continue
             for _ in range(int((n + 1) * stretch) - int(n * stretch)):
                 yield frame.copy()
             n += 1
