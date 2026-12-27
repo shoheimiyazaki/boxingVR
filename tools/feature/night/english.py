@@ -8,7 +8,7 @@ import re
 WORDS = {
     # 時計・見出し
     "生中継": "LIVE", "リプレイ": "REPLAY", "スロー": "SLOW-MO", "静止画": "FREEZE", "休憩": "BREAK", "インターバル": "BREAK", "時計ストップ": "CLOCK STOPPED", "休み": "BREAK", "最終ラウンド": "FINAL ROUND",
-    "試合データ": "FIGHT STATS", "本日の対戦カード": "TONIGHT'S CARD", "本日の結果": "RESULTS", "一撃データ": "HEAVIEST SHOTS", "赤コーナー": "RED CORNER", "青コーナー": "BLUE CORNER", "メインイベント": "MAIN EVENT",
+    "試合データ": "FIGHT STATS", "本日の対戦カード": "TONIGHT'S CARD", "本日の結果": "RESULTS", "一撃データ": "HARDEST SHOTS", "赤コーナー": "RED CORNER", "青コーナー": "BLUE CORNER", "メインイベント": "MAIN EVENT",
     "ボクシング部門": "BOXING", "総合部門": "MMA", "王座戦": "TITLE FIGHT", "無差別級": "OPEN WEIGHT", "引き分け": "DRAW", "判定": "DECISION", "試合終了": "FIGHT OVER", "致命傷": "FATAL WOUND", "勝者": "WINNER", "勝ち": "WINNER", "対": "VS",
     # 表
     "当てた数": "LANDED", "頭への当たり": "HEAD SHOTS", "いちばん速い当たり": "FASTEST", "いちばん強い当たり": "HARDEST", "最も強い一撃": "HARDEST SHOT", "当たった所": "LANDED ON", "強さ": "POWER", "当たりの強さ": "POWER", "回": "回", "相手を倒した数": "KNOCKDOWNS", "失った血": "BLOOD LOST", "選手": "FIGHTER", "最も重い一撃": "HEAVIEST SHOT", "最速": "TOP SPEED", "乗った重さ": "MASS BEHIND IT",
