@@ -128,9 +128,13 @@ def pair(f, **k):
 
 
 def room(f, a, z):
-    """a〜z の間、離れた 2 人が画面の両端で切れない寄り。撮影の距離は（間 ＋ 1.5 m）÷ 1.3 × 寄り。画面の下の隅は顔の窓がふさぐ。"""
-    gap = max(float(np.linalg.norm((np.array(f.place("blue", "chest", t)) - f.place("red", "chest", t))[[0, 2]])) for t in np.arange(a, z + .1, .25))
-    return round((gap + 1.7) / (gap + 1.5), 3) if gap > 2 else 0
+    """a〜z の間、離れた 2 人が画面の両端で切れない寄り。撮影の距離は（床の縦・横の間の大きい方 ＋ 1.5 m）÷ 1.3 × 寄りなので、斜めに離れた分を足す。画面の下の隅は顔の窓がふさぐ。"""
+    need = [0]
+    for t in np.arange(a, z + .1, .25):
+        d = np.abs((np.array(f.place("blue", "chest", t), float) - f.place("red", "chest", t))[[0, 2]])
+        gap = float(np.hypot(*d))
+        need.append((gap + 1.7) / (float(d.max()) + 1.5) if gap > 2 else 0)
+    return round(max(need), 3)
 
 
 def live(f, events, rows):

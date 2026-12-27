@@ -237,14 +237,13 @@ def test_the_table_draws_a_word_in_a_number_column():
 
 
 def test_two_fighters_far_apart_stay_in_the_picture():
-    import shots
-    class F:
-        def __init__(self, gap): self.gap = gap
-        def place(self, side, spot, t): return [self.gap if side == "blue" else 0.0, 1.0, 0.0]
-    for gap in (2.5, 4.0, 6.0):
-        wide = 2 * math.tan(math.radians(20)) * 16 / 9 * (gap + 1.5) / 1.3 * shots.room(F(gap), 0, 1)
-        assert wide > gap + 1.0, (gap, wide)
-    assert shots.room(F(1.2), 0, 1) == 0  # 近い間は、今までの寄りのまま
+    class Two:
+        def __init__(self, x, z): self.at = [x, 1.0, z]
+        def place(self, side, spot, t): return self.at if side == "blue" else [0.0, 1.0, 0.0]
+    for x, z in ((2.5, 0), (4.0, 0), (3.6, 5.9), (4.5, 4.5)):  # 斜めに離れても
+        wide = 2 * math.tan(math.radians(20)) * 16 / 9 * (max(x, z) + 1.5) / 1.3 * SH.room(Two(x, z), 0, 1)
+        assert wide > math.hypot(x, z) + 1.0, (x, z, wide)
+    assert SH.room(Two(1.2, 0), 0, 1) == 0  # 近い間は、今までの寄りのまま
 
 
 def test_the_wipe_hides_the_cut_and_nothing_else():
