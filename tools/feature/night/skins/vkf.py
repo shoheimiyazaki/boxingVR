@@ -105,9 +105,10 @@ def slow(speed):
 def live(org, on=True):
     def over(f, t, dur):
         x0, x1 = W - 188, W - 44
+        box(f, x0, 44, x1, 94, NAVY, .88)  # 明るい障子の前でも読めるように
         for a in ((x0, 44, x1, 46), (x0, 92, x1, 94), (x0, 44, x0 + 2, 94), (x1 - 2, 44, x1, 94)):
             box(f, *a, WHITE)
-        ink(f, "生中継", 34, (x0 + x1) / 2, 69, "mm", WHITE, face=SANS, weight=600, shadow=2)
+        ink(f, "生中継", 34, (x0 + x1) / 2, 69, "mm", WHITE, face=SANS, weight=600)
     return over
 
 
@@ -252,7 +253,7 @@ def subtitle(org, colors):
     """字幕: 細めのゴシックに、暗い縁。紙の画面では、縁の無い墨の字。"""
     def draw(f, row, alpha):
         s, who = row
-        paper = all(tuple(f[y, x]) == PAPER for x, y in ((420, H - 160), (W - 420, H - 160), (420, H - 40), (W - 420, H - 40)))
+        paper = all(tuple(f[y, x]) == PAPER for x, y in ((420, H - 160), (W // 2, H - 160), (W - 420, H - 160), (420, H - 40), (W // 2, H - 40), (W - 420, H - 40)))
         for i, line in enumerate(TV.split_line(s, lambda q: text(q, 42, WHITE, SANS, 600, 4, (16, 18, 26)).shape[1], 960)[::-1]):
             p = text(line, 42, INK if who == "announcer" else NAVY, SANS, 600) if paper else text(line, 42, colors.get(who, WHITE), SANS, 600, 4, (16, 18, 26))
             blend(f, p, W / 2, H - 70 - i * 58, alpha, "mm")
@@ -442,6 +443,32 @@ def wound_labels(th, cam, rows, start):
             sheet_of(f, x0, y, x0 + w, y + 118, .96 * k)
             ink(f, head, 36, x0 + 22, y + 36, "lm", INK, k, weight=700, most=w - 44)
             ink(f, note, 32, x0 + 22, y + 86, "lm", RED if "出血" in note else GREY, k, SANS, 600, 0, most=w - 44)
+    return over
+
+
+def gauges(th, g, start=.2):
+    """一本の 3 つの条件: 計った数と、届いたかどうかの丸。"""
+    rows = [("打ちの速さ", f"{round(g['speed'] * 3.6)}", "km/h", f"{round(g['need'] * 3.6)} km/h 以上", g["speed"] >= g["need"]),
+            ("切っ先から", f"{max(0, g['tip']) * 100:.0f}", "cm", "45 cm まで", g["tip"] <= .45)]
+    if g["edge"] is not None:
+        rows.append(("刃筋のずれ", f"{g['edge']:.0f}", "度", "45 度まで", g["edge"] <= 45))
+
+    def over(f, t, dur):
+        k0 = ease((t - start) / .4)
+        if k0 <= 0:
+            return
+        x0, x1, y0, tall = W - 544, W - 64, 130, 168
+        sheet_of(f, x0, y0, x1, y0 + tall * len(rows) + 6, .96 * k0)
+        for i, (head, value, unit, need, good) in enumerate(rows):
+            k, q = ease((t - start - i * .5) / .4), ease((t - start - i * .5 - .5) / .3)
+            y = y0 + 3 + i * tall
+            if i:
+                box(f, x0 + 24, y, x1 - 24, y + 2, RULE, k0)
+            ink(f, head, 34, x0 + 28, y + 36, "lm", NAVY, k, SANS, 600)
+            ink(f, need, 30, x1 - 28, y + 36, "rm", GREY, k, SANS, 500, 0)
+            a = ink(f, value, 80, x0 + 28, y + 108, "lm", INK, k, weight=600, spacing=0)
+            ink(f, unit, 36, x0 + 42 + a, y + 122, "lm", GREY, k, SANS, 500, 0)
+            ink(f, "○" if good else "×", 74, x1 - 72, y + 104, "mm", RED if good else GREY, q, weight=700, spacing=0)
     return over
 
 
