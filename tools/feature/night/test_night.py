@@ -397,6 +397,14 @@ def test_a_bleeding_body_is_never_called_unbroken():
     assert "6 mL" in V.unbroken(6) and not V.unbroken(6).startswith("皮膚は切れていない")
 
 
+def test_an_arm_stretched_at_the_camera_is_in_the_way():
+    import numpy as np
+    import views as V
+    head, eye, chest = np.array([0, 1.7, 0.]), np.array([0, 1.7, .62]), np.array([0, 1.3, 0.])
+    jab, low = np.array([0, 1.7, .6]), np.array([.3, 1.0, .1])
+    assert V.in_the_way(head, eye, chest, [low, jab]) < .05 < .3 < V.in_the_way(head, eye, chest, [low, low * [-1, 1, 1]])
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

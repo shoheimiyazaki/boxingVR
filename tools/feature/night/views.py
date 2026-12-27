@@ -80,13 +80,27 @@ def standing(f, who, t):
     return not any(d["who"] == who and d["t"] - .2 <= t < (d["up"] or 1e9) + .5 for d in f.b.downs)
 
 
+def in_the_way(p, eye, chest, hands):
+    """腕が、カメラ（eye）から見たい所（p）への視線にいちばん近づく距離（m）。腕は胸から手までの線の、先の側で見る。"""
+    line = eye - p
+    gaps = []
+    for h in hands:
+        for u in (.5, .65, .8, 1):
+            q = chest + (h - chest) * u - p
+            gaps.append(float(np.linalg.norm(q - line * np.clip(q @ line / (line @ line), 0, 1))))
+    return min(gaps)
+
+
 def clear(f, who, head, a, z):
-    """a〜z のうち、見たい所（頭か胴）を自分の手がいちばんふさいでいない、立っている時刻。無ければ None。"""
+    """a〜z のうち、見たい所（頭か胴）への視線を自分の腕がいちばんふさいでいない、立っている時刻。無ければ None。"""
     best = None
     for t in np.arange(a, z, .1):
         if standing(f, who, t):
             p = np.array(f.place(who, "head", t), float) if head else (np.array(f.place(who, "chest", t), float) + f.place(who, "pelvis", t)) / 2
-            gap = min(float(np.linalg.norm(p - f.place(who, h, t))) for h in HANDS)
+            ahead = np.array(f.place("blue" if who == "red" else "red", "chest", t), float) - p  # カメラは相手の側、正面から寄る
+            ahead[1] = 0
+            eye = p + ahead / max(.01, float(np.linalg.norm(ahead))) * (.62 if head else 1.35)
+            gap = in_the_way(p, eye, np.array(f.place(who, "chest", t), float), [np.array(f.place(who, h, t), float) for h in HANDS])
             if best is None or gap > best[0]:
                 best = (gap, float(t))
     return best and best[1]
@@ -208,7 +222,7 @@ def films(f, t, durs):
         elif b == "fall":
             half = (d + .4) / 2 * FELL
             out[b] = [{"name": n + "f1", "from": round(t["fell"] - half * .55, 4), "to": round(t["fell"] + half * .45, 4), "speed": FELL, "on": to + "Cam", "fov": 82, "gaze": .45, "steady": 10},
-                      {"name": n + "f2", "from": round(t["fell"] - half * .5, 4), "to": round(t["fell"] + half * .5, 4), "speed": FELL, "on": to, "az": 62, "azTo": 48, "el": 9, "dist": 3.1, "distTo": 2.6, "fov": 38, "rise": -.25, "shake": 0}]
+                      {"name": n + "f2", "from": round(t["fell"] - half * .5, 4), "to": round(t["fell"] + half * .5, 4), "speed": FELL, "on": to, "az": 62, "azTo": 48, "el": 30, "elTo": 26, "dist": 3.1, "distTo": 2.6, "fov": 38, "rise": -.25, "shake": 0}]
         else:
             speed = .012
             out[b] = [{"name": n + "m" + str(i), "from": round(a, 4), "to": round(a + (d + .3) * speed, 4), "speed": speed, "on": to + ("Head" if t["head"] else ""), "az": 16, "azTo": -16, "el": 4, "dist": .62 if t["head"] else 1.35, "distTo": .56 if t["head"] else 1.2, "fov": 38, "fixed": True, "shake": 0, "hide": by} for i, a in enumerate(t["marks"])]
