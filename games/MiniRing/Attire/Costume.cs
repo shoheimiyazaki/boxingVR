@@ -36,7 +36,7 @@ public sealed record Costume
     public IReadOnlyList<PanelSpec> Panels { get; init; } = [];
 
     /// <summary>
-    /// コーナーの色 <paramref name="color"/> に染めた同じ服: 上に着る物（いちばん外の 1 枚。上が裸ならズボン・袴）と、それと同じ色の揺れる布、帯。
+    /// コーナーの色 <paramref name="color"/> に染めた同じ服: 上に着る物（いちばん外の 1 枚。上が裸ならズボン・袴）と、それと同じ色の揺れる布、帯、かぶり物。
     /// 服の形と、ほかの色は残る（引いた画面でも、どちらの選手か一目で分かるように）。
     /// </summary>
     public Costume InCorner(string color)
@@ -54,6 +54,7 @@ public sealed record Costume
                 Belt = Clothes.Belt is null || bare ? Clothes.Belt : color,
             },
             Bands = Bands is null ? null : color,
+            Hat = Hat is null ? null : Hat with { Color = color },
             Panels = [.. Panels.Select(p => string.Equals(p.Color, main, StringComparison.OrdinalIgnoreCase) || (bare && p.Part == BodyPartKind.Pelvis) ? p with { Color = color } : p)],
         };
     }

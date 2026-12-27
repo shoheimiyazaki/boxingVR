@@ -57,6 +57,17 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void コーナーの色はかぶり物にも付く()
+    {
+        // 青コーナーの選手が赤いターバンのまま出て、どちらの選手か分かりにくかった。
+        using var game = Bout("jin", "vikram", dressed: false);
+        game.Occasion = "cage";
+        game.CornerColors = true;
+        game.Dressed = true;
+        Assert.AreEqual(BoxingGame.CornerCloth[1], game.Costumes[1].Hat?.Color);
+    }
+
+    [TestMethod]
     public void 斬られると布が裂け_裂けた布は戻らず_揺れる布は飛び散らない()
     {
         using var game = Bout("jin", "konrad", dressed: true);
