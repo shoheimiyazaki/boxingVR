@@ -1,6 +1,6 @@
 """IVF の画面: ボクシングの世界戦。墨と銅と象牙、横に縮めた極太の長体、電光の得点板のような大きな数字。設計は Codex Astra。
 
-- 生中継: 左上に印と得点板（2R・0:37）を縦に積む。両端は、銅の名札・顔・横の計り・「この回のダウン」の 3 枠（3 回で終わる決まり）。
+- 生中継: 左上に印と得点板（2R・0:37）を縦に積む。両端は、銅の名札・顔・当てた数・「この回のダウン」の 3 枠（3 回で終わる決まり）。
 - リプレイ: 上下に銅のレール、右上に「REPLAY」。
 - 場面の変わり目: 墨の幕が、銅の柱を先頭に左から右へ横切る。
 """
@@ -116,7 +116,7 @@ FACE = 256
 
 
 def corners(org, fight, path, now_of, look=""):
-    """両端: 名札・顔・意識と血液・この回のダウン。"""
+    """両端: 名札・顔・当てた数・この回のダウン。"""
     step = D.feed(path, look, FACE)
 
     def over(f, t, dur):
@@ -135,12 +135,9 @@ def corners(org, fight, path, now_of, look=""):
             if g is not None:
                 f[y:y + FACE, fx:fx + FACE] = g[i * FACE:(i + 1) * FACE]
             y += FACE
-            v = fight.mind(s, now)
-            for j, (name, x, color) in enumerate((("意識", v["consciousness"], PAPER), ("血液", 1 - v["blood_lost"] / .55, COPPER))):
-                yy = y + 24 + j * 38
-                note_(f, name, 30, x0 + 12, yy, "lm")
-                box(f, x0 + 84, yy - 12, x0 + w - 12, yy + 12, TRACK)
-                box(f, x0 + 84, yy - 12, x0 + 84 + (w - 96) * max(0, min(1, x)), yy + 12, color)
+            landed = sum(1 for x in fight.blows if x["by"] == s and x["t"] <= now)
+            word(f, "当てた数", 44, x0 + 12, y + 44, "lm", most=190)
+            digits_(f, str(landed), 56, x0 + w - 16, y + 44, "rm", LIGHT)
             y += 84
             word(f, "この回のダウン", 36, x0 + 12, y + 26, "lm", most=180)
             fell = sum(1 for d in fight.b.downs if d["who"] == s and since <= d["t"] <= now)
@@ -171,16 +168,40 @@ def hits(org, rows, now_of):
 
 
 def count(org, fight, now_of, step=1.678):
+    """カウント: 右上の「LIVE」の下。倒れた選手は画面の真ん中に写るので、そこへは何も置かない。"""
     def over(f, t, dur):
         c = TV.counted(fight, now_of(t), step)
         if c:
             who = next((d["who"] for d in reversed(fight.b.downs) if d["t"] <= now_of(t)), "red")
-            box(f, 790, 150, 1130, 560, DEEP, .92)
-            box(f, 790, 150, 1130, 230, COPPER)
-            word(f, "ダウン", 66, W / 2, 190, color=DEEP)
-            digits_(f, str(c[0]), 230, W / 2, 384 + 8 * (1 - ease(c[1] * step / .12)), k=min(1, c[1] * step / .08), most=310)
-            box(f, 790, 544, 1130, 560, CORNER[who])
+            box(f, 1676, 128, 1876, 186, COPPER)
+            word(f, "ダウン", 50, 1776, 157, color=DEEP)
+            box(f, 1676, 186, 1876, 376, DEEP, .94)
+            digits_(f, str(c[0]), 130, 1776, 278 + 6 * (1 - ease(c[1] * step / .12)), k=min(1, c[1] * step / .08), most=180)
+            box(f, 1676, 364, 1876, 376, CORNER[who])
     return over
+
+
+def eyes(name, side, role):
+    """目線の札: 誰の目で見ているか。左下に大きく。"""
+    def over(f, t, dur):
+        k = ease((t - .1) / .2)
+        box(f, 44, 800, 60, 944, CORNER[side], k)
+        box(f, 60, 800, 420, 858, DEEP, .94 * k)
+        word(f, role, 48, 80, 829, "lm", k=k, most=320)
+        w = D.width(name + "の目線", 92, TALL, squeeze=.66, track=-.03) + 60
+        box(f, 60, 858, 60 + w, 944, COPPER, k)
+        word(f, name + "の目線", 92, 88, 901, "lm", DEEP, k)
+    return over
+
+
+def beside(old, new):
+    """傷の前後: 真ん中の銅の柱と、左右の下の札。"""
+    def draw(f):
+        box(f, W / 2 - 6, 0, W / 2 + 6, H, COPPER)
+        for s, x in ((old, W / 4), (new, W * 3 / 4)):
+            box(f, x - 250, 846, x + 250, 926, COPPER)
+            word(f, s, 68, x, 886, color=DEEP, most=460)
+    return draw
 
 
 def big(org, s, sub="", at=0.0, hold=2.0, y=430, back=True):

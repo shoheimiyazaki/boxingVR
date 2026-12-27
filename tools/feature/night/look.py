@@ -10,9 +10,16 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import english as EN  # noqa: E402
 import tv as TV  # noqa: E402
 from skins import of, skinned  # noqa: E402
-from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease, text  # noqa: E402, F401
+from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease  # noqa: E402, F401
+from edit import text as plain_text  # noqa: E402
+
+
+def text(s, *a, **k):
+    """字の板（画面の表示が英語の番組なら、訳してから）。"""
+    return plain_text(EN.screen(s), *a, **k)
 
 NUM = "C:/Windows/Fonts/bahnschrift.ttf"
 REPO = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")

@@ -7,6 +7,7 @@
 試合 1 つが、1 つの番組の部品（<場所>/<id>/: card.json・record/・plan.json・words.json・clips/・part.mp4・part.wav）。説明は docs/commentary/NIGHT_SHOW.md。
 環境変数 ARENA で exe、NIGHT_FILM=tower32 なら撮影をその PC で行う（tools/feature/night/farm.py）。
 """
+import glob
 import json
 import os
 import re
@@ -20,11 +21,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
 import edit  # noqa: E402
+import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import sounds  # noqa: E402
 import tv as TV  # noqa: E402
+import views as V  # noqa: E402
 from bout import BoutShow, voices  # noqa: E402
 from edit import FPS, SR, db, decode, load, write  # noqa: E402
 from fight import LOOSE, SIDES, Fight, broken, on_head  # noqa: E402
@@ -209,8 +212,9 @@ def plan(root):
         p["rest"][k] = [x["name"] for x in made]
         takes += made
     for name, t in ((t["name"], t) for rows in w["tops"].values() for t in rows):
-        durs = {b["name"]: lasts(w["topics"][name][b["name"]], max(MIN[b["name"]], 3.9 * len(t.get("opened", [])) if b["name"] == "open" else 0)) for b in t["beats"]}
-        made = SH.films(f, t, durs)
+        least = V.LEAST if t.get("view") else MIN
+        durs = {b["name"]: lasts(w["topics"][name][b["name"]], max(least[b["name"]], 3.9 * len(t.get("opened", [])) if b["name"] == "open" else 0)) for b in t["beats"]}
+        made = (V if t.get("view") else SH).films(f, t, durs)
         p["beats"][name] = {b: {"dur": durs[b], "takes": [x["name"] for x in made[b]]} for b in durs}
         takes += [x for rows in made.values() for x in rows]
     return p, takes
@@ -495,6 +499,11 @@ def react(s, f, events, inside, at, cheer, org):
 def replay(s, f, w, p, t, org, left):
     """リプレイと解析 1 題。left(区間の秒, 区間の始まり) は休みの残り（0 以下なら時計を止めている。試合の後は None）。入りは全画面のワイプ。"""
     s.wipe()
+    if t.get("view"):
+        def clock(at):
+            return [TV.bug(org, lambda q: "インターバル" if left(q, at) > 0 else "時計ストップ", lambda q: L.clock(left(q, at) + .99) if left(q, at) > 0 else "", right=True)] if left else []
+        V.replay(s, f, w, p, t, org, clock, L.THEMES[org]["look"], CROWD[org][1])
+        return
     name, beats, th = t["name"], p["beats"][t["name"]], L.THEMES[org]
     look = th["look"]
     chain = t["chain"]
@@ -677,9 +686,14 @@ def do_build(show, spec, one):
     print(one["id"], f"{s.t:.1f} 秒", "注意:", s.warnings, "無い素材:", s.missing, flush=True)
     s.mix(f"{root}/part.wav")
     s.render_all(f"{root}/part.mp4")
+    left = sorted({w for p in glob.glob(f"{root}/build/*.left.json") for w in read(p)})
+    if left:
+        print(one["id"], "英訳の無い表示:", left, flush=True)
 
 
-def themed(org):
+def themed(spec):
+    org = spec["org"]
+    EN.load(spec)
     edit.subtitle = TV.subtitle(org, L.THEMES[org]["say"])
 
 
@@ -693,16 +707,17 @@ def main():
     if len(args) > 1 and args[1] == "chapter":  # 章の書き出し（別のプロセス。show は部品の場所）
         parent = os.path.dirname(show)
         spec = read(f"{parent}/show.json")
-        themed(spec["org"])
+        themed(spec)
         if os.path.basename(show) in ("open", "close"):
             import frame
             s = frame.compose(parent, spec, os.path.basename(show))
         else:
             s = compose(show, spec, next(x for x in spec["fights"] if x["id"] == os.path.basename(show)))
         s.render(args[2], args[3], len(args) > 4 and args[4] == "1")
+        save(f"{show}/build/{args[2]}.left.json", sorted(EN.left))
         return
     spec = read(f"{show}/show.json")
-    themed(spec["org"])
+    themed(spec)
     stages = args[1:] or ["record", "words", "film", "build", "open", "join"]
     ones = [x for x in spec["fights"] if not only or x["id"] in only.split(",")]
     for stage in stages:

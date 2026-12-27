@@ -673,6 +673,9 @@ def topics(f, plan=None):
             name = f"end{'abc'[i]}"
             made.append(end if c["kind"] == "auto" else make(c, name, f.end))
         out["end"] = [m for m in made if m]
+    if f.org == "ivf":  # 体の中の図でなく、選手の目線と外から見える傷で見せる団体
+        import views
+        out = {k: [views.retell(f, t) for t in rows] for k, rows in out.items()}
     return out
 
 

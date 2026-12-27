@@ -6,6 +6,7 @@
 """
 import numpy as np
 
+import english as EN
 import tv as TV
 from edit import H, W, blend, box, ease
 from skins import _draw as D
@@ -14,6 +15,7 @@ ORANGE, PAPER, INK, WHITE, MUTED = (245, 122, 56), (255, 246, 230), (40, 31, 27)
 TRACK, CORNER = (76, 72, 69), {"red": (206, 20, 32), "blue": (18, 78, 196)}
 POP, LABEL = ("HGRPP1.TTC", 1, None), ("HGRPRE.TTC", 1, None)
 EDGE, HERO, GIANT = ((6, INK),), ((8, INK), (5, WHITE)), ((12, WHITE), (12, ORANGE))  # 色の面の上の白い字 / 顔や絵の上の白い字 / 画面いっぱいの字
+D.LATIN |= {POP: ("ariblk.ttf", 0, None), LABEL: ("framd.ttf", 0, None)}
 _cache = {}
 
 
@@ -97,7 +99,10 @@ def bug(org, label, digits, warn=None, right=False):
         mark(f, 44, 40, 88)
         stage(f, 306, 40, 306 + (620 if b else 460), 142, PAPER, ORANGE)
         n = D.parts(a)
-        if n:
+        if n and EN.on:
+            word(f, "ROUND", 50, 430, 100)
+            word(f, n[0], 82, 600, 98)
+        elif n:
             word(f, "第", 46, 350, 104)
             word(f, n[0], 98, 412, 90)
             word(f, "ラウンド", 46, 552, 104)
@@ -132,9 +137,11 @@ def corners(org, fight, path, now_of, look=""):
             word(f, fight.names[s], 60, x0 + 185, y0 - 38, color=WHITE, edges=EDGE, most=350)
             v = fight.mind(s, now)
             for x, name, value, color in ((x0 + 27, "意識", v["consciousness"], PAPER), (x0 + 343, "血液", 1 - v["blood_lost"] / .55, ORANGE)):
+                name = EN.screen(name)
+                size, drop = (24, 21) if EN.on else (30, 32)
                 for j, ch in enumerate(name):
-                    word(f, ch, 30, x, y0 + 24 + j * 32, color=PAPER, face=LABEL)
-                a, z = y0 + 80, y1 - 10
+                    word(f, ch, size, x, y0 + 24 + j * drop, color=PAPER, face=LABEL)
+                a, z = y0 + 24 + len(name) * drop, y1 - 10
                 box(f, x - 14, a, x + 14, z, TRACK)
                 box(f, x - 14, z - (z - a) * max(0, min(1, value)), x + 14, z, color)
     return over
@@ -156,10 +163,12 @@ def hits(org, rows, now_of):
 
 
 def count(org, fight, now_of, step=1.678):
+    """カウント: 右上の「生中継」の下。倒れた選手は画面の真ん中に写るので、そこへは何も置かない。"""
     def over(f, t, dur):
         c = TV.counted(fight, now_of(t), step)
         if c:
-            word(f, str(c[0]), 520 * D.pop(c[1] * step / .16), W / 2, 420, k=min(1, (1 - c[1]) / .1), edges=GIANT, most=900)
+            stage(f, 1580, 148, 1876, 420, INK, ORANGE)
+            word(f, str(c[0]), 230 * D.pop(c[1] * step / .16), 1728, 288, color=PAPER, k=min(1, (1 - c[1]) / .1), most=270)
     return over
 
 
@@ -171,7 +180,10 @@ def big(org, s, sub="", at=0.0, hold=2.0, y=430, back=True):
             return
         k, p, n = min(1, u / .12, (hold - u) / .2), D.pop(u / .3), D.parts(s)
         stage(f, 260, 290, 1660, 594, PAPER, ORANGE, k)
-        if n:
+        if n and EN.on:
+            word(f, "END OF ROUND" if n[1] else "ROUND", (110 if n[1] else 190) * p, 830, 452, k=k, most=1000)
+            word(f, n[0], 300 * p, 1480, 440, color=ORANGE, k=k, edges=HERO)
+        elif n:
             word(f, "第", 150 * p, 470, 474, k=k)
             word(f, n[0], 320 * p, 670, 440, color=ORANGE, k=k, edges=HERO)
             word(f, "ラウンド", 150 * p, 1140, 474, k=k, most=760)
@@ -226,6 +238,10 @@ def subtitle(org, colors):
     """字幕: 丸みのある太い字。明るい画面では縁を付けない。"""
     def draw(f, row, alpha):
         s, who = row
+        with EN.japanese():
+            lines_(f, s, who, alpha)
+
+    def lines_(f, s, who, alpha):
         lit = D.flat(f, PAPER)
         for i, line in enumerate(TV.split_line(s, lambda q: D.width(q, 46, LABEL), 990)[::-1]):
             if lit:
@@ -273,7 +289,7 @@ def versus(org, fight, label, faces, look=""):
             box(f, x0, 140, x0 + 916, 896, CORNER[s], k)
             blend(f, np.dstack([shot[s], np.full((756, 756), 255, np.uint8)]), x0 + (16 if s == "red" else 144), 140, k)
             u, mid = t - .15, x0 + (374 if s == "red" else 542)
-            rows = D.halves(fight.people[s]["name"])
+            rows = D.halves(EN.screen(fight.people[s]["name"]))
             for i, line in enumerate(rows):
                 word(f, line, 104 * D.pop(u / .3), mid, (650 if len(rows) > 1 else 730) + i * 116, color=WHITE, k=min(1, max(0, u / .1)), edges=((9, INK), (5, CORNER[s])), most=700)
             word(f, D.about(fight.people[s]).replace("　身長", "　").replace("　体重", "　"), 36, mid, 862, color=WHITE, k=ease((t - .3) / .2), edges=((5, INK),), face=LABEL, most=700)
@@ -300,7 +316,7 @@ def entrance(org, fight, side):
 def verdict(org, fight, how, detail):
     """決着: 画面いっぱいの結果。下の舞台に勝者。"""
     def over(f, t, dur):
-        size = 500 if how.isascii() else 330
+        size = 460 if EN.screen(how).isascii() else 330
         word(f, how, size * D.pop(t / .3), W / 2, 350, k=min(1, t / .08), edges=GIANT, most=1640)
         k, s, u = ease((t - .9) / .3), fight.winner, t - 1.0
         if k <= 0:

@@ -5,10 +5,12 @@ import re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import english as EN
 import tv as TV
 from edit import H, W, blend
 
 _cache = {}
+LATIN = {}  # 英語の画面で、日本語の書体の代わりに使う書体 {書体: 書体}（団体の側が足す）
 FONTS = "C:/Windows/Fonts/"
 
 
@@ -25,13 +27,16 @@ def font(face, size):
 def middle(face, size):
     """字の真ん中の高さ（漢字の無い数字の書体は 0 で測る）。"""
     if ("mid", face, size) not in _cache:
-        b = font(face, size).getbbox("0" if "bahn" in face[0] else "国")
+        b = font(face, size).getbbox("0" if "bahn" in face[0] else "H" if face in LATIN.values() else "国")
         _cache["mid", face, size] = (b[1] + b[3]) / 2
     return _cache["mid", face, size]
 
 
 def glyphs(s, size, face, color, edges=(), squeeze=1.0, track=0.0):
     """字の板。左右は字のきわまで、上下は字の真ん中が板の真ん中。edges は内から (太さ, 色)。"""
+    s = EN.screen(s)
+    if EN.on and s.isascii():
+        face = LATIN.get(face, face)
     key = (s, size, face, color, edges, squeeze, track)
     if key in _cache:
         return _cache[key]

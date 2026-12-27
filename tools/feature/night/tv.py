@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from edit import FPS, H, W, Image, ImageDraw, blend, box, decode, dim, ease  # noqa: E402, F401
 from PIL import ImageFont  # noqa: E402
+import english as EN  # noqa: E402
 from skins import of, skinned  # noqa: E402
 
 REPO = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")
@@ -39,6 +40,7 @@ def font(face, size):
 
 def letters(s, size, face=GOTHIC, fill=WHITE, stroke=0, edge=BLACK, shadow=0, slant=0.0, low=None):
     """太い字の板。low があれば、下へ行くほどその色になる。slant は右への傾き。"""
+    s = EN.screen(s)
     key = (s, size, face, fill, stroke, edge, shadow, slant, low)
     if key in _patches:
         return _patches[key]
