@@ -236,7 +236,7 @@ class Part(BoutShow):
         self.voices, self.who, self.th = {}, {}, th
         self.crowd, self.n = [], 0  # 客席: (始まり, 終わり, 大きさ dB) と、反応 (時刻, 種類, 大きさ)
         self.cheers, self.heat, self.turns = [], [], []  # 反応・盛り上がり（時刻, 重み）・場面の変わり目
-        self.crowd_duck = 9.0
+        self.crowd_duck = 13.0
 
     def talk(self, lines, at):
         """台詞を at（番組の秒）から順に置く。返り値は終わりの時刻。"""
@@ -290,7 +290,8 @@ class Part(BoutShow):
         n = int(round(self.t * SR)) + SR
         x = np.zeros((n, 2), np.float32)
         base = f"{home(self.root)}/crowd"
-        amb = load(f"{base}/ambience.wav")
+        level = lambda v: v / max(1e-6, edit.rms(v))  # 録った大きさに寄らず、gain がそのまま音の大きさになる
+        amb = level(load(f"{base}/ambience.wav"))
         loop = np.tile(amb, (n // len(amb) + 1, 1))[:n]
         env = np.zeros(n, np.float32)
         for a, z, gain in self.crowd:
@@ -302,7 +303,7 @@ class Part(BoutShow):
         for i, (at, kind, gain) in enumerate(self.cheers):
             for j in range(1 if kind == "count" else 2):  # 同じ声が並ばないよう、別の声を少しずらして左右に重ねる
                 pan = (i * .37 + j * .5) % 1
-                edit.add(x, load(f"{base}/{kind}{(i + j) % 3}.wav") * np.array([1.2 - .5 * pan, .7 + .5 * pan], np.float32), at + j * .13, db(gain - 2 * j))
+                edit.add(x, level(load(f"{base}/{kind}{(i + j) % 3}.wav")) * np.array([1.2 - .5 * pan, .7 + .5 * pan], np.float32), at + j * .13, db(gain - 2 * j))
         write(f"{self.root}/crowd.wav", x)
         self.beds = [(f"{self.root}/crowd.wav", 0.0, 0.0)]
         super().mix(out)
@@ -313,7 +314,7 @@ class Part(BoutShow):
             w.writeframes(frames.ljust(int(round(self.t * FPS)) * SR // FPS * 4, b"\0"))
 
 
-CROWD = {"vfc": (-15, -3), "wvc": (-14, -2), "ivf": (-15, -3), "vkf": (-26, -11)}  # 客席の地の音と、反応の大きさ [dB]
+CROWD = {"vfc": (-31, -21), "wvc": (-30, -20), "ivf": (-31, -21), "vkf": (-40, -29)}  # 客席の地の音と、反応の大きさ [dB、RMS]。声は −15 dB
 BELLS = {"start": ("bell1", -3), "end": ("bell3", -3)}
 WHISTLES = {"start": ("whistle_short", -6), "end": ("whistle_long", -6)}  # 撲刀は鐘でなく、主審の笛
 PRE, POST = SH.PRE, SH.POST     # ラウンドの前と後に見せる秒
@@ -349,7 +350,7 @@ def compose(root, spec, one):
         ring = w["ring"][side]
         s.hall(ring, item + .5)
         s.cheer(item + .5 + ring["seconds"], "cheer", cheer)
-        s.effect("applause0", item + .3 + ring["seconds"], cheer - 8)
+        s.effect("applause0", item + .3 + ring["seconds"], cheer + 17)
         s.talk(w["tale"][side], item + .9 + ring["seconds"])
     s.crowd.append((a0, s.t, amb))
     s.wipe()
@@ -386,7 +387,7 @@ def compose(root, spec, one):
                 s.cheer(at(ra) + .3, "cheer", cheer - 2)
             if inside(rz) and not last:
                 s.effect(marks["end"][0], at(rz), marks["end"][1])
-                s.effect("applause1", at(rz) + .5, cheer - 7)
+                s.effect("applause1", at(rz) + .5, cheer + 17)
                 s.cheer(at(rz) + .4, "cheer", cheer - 2)
             ten = ra + f.info["roundSeconds"] - 10
             if org != "vkf" and inside(ten) and ten < rz - 2:
@@ -433,8 +434,8 @@ def compose(root, spec, one):
     s.effect(marks["end"][0], began, marks["end"][1])
     s.freeze(take, max(0, s.length(take) - .15), d, look=look, zoom=.05, over=[TV.live(org), TV.verdict(org, f, how, detail)])
     s.talk(w["verdict"], began + 1.1)
-    s.effect("wail", began + .15, cheer - (6 if org != "vkf" else 4))
-    s.effect("applause1", began + 1.5, cheer - 5)
+    s.effect("wail", began + .15, cheer + 15)
+    s.effect("applause1", began + 1.5, cheer + 17)
     s.crowd.append((began, s.t, amb + 2))
     began = s.t
     for t in w["tops"]["end"]:
@@ -448,7 +449,7 @@ def compose(root, spec, one):
     s.card(d, TV.screen(org, TV.stats(org, f, w["table"])))
     s.talk(w["stats"], began + .8)
     s.crowd.append((began, s.t, amb - 2))
-    s.effect("applause0", began + .2, cheer - 9)
+    s.effect("applause0", began + .2, cheer + 17)
     s.finish(org)
     return s
 
@@ -461,7 +462,7 @@ def react(s, f, events, inside, at, cheer, org):
             continue
         s.heat.append((at(t), weight))
         if "倒れた" in text or "一本" in text or weight >= 3:
-            s.effect("wail", at(t) + .1, cheer - 8)
+            s.effect("wail", at(t) + .1, cheer + 13)
             s.cheer(at(t) + .1, "eruption", cheer)
             busy.append(at(t) + 3)
         elif not busy or at(t) > busy[-1]:
