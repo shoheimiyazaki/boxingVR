@@ -10,6 +10,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import tv as TV  # noqa: E402
 from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease, text  # noqa: E402, F401
 
 NUM = "C:/Windows/Fonts/bahnschrift.ttf"
@@ -25,7 +26,7 @@ THEMES = {
     "ivf": {"panel": (7, 24, 32), "ink": (240, 250, 250), "soft": (150, 186, 190), "accent": (64, 226, 156), "second": (120, 214, 255), "head": SANS, "weight": 800, "lab": "データルーム", "lab_en": "FIGHT DATA ROOM", "org": "IVF", "alpha": .86, "calls": 190,
             "look": "eq=contrast=1.05:gamma=1.05:saturation=1.05", "say": {"announcer": (240, 252, 255), "commentator": (170, 255, 214)}},
     "vkf": {"panel": (248, 245, 236), "ink": (30, 27, 24), "soft": (112, 104, 94), "accent": (200, 44, 30), "second": (30, 52, 110), "head": SERIF, "weight": 900, "lab": "一本の検証", "lab_en": "", "org": "VKF", "alpha": .93, "calls": 540,
-            "look": "eq=contrast=1.04:gamma=.98:saturation=.92", "say": {"announcer": (28, 25, 22), "commentator": (24, 46, 108)}},
+            "look": "eq=contrast=1.04:gamma=.98:saturation=.92", "say": {"announcer": (255, 255, 255), "commentator": (255, 232, 170)}},
 }
 
 
@@ -98,107 +99,11 @@ def ring(r, color, width=5):
     return _rings[key]
 
 
-def sub(f, th, row, alpha):
-    """字幕: 話し手の色。団体ごとに、字の下の板を変える。"""
-    s, who = row
-    size = 46 if len(s) <= 34 else 40
-    color = th["say"].get(who, th["ink"])
-    if light(th):
-        p = text(s, size, color, SANS, 700)
-        w = p.shape[1] / 2 + 14
-        box(f, W / 2 - w, H - 124, W / 2 + w, H - 52, th["panel"], .94 * alpha)
-        blend(f, p, W / 2, H - 87, alpha, "mm")
-    else:
-        blend(f, text(s, size, color, SANS, 700, stroke=5, stroke_color=(10, 10, 12), shadow=4), W / 2, H - 62, alpha, "mb")
-
-
 # ---- 生の区間 ----
 def bar(f, x, y, w, h, v, color, back, alpha=1.0, right=False):
     box(f, x, y, x + w, y + h, back, .55 * alpha)
     v = max(0.0, min(1.0, v))
     box(f, *((x + w * (1 - v), y, x + w, y + h) if right else (x, y, x + w * v, y + h)), color, alpha)
-
-
-def board(th, fight, now_of):
-    """得点板。名前・ラウンド・時計のほかに、中継が測っている意識と血の残りを細い帯で出す（剣道は一本の数）。"""
-    f_ = fight
-    org = th["org"]
-
-    def over(f, t, dur):
-        now = now_of(t)
-        n, sec = f_.clock(now)
-        left = clock(sec if org == "VKF" else f_.info["roundSeconds"] - sec)
-        v = {s: f_.mind(s, now) for s in ("red", "blue")}
-        life = {s: 1 - v[s]["blood_lost"] / .55 for s in v}  # 失血で意識が無くなる辺り（5 割半）を空とする
-        if org == "VFC":
-            plate(f, th, 60, 48, 530, 196)
-            box(f, 60, 48, 66, 196, th["accent"])
-            for i, s in enumerate(("red", "blue")):
-                y = 82 + i * 56
-                box(f, 78, y - 18, 86, y + 22, SIDE[s])
-                word(f, th, f_.names[s], 32, 96, y - 2, weight=800)
-                for j, (label, x) in enumerate((("意識", v[s]["consciousness"]), ("血", life[s]))):
-                    word(f, th, label, 15, 338, y - 9 + j * 20, "rm", th["soft"], weight=600)
-                    bar(f, 342, y - 14 + j * 20, 174, 9, x, th["ink"] if j == 0 else th["accent"], (70, 70, 74))
-            plate(f, th, 60, 200, 258, 244)
-            figure(f, th, f"R{n}", 30, 76, 223, color=th["accent"])
-            figure(f, th, left, 34, 244, 223, "rm")
-        elif org == "WVC":
-            plate(f, th, W / 2 - 88, 34, W / 2 + 88, 104)
-            figure(f, th, left, 46, W / 2, 66, "mm")
-            plate(f, th, W / 2 - 88, 106, W / 2 + 88, 136)
-            word(f, th, f"第 {n} ラウンド", 20, W / 2, 121, "mm", th["accent"])
-            for s, d in (("red", -1), ("blue", 1)):
-                x0, x1 = (W / 2 - 500, W / 2 - 92) if d < 0 else (W / 2 + 92, W / 2 + 500)
-                plate(f, th, x0, 34, x1, 104)
-                box(f, x0, 100, x1, 104, SIDE[s])
-                word(f, th, f_.names[s], 38, x1 - 24 if d < 0 else x0 + 24, 62, "rm" if d < 0 else "lm", weight=800, face=SERIF)
-                bar(f, x0 + 24, 88, x1 - x0 - 48, 7, v[s]["consciousness"], th["accent"], (60, 70, 110), right=d < 0)
-                falls(f, th, f_, s, now, x1 - 14 if d < 0 else x0 + 14, 122, d)
-        elif org == "IVF":
-            plate(f, th, 0, 0, W, 78)
-            box(f, 0, 76, W, 79, th["accent"])
-            figure(f, th, f"R{n}", 34, W / 2 - 62, 38, "mm", th["accent"])
-            figure(f, th, left, 44, W / 2 + 40, 40, "mm")
-            for s, d in (("red", -1), ("blue", 1)):
-                a = "lm" if d < 0 else "rm"
-                x = 70 if d < 0 else W - 70
-                box(f, x - 22 if d < 0 else x + 12, 16, x - 12 if d < 0 else x + 22, 62, SIDE[s])
-                word(f, th, f_.names[s], 36, x, 38, a, weight=800)
-                bx = 420 if d < 0 else W - 420 - 300
-                for j, (label, value) in enumerate((("意識", v[s]["consciousness"]), ("体力", f_.b.at(s, now)["stamina"]))):
-                    word(f, th, label, 17, bx - 10 if d < 0 else bx + 310, 26 + j * 26, "rm" if d < 0 else "lm", th["soft"], weight=600)
-                    bar(f, bx, 22 + j * 26, 300, 9, value, th["accent"] if j == 0 else th["second"], (40, 66, 74), right=d > 0)
-                falls(f, th, f_, s, now, 760 if d < 0 else W - 760, 98, d, per_round=True)
-        else:
-            for s, d in (("red", -1), ("blue", 1)):
-                x0 = 56 if d < 0 else W - 56 - 92
-                name = f_.names[s]
-                h = 96 + len(name) * 46
-                plate(f, th, x0, 48, x0 + 92, 48 + h)
-                box(f, x0, 48, x0 + 92, 56, SIDE[s])
-                blend(f, text(name, 40, th["ink"], SERIF, 800, vertical=True), x0 + 46, 62, 1, "mt")
-                won = sum(1 for pt, who, _, good in f_.points() if who == s and good and pt <= now)
-                for i in range(2):
-                    p = _dot(15, th["accent"]) if i < won else ring(13, th["soft"], 3)
-                    blend(f, p, x0 + 26 + i * 40, 48 + h - 28, 1, "mm")
-            plate(f, th, W / 2 - 78, 40, W / 2 + 78, 100)
-            figure(f, th, left, 42, W / 2, 72, "mm")
-    return over
-
-
-def falls(f, th, fight, s, now, x, y, d, per_round=False):
-    """倒れた回数の印（IVF はそのラウンドの分だけ: 3 つで終わり）。"""
-    if not fight.counted:
-        return
-    n = fight.round_of(now)
-    mine = [q for q in fight.b.downs if q["who"] == s and q["t"] <= now and (not per_round or fight.round_of(q["t"]) == n)]
-    for i in range(3 if per_round else len(mine)):
-        on = i < len(mine)
-        w = 54 if per_round else 66
-        x0 = x - (i + 1) * (w + 6) if d < 0 else x + i * (w + 6)
-        box(f, x0, y - 12, x0 + w, y + 12, th["accent"] if on else (50, 60, 66), .95 if on else .5)
-        word(f, th, "ダウン", 16, x0 + w / 2, y, "mm", th["panel"] if on else (110, 124, 130), weight=800)
 
 
 _dots = {}
@@ -210,121 +115,6 @@ def _dot(r, color):
         ImageDraw.Draw(im).ellipse((8, 8, 8 * r + 8, 8 * r + 8), fill=color + (255,))
         _dots[r, color] = np.asarray(im.resize((2 * r + 4,) * 2, Image.LANCZOS))
     return _dots[r, color]
-
-
-def calls(th, rows, now_of):
-    """当たりの札。rows は [(時刻, 側, 大きい字, 小さい字, 強いか)]。当てた側の端に、一度に 2 枚まで。"""
-    clear, top = 1.9, th["calls"]
-
-    def over(f, t, dur):
-        now = now_of(t)
-        for side in ("red", "blue"):
-            live = [r for r in rows if r[1] == side and 0 <= now - r[0] < clear][-2:]
-            for i, (at, _, big, small, strong) in enumerate(reversed(live)):
-                age = now - at
-                k = min(1, age / .07, (clear - age) / .3)
-                y = top + i * 104
-                p, q = text(big, 50 if strong else 40, th["accent"] if strong else th["ink"], th["head"], 900), text(small, 25, th["soft"], SANS, 600)
-                w = max(p.shape[1], q.shape[1]) + 30
-                left = side == "red"
-                x0 = 60 - 40 * (1 - k) if left else W - 60 - w + 40 * (1 - k)
-                box(f, x0, y - 42, x0 + w, y + 46, th["panel"], th["alpha"] * .9 * k)
-                box(f, *((x0, y - 42, x0 + 6, y + 46) if left else (x0 + w - 6, y - 42, x0 + w, y + 46)), SIDE[side], k)
-                blend(f, p, x0 + 16 if left else x0 + w - 16, y - 12, k, "lm" if left else "rm")
-                blend(f, q, x0 + 16 if left else x0 + w - 16, y + 26, k, "lm" if left else "rm")
-    return over
-
-
-def count(th, fight, now_of, step=1.678):
-    """カウント: 倒れて数えている間（VFC は意識を失って倒れている間）の数字。"""
-    def over(f, t, dur):
-        now = now_of(t)
-        for d in fight.b.downs:
-            if not d["t"] <= now < (d["up"] or fight.end + .3):
-                continue
-            if fight.counted:
-                since = d["t"]
-            else:
-                v = fight.vitals[d["who"]]
-                out = [i for i in range(v.index(d["t"]), v.index(now) + 1) if v.v["consciousness"][i] > .02 or v.v["state"][i] not in ("Down", "Dead", "KnockedOut", "Fallen")]
-                since = float(v.t[out[-1]]) if out else d["t"]
-                if v.at(now)["consciousness"] > .02:
-                    continue
-            # 休みの間は数えない
-            passed = sum(max(0.0, min(now, z) - max(since, a)) for a, z in fight.rounds)
-            n = int(passed / step)
-            if 1 <= n <= 10:
-                p = (passed / step) % 1
-                size = 210
-                figure(f, th, str(n), size, W - 210, 560 - 20 * (1 - min(1, p * 6)), "mm", th["accent"], .3 + .7 * min(1, p * 6), shadow=8)
-                word(f, th, "カウント", 26, W - 210, 690, "mm", WHITE, weight=800, shadow=4)
-    return over
-
-
-def tag(th, big, small=None):
-    """左上の札（スロー・処置など）。"""
-    def over(f, t, dur):
-        k = ease(t / .25)
-        p = text(big, 34, th["ink"], th["head"], 900)
-        w = p.shape[1] + 34
-        plate(f, th, 60, 48, 60 + w, 108, k)
-        box(f, 60, 48, 66, 108, th["accent"], k)
-        blend(f, p, 80, 78, k, "lm")
-        if small:
-            word(f, th, small, 25, 80, 132, "lm", WHITE, k, shadow=4)
-    return over
-
-
-# ---- 解析室 ----
-def lab(th, title, beat_no, chain, left_of=None, round_name=""):
-    """解析の画面の枠: 見出し・試合時計の状態・つながりの帯。left_of(t) は休みの残り秒（None なら時計の表示なし）。"""
-    def over(f, t, dur):
-        k = ease(t / .3) if beat_no == 0 else 1
-        c = th["accent"]
-        for x0, y0, dx, dy in ((28, 28, 1, 1), (W - 28, 28, -1, 1), (28, H - 28, 1, -1), (W - 28, H - 28, -1, -1)):  # 角の印
-            box(f, min(x0, x0 + dx * 54), min(y0, y0 + dy * 4), max(x0, x0 + dx * 54), max(y0, y0 + dy * 4), c, .9 * k)
-            box(f, min(x0, x0 + dx * 4), min(y0, y0 + dy * 54), max(x0, x0 + dx * 4), max(y0, y0 + dy * 54), c, .9 * k)
-        p = text(th["lab"], 36, th["panel"], th["head"], 900)
-        w = p.shape[1] + 28
-        box(f, 60, 48, 60 + w, 108, c, k)
-        blend(f, p, 74, 78, k, "lm")
-        q = text(title, 34, th["ink"], th["head"], 800)
-        plate(f, th, 60 + w, 48, 60 + w + q.shape[1] + 36, 108, k)
-        blend(f, q, 60 + w + 18, 78, k, "lm")
-        if left_of is not None:
-            rest = left_of(t)
-            if rest > 0:
-                plate(f, th, W - 330, 48, W - 60, 108, k)
-                word(f, th, "休み 残り", 24, W - 314, 79, "lm", th["soft"], k)
-                figure(f, th, clock(rest + .99), 38, W - 76, 79, "rm", alpha=k)
-            else:
-                on = .55 + .45 * (math.sin(t * 5) > -.2)
-                box(f, W - 400, 48, W - 60, 108, th["accent"], .92 * k)
-                word(f, th, "試合時計 停止中", 32, W - 230, 78, "mm", th["panel"], k * on, 900)
-        if chain:
-            strip(f, th, chain, beat_no, t, k)
-    return over
-
-
-def strip(f, th, chain, beat_no, t, k=1.0):
-    """つながりの帯: 当たり → 組織 → 体の中 → 結果。今の段までが灯る（最後の段は、体の中の途中で灯る）。"""
-    lit = [i < beat_no or (i == beat_no and t > .8) or (i == 3 and beat_no == 2 and t > 5.0) for i in range(4)]
-    w, gap, y0, y1 = 410, 30, 806, 924
-    x = (W - 4 * w - 3 * gap) / 2
-    for i, (head, big, small) in enumerate(chain):
-        on = lit[i]
-        a = k * (1 if on else .42)
-        box(f, x, y0, x + w, y1, th["panel"], th["alpha"] * a)
-        box(f, x, y0, x + w, y0 + 4, th["accent"] if on else th["soft"], a)
-        word(f, th, head, 22, x + 18, y0 + 26, "lm", th["accent"] if on else th["soft"], a, 800)
-        if on:
-            size = 38 if len(big) <= 9 else 31 if len(big) <= 12 else 26
-            word(f, th, big, size, x + 18, y0 + 64, "lm", th["ink"], k, 900)
-            word(f, th, small, 20, x + 18, y0 + 98, "lm", th["soft"], k, 600)
-        if i < 3:
-            cx = x + w + gap / 2
-            lines(f, [(cx - 7, 852), (cx + 7, 865), (cx - 7, 878)], th["accent"] if lit[i + 1] else th["soft"], 5, a)
-        x += w + gap
 
 
 class Camera:
@@ -375,50 +165,6 @@ def trail(th, cam, fight, side, spot, t0, frame_of, color=None, back=.32, label=
     return over
 
 
-def readouts(th, rows, start=.2, x=None, y0=300):
-    """右側の計器: [(見出し, 値, 単位, 一言, 帯の割合 0〜1 か None)]。値は 0 から数え上がる。"""
-    def over(f, t, dur):
-        x0, w = x if x is not None else W - 60 - 430, 430
-        for i, (head, value, unit, note, share) in enumerate(rows):
-            k = ease((t - start - i * .28) / .35)
-            if k <= 0:
-                continue
-            y = y0 + i * 158
-            box(f, x0 + 40 * (1 - k), y, x0 + w, y + 148, th["panel"], th["alpha"] * k)
-            box(f, x0 + 40 * (1 - k), y, x0 + 5 + 40 * (1 - k), y + 148, th["accent"], k)
-            word(f, th, head, 24, x0 + 24, y + 26, "lm", th["soft"], k, 700)
-            if isinstance(value, str):
-                word(f, th, value, 44, x0 + 24, y + 72, "lm", th["ink"], k, 900)
-            else:
-                q = ease((t - start - i * .28) / .8)
-                digits = 0 if abs(value) >= 20 or float(value).is_integer() else 1
-                a = figure(f, th, f"{value * q:.{digits}f}", 62, x0 + 24, y + 76, "lm", th["ink"], k)
-                word(f, th, unit, 26, x0 + 34 + a, y + 84, "lm", th["ink"], k, 700)
-            if share is not None:
-                bar(f, x0 + 24, y + 134, w - 48, 6, share * ease((t - start - i * .28) / .8), th["accent"], th["soft"], k)
-            if note:
-                word(f, th, note, 21, x0 + 24, y + 112, "lm", th["soft"], k, 600)
-    return over
-
-
-def impact(th, cam, fight, point, frame_of, hit_frame, name):
-    """当たった点の印: 触れたコマから輪が広がり、場所の名前が出る。"""
-    def over(f, t, dur):
-        i = frame_of(t)
-        if i < hit_frame:
-            return
-        x, y = cam.see(i, [point])[0]
-        if x != x:
-            return
-        k = ease((i - hit_frame) / 14) if t < 1e9 else 1
-        blend(f, ring(int(18 + 34 * k), th["accent"], 5), x, y, 1, "mm")
-        lines(f, [(x - 74, y), (x - 24, y)], th["accent"], 3, k)
-        lines(f, [(x + 24, y), (x + 74, y)], th["accent"], 3, k)
-        p = text(name, 34, WHITE, th["head"], 900, shadow=5)
-        blend(f, p, x, y + 92, k, "mm")
-    return over
-
-
 def scan(th, layers, holds):
     """透視: 同じカメラの 3 つの撮り（服のまま・皮膚を外した・筋肉も外した）を、走る線で切り替える生成器。holds は切り替えを始める秒。"""
     def make(show, it):
@@ -458,17 +204,19 @@ def wound_labels(th, cam, rows, start):
             if k <= 0:
                 continue
             x, py = cam.see(i, [point(float(cam.t[min(i, len(cam.t) - 1)])) if callable(point) else point])[0]
-            w = 410
-            x0 = 60 if side < 0 else W - 60 - w
+            w = 430
+            x0 = 48 if side < 0 else W - 48 - w
             edge = x0 + w if side < 0 else x0
+            hi = TV.STYLE[th["org"].lower()]["hi"]
             if x == x:
-                bend = edge + (60 if side < 0 else -60)
-                lines(f, [(edge, y + 48), (bend, y + 48), (bend + (x - bend) * k, y + 48 + (py - y - 48) * k)], th["accent"], 3, .95)
-                blend(f, ring(16, th["accent"], 4), x, py, k, "mm")
-            box(f, x0, y, x0 + w, y + 104, th["panel"], th["alpha"] * k)
-            box(f, *((x0 + w - 5, y, x0 + w, y + 104) if side < 0 else (x0, y, x0 + 5, y + 104)), th["accent"], k)
-            word(f, th, head, 33 if len(head) < 11 else 27, x0 + 22, y + 34, "lm", th["ink"], k, 900)
-            word(f, th, note, 23, x0 + 22, y + 76, "lm", th["soft"], k, 600)
+                bend = edge + (50 if side < 0 else -50)
+                lines(f, [(edge, y + 28), (bend, y + 28), (bend + (x - bend) * k, y + 28 + (py - y - 28) * k)], (10, 10, 12), 9, .9)
+                lines(f, [(edge, y + 28), (bend, y + 28), (bend + (x - bend) * k, y + 28 + (py - y - 28) * k)], hi, 5, 1)
+                blend(f, ring(18, hi, 6), x, py, k, "mm")
+            TV.plate(f, x0, y, x0 + w, y + 58, TV.STYLE[th["org"].lower()]["main"], k)
+            TV.put(f, head, 34, x0 + w / 2, y + 29, "mm", k, TV.PLAIN, most=w - 24)
+            TV.plate(f, x0, y + 58, x0 + w, y + 104, (250, 250, 252), .96 * k, shine=0, low=(216, 218, 226))
+            TV.put(f, note, 29, x0 + w / 2, y + 81, "mm", k, TV.PLAIN, fill=(24, 24, 28), most=w - 24)
     return over
 
 
@@ -498,9 +246,10 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
         k = ease(t / .35)
         now = min(z, now_of(t))
         if back:
-            box(f, x0 - 74, y0 - 78, x1 + 190, y1 + 56, th["panel"], th["alpha"] * k)
+            box(f, x0 - 74, y0 - 30, x1 + 190, y1 + 40, th["panel"], th["alpha"] * k)
         if title:
-            word(f, th, title, 30, x0 - 50, y0 - 46, "lm", th["ink"], k, 800)
+            TV.plate(f, x0 - 74, y0 - 90, x1 + 190, y0 - 30, TV.STYLE[th["org"].lower()]["main"], k)
+            TV.put(f, title, 36, (x0 + x1) / 2 + 58, y0 - 60, "mm", k, TV.STYLE[th["org"].lower()]["face"])
         for r0, r1 in zip([r[1] for r in fight.rounds], [r[0] for r in fight.rounds[1:]]):
             if r1 > a and r0 < z:
                 box(f, X(max(a, r0)), y0, X(min(z, r1)), y1, th["soft"], .13 * k)
@@ -523,7 +272,7 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
         for e in ends:
             y = e[0] - max(0, over_by)
             word(f, th, CURVES[e[1]], 24, x1 + 12, y, "lm", e[2], k, 800)
-        ends = [-1e9, x0 - 50 + (text(title, 30, th["ink"], SANS, 800).shape[1] if title else 0)]  # 前に出した札の右端（段ごと。2 段目には見出しがある）。重なる札は上の段へ
+        ends = [-1e9]  # 前に出した札の右端（段ごと）。重なる札は下の段へ
         for at, note in sorted(marks):
             if at <= now and a <= at <= z:
                 q = ease((now - at) / max(1e-3, (z - a) * .03))
@@ -533,7 +282,7 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
                 left = X(at) - 6 - p.shape[1] if right else X(at) + 6
                 row = next((n for n, end in enumerate(ends) if left > end + 8), len(ends))
                 ends[row:row + 1] = [left + p.shape[1]]
-                blend(f, p, left, y0 - 14 - 26 * row, q, "lm")
+                blend(f, p, left, y1 + 26 + 28 * row, q, "lm")
         if n > 1 and now < z:
             box(f, X(now) - 1, y0, X(now) + 1, y1, th["ink"], .5 * k)
     return over
@@ -634,141 +383,6 @@ def drawing(name, width, height, scale=None):
     return _drawings[key]
 
 
-def tale(th, fight, side, facts, flip):
-    """選手の札と、武器の計測図。映像の空いた側に出す。"""
-    p, w = fight.people[side], fight.people[side]["weapon"]
-    record = f"{p['wins']}勝 {p['losses']}敗  K.O. {p['kos']}" if p["wins"] is not None else ""
-    tagline = p["tagline"].split("。")[0]
-    habit = p["tagline"].split("。", 1)[1] if "。" in p["tagline"] else ""
-
-    def over(f, t, dur):
-        x0, wide = (70, 900) if flip else (W - 970, 900)
-        k = ease(t / .35)
-        plate(f, th, x0, 150, x0 + wide, 420, k)
-        box(f, x0, 150, x0 + 10, 420, SIDE[side], k)
-        word(f, th, tagline, 27, x0 + 42, 192, "lm", th["accent"], k, 700)
-        word(f, th, p["name"].replace("・", "・"), 58 if len(p["name"]) <= 12 else 46, x0 + 42, 258, "lm", th["ink"], k, 900, th["head"])
-        word(f, th, "　".join(v for v in (p["country"], f"{p['age']}歳" if p["age"] else "", f"{p['heightCm']} cm", f"{p['weightKg']} kg", record) if v), 30, x0 + 42, 330, "lm", th["ink"], k, 600)
-        if habit:
-            word(f, th, habit, 23, x0 + 42, 382, "lm", th["soft"], k, 600)
-        q = ease((t - 1.3) / .4)
-        if w and q > 0:
-            y0 = 440
-            plate(f, th, x0, y0, x0 + wide, y0 + 404, q)
-            word(f, th, "使用武器", 22, x0 + 42, y0 + 34, "lm", th["soft"], q)
-            word(f, th, p["gear"], 44, x0 + 42, y0 + 80, "lm", th["ink"], q, 900, th["head"])
-            d = drawing(p["gear"], wide - 84, 190)
-            if d:
-                im, s, left, mid, grip = d
-                shown = im.copy()
-                cut = int(im.shape[1] * ease((t - 1.5) / .9))
-                shown[:, cut:, 3] = 0
-                blend(f, shown, x0 + 42, y0 + 114, q)
-                g = ease((t - 2.5) / .3)
-                cx = x0 + 52 + (grip + w["balanceM"] - left) * s
-                if cx < x0 + wide - 20:
-                    box(f, cx - 2, y0 + 118, cx + 2, y0 + 306, th["accent"], g)
-                    word(f, th, "重心", 20, cx, y0 + 320, "mm", th["accent"], g, 800)
-            for i, (label, value, unit) in enumerate((("重さ", w["massKg"], "kg"), ("長さ", w["lengthM"] * 100, "cm"), ("握りから重心", w["balanceM"] * 100, "cm"))):
-                g = ease((t - 2.0 - i * .25) / .3)
-                xx = x0 + 42 + i * 290
-                word(f, th, label, 21, xx, y0 + 370, "lm", th["soft"], g)
-                n = text(label, 21, th["soft"], SANS, 700).shape[1]
-                a = figure(f, th, f"{value:.1f}" if unit == "kg" else f"{value:.0f}", 42, xx + n, y0 + 366, "lm", th["ink"], g)
-                word(f, th, unit, 22, xx + n + a + 8, y0 + 372, "lm", th["ink"], g)
-    return over
-
-
-def versus(th, fight, label):
-    """2 人の名前を並べる始まりの札。"""
-    def over(f, t, dur):
-        k = ease(t / .3)
-        plate(f, th, 0, 742, W, 902, k)
-        box(f, 0, 742, W, 747, th["accent"], k)
-        word(f, th, label, 28, W / 2, 780, "mm", th["accent"], k, 800)
-        for s, d in (("red", -1), ("blue", 1)):
-            word(f, th, fight.names[s], 66, W / 2 + d * 90, 838, "rm" if d < 0 else "lm", th["ink"], k, 900, th["head"])
-            box(f, W / 2 + d * 76 - 4, 806, W / 2 + d * 76 + 4, 870, SIDE[s], k)
-        word(f, th, "対", 34, W / 2, 840, "mm", th["soft"], k, 700, SERIF)
-    return over
-
-
-# ---- 結果 ----
-def verdict(th, fight, how, detail):
-    def over(f, t, dur):
-        k, q = ease((t - .1) / .25), ease((t - .8) / .35)
-        dim(f, 1 - .35 * k)
-        word(f, th, how, 190 if len(how) <= 5 else 130, W / 2, 420 - 24 * (1 - k), "mm", th["accent"] if not light(th) else th["accent"], k, 900, th["head"], shadow=10)
-        name = f"勝者　{fight.names[fight.winner]}" if fight.winner else "引き分け"
-        p = text(name, 76, th["ink"], th["head"], 900)
-        plate(f, th, W / 2 - p.shape[1] / 2 - 50, 560, W / 2 + p.shape[1] / 2 + 50, 680, q)
-        box(f, W / 2 - p.shape[1] / 2 - 50, 674, W / 2 + p.shape[1] / 2 + 50, 680, SIDE.get(fight.winner, th["soft"]), q)
-        blend(f, p, W / 2, 618, q, "mm")
-        word(f, th, detail, 34, W / 2, 724, "mm", WHITE, q, 700, shadow=5)
-    return over
-
-
-def stats(th, fight, rows):
-    """試合の数字の表: rows は [(見出し, 赤の値, 青の値, 単位)]。長い方の帯が伸びる。"""
-    def draw(f, t, dur):
-        x0, x1 = 170, W - 170
-        plate(f, th, x0, 130, x1, 900)
-        box(f, x0, 130, x1, 136, th["accent"])
-        word(f, th, "試合の数字", 34, W / 2, 178, "mm", th["accent"], 1, 800)
-        for s, d in (("red", -1), ("blue", 1)):
-            word(f, th, fight.names[s], 54, W / 2 + d * 390, 248, "mm", th["ink"], 1, 900, th["head"])
-            box(f, W / 2 + d * 390 - 80, 286, W / 2 + d * 390 + 80, 291, SIDE[s])
-            if fight.winner == s:
-                word(f, th, "勝ち", 26, W / 2 + d * 390, 206, "mm", th["accent"], 1, 800)
-        gap = min(108, 580 / max(1, len(rows)))
-        for i, (label, a, b, unit) in enumerate(rows):
-            y = 346 + i * gap
-            k = ease((t - .3 - i * .22) / .5)
-            word(f, th, label, 28, W / 2, y, "mm", th["soft"], min(1, k * 2), 700)
-            top = max(a, b, 1e-6)
-            for v, s, d in ((a, "red", -1), (b, "blue", 1)):
-                w = 400 * v / top * k
-                x = W / 2 + d * 170
-                box(f, *((x - w, y - 13, x, y + 13) if d < 0 else (x, y - 13, x + w, y + 13)), SIDE[s], .9)
-                n = f"{v * k:.0f}" if unit != "L" else f"{v * k:.1f}"
-                figure(f, th, n + (" " + unit if unit else ""), 34, W / 2 + d * 590, y, "rm" if d < 0 else "lm", th["ink"], min(1, k * 2))
-    return draw
-
-
-def fight_list(th, title, rows, upto=None):
-    """今夜のカードの一覧。rows は [(番号の呼び名, 赤, 青, 一言, 結果か None)]。upto があれば、その番号を強く出す。"""
-    def draw(f, t, dur):
-        word(f, th, title, 60, 150, 120, "lm", th["ink"] if not light(th) else th["ink"], 1, 900, th["head"])
-        box(f, 150, 172, 150 + 520 * ease(t / .5), 178, th["accent"])
-        gap = min(150, 712 / len(rows))  # 字幕（下から 180）に掛からない高さまで
-        for i, (label, a, b, note, result) in enumerate(rows):
-            k = ease((t - .3 - i * .28) / .35)
-            y = 196 + (i + .5) * gap
-            on = upto is None or i == upto
-            al = k * (1 if on else .45)
-            box(f, 150 - 30 * (1 - k), y - gap * .42, W - 150, y + gap * .42, th["panel"] if light(th) else (28, 28, 34), .9 * al)
-            box(f, 150 - 30 * (1 - k), y - gap * .42, 158 - 30 * (1 - k), y + gap * .42, th["accent"] if on else th["soft"], al)
-            word(f, th, label, 26, 190, y, "lm", th["accent"], al, 800)
-            word(f, th, a, 46, 800, y - 12, "rm", th["ink"], al, 900, th["head"])
-            word(f, th, "対", 26, 850, y - 10, "mm", th["soft"], al, 700, SERIF)
-            word(f, th, b, 46, 900, y - 12, "lm", th["ink"], al, 900, th["head"])
-            word(f, th, note, 24, 850, y + gap * .28, "mm", th["soft"], al, 600)
-            if result:
-                word(f, th, result, 30, W - 190, y, "rm", th["accent"], al, 800)
-    return draw
-
-
-def title_card(th, lead, name, note):
-    def draw(f, t, dur):
-        k = ease(t / .4)
-        word(f, th, lead, 40, W / 2, 330, "mm", th["accent"], k, 800, spacing=.12)
-        size = 128 if len(name) <= 9 else 100 if len(name) <= 12 else 78
-        word(f, th, name, size, W / 2, 470 - 20 * (1 - k), "mm", th["ink"], k, 900, th["head"], shadow=0 if light(th) else 8)
-        box(f, W / 2 - 330 * k, 572, W / 2 + 330 * k, 579, th["accent"])
-        word(f, th, note, 36, W / 2, 636, "mm", th["soft"], ease((t - .5) / .4), 600)
-    return draw
-
-
 def weapon_plot(th, rows, picks):
     """今夜の武器の分布: 横が当たった点の速さ、縦が乗っていた重さ。点の大きさは、失わせた組織の量。rows は [(武器, 速さ km/h, 重さ kg, ml)]、picks は強く出す武器の順。"""
     names = list(picks)
@@ -829,84 +443,6 @@ def sheet(th, title, heads, rows):
                 word(f, th, unit, 20, x, y + 4, "rm", th["soft"], k, 600)
                 figure(f, th, f"{v:.{digits}f}", size + 2, x - text(unit, 20, th["soft"], SANS, 600).shape[1] + 4, y, "rm", th["accent"] if hot else th["ink"], k)
     return draw
-
-
-def dressing(th, fight, x, now_of):
-    """休みの処置: 誰の・どこに・何を。出血の速さを、映像と同じ時刻で出す。"""
-    from fight import where
-    w = fight.wounds.get((x["who"], x["part"], x["side"]))
-
-    def over(f, t, dur):
-        k = ease((t - .2) / .3)
-        now = now_of(t)
-        x0, y0 = 60, 590
-        plate(f, th, x0, y0, x0 + 560, y0 + 210, k)
-        box(f, x0, y0, x0 + 6, y0 + 210, SIDE[x["who"]], k)
-        word(f, th, f"{fight.names[x['who']]}　{where(x['part'], x['side'])}", 34, x0 + 28, y0 + 38, "lm", th["ink"], k, 900)
-        word(f, th, "添え木" if x["kind"] == "splint" else "包帯", 27, x0 + 28, y0 + 84, "lm", th["accent"], k * ease((now - x["t"]) / .3 + .35), 800)
-        if w is not None:
-            v = float(w.at(now)["bleed_ml_s"])
-            word(f, th, "この傷の出血", 23, x0 + 28, y0 + 130, "lm", th["soft"], k, 600)
-            a = figure(f, th, f"{v:.0f}", 54, x0 + 330, y0 + 128, "lm", th["ink"], k)
-            word(f, th, "mL/秒", 24, x0 + 340 + a, y0 + 136, "lm", th["ink"], k)
-            top = max(1.0, float(w.at(x["t"] - .1)["bleed_ml_s"]))
-            bar(f, x0 + 28, y0 + 174, 500, 12, v / top, th["accent"], th["soft"], k)
-    return over
-
-
-def skipped(th, seconds):
-    """間を抜いた印: 時計が飛んだことが分かるように。"""
-    def over(f, t, dur):
-        k = ease(t / .15) * (1 - ease((t - 1.5) / .3))
-        p = text(f"早送り　{seconds:.0f} 秒", 30, th["ink"], SANS, 800)
-        w = p.shape[1] + 50
-        box(f, W / 2 - w / 2, 868, W / 2 + w / 2, 920, th["panel"], th["alpha"] * k)
-        blend(f, p, W / 2 + 10, 894, k, "mm")
-    return over
-
-
-def resting(th, left_of):
-    """休みの残り時間（右上）。"""
-    def over(f, t, dur):
-        plate(f, th, W - 330, 48, W - 60, 108)
-        word(f, th, "休み 残り", 24, W - 314, 79, "lm", th["soft"])
-        figure(f, th, clock(max(0, left_of(t)) + .99), 38, W - 76, 79, "rm")
-    return over
-
-
-def slow_tag(th, speed):
-    """スローの倍率（左上の見出しの下）。"""
-    def over(f, t, dur):
-        k = ease(t / .2)
-        n = round(1 / speed)
-        word(f, th, f"スロー 1/{n}" if speed > .02 else "時間停止", 26, 76, 136, "lm", WHITE, k, 800, shadow=5)
-    return over
-
-
-def layer_tag(th, holds):
-    """透視の層の名前。"""
-    names = ("体の表面", "皮膚の下: 筋肉・血管", "筋肉の下: 骨・臓器・動脈")
-
-    def over(f, t, dur):
-        i = sum(t >= h + .4 for h in holds)
-        since = t - (holds[i - 1] + .4 if i else 0)
-        word(f, th, f"時間停止　{names[i]}", 28, 76, 138, "lm", WHITE, ease(since / .3), 800, shadow=5)
-    return over
-
-
-def source_tag(th, src, fight):
-    def over(f, t, dur):
-        k = ease((t - .5) / .35)
-        x0, y0 = W - 60 - 470, 420
-        plate(f, th, x0, y0, x0 + 470, y0 + 230, k)
-        box(f, x0, y0, x0 + 6, y0 + 230, th["accent"], k)
-        word(f, th, fight.when(src["t"]), 25, x0 + 28, y0 + 32, "lm", th["soft"], k, 700)
-        word(f, th, src["name"], 46, x0 + 28, y0 + 84, "lm", th["ink"], k, 900)
-        word(f, th, "流れた血の", 24, x0 + 28, y0 + 148, "lm", th["soft"], k, 600)
-        a = figure(f, th, f"{src['share'] * 100 * ease((t - .5) / .9):.0f}", 60, x0 + 176, y0 + 146, "lm", th["accent"], k)
-        word(f, th, "%", 32, x0 + 184 + a, y0 + 152, "lm", th["accent"], k, 800)
-        bar(f, x0 + 28, y0 + 198, 414, 10, src["share"] * ease((t - .5) / .9), th["accent"], th["soft"], k)
-    return over
 
 
 def short(fight, topic, i):

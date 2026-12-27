@@ -32,6 +32,31 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void コーナーの色の服は_赤と青に染まり_試合を変えない()
+    {
+        using var plain = Bout("jin", "konrad", dressed: true);
+        using var corners = Bout("jin", "konrad", dressed: false);
+        corners.CornerColors = true;
+        corners.Occasion = plain.Occasion;
+        corners.Dressed = true;
+        for (var i = 0; i < 3 * 240; i++)
+        {
+            plain.Step(default, Dt);
+            corners.Step(default, Dt);
+        }
+
+        Assert.AreEqual(plain.StateChecksum(), corners.StateChecksum(), "服の色が試合に響いた");
+        for (var seat = 0; seat < 2; seat++)
+        {
+            Assert.IsTrue(Colours(corners.Costumes[seat]).Contains(BoxingGame.CornerCloth[seat]), $"席 {seat} の服にコーナーの色が無い");
+            Assert.IsFalse(Colours(corners.Costumes[seat]).Contains(BoxingGame.CornerCloth[1 - seat]), $"席 {seat} の服に相手の色がある");
+            Assert.AreEqual(plain.Costumes[seat].Panels.Count, corners.Costumes[seat].Panels.Count, "服の形は変わらない");
+        }
+
+        static IEnumerable<string?> Colours(Costume c) => [c.Clothes.Shirt, c.Clothes.Vest, c.Clothes.Jacket, c.Clothes.Trousers];
+    }
+
+    [TestMethod]
     public void 斬られると布が裂け_裂けた布は戻らず_揺れる布は飛び散らない()
     {
         using var game = Bout("jin", "konrad", dressed: true);

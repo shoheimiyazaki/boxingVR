@@ -45,7 +45,7 @@ def shoot(job, exe):
     if HOST:
         win = REMOTE.replace("/", "\\")
         run(["scp", "-q", path, f"{HOST}:{REMOTE}/night/{name}.json"])
-        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\v3;%PATH%&& v3\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
+        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\v5;%PATH%&& v5\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
         run(["scp", "-q", f"{HOST}:{REMOTE}/night/{name}/*", f"{root}/clips/"])
         run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json"])
     else:
@@ -60,7 +60,7 @@ def film(jobs, exe):
     for root, card, takes in jobs:
         os.makedirs(f"{root}/clips", exist_ok=True)
         have = {t["name"]: t for t in json.load(open(f"{root}/taken.json", encoding="utf-8"))} if os.path.exists(f"{root}/taken.json") else {}
-        need = [t for t in takes if have.get(t["name"]) != t or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv"))]
+        need = [t for t in takes if have.get(t["name"]) != t or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv") + ((".face.mp4",) if t.get("faces") else ()))]
         tag = f"{os.path.basename(os.path.dirname(root))}-{os.path.basename(root)}"
         todo += [(root, card, b, f"{tag}-{i}") for i, b in enumerate(bundles(need))]
     if HOST and todo:

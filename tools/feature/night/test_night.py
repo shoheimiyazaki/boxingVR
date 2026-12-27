@@ -38,7 +38,7 @@ def test_quiet_stretches_are_cut_and_long_ones_split():
     f = bout([(8, 58)], 58)
     events = [(12.0, 1, "", "red"), (40.0, 2, "", "red"), (41.0, 1, "", "blue")]
     rows = SH.spans(f, events)
-    assert rows[0]["a"] == 8 and rows[-1]["z"] > 58, "始まりと決着は必ず見せる"
+    assert abs(rows[0]["a"] - (8 - SH.PRE)) < 1e-9 and rows[-1]["z"] > 58, "ゴングの前からと、決着は必ず見せる"
     assert not any(s["a"] < 25 < s["z"] for s in rows), "何も起きない間は抜く"
     assert all(any(s["a"] <= t <= s["z"] for s in rows) for t, _, _, _ in events), "出来事は必ず入る"
     busy = SH.spans(f, [(8 + i * 1.5, 1, "", "red") for i in range(33)])
@@ -233,6 +233,33 @@ def test_the_table_draws_a_word_in_a_number_column():
     f = np.zeros((L.H, L.W, 3), np.uint8)
     L.sheet(L.THEMES["vfc"], "表", [("武器", 170, "lm", None, 0), ("重さ", 860, "rm", "kg", 1)], [["刀", 1.0], ["カタール", "はめる"]])(f, 3.0, 5.0)
     assert f[250:300, 700:870].any() and f[330:380, 700:870].any()
+
+
+def test_the_wipe_hides_the_cut_and_nothing_else():
+    import tv
+    for org in tv.STYLE:
+        for q, whole in ((-tv.WIPE - .01, 0.0), (0.0, 1.0), (tv.WIPE + .01, 0.0)):
+            f = np.empty((L.H, L.W, 3), np.uint8)
+            f[:] = (3, 251, 7)
+            tv.wipe(org, lambda t: q)(f, 0, 1)
+            assert (f != (3, 251, 7)).any(axis=2).mean() == whole, (org, q)
+
+
+def test_the_round_is_seen_past_the_bell():
+    rounds = [(8.0, 58.0), (100.0, 150.0)]
+    rows = SH.spans(bout(rounds, 150.0), [(20.0, 1, "", "red"), (110.0, 1, "", "red")])
+    ends = [max(r["z"] for r in rows if r["round"] == n) for n in (1, 2)]
+    assert abs(ends[0] - (58 + SH.POST)) < 1e-9, "終わりのゴングの後も会場を映す"
+    assert abs(min(r["a"] for r in rows if r["round"] == 2) - (100 - SH.PRE)) < 1e-9, "始まりのゴングの前から映す"
+
+
+def test_replay_talk_is_not_a_quiz():
+    import words
+    ask = {"beat": "hit", "say": "これは効きましたか？"}
+    say = {"beat": "hit", "say": "ああ、これは痛い。"}
+    assert words.chatter([ask, say]) is None
+    assert "質問" in words.chatter([ask, say, ask])
+    assert "数字" in words.chatter([{"beat": "hit", "say": "時速45キロで3.4キロ。"}])
 
 
 def test_written_lines_are_given_a_seat():

@@ -237,6 +237,7 @@ class Show:
         self.missing, self.warnings = set(), []
         self.radio = set()  # 無線ごしの声にする行
         self.marks = []  # 章（名前, 始まり）
+        self.crowd_duck = None  # 長い音を試合の音と別に、語りの間だけこの dB 下げる（None なら試合の音と一緒）
         self.beds = []  # 試合の音と一緒に下げる長い音（ファイル, 始まり, 大きさ dB）: 客席など
 
     def chapter(self, name):
@@ -376,7 +377,7 @@ class Show:
 
     def mix(self, out):
         n = int((self.t + .1) * SR)
-        voice, fight, music, fx = (np.zeros((n, 2), np.float32) for _ in range(4))
+        voice, fight, music, fx, crowd = (np.zeros((n, 2), np.float32) for _ in range(5))
         cache = {}
         for line, start, _ in self.says:
             x = load(self.voices[line]["wav"])
@@ -396,7 +397,7 @@ class Show:
                     x[-k:] *= np.linspace(1, 0, k)[:, None]
                 add(fight, x, it.start, db(it.gain))
         for path, at, gain in self.beds:
-            add(fight, load(path), at, db(gain))
+            add(fight if self.crowd_duck is None else crowd, load(path), at, db(gain))
         for i, (track, a, b, skip, gain, fade_in, fade_out) in enumerate(self.songs):
             following = self.songs[i + 1][1] if i + 1 < len(self.songs) else self.t
             b = min(b if b is not None else following, self.t)
@@ -404,7 +405,7 @@ class Show:
             env = np.minimum(1, np.arange(len(x)) / max(1, fade_in * SR)) * np.clip(1 - (np.arange(len(x)) / SR - (b - a)) / fade_out, 0, 1)
             add(music, x * env[:, None].astype(np.float32), a, db(gain))
         for name, at, gain in self.sounds:
-            add(fx, sfx(name), at, db(gain))
+            add(fx, load(name) if name.endswith(".wav") else sfx(name), at, db(gain))
         # 語りの間は音楽と試合の音を下げる（0.12 s で下げ、0.5 s で戻す）
         speaking = np.zeros(n // 480 + 1, np.float32)
         for line, start, _ in self.says:
@@ -416,6 +417,8 @@ class Show:
         duck = np.repeat(duck, 480)[:n, None]
         fight, music, fx = limit(fight * db(2.5), .6), music * db(2.5), fx * db(2)
         bed = fight * (1 - duck * (1 - db(-9))) + music * (1 - duck * (1 - db(-6))) + fx
+        if self.crowd_duck is not None:
+            bed += limit(crowd * db(2.5), .5) * (1 - duck * (1 - db(-self.crowd_duck)))
         margins = []
         for line, start, _ in self.says:  # 語りが後ろの音よりどれだけ大きいか
             i, j = int(start * SR), int((start + self.seconds(line)) * SR)

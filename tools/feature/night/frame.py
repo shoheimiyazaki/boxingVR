@@ -13,11 +13,12 @@ import numpy as np
 import facts as F
 import look as L
 import shots as SH
+import tv as TV
 from bout import voices
 from fight import SIDES, Fight
-from night import CROWD, URL, Part, backdrop, finish_words, lasts, read, root_of, save
+from night import CROWD, URL, Part, finish_words, lasts, read, root_of, save
 
-NAMES = {"vfc": "今夜の武器データ", "wvc": "今夜の一撃", "ivf": "今夜のパンチデータ", "vkf": "今夜の一本"}
+NAMES = {"vfc": "武器データ", "wvc": "一撃データ", "ivf": "パンチデータ", "vkf": "一本データ"}
 
 
 def rows_of(show, spec, results=False):
@@ -96,7 +97,7 @@ def words(show, spec):
     extra = {"vfc": "画面は 2 つ。\"plot\": 当たりの 1 つ 1 つを点にした図（横が速さ、縦が乗っていた重さ、点の大きさが失わせた組織の量）、\"table\": 武器ごとの表。「1 打の傷」は 1 回の当たりで失わせた組織の量（真ん中の値）、「開いた出血」はその武器が開けた傷の出血の合計。武器の重さ・刃の有る無しと、乗った重さ・傷・出血が、今夜どう結び付いていたかを話します。",
              "wvc": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。拳に乗った重さのうち、体の分がどれだけあったかが、今夜の決着とどう結び付いていたかを話します。",
              "ivf": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。階級の違う選手の数字を比べて、今夜何が決着を分けたかを話します。",
-             "vkf": "画面は 1 つ、\"table\": 今夜の一本の表。一本になった打ちに共通していたことと、技による違いを話します。"}[org]
+             "vkf": "画面は 1 つ、\"table\": 一本データの表。一本になった打ちに共通していたことと、技による違いを話します。"}[org]
     closing = [x | {"voice": desk.voice(x)} for x in seated(spec["close"])] if spec.get("close") else desk.ask(f"""今夜の全部の試合が終わりました。番組の最後に、今夜のデータをまとめます。
 {extra}
 その後、"results" の画面で今夜の結果の一覧を出して、放送を締めます（ここは 9 秒くらい）。
@@ -125,65 +126,69 @@ def teasers(show, spec):
 
 
 def compose(show, spec, part):
-    th, fr = L.THEMES[spec["org"]], read(f"{show}/frame.json")
-    s = Part(f"{show}/{part}", th)
-    amb, cheer = CROWD[spec["org"]]
+    """冒頭（見せ場をつなぐ → ロゴ → 対戦カード）と、結び（武器のデータ → 結果）。"""
     org = spec["org"]
+    th, fr = L.THEMES[org], read(f"{show}/frame.json")
+    s = Part(f"{show}/{part}", th)
+    amb, cheer = CROWD[org]
     rows = [tuple(r) for r in fr["results"]]
     if part == "open":
         by = {k: [x for x in fr["open"] if x["on"] == k] for k in ("teaser", "title", "list")}
         s.chapter("open")
-        s.sound("boom", gain=-4)
-        s.tune(f"{org}_intro", gain=-10, fade_in=.05)
-        shots = teasers(show, spec)[:5]
-        d = lasts(by["teaser"], 9, .4)
+        shots = teasers(show, spec)
+        d = lasts(by["teaser"], 1.7 * len(shots), .4)
         each = d / len(shots)
         for one, t in shots:
             take = f"../../{one['id']}/clips/{t['name']}h1"
-            n = s.length(take)
             hit = .5 / SH.HIT_SLOW
-            a = max(0, min(n - each - .05, hit - each * .62))
-            s.clip(take, a, a + each, look=th["look"], gain=-1)
-            s.sound("whoosh", at=0, gain=-8, last=True)
-        s.talk(by["teaser"], .5)
-        d = lasts(by["title"], 5, .8)
+            a = max(0, min(s.length(take) - each - .05, hit - each * .62))
+            s.clip(take, a, a + each, look=th["look"], gain=1)
+            s.cheer(s.items[-1].start + each * .6, "roar", cheer - 3)
+        s.talk(by["teaser"], .4)
+        s.wipe()
         began = s.t
-        s.sound("boom", gain=-2)
-        s.card(d, backdrop(th, L.title_card(th, spec["lead"], spec["title"], spec["note"])))
-        s.talk(by["title"], began + .7)
-        s.cheers.append((began + .2, "cheer", cheer))
+        s.card(lasts(by["title"], 5, .8), TV.screen(org, TV.title(org, spec["lead"], spec["title"], spec["note"])))
+        s.talk(by["title"], began + .8)
+        s.effect("wail", began + .1, cheer - 7)
+        s.wipe()
         began = s.t
-        d = lasts(by["list"], 7, .8)
-        s.card(d, backdrop(th, L.fight_list(th, "今夜のカード", [r[:4] + (None,) for r in rows])))
+        s.card(lasts(by["list"], 7, .8), TV.screen(org, TV.bill(org, "本日の対戦カード", [r[:4] + (None,) for r in rows])))
         s.talk(by["list"], began + .6)
-        s.stop(at=-.5, fade=.9)
-        s.crowd.append((0, s.t, amb - 2))
+        s.wipe()
+        s.crowd.append((0, s.t, amb))
+        s.finish(org)
         return s
     by = {k: [x for x in fr["close"] if x["on"] == k] for k in ("plot", "table", "results")}
     s.chapter("close")
-    s.tune(f"{org}_lab", gain=-17, fade_in=.6)
     if org == "vfc":
-        d = lasts(by["plot"], 14, .8)
         picks = list(dict.fromkeys(r[0] for r in fr["rows"]))
-        s.card(d, backdrop(th, L.weapon_plot(th, fr["dots"], picks)))
+        s.card(lasts(by["plot"], 14, .8), backdrop(th, L.weapon_plot(th, fr["dots"], picks)))
         s.talk(by["plot"], .6)
     began = s.t
-    d = lasts(by["table"], 12, 1.0)
-    s.card(d, backdrop(th, L.sheet(th, NAMES[org], HEADS[org], fr["rows"])))
+    s.card(lasts(by["table"], 12, 1.0), backdrop(th, L.sheet(th, NAMES[org], HEADS[org], fr["rows"])))
     s.talk(by["table"], began + .8)
-    s.stop(at=-.3, fade=.6)
-    s.crowd.append((0, s.t, amb - 8))
+    s.wipe()
+    s.crowd.append((0, s.t, amb - 3))
     s.chapter("results")
     began = s.t
-    s.sound("boom", gain=-4)
-    s.tune(f"{org}_intro", skip=0, gain=-13, fade_in=.1)
-    d = lasts(by["results"], 9, 2.5)
-    s.card(d, backdrop(th, L.fight_list(th, "今夜の結果", rows)))
+    s.card(lasts(by["results"], 9, 2.5), TV.screen(org, TV.bill(org, "本日の結果", rows)))
     s.talk(by["results"], began + .9)
-    s.stop(at=-1.4, fade=1.3)
-    s.cheers.append((began + .3, "roar", cheer))
+    s.effect("applause1", began + .3, cheer - 6)
+    s.cheer(began + .3, "cheer", cheer)
     s.crowd.append((began, s.t - .3, amb))
+    s.finish(org)
     return s
+
+
+def backdrop(th, draw):
+    """数の表の画面: 団体の色の地に、濃い板。"""
+    org = th["org"].lower()
+
+    def make(f, t, dur):
+        f[:] = TV.ground(org)
+        L.box(f, 100, 40, L.W - 60, 936, th["panel"], .9)
+        draw(f, t, dur)
+    return make
 
 
 def do_open(show, spec):

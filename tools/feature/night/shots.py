@@ -14,6 +14,7 @@ FROZEN = .012   # 時間を止めて回る撮りの速さ（完全な 0 は撮�
 HIT_SLOW, SHOW_SLOW, OPEN_SLOW = .13, .1, .16
 QUIET = 3.4     # 何も起きない間がこれより長ければ、その間を抜く [s]
 LEAD, TAIL = 2.0, 1.7
+PRE, POST = 1.8, 2.8   # ラウンドの始まりの前と、終わりの後に見せる秒（ゴングとテロップの間）
 
 
 # ---- 生の区間 ----
@@ -23,8 +24,8 @@ def spans(f, events, most=125.0, stops=()):
     out = []
     for n, (a, z) in enumerate(f.rounds):
         last = n + 1 == len(f.rounds)
-        stop = f.end + 4.2 if last else z + .8
-        keep = [(a - (.2 if n else 0), a + 3.2, 6), (stop - (7.5 if last else 2.4), stop, 9)]
+        stop = f.end + 4.2 if last else z + POST
+        keep = [(a - PRE, a + 3.2, 6), (stop - (7.5 if last else 2.4 + POST), stop, 9)]
         for t, w, _, _ in events:
             if a <= t <= stop:
                 keep.append((max(a, t - LEAD), min(stop, t + TAIL + (2.2 if w >= 3 else .5 if w == 2 else 0)), [.3, 1, 4, 9][w]))
@@ -138,7 +139,7 @@ def live(f, events, rows):
                 k = {"on": who, "az": 66 if c[0] == "F" else -14, "el": 44 if c[0] == "F" else 6, "dist": 3.3 if c[0] == "F" else 2.7, "distTo": 2.7 if c[0] == "F" else 2.4, "fov": 38}
             else:
                 k = pair(f, **{"A": {"el": 9, "zoom": .84}, "L": {"el": 4, "az": -16, "zoom": .7}, "C": {"el": 20, "az": 20, "zoom": .82}, "R": {"el": 7, "az": 24, "zoom": .74}}[c])
-            takes.append({"name": name, "from": round(max(0, a), 3), "to": round(z + .05, 3)} | k)
+            takes.append({"name": name, "from": round(max(0, a), 3), "to": round(z + .05, 3), "faces": True} | k)
             s["cuts"].append({"take": name, "a": max(0, a), "z": z})
     return takes
 
@@ -208,6 +209,11 @@ def tale(f, side, dur, name):
     size = max(1.0, (h[1] - 2.2) / 1.75)  # 背の高い選手は引く
     off = .62 * size * (1 if side == "red" else -1)
     return {"name": name, "from": round(a, 3), "to": round(z, 3), "speed": round((z - a) / dur, 4), "on": "pair", "az": az, "azTo": az * .8, "el": 4, "elTo": 7, "dist": round(2.65 * size, 3), "distTo": round(2.4 * size, 3), "fov": 38, "spot": spot(shifted(f, t, az, p, off)), "fixed": True, "shake": 0}
+
+
+def floor(f, a, name, seconds=9.0):
+    """休みの始め: コーナーへ戻る 2 人を広く。"""
+    return {"name": name, "from": round(a, 3), "to": round(a + seconds, 3)} | pair(f, el=16, az=-24, zoom=1.0)
 
 
 def rest(f, x, name):
