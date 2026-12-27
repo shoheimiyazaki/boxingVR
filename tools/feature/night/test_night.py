@@ -1,4 +1,5 @@
 """大会の番組の道具の確かめ（試合も LLM も声も要らない分）。  py -3 -X utf8 tools/feature/night/test_night.py"""
+import math
 import os
 import sys
 import tempfile
@@ -233,6 +234,17 @@ def test_the_table_draws_a_word_in_a_number_column():
     f = np.zeros((L.H, L.W, 3), np.uint8)
     L.sheet(L.THEMES["vfc"], "表", [("武器", 170, "lm", None, 0), ("重さ", 860, "rm", "kg", 1)], [["刀", 1.0], ["カタール", "はめる"]])(f, 3.0, 5.0)
     assert f[250:300, 700:870].any() and f[330:380, 700:870].any()
+
+
+def test_two_fighters_far_apart_stay_in_the_picture():
+    import shots
+    class F:
+        def __init__(self, gap): self.gap = gap
+        def place(self, side, spot, t): return [self.gap if side == "blue" else 0.0, 1.0, 0.0]
+    for gap in (2.5, 4.0, 6.0):
+        wide = 2 * math.tan(math.radians(20)) * 16 / 9 * (gap + 1.5) / 1.3 * shots.room(F(gap), 0, 1)
+        assert wide > gap + 1.0, (gap, wide)
+    assert shots.room(F(1.2), 0, 1) == 0  # 近い間は、今までの寄りのまま
 
 
 def test_the_wipe_hides_the_cut_and_nothing_else():

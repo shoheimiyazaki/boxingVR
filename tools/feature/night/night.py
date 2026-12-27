@@ -236,7 +236,7 @@ class Part(BoutShow):
         self.voices, self.who, self.th = {}, {}, th
         self.crowd, self.n = [], 0  # 客席: (始まり, 終わり, 大きさ dB) と、反応 (時刻, 種類, 大きさ)
         self.cheers, self.heat, self.turns = [], [], []  # 反応・盛り上がり（時刻, 重み）・場面の変わり目
-        self.crowd_duck = 7.0
+        self.crowd_duck = 9.0
 
     def talk(self, lines, at):
         """台詞を at（番組の秒）から順に置く。返り値は終わりの時刻。"""
@@ -367,7 +367,8 @@ def compose(root, spec, one):
                 s.wipe(short=True)
             for c in sp["cuts"]:
                 now = (lambda t, o=c["a"]: o + t)
-                left = (lambda t, now=now: L.clock(f.clock(now(t))[1] if org == "vkf" else f.info["roundSeconds"] - f.clock(now(t))[1]))
+                at = (lambda t, now=now, ra=ra: max(now(t), ra + .01))  # ゴングの前は、始まりの残り時間
+                left = (lambda t, at=at: L.clock(f.clock(at(t))[1] if org == "vkf" else f.info["roundSeconds"] - f.clock(at(t))[1]))
                 over = [TV.corners(org, f, face(c["take"]), now, look), TV.hits(org, rows, now), TV.count(org, f, now), TV.live(org),
                         TV.bug(org, (lambda t: "試合時間") if org == "vkf" else (lambda t, n=n: f"第{n}ラウンド"), left, warn=None if org == "vkf" else (lambda t, now=now, ra=ra: f.info["roundSeconds"] - (now(t) - ra) <= 10))]
                 if c["a"] < ra - .3:

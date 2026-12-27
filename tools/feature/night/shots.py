@@ -127,6 +127,12 @@ def pair(f, **k):
     return k | {"on": "pair", "rise": round(.1 + over * .5, 3), "zoom": round(k["zoom"] * (1.04 + over * .5), 3)}
 
 
+def room(f, a, z):
+    """a〜z の間、離れた 2 人が画面の両端で切れない寄り。撮影の距離は（間 ＋ 1.5 m）÷ 1.3 × 寄り。画面の下の隅は顔の窓がふさぐ。"""
+    gap = max(float(np.linalg.norm((np.array(f.place("blue", "chest", t)) - f.place("red", "chest", t))[[0, 2]])) for t in np.arange(a, z + .1, .25))
+    return round((gap + 1.7) / (gap + 1.5), 3) if gap > 2 else 0
+
+
 def live(f, events, rows):
     """生の区間の撮り。rows（spans の返り値）の各区間に "cuts": [{"take", "a", "z"}] を足して返す。"""
     takes = []
@@ -139,6 +145,7 @@ def live(f, events, rows):
                 k = {"on": who, "az": 66 if c[0] == "F" else -14, "el": 44 if c[0] == "F" else 6, "dist": 3.3 if c[0] == "F" else 2.7, "distTo": 2.7 if c[0] == "F" else 2.4, "fov": 38}
             else:
                 k = pair(f, **{"A": {"el": 9, "zoom": .84}, "L": {"el": 4, "az": -16, "zoom": .7}, "C": {"el": 20, "az": 20, "zoom": .82}, "R": {"el": 7, "az": 24, "zoom": .74}}[c])
+                k["zoom"] = max(k["zoom"], room(f, max(0, a), z))
             takes.append({"name": name, "from": round(max(0, a), 3), "to": round(z + .05, 3), "faces": True} | k)
             s["cuts"].append({"take": name, "a": max(0, a), "z": z})
     return takes
