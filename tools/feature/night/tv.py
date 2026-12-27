@@ -21,8 +21,8 @@ CORNER = {"red": (206, 20, 32), "blue": (18, 78, 196)}
 # main: 札の地 / deep: 濃い方 / hi: 目立たせる字 / face: 見出しの字体 / slant: 傾き
 STYLE = {
     "vfc": {"main": (196, 16, 24), "deep": (24, 22, 24), "hi": (255, 222, 0), "face": GOTHIC, "slant": .2, "clock": "left", "corner": ("赤コーナー", "青コーナー")},
-    "wvc": {"main": (18, 38, 128), "deep": (8, 14, 52), "hi": (255, 208, 64), "face": SPEED, "slant": 0, "clock": "middle", "corner": ("赤コーナー", "青コーナー")},
-    "ivf": {"main": (0, 128, 96), "deep": (6, 44, 48), "hi": (255, 240, 90), "face": PLAIN, "slant": 0, "clock": "left", "corner": ("赤コーナー", "青コーナー")},
+    "wvc": {"main": (245, 122, 56), "deep": (40, 31, 27), "hi": (255, 150, 60), "face": SPEED, "slant": 0, "clock": "middle", "corner": ("赤コーナー", "青コーナー")},
+    "ivf": {"main": (183, 130, 89), "deep": (18, 19, 21), "hi": (236, 190, 146), "face": PLAIN, "slant": 0, "clock": "left", "corner": ("赤コーナー", "青コーナー")},
     "vkf": {"main": (26, 44, 104), "deep": (18, 26, 58), "hi": (255, 226, 120), "face": MINCHO, "slant": 0, "clock": "middle", "corner": ("赤方", "白方")},
 }
 _fonts, _patches = {}, {}

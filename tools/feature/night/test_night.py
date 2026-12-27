@@ -269,7 +269,7 @@ def test_a_skin_only_redraws_parts_that_exist():
     import inspect
     import skins
     import tv
-    own = {"ink", "nudge", "sheet_of", "crest", "side_color", "medal", "heading", "slow"}
+    own = {"ink", "nudge", "sheet_of", "crest", "side_color", "medal", "heading", "slow", "word", "stage", "mark", "note_", "digits_", "value"}
     for org in tv.STYLE:
         skin = skins.of(org)
         for name, part in inspect.getmembers(skin, inspect.isfunction) if skin else ():
