@@ -173,6 +173,9 @@ def retell(f, t):
             rows = [G.add(f"右の画は {f.when(a1)}。ここまでに、{n[to]}の{'頭' if head else '胴'}には {hits} 発当たっている")]
             torn = [(k, v) for k, v in skin_lost(f, to, a0, a1) if (k in ("頭", "顔")) == head][:2]
             rows.append(G.add("外から見える傷: " + "、".join(f"{k}の皮膚が{'少し' if v < .03 else 'はっきり'}削れて、下の赤い色が出ている" for k, v in torn) if torn else "皮膚は切れていない。打たれた所が赤くなっているだけ"))
+            air = f.mind(to, a1)["blood_oxygen"]
+            if air < .6:
+                rows.append(G.add("右の画では、顔が青紫色になっている。息が続かず、血の中の酸素が減った時の顔色"))
             rows.append(G.add(f"{n[to]}は倒れずに、試合を続けた"))
             beats.append({"name": "mark", "facts": rows, "shows": f"{n[to]}の{'顔' if head else '胴'}の寄りを、左に試合開始の時、右にこのパンチの後で並べる"})
             out["marks"] = [a0, a1]
@@ -194,9 +197,9 @@ def films(f, t, durs):
             out[b] = [{"name": n + "h1", "from": round(hit - .5, 4), "to": round(hit + .16, 4), "speed": SLOW, "az": base + 16, "azTo": base - 4, "el": 7, "elTo": 4, "dist": 2.5, "distTo": 2.1, "spot": SH.spot(wide)} | k,
                       {"name": n + "h2", "from": round(hit - .1, 4), "to": round(hit + max(.14, (d - 5.4) * CLOSE - .1), 4), "speed": CLOSE, "az": base - 28, "azTo": base - 16, "el": 5, "dist": 1.15, "distTo": .95, "spot": SH.spot(p * .8 + f.place(to, "head" if t["head"] else "chest", hit) * .2), "fixed": True} | k]
         elif b == "eyes":
-            tilt = 4 if t["head"] else 24  # 胴への当たりは、自分の腹が入るまで目を下げる
+            tilt = 4 if t["head"] else 8  # 胴への当たりは少し目を下げる。下げすぎると、かがんだ自分の胸で画がふさがる
             half = (d + .4) / 2 * SEEN
-            out[b] = [{"name": n + "e" + side[0], "from": round(hit - half * .68, 4), "to": round(hit + half * .32, 4), "speed": SEEN, "on": side + "Cam", "fov": 82, "gaze": .85, "steady": 12, "tilt": tilt if side == to else tilt * .6} for side in (to, by)]
+            out[b] = [{"name": n + "e" + side[0], "from": round(hit - half * .68, 4), "to": round(hit + half * .32, 4), "speed": SEEN, "on": side + "Cam", "fov": 82, "gaze": .85, "steady": 12, "tilt": tilt} for side in (to, by)]
         elif b == "fall":
             half = (d + .4) / 2 * FELL
             out[b] = [{"name": n + "f1", "from": round(t["fell"] - half * .55, 4), "to": round(t["fell"] + half * .45, 4), "speed": FELL, "on": to + "Cam", "fov": 82, "gaze": .45, "steady": 10},
