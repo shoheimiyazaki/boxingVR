@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HOST = os.environ.get("NIGHT_FILM", "")
 REMOTE = "D:/LegacyCFDWork/miyazaki/rt-arena-sword-snap-2-34dbd8"  # この PC の決められた作業場所の中（docs/WORKFLOW.md §5.1）
+ENGINE = os.environ.get("NIGHT_ENGINE", "v6")  # 撮る exe の置き場の名前。taken.json にも残し、exe が替われば撮り直す
 BUNDLE = 3600    # 1 束のコマ数の目安
 WORKERS = int(os.environ.get("NIGHT_WORKERS", 6 if HOST else 1))
 
@@ -45,7 +46,7 @@ def shoot(job, exe):
     if HOST:
         win = REMOTE.replace("/", "\\")
         run(["scp", "-q", path, f"{HOST}:{REMOTE}/night/{name}.json"])
-        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\v5;%PATH%&& v5\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
+        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\{ENGINE};%PATH%&& {ENGINE}\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
         run(["scp", "-q", f"{HOST}:{REMOTE}/night/{name}/*", f"{root}/clips/"])
         run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json"])
     else:
@@ -54,13 +55,17 @@ def shoot(job, exe):
     return time.time() - began
 
 
+def mark(t):
+    return t | {"engine": ENGINE}
+
+
 def film(jobs, exe):
     """jobs は [(部品の場所, 札, 撮り)]。"""
     todo, lock = [], threading.Lock()
     for root, card, takes in jobs:
         os.makedirs(f"{root}/clips", exist_ok=True)
         have = {t["name"]: t for t in json.load(open(f"{root}/taken.json", encoding="utf-8"))} if os.path.exists(f"{root}/taken.json") else {}
-        need = [t for t in takes if have.get(t["name"]) != t or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv") + ((".face.mp4",) if t.get("faces") else ()))]
+        need = [t for t in takes if have.get(t["name"]) != mark(t) or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv") + ((".face.mp4",) if t.get("faces") else ()))]
         tag = f"{os.path.basename(os.path.dirname(root))}-{os.path.basename(root)}"
         todo += [(root, card, b, f"{tag}-{i}") for i, b in enumerate(bundles(need))]
     if HOST and todo:
@@ -79,7 +84,7 @@ def film(jobs, exe):
         with lock:
             path = f"{job[0]}/taken.json"
             old = {t["name"]: t for t in json.load(open(path, encoding="utf-8"))} if os.path.exists(path) else {}
-            json.dump(list((old | {t["name"]: t for t in job[2]}).values()), open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            json.dump(list((old | {t["name"]: mark(t) for t in job[2]}).values()), open(path, "w", encoding="utf-8"), ensure_ascii=False)
         print(f"{job[3]}: {len(job[2])} 撮り・{sum(map(frames, job[2])):.0f} コマ・{spent:.0f} 秒", flush=True)
 
     with ThreadPoolExecutor(WORKERS) as pool:
