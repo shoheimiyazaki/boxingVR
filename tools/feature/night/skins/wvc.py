@@ -158,7 +158,7 @@ def hits(org, rows, now_of):
                 stage(f, x - 185, 520, x + 185, 684, PAPER, ORANGE, k)
                 word(f, part, 74 * D.pop(u / .16), x, 584, k=k, most=344)
                 if speed:
-                    word(f, f"時速{speed}キロ", 44, x, 652, k=k, most=340)
+                    word(f, f"{speed} J", 44, x, 652, k=k, most=340)
     return over
 
 

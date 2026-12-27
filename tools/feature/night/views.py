@@ -80,13 +80,27 @@ def standing(f, who, t):
     return not any(d["who"] == who and d["t"] - .2 <= t < (d["up"] or 1e9) + .5 for d in f.b.downs)
 
 
+def in_the_way(p, eye, chest, hands):
+    """腕が、カメラ（eye）から見たい所（p）への視線にいちばん近づく距離（m）。腕は胸から手までの線の、先の側で見る。"""
+    line = eye - p
+    gaps = []
+    for h in hands:
+        for u in (.5, .65, .8, 1):
+            q = chest + (h - chest) * u - p
+            gaps.append(float(np.linalg.norm(q - line * np.clip(q @ line / (line @ line), 0, 1))))
+    return min(gaps)
+
+
 def clear(f, who, head, a, z):
-    """a〜z のうち、見たい所（頭か胴）を自分の手がいちばんふさいでいない、立っている時刻。無ければ None。"""
+    """a〜z のうち、見たい所（頭か胴）への視線を自分の腕がいちばんふさいでいない、立っている時刻。無ければ None。"""
     best = None
     for t in np.arange(a, z, .1):
         if standing(f, who, t):
             p = np.array(f.place(who, "head", t), float) if head else (np.array(f.place(who, "chest", t), float) + f.place(who, "pelvis", t)) / 2
-            gap = min(float(np.linalg.norm(p - f.place(who, h, t))) for h in HANDS)
+            ahead = np.array(f.place("blue" if who == "red" else "red", "chest", t), float) - p  # カメラは相手の側、正面から寄る
+            ahead[1] = 0
+            eye = p + ahead / max(.01, float(np.linalg.norm(ahead))) * (.62 if head else 1.35)
+            gap = in_the_way(p, eye, np.array(f.place(who, "chest", t), float), [np.array(f.place(who, h, t), float) for h in HANDS])
             if best is None or gap > best[0]:
                 best = (gap, float(t))
     return best and best[1]
@@ -172,11 +186,19 @@ def retell(f, t):
             hits = sum(1 for y in f.blows if y["to"] == to and y["t"] <= a1 and on_head(y) == head)
             rows = [G.add(f"右の画は {f.when(a1)}。ここまでに、{n[to]}の{'頭' if head else '胴'}には {hits} 発当たっている")]
             torn = [(k, v) for k, v in skin_lost(f, to, a0, a1) if (k in ("頭", "顔")) == head][:2]
-            rows.append(G.add("外から見える傷: " + "、".join(f"{k}の皮膚が{'少し' if v < .03 else 'はっきり'}削れて、下の赤い色が出ている" for k, v in torn) if torn else "皮膚は切れていない。打たれた所が赤くなっているだけ"))
+            rows.append(G.add("外から見える傷: " + "、".join(f"{k}の皮膚が{'少し' if v < .03 else 'はっきり'}削れて、下の赤い色が出ている" for k, v in torn) if torn else unbroken(f.mind(to, a1)["blood_lost_ml"])))
+            air = f.mind(to, a1)["blood_oxygen"]
+            if air < .6:
+                rows.append(G.add("右の画では、顔が青紫色になっている。息が続かず、血の中の酸素が減った時の顔色"))
             rows.append(G.add(f"{n[to]}は倒れずに、試合を続けた"))
             beats.append({"name": "mark", "facts": rows, "shows": f"{n[to]}の{'顔' if head else '胴'}の寄りを、左に試合開始の時、右にこのパンチの後で並べる"})
             out["marks"] = [a0, a1]
     return t | out | {"facts": G.rows, "beats": beats}
+
+
+def unbroken(lost_ml):
+    """皮膚の削れが見つからない時の言い方。血が出ているのに「切れていない」と言わせない。"""
+    return f"皮膚の大きな削れは無いが、ここまでに {lost_ml:.0f} mL の血が出ている。「切れていない」とは言えない" if lost_ml >= .5 else "皮膚は切れていない。打たれた所が赤くなっているだけ"
 
 
 # ---- 撮り ----
@@ -194,13 +216,13 @@ def films(f, t, durs):
             out[b] = [{"name": n + "h1", "from": round(hit - .5, 4), "to": round(hit + .16, 4), "speed": SLOW, "az": base + 16, "azTo": base - 4, "el": 7, "elTo": 4, "dist": 2.5, "distTo": 2.1, "spot": SH.spot(wide)} | k,
                       {"name": n + "h2", "from": round(hit - .1, 4), "to": round(hit + max(.14, (d - 5.4) * CLOSE - .1), 4), "speed": CLOSE, "az": base - 28, "azTo": base - 16, "el": 5, "dist": 1.15, "distTo": .95, "spot": SH.spot(p * .8 + f.place(to, "head" if t["head"] else "chest", hit) * .2), "fixed": True} | k]
         elif b == "eyes":
-            tilt = 4 if t["head"] else 24  # 胴への当たりは、自分の腹が入るまで目を下げる
+            tilt = 4 if t["head"] else 8  # 胴への当たりは少し目を下げる。下げすぎると、かがんだ自分の胸で画がふさがる
             half = (d + .4) / 2 * SEEN
-            out[b] = [{"name": n + "e" + side[0], "from": round(hit - half * .68, 4), "to": round(hit + half * .32, 4), "speed": SEEN, "on": side + "Cam", "fov": 82, "gaze": .85, "steady": 12, "tilt": tilt if side == to else tilt * .6} for side in (to, by)]
+            out[b] = [{"name": n + "e" + side[0], "from": round(hit - half * .68, 4), "to": round(hit + half * .32, 4), "speed": SEEN, "on": side + "Cam", "fov": 82, "gaze": .85, "steady": 12, "tilt": tilt} for side in (to, by)]
         elif b == "fall":
             half = (d + .4) / 2 * FELL
             out[b] = [{"name": n + "f1", "from": round(t["fell"] - half * .55, 4), "to": round(t["fell"] + half * .45, 4), "speed": FELL, "on": to + "Cam", "fov": 82, "gaze": .45, "steady": 10},
-                      {"name": n + "f2", "from": round(t["fell"] - half * .5, 4), "to": round(t["fell"] + half * .5, 4), "speed": FELL, "on": to, "az": 62, "azTo": 48, "el": 9, "dist": 3.1, "distTo": 2.6, "fov": 38, "rise": -.25, "shake": 0}]
+                      {"name": n + "f2", "from": round(t["fell"] - half * .5, 4), "to": round(t["fell"] + half * .5, 4), "speed": FELL, "on": to, "az": 62, "azTo": 48, "el": 30, "elTo": 26, "dist": 3.1, "distTo": 2.6, "fov": 38, "rise": -.25, "shake": 0}]
         else:
             speed = .012
             out[b] = [{"name": n + "m" + str(i), "from": round(a, 4), "to": round(a + (d + .3) * speed, 4), "speed": speed, "on": to + ("Head" if t["head"] else ""), "az": 16, "azTo": -16, "el": 4, "dist": .62 if t["head"] else 1.35, "distTo": .56 if t["head"] else 1.2, "fov": 38, "fixed": True, "shake": 0, "hide": by} for i, a in enumerate(t["marks"])]

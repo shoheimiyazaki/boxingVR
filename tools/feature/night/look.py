@@ -29,7 +29,7 @@ WHITE = (250, 250, 248)
 THEMES = {
     "vfc": {"panel": (11, 11, 13), "ink": (246, 240, 226), "soft": (166, 162, 154), "accent": (232, 44, 34), "second": (240, 214, 150), "head": SANS, "weight": 900, "lab": "損傷解析", "lab_en": "TRAUMA LAB", "org": "VFC", "alpha": .84, "calls": 342,
             "look": "eq=contrast=1.08:gamma=1.04:saturation=1.02", "say": {"announcer": (255, 253, 247), "commentator": (255, 214, 140)}},
-    "wvc": {"panel": (255, 246, 230), "ink": (40, 31, 27), "soft": (110, 105, 99), "accent": (228, 88, 20), "second": (30, 110, 130), "head": SERIF, "weight": 900, "lab": "一撃の科学", "lab_en": "IMPACT SCIENCE", "org": "WVC", "alpha": .86, "calls": 216,
+    "wvc": {"panel": (255, 246, 230), "ink": (40, 31, 27), "soft": (110, 105, 99), "accent": (228, 88, 20), "second": (30, 110, 130), "head": SANS, "weight": 900, "lab": "一撃の科学", "lab_en": "IMPACT SCIENCE", "org": "WVC", "alpha": .86, "calls": 216,
             "look": "eq=contrast=1.05:gamma=1.05:saturation=1.08", "say": {"announcer": (255, 253, 247), "commentator": (255, 206, 120)}},
     "ivf": {"panel": (18, 19, 21), "ink": (224, 216, 201), "soft": (164, 162, 154), "accent": (226, 150, 92), "second": (133, 190, 160), "head": SANS, "weight": 800, "lab": "データルーム", "lab_en": "FIGHT DATA ROOM", "org": "IVF", "alpha": .86, "calls": 190,
             "look": "eq=contrast=1.05:gamma=1.05:saturation=1.05", "say": {"announcer": (248, 245, 238), "commentator": (240, 196, 152)}},

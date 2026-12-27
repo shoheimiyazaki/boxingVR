@@ -8,10 +8,10 @@ import re
 WORDS = {
     # 時計・見出し
     "生中継": "LIVE", "リプレイ": "REPLAY", "スロー": "SLOW-MO", "静止画": "FREEZE", "休憩": "BREAK", "インターバル": "BREAK", "時計ストップ": "CLOCK STOPPED", "休み": "BREAK", "最終ラウンド": "FINAL ROUND",
-    "試合データ": "FIGHT STATS", "本日の対戦カード": "TONIGHT'S CARD", "本日の結果": "RESULTS", "一撃データ": "HEAVIEST SHOTS", "赤コーナー": "RED CORNER", "青コーナー": "BLUE CORNER", "メインイベント": "MAIN EVENT",
+    "試合データ": "FIGHT STATS", "本日の対戦カード": "TONIGHT'S CARD", "本日の結果": "RESULTS", "一撃データ": "HARDEST SHOTS", "赤コーナー": "RED CORNER", "青コーナー": "BLUE CORNER", "メインイベント": "MAIN EVENT",
     "ボクシング部門": "BOXING", "総合部門": "MMA", "王座戦": "TITLE FIGHT", "無差別級": "OPEN WEIGHT", "引き分け": "DRAW", "判定": "DECISION", "試合終了": "FIGHT OVER", "致命傷": "FATAL WOUND", "勝者": "WINNER", "勝ち": "WINNER", "対": "VS",
     # 表
-    "当てた数": "LANDED", "頭への当たり": "HEAD SHOTS", "いちばん速い当たり": "FASTEST", "相手を倒した数": "KNOCKDOWNS", "失った血": "BLOOD LOST", "選手": "FIGHTER", "最も重い一撃": "HEAVIEST SHOT", "最速": "TOP SPEED", "乗った重さ": "MASS BEHIND IT",
+    "当てた数": "LANDED", "頭への当たり": "HEAD SHOTS", "いちばん速い当たり": "FASTEST", "いちばん強い当たり": "HARDEST", "最も強い一撃": "HARDEST SHOT", "当たった所": "LANDED ON", "強さ": "POWER", "当たりの強さ": "POWER", "回": "回", "相手を倒した数": "KNOCKDOWNS", "失った血": "BLOOD LOST", "選手": "FIGHTER", "最も重い一撃": "HEAVIEST SHOT", "最速": "TOP SPEED", "乗った重さ": "MASS BEHIND IT",
     "うち体の分": "FROM BODY", "頭へ": "HEAD", "発": "", "乗っていた重さ": "MASS BEHIND IT", "当たった速さ": "IMPACT SPEED", "ぶつかる速さ": "IMPACT SPEED",
     # つながりの帯
     "当たり": "IMPACT", "傷": "TISSUE", "体の変化": "EFFECT", "結果": "RESULT", "息": "BREATH", "血の酸素": "BLOOD OXYGEN", "脳の酸素": "BRAIN OXYGEN", "腹の働き": "CORE", "体の張り": "MUSCLE TONE", "息の詰まり": "WINDED", "意識": "AWARE", "血液": "BLOOD", "体に残る血": "BLOOD LEFT", "血圧": "PRESSURE",
@@ -54,12 +54,12 @@ def _part(s):
         m = form.fullmatch(s)
         if m:
             return out.format("", *(_part(x) for x in m.groups()))
+    m = re.fullmatch(r"(.+?)の(.+)", s)  # 名に「・」が入る選手は、区切る前に見る
+    if m and m[1] in names:
+        return f"{_part(m[1])}  {_part(m[2])}"
     for cut, glue in (("　", "   "), ("・", " / "), ("、", ", ")):
         if cut in s:
             return glue.join(x for x in map(_part, s.split(cut)) if x)
-    m = re.fullmatch(r"(.+?)の(.+)", s)  # 誰々の何々
-    if m and m[1] in names:
-        return f"{_part(m[1])}  {_part(m[2])}"
     if m and m[1] in ("左", "右"):
         return f"{'LEFT' if m[1] == '左' else 'RIGHT'} {_part(m[2])}"
     if s[0] in "左右" and s[1:] in WORDS:

@@ -348,6 +348,21 @@ def test_wrong_readings_are_replaced_only_for_the_voice():
 
 
 
+def test_punches_are_in_joules_only_for_ivf_and_wvc():
+    x = {"energy": 77.4, "speed": 10.0, "cut": {}, "ml": 0}
+    assert F.power("ivf", x) == F.power("wvc", x) == (77, "J") and F.power("vfc", x) == (36, "km/h")
+    row = [["当たり", "時速 36 km", "打撃"]]
+    assert F.chain_now(None, x, row, "wvc") == [("当たり", "77 J", "打撃")] and F.chain_now(None, x, row, "vfc") == [("当たり", "時速 36 km", "打撃")]
+
+
+def test_a_name_with_a_dot_is_translated_whole():
+    EN.load({"screen": "en", "english": {"エル・トロ": "EL TORO"}})
+    try:
+        assert EN.screen("エル・トロのあご") == "EL TORO  CHIN" and not EN.left
+    finally:
+        EN.load({})
+
+
 def test_the_screen_is_english_only_when_the_show_asks():
     EN.load({"org": "ivf"})
     assert EN.screen("第2ラウンド") == "第2ラウンド"
@@ -389,6 +404,20 @@ def test_a_southpaw_jabs_with_the_right():
     assert lefty
     for k in lefty:
         assert "左" in R.punch(k, 0) and "右" in R.punch(k, 1), k
+
+
+def test_a_bleeding_body_is_never_called_unbroken():
+    import views as V
+    assert V.unbroken(0).startswith("皮膚は切れていない")
+    assert "6 mL" in V.unbroken(6) and not V.unbroken(6).startswith("皮膚は切れていない")
+
+
+def test_an_arm_stretched_at_the_camera_is_in_the_way():
+    import numpy as np
+    import views as V
+    head, eye, chest = np.array([0, 1.7, 0.]), np.array([0, 1.7, .62]), np.array([0, 1.3, 0.])
+    jab, low = np.array([0, 1.7, .6]), np.array([.3, 1.0, .1])
+    assert V.in_the_way(head, eye, chest, [low, jab]) < .05 < .3 < V.in_the_way(head, eye, chest, [low, low * [-1, 1, 1]])
 
 
 if __name__ == "__main__":

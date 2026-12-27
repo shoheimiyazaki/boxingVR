@@ -18,6 +18,14 @@ BIG = 12.0       # weight がこの値から「大きな当たり」
 SMALL = 3.0      # これより軽い当たりは、出来事の一覧に入れない
 
 
+JOULES = ("ivf", "wvc")  # 当たりの数字を、速さでなくエネルギー（J）で見せる団体
+
+
+def power(org, x):
+    """当たり 1 発の数字 (値, 単位)。J は、当たった点に乗った重さと速さから出る、記録のエネルギー。"""
+    return (round(x["energy"]), "J") if org in JOULES else (kmh(x["speed"]), "km/h")
+
+
 def kmh(speed):
     return round(speed * 3.6)
 
@@ -205,9 +213,10 @@ def shares(f, x):
 TORN_ML = 15.0  # 働きが残っていても、札に出す臓器の削れた量 [mL]
 
 
-def chain_now(f, x, chain):
-    """組み立ての時の「つながりの帯」。words.json に残した帯のうち「組織」は、台詞を書いた時の式の値なので、今の記録から出し直す。"""
-    return [("組織", *tissue(x, organs_hit(f, x))) if row[0] == "組織" else tuple(row) for row in chain]
+def chain_now(f, x, chain, org=""):
+    """J で見せる団体は、「当たり」の時速も J に替える。組み立ての時の「つながりの帯」。words.json に残した帯のうち「組織」は、台詞を書いた時の式の値なので、今の記録から出し直す。"""
+    n, unit = power(org, x) if org in JOULES else (0, "")
+    return [("組織", *tissue(x, organs_hit(f, x))) if row[0] == "組織" else (row[0], f"{n} {unit}", row[2]) if unit and row[1].startswith("時速") else tuple(row) for row in chain]
 
 
 def tissue(x, organs):
@@ -703,7 +712,7 @@ def totals(f, until=None):
         foe = {"red": "blue", "blue": "red"}[s]
         mine = [x for x in f.blows if x["by"] == s and x["t"] <= until]
         k = f.b.ledger(until)[s]
-        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
+        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x["energy"] for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
                   "bled": float(f.vitals[foe].at(until)["blood_lost_ml"]), "deepest": max((x["ml"] for x in mine), default=0), "points": sum(1 for t, w, _, good in f.points() if w == s and good)}
     return out
 

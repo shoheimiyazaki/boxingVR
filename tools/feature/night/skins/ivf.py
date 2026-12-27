@@ -149,7 +149,7 @@ def corners(org, fight, path, now_of, look=""):
 
 
 def hits(org, rows, now_of):
-    """強い当たり: 名札の横に、部位の銅の札と、速さの大きな数字。"""
+    """強い当たり: 名札の横に、部位の銅の札と、エネルギー（J）の大きな数字。"""
     def over(f, t, dur):
         now, hold = now_of(t), 1.5
         for side in ("red", "blue"):
@@ -161,9 +161,8 @@ def hits(org, rows, now_of):
                 word(f, part, 56, x0 + 16, y0 + 32, "lm", DEEP, k, most=308)
                 if speed:
                     box(f, x0, y0 + 64, x0 + 340, y0 + 176, DEEP, .94 * k)
-                    word(f, "時速", 42, x0 + 16, y0 + 120, "lm", k=k)
-                    digits_(f, str(speed), 80, x0 + 170, y0 + 120, k=k)
-                    word(f, "キロ", 42, x0 + 324, y0 + 120, "rm", k=k)
+                    digits_(f, str(speed), 80, x0 + 150, y0 + 120, k=k)
+                    word(f, "J", 56, x0 + 300, y0 + 124, "rm", k=k)
     return over
 
 
