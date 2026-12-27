@@ -681,7 +681,7 @@ def tale(f):
     F = Facts()
     for s in SIDES:
         p, w = f.people[s], f.people[s]["weapon"]
-        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline']}", who=s)
+        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline'].replace('木刀', '木の刀')}", who=s)
         if w:
             F.add(f"{f.names[s]}の武器は{p['gear']}。重さ {w['massKg']:.1f} キロ、長さ {w['lengthM'] * 100:.0f} センチ、重心は握りから {w['balanceM'] * 100:.0f} センチ先。" + ("刃は無く、当てて潰す武器" if w["blunt"] else "刃で斬る武器"), who=s)
         elif p["gear"]:

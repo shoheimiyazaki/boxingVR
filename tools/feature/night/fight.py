@@ -20,7 +20,7 @@ sys.path[:0] = [os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout
 import record  # noqa: E402
 
 SIDES = ("red", "blue")
-WEAPONS = {"Katana": "刀", "Longsword": "ロングソード", "IronSword": "片手剣", "Shield": "盾", "WoodenClub": "こん棒", "Bat": "バット", "Staff": "六尺棒", "Tonfa": "トンファー", "Lightsaber": "光の刃", "Bokuto": "木の刀", "Shinai": "竹刀"}
+WEAPONS = {"Katana": "刀", "Longsword": "ロングソード", "IronSword": "片手剣", "Shield": "盾", "WoodenClub": "こん棒", "Bat": "バット", "Staff": "六尺棒", "Tonfa": "トンファー", "Lightsaber": "光の刃", "Bokuto": "木の刀", "Shinai": "竹刀", "木刀": "木の刀"}  # 撲刀と同じ音なので、語りでは「木の刀」（docs/BOKUTO.md §4）
 PARTS = {"Head": "頭", "Face": "顔", "Chest": "胸", "Abdomen": "腹", "Pelvis": "腰", "UpperArm": "上腕", "Forearm": "前腕", "Thigh": "太もも", "Shin": "すね", "Foot": "足", "Toe": "つま先", "Neck": "首", "Hand": "手", "Shield": "盾"}
 FLESH = {"Skin": "皮膚", "HandSkin": "皮膚", "Muscle": "筋肉", "HandMuscle": "筋肉", "Bone": "骨", "Skull": "頭蓋骨", "Artery": "動脈", "Heart": "心臓", "Lung": "肺", "Liver": "肝臓", "Gut": "腸", "Stomach": "胃", "Kidney": "腎臓", "Spleen": "脾臓", "Brain": "脳", "Eye": "目", "Spine": "背骨"}
 SHALLOW = {"皮膚", "筋肉", "骨", "頭蓋骨"}  # これ以外は血の通り道か臓器
