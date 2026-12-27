@@ -30,7 +30,7 @@ internal static class FeatureCommand
     /// <summary>試合の 1 歩 [s]。撮る速さを変えても歩は同じ（スローでも同じ試合）。</summary>
     internal const float Dt = 1f / 240f;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
@@ -91,7 +91,7 @@ internal static class FeatureCommand
         return division is null ? org : org.In(org.Division(division));
     }
 
-    internal static BoxingGame Create(Card card)
+    internal static BoxingGame Create(Card card, Func<BoxingCorners, BoxingCorners>? adjust = null)
     {
         var org = card.Org is { } id ? OrgOf(id, card.Division) : null;
         var fighters = card.Fighters.Select(f => f.Contains('@', StringComparison.Ordinal) ? WeaponExcitementLab.Named(f) : RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。"))
@@ -109,7 +109,7 @@ internal static class FeatureCommand
         if (org is not null)
         {
             var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, card.Break, org) with { IntroSeconds = card.Intro, EndSeconds = card.Outro };
-            return new BoxingGame(seed: card.Seed, corners: TvShowRules.Stage(corners, org) with { BreakActions = card.Routines }, rules: orgRules, mood: card.Light ?? org.ArenaMood);
+            return new BoxingGame(seed: card.Seed, corners: (adjust ?? (c => c))(TvShowRules.Stage(corners, org) with { BreakActions = card.Routines }), rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
         if (WeaponAt(card, 0) is { } redWeapon)

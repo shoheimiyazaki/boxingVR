@@ -569,7 +569,7 @@ def replay(s, f, w, p, t, org, left):
             now = (lambda q, a=a, z=until, d=d: a + (z - a) * min(1, q / (d * .72)))
             keys = ["consciousness", "brain_oxygen", "blood"] if t["kind"] == "blood" else ["consciousness", "tone", "core"] if t["kind"] == "fold" else ["consciousness", "brain_oxygen", "winded"]
             marks = [(o, L.short(f, t, i)) for i, (o, _) in enumerate(t["opened"])] + ([(t["down"], "倒れる")] if t["down"] else [])
-            s.card(d, TV.screen(org, lambda g, q, dd: None), over=[L.graph(th, f, t["to"], keys, a, until, (240, 260, 1580, 740), now, marks=marks, title=f"{f.names[t['to']]}の状態"), *clocks(item)])
+            s.card(d, TV.screen(org, lambda g, q, dd: None), over=[L.graph(th, f, t["to"], keys, a, until, ((520, 260, 1720, 740) if org == "ivf" else (240, 260, 1580, 740)), now, marks=marks, title=f"{f.names[t['to']]}の状態"), *clocks(item)])
         s.talk(lines, item + .35)
 
 

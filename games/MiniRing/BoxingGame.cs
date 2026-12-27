@@ -41,7 +41,7 @@ public delegate IFighterControl ControlFactory(int roundSeed);
 /// 名前（<paramref name="PlayerName"/> / <paramref name="CpuName"/>）で <see cref="Bots.BotCatalog"/> を引き直さない: 解決したスタイルをこの値・<paramref name="CpuStyleJson"/> で通す。</para>
 /// <para><paramref name="BreakActions"/>（既定 true）は、ラウンドの間の休みに選手が動作（水を飲む・汗を拭く・電話・深呼吸…、<see cref="Break.BreakRoutine"/>）をするか。false なら休みはコーナーで構えを下げて立つだけ。
 /// <paramref name="BreakSource"/> は休みの入力元の差し替え（種と選手から作る。null なら <see cref="Break.BreakRoutine"/>。null を返すとその選手は動作をしない）。
-/// 試合の始め・終わりの動作（<see cref="MatchRules.IntroSeconds"/>・<see cref="MatchRules.EndSeconds"/>）も同じ <see cref="BreakActions"/> で切り替わるが、差し替え口は休みの間だけに使う。
+/// 試合の始め・終わりの動作（<see cref="MatchRules.IntroSeconds"/>・<see cref="MatchRules.EndSeconds"/>）も同じ <see cref="BreakActions"/> で切り替わるが、<paramref name="BreakSource"/> は休みの間だけに使う。始めと終わりは <paramref name="EmoteSource"/>（場面も渡す。null なら既定の <see cref="Break.BreakRoutine"/>。調べもの・テスト用）で差し替える。
 /// <paramref name="SettleSeconds"/>（既定 0）は、世界を作った直後に両者を構えさせて回す助走の長さ [s]（映像の始めで T 字の姿勢を映さないため。試合の時計は進めない）。</para>
 /// <para><paramref name="Teams"/> は席ごとのチームの番号（赤・青・追加の席の順。null なら全員が敵）。味方は狙わず、最後に残ったチームの勝ち（当たりは味方にも同じ物理で当たる）。</para>
 /// <para><paramref name="Others"/> はバトルロイヤルの追加の席（3 人目から。<see cref="RoyaleEntrant"/>。どれもボット）。null か空なら 2 人の試合（docs/plans/VFC_ROYALE_PLAN.md）。</para>
@@ -60,7 +60,7 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null,
     Func<IFighterControl, bool, IFighterControl>? Mind = null, string? PlayerScript = null, string? CpuScript = null,
     IReadOnlyDictionary<string, double>? PlayerMindParams = null, IReadOnlyDictionary<string, double>? CpuMindParams = null,
-    Venues.Venue? Venue = null)
+    Venues.Venue? Venue = null, Func<int, Fighter, Break.BreakScene, Break.IBreakSource?>? EmoteSource = null)
 {
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
@@ -576,11 +576,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         else if (_settling)
         {
             // 生成直後の姿勢（腕を真横に広げた形）を映さないための助走: 両者その場で構えるだけ。試合の時計・打撃・入力元の読みは進めない。
-            Drive(Player, TargetOf(Player), HoldCommand(Player, TargetOf(Player)), dt);
-            Drive(Cpu, TargetOf(Cpu), HoldCommand(Cpu, TargetOf(Cpu)), dt);
+            Drive(Player, TargetOf(Player), SettleCommand(Player, TargetOf(Player), dt), dt);
+            Drive(Cpu, TargetOf(Cpu), SettleCommand(Cpu, TargetOf(Cpu), dt), dt);
             foreach (var other in _others)
             {
-                Drive(other, TargetOf(other), HoldCommand(other, TargetOf(other)), dt);
+                Drive(other, TargetOf(other), SettleCommand(other, TargetOf(other), dt), dt);
             }
         }
         else if (InReset)
