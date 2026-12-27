@@ -712,7 +712,7 @@ def totals(f, until=None):
         foe = {"red": "blue", "blue": "red"}[s]
         mine = [x for x in f.blows if x["by"] == s and x["t"] <= until]
         k = f.b.ledger(until)[s]
-        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x["energy"] for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
+        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x.get("energy", 0) for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
                   "bled": float(f.vitals[foe].at(until)["blood_lost_ml"]), "deepest": max((x["ml"] for x in mine), default=0), "points": sum(1 for t, w, _, good in f.points() if w == s and good)}
     return out
 

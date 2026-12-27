@@ -355,6 +355,17 @@ def test_punches_are_in_joules_only_for_ivf_and_wvc():
     assert F.chain_now(None, x, row, "wvc") == [("当たり", "77 J", "打撃")] and F.chain_now(None, x, row, "vfc") == [("当たり", "時速 36 km", "打撃")]
 
 
+def test_weapon_blows_without_an_energy_are_still_counted():
+    blow = {"by": "red", "t": 1.0, "speed": 10.0, "ml": 0}
+    table = {"swings": 1, "parried": 0}
+    f = SimpleNamespace(blows=[blow], end=2.0, points=lambda: [], b=SimpleNamespace(downs=[], ledger=lambda t: {"red": table, "blue": table}), vitals=dict.fromkeys(("red", "blue"), SimpleNamespace(at=lambda t: {"blood_lost_ml": 0})))
+    was, F.spot = F.spot, lambda x: "頭"
+    try:
+        assert (F.totals(f)["red"]["fastest"], F.totals(f)["red"]["hardest"]) == (36, 0)
+    finally:
+        F.spot = was
+
+
 def test_a_name_with_a_dot_is_translated_whole():
     EN.load({"screen": "en", "english": {"エル・トロ": "EL TORO"}})
     try:
