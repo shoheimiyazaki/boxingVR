@@ -95,7 +95,7 @@ def table(f, org):
     """最後の表の行 [(見出し, 赤, 青, 単位)]。"""
     t = F.totals(f)
     r, b = t["red"], t["blue"]
-    rows = [("当てた数", r["landed"], b["landed"], ""), ("頭への当たり", r["head"], b["head"], ""), ("いちばん速い当たり", r["fastest"], b["fastest"], "km/h")]
+    rows = [("当てた数", r["landed"], b["landed"], ""), ("頭への当たり", r["head"], b["head"], ""), ("いちばん強い当たり", r["hardest"], b["hardest"], "J") if org in F.JOULES else ("いちばん速い当たり", r["fastest"], b["fastest"], "km/h")]
     if f.b.armed:
         rows.append(("武器を受け止めた数", r["parried"], b["parried"], ""))
     if org == "vkf":
@@ -343,7 +343,7 @@ def compose(root, spec, one):
     s.still = org == "vkf"
     marks = None if s.still else BELLS  # 撲刀は鐘でなく、撮りの音に入っている主審の笛
     events = F.events(f)
-    rows = [(x["t"], x["by"], F.spot(x), F.kmh(x["speed"])) for x in f.blows if x["weight"] > F.BIG]
+    rows = [(x["t"], x["by"], F.spot(x), F.power(org, x)[0]) for x in f.blows if x["weight"] > F.BIG]
     rows += [(t, who, F.GAUGE.get(c, c) + "　一本" if good else "反則", None) for t, who, c, good in f.points()]
     rows.sort(key=lambda r: r[0])
     spans = p["spans"]
@@ -463,7 +463,7 @@ def compose(root, spec, one):
     s.chapter("stats")
     began = s.t
     d = lasts(w["stats"], 9.0, 1.2)
-    s.card(d, TV.screen(org, TV.stats(org, f, w["table"])))
+    s.card(d, TV.screen(org, TV.stats(org, f, table(f, org))))
     s.talk(w["stats"], began + .8)
     s.crowd.append((began, s.t, amb - 2))
     s.effect("applause0", began + .2, cheer + 17)
@@ -509,7 +509,7 @@ def replay(s, f, w, p, t, org, left):
     chain = t["chain"]
     x = min((x for x in f.blows if x["by"] == t["by"]), key=lambda x: abs(x["t"] - t["t"]), default=None) if t["kind"] in ("blow", "ippon") else None
     if t["kind"] == "blow":
-        chain = F.chain_now(f, x, chain)
+        chain = F.chain_now(f, x, chain, org)
 
     def clocks(i):
         if not left:
@@ -548,7 +548,7 @@ def replay(s, f, w, p, t, org, left):
             elif t["kind"] == "loss" and t["speed"]:
                 over.append(TV.meter(org, [("刃の速さ" if t["own"] else "ぶつかる速さ", F.kmh(t["speed"]), "km/h")], start=wait))
             elif x:
-                over.append(TV.meter(org, [("当たった速さ", F.kmh(x["speed"]), "km/h"), ("乗っていた重さ", round(x["mass"], 1), "kg")], start=wait))
+                over.append(TV.meter(org, [("当たりの強さ" if org in F.JOULES else "当たった速さ", *F.power(org, x)), ("乗っていた重さ", round(x["mass"], 1), "kg")], start=wait))
                 over += [lambda g, q, d, v=v: v(g, q, d) for v in band(0, start=wait + .3)] if t["kind"] == "blow" else []
             s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW, org), *clocks(start)], name=two)
         elif beat == "inside":

@@ -355,7 +355,7 @@ def dot(r, color):
 
 @skinned
 def hits(org, rows, now_of):
-    """強い当たりだけ: 当てた側の顔の窓の上に、当てた所と速さが飛び出す。rows は [(時刻, 側, 大きい字, 速さ km/h か None)]。"""
+    """強い当たりだけ: 当てた側の顔の窓の上に、当てた所と速さが飛び出す。rows は [(時刻, 側, 大きい字, 速さ km/h（IVF・WVC の絵では J）か None)]。"""
     st, hold = STYLE[org], 1.5
 
     def over(f, t, dur):

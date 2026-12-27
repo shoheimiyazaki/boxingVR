@@ -348,6 +348,21 @@ def test_wrong_readings_are_replaced_only_for_the_voice():
 
 
 
+def test_punches_are_in_joules_only_for_ivf_and_wvc():
+    x = {"energy": 77.4, "speed": 10.0, "cut": {}, "ml": 0}
+    assert F.power("ivf", x) == F.power("wvc", x) == (77, "J") and F.power("vfc", x) == (36, "km/h")
+    row = [["当たり", "時速 36 km", "打撃"]]
+    assert F.chain_now(None, x, row, "wvc") == [("当たり", "77 J", "打撃")] and F.chain_now(None, x, row, "vfc") == [("当たり", "時速 36 km", "打撃")]
+
+
+def test_a_name_with_a_dot_is_translated_whole():
+    EN.load({"screen": "en", "english": {"エル・トロ": "EL TORO"}})
+    try:
+        assert EN.screen("エル・トロのあご") == "EL TORO  CHIN" and not EN.left
+    finally:
+        EN.load({})
+
+
 def test_the_screen_is_english_only_when_the_show_asks():
     EN.load({"org": "ivf"})
     assert EN.screen("第2ラウンド") == "第2ラウンド"

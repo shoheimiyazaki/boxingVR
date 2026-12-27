@@ -60,14 +60,14 @@ def data(show, spec):
                             q = next((q for q in x["touch"] if q["target"] == call), None) or max(x["touch"], key=lambda q: q["speed"])
                             rows.append([F.GAUGE.get(call, call), f.names[s], F.kmh(q["speed"]), max(0, q["from_tip"] or 0) * 100, q["edge"] or 0, f.clock(t)[1]])
             elif mine:
-                x = max(mine, key=lambda x: x["mass"] * x["speed"])
-                rows.append([f.names[s], x["tool"], F.kmh(max(y["speed"] for y in mine)), x["mass"], round(100 * x.get("share", 0)), sum(F.spot(y) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for y in mine), len(mine)])
+                x = max(mine, key=lambda x: x["energy"])
+                rows.append([f.names[s], x["tool"], F.spot(x), F.power(org, x)[0], x["mass"], sum(F.spot(y) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for y in mine), len(mine)])
     return rows, dots
 
 
 HEADS = {
     "vfc": [("武器", 170, "lm", None, 0), ("選手", 520, "lm", None, 0), ("重さ", 860, "rm", "kg", 1), ("最速", 1060, "rm", "km/h", 0), ("乗った重さ", 1270, "rm", "kg", 1), ("1 打の傷", 1490, "rm", "mL", 0), ("開いた出血", 1750, "rm", "mL/秒", 0)],
-    "wvc": [("選手", 170, "lm", None, 0), ("最も重い一撃", 520, "lm", None, 0), ("最速", 1010, "rm", "km/h", 0), ("乗った重さ", 1240, "rm", "kg", 1), ("うち体の分", 1430, "rm", "%", 0), ("頭へ", 1590, "rm", "発", 0), ("当てた数", 1750, "rm", "発", 0)],
+    "wvc": [("選手", 170, "lm", None, 0), ("最も強い一撃", 520, "lm", None, 0), ("当たった所", 860, "lm", None, 0), ("強さ", 1200, "rm", "J", 0), ("乗った重さ", 1430, "rm", "kg", 1), ("頭へ", 1590, "rm", "発", 0), ("当てた数", 1750, "rm", "発", 0)],
     "vkf": [("技", 170, "lm", None, 0), ("選手", 420, "lm", None, 0), ("速さ", 960, "rm", "km/h", 0), ("切っ先から", 1230, "rm", "cm", 0), ("刃筋のずれ", 1480, "rm", "度", 0), ("時間", 1750, "rm", "秒", 0)],
 }
 HEADS["ivf"] = HEADS["wvc"]
