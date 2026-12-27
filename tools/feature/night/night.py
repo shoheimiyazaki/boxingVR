@@ -304,6 +304,11 @@ class Part(BoutShow):
             for j in range(1 if kind == "count" else 2):  # 同じ声が並ばないよう、別の声を少しずらして左右に重ねる
                 pan = (i * .37 + j * .5) % 1
                 edit.add(x, level(load(f"{base}/{kind}{(i + j) % 3}.wav")) * np.array([1.2 - .5 * pan, .7 + .5 * pan], np.float32), at + j * .13, db(gain - 2 * j))
+        mine = lambda path: os.path.basename(path)[:4] in ("appl", "wail")  # 拍手と叫び声も客席の音: 語りの間は一緒に下げる
+        for path, at, gain in self.sounds:
+            if mine(path):
+                edit.add(x, load(path), at, db(gain))
+        self.sounds = [y for y in self.sounds if not mine(y[0])]
         write(f"{self.root}/crowd.wav", x)
         self.beds = [(f"{self.root}/crowd.wav", 0.0, 0.0)]
         super().mix(out)
