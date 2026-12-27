@@ -40,8 +40,17 @@ public sealed class BloodSpill
     /// <summary>破片が床に「落ちた」と見る、床に着く前の下向きの速さ [m/s]。</summary>
     public const float TissueImpactSpeed = 0.8f;
 
+    /// <summary>1 回の打撃の飛沫とみなす距離 [m] と時間 [s]（刃が肉を通り抜ける間）。</summary>
+    public const float BurstReach = 0.12f, BurstSeconds = 0.01f;
+
+    /// <summary>飛沫の舌 1 本の体積の下限 [m³]（1.5 mL）と、1 回に出る舌の最大数。</summary>
+    public const float TongueVolume = 1.5e-6f;
+
+    /// <inheritdoc cref="TongueVolume"/>
+    public const int MaxTongues = 6;
+
     /// <summary>床に着いて跳ねる小さな滴の最大数（1 つの塊から）。</summary>
-    public const int MaxSplashPieces = 4;
+    public const int MaxSplashPieces = 2;
 
     /// <summary>跳ねるとき、塊の体積のうち小さな滴になる割合の最大。</summary>
     public const float SplashShare = 0.3f;
@@ -84,7 +93,7 @@ public sealed class BloodSpill
     private readonly BloodFilm _film = new(SheetPixels);
     private readonly Dictionary<(Fighter, int), FootBlood> _feet = [];
     private readonly BodyBlood _body = new();
-    private readonly Action<Vector3, float, float> _drip;
+    private readonly List<Burst> _bursts = [];
     private readonly List<Voxels.VoxelPart> _falling = [];
     private readonly Dictionary<Voxels.VoxelPart, FragmentTrack> _fragments = [];
     private DynamicTexture? _sheet;
@@ -94,11 +103,7 @@ public sealed class BloodSpill
     private float _floor;
     private float _time;
 
-    public BloodSpill()
-    {
-        _streams = new BloodStreams(_rng);
-        _drip = (at, volume, copper) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.BodyDrip, copper);
-    }
+    public BloodSpill() => _streams = new BloodStreams(_rng);
 
     /// <summary>体の表面で濡れているセルの数（調べもの・テスト用）。</summary>
     public int WetCells => _body.WetCells;
@@ -126,6 +131,12 @@ public sealed class BloodSpill
 
     /// <summary>今飛んでいる滴の数。</summary>
     public int Count => _streams.Count;
+
+    /// <summary>空中で離れて見える血の塊の数（つながった筋は 1 つ。調べもの・テスト用）。</summary>
+    public int AirbornePieces => _streams.Pieces();
+
+    /// <summary>空中の血の体積 [m³]（調べもの・テスト用）。</summary>
+    public float AirborneVolume => _streams.AirborneVolume();
 
     /// <summary>床に描いた染みの量（テスト・調べもの用: 布の覆いの和。まだ描いていない液膜を全部描いてから数える）。</summary>
     public long StainCoverage
@@ -200,6 +211,8 @@ public sealed class BloodSpill
             CastOff(hit, hit.Victim?.Build.Shape.CopperBlood ?? 0f);
         }
 
+        ReleaseBursts(dt);
+        _body.MoveTips(dt);
         StepFootTrails(fighters, dt);
         StepProfile.End(StepProfile.Slot.BloodRead, readStart);
 
@@ -219,6 +232,7 @@ public sealed class BloodSpill
                 }
             }
 
+            _body.Pour(h, (sub - k) * h, _streams, _rng, Look);
             _landed.Clear();
             _streams.Step(h, _floor, _landed, _body, Look);
             foreach (var parcel in _landed)
@@ -229,7 +243,7 @@ public sealed class BloodSpill
 
         StepProfile.End(StepProfile.Slot.BloodAir, airStart);
         var bodyStart = StepProfile.Begin();
-        _body.Step(dt, _time, _drip, Look);
+        _body.Step(dt, _time, Look);
         StepProfile.End(StepProfile.Slot.BloodBody, bodyStart);
         var flowStart = StepProfile.Begin();
         _film.Step(_time, dt, Look);
@@ -267,35 +281,65 @@ public sealed class BloodSpill
     }
 
     /// <summary>
-    /// 命中した瞬間の飛沫（持続する出血とは別の系）: 肉の削れた所から、体積 <paramref name="volume"/> の血を、大きな滴と細かな霧に分けて
-    /// 速度 <paramref name="velocity"/>（当たった向きと体の動きを含む）の向きに散らして飛ばす。大きさも速さもばらつかせる。
-    /// 滴は空中で重力・空気抵抗を受け、体・床に当たれば付着・跳ね返りを通る（持続する出血と同じ <see cref="BloodStreams"/>）。
+    /// 命中した瞬間の飛沫（持続する出血とは別の系）: 肉の削れた所から、体積 <paramref name="volume"/> の血が速度 <paramref name="velocity"/>
+    /// （当たった向きと体の動きを含む）で出る。同じ打撃で削れたセルの血は 1 つの液体なので、近い所（<see cref="BurstReach"/>）・短い間
+    /// （<see cref="BurstSeconds"/>）の分をまとめてから、つながった舌にして飛ばす（<see cref="ReleaseBursts"/>）。セルごとに滴にすると、削れたセルの数だけ粒が散る。
     /// </summary>
     public void Splash(Vector3 position, Vector3 velocity, float volume, float copper = 0f)
     {
-        // 大きな滴 1 つ・中くらい 2 つ（体積の 50 %・25 %・25 %）。描く下限（BloodLook.MinDropVolume）より小さくなる分は、いちばん大きな滴に混ぜる
-        // （細かな霧に砕けず、まとまった血が数個の滴になって飛ぶ）。
-        ReadOnlySpan<float> shares = [0.5f, 0.25f, 0.25f];
-        var total = volume * Look.SplashScale;
-        var carried = 0f;
-        for (var i = shares.Length - 1; i >= 1; i--)
+        volume *= Look.SplashScale;
+        if (volume <= 0f)
         {
-            var piece = total * shares[i];
-            if (piece < Look.MinDropVolume)
+            return;
+        }
+
+        var burst = _bursts.Find(b => Vector3.DistanceSquared(b.Position, position) < BurstReach * BurstReach);
+        if (burst is null)
+        {
+            _bursts.Add(burst = new Burst { Position = position });
+        }
+
+        var share = volume / (burst.Volume + volume);
+        burst.Position = Vector3.Lerp(burst.Position, position, share);
+        burst.Velocity = Vector3.Lerp(burst.Velocity, velocity, share);
+        burst.Speed = float.Lerp(burst.Speed, velocity.Length(), share);
+        burst.Copper = float.Lerp(burst.Copper, copper, share);
+        burst.Volume += volume;
+    }
+
+    /// <summary>
+    /// まとまった飛沫を、根もとの近い数本の舌にして飛ばす。先ほど速く、根ほど遅いので、舌は飛びながら伸びて薄くなり、切れて少数の塊になる。
+    /// 舌の数は量から（1 本が <see cref="TongueVolume"/> を下回らない）、広がりは、削れたセルの速さの向きのばらつき（平均の速さに対する合成の速さ）から出る。
+    /// </summary>
+    private void ReleaseBursts(float dt)
+    {
+        for (var i = _bursts.Count - 1; i >= 0; i--)
+        {
+            var burst = _bursts[i];
+            burst.Age += dt;
+            if (burst.Age < BurstSeconds)
             {
-                carried += piece;
                 continue;
             }
 
-            var scatter = _rng.Jitter() * (0.35f * velocity.Length());
-            var speed = (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale; // 速さのばらつき
-            _streams.AddLoose(position, (velocity * speed) + scatter, piece, BloodKind.Body, copper);
-        }
+            _bursts.RemoveAt(i);
+            var mean = burst.Velocity.Length();
+            var toward = mean > 1e-3f ? burst.Velocity / mean : Vector3.UnitY;
+            var spread = 0.25f + (0.6f * (1f - Math.Clamp(mean / MathF.Max(1e-3f, burst.Speed), 0f, 1f)));
+            var count = Math.Clamp((int)(burst.Volume / TongueVolume), 1, MaxTongues);
+            var weights = new float[count];
+            var total = 0f;
+            for (var k = 0; k < count; k++)
+            {
+                total += weights[k] = MathF.Exp(0.9f * _rng.Signed()); // 太さはまちまち
+            }
 
-        var main = (total * shares[0]) + carried;
-        if (main >= Look.MinDropVolume)
-        {
-            _streams.AddLoose(position, velocity * (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale + (_rng.Jitter() * (0.35f * velocity.Length())), main, BloodKind.Body, copper);
+            for (var k = 0; k < count; k++)
+            {
+                var direction = Vector3.Normalize(toward + (_rng.Jitter() * spread) + (Vector3.UnitY * 0.001f));
+                var tip = direction * (burst.Speed * Look.SplashSpeedScale * (0.6f + (0.8f * _rng.Unit())));
+                _streams.AddRibbon(burst.Position, tip, Vector3.Lerp(burst.Velocity, tip, 0.5f) * 0.3f, burst.Volume * weights[k] / total, BloodKind.Body, burst.Copper, Look);
+            }
         }
     }
 
@@ -314,21 +358,16 @@ public sealed class BloodSpill
         var side = Vector3.Cross(along, Vector3.UnitY);
         side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.UnitX;
         var speed = hit.Swing.Length();
-        var carried = 0f;
-        for (var i = 0; i < count; i++)
+        // 刃に乗った血は振りの面の中で、刃の速さの 0.25〜0.8 倍で離れる（刃の根元ほど遅く先ほど速い）。刃の速さのままだと 5 m 飛んでリングの外に落ち、
+        // 0.5 倍以下では高さ 1.2 m から真上近くに落ちて丸い点になり、振りの向きが床から読めなかった。
+        // 刃に沿ってつながった帯で離れ、速さの差で引き伸ばされて切れる（3 滴ぶんで 1 本）。
+        var bands = Math.Max(1, count / 3);
+        for (var i = 0; i < bands; i++)
         {
-            // 刃に乗った血は振りの面の中で、刃の速さの 0.25〜0.8 倍で離れる（刃の根元ほど遅く先ほど速い）。刃の速さのままだと 5 m 飛んでリングの外に落ち、
-            // 0.5 倍以下では高さ 1.2 m から真上近くに落ちて丸い点になり、振りの向きが床から読めなかった。
-            var v = (along * speed * (0.25f + (0.55f * Unit()))) + (side * speed * 0.06f * ((Unit() * 2f) - 1f)) + new Vector3(0f, 0.6f * Unit(), 0f);
-            var volume = (total / count * (0.4f + (1.2f * Unit() * Unit() * 2f))) + carried;
-            if (volume < Look.MinDropVolume)
-            {
-                carried = volume; // 描く下限より小さい滴は、次の滴に混ぜる（細かい霧にならず、まとまった滴になる）
-                continue;
-            }
-
-            carried = 0f;
-            _streams.AddLoose(hit.Point, v, volume, BloodKind.CastOff, copper);
+            var low = 0.25f + (0.55f * i / bands);
+            var high = low + (0.55f / bands);
+            var drift = (side * speed * 0.06f * _rng.Signed()) + new Vector3(0f, 0.6f * Unit(), 0f);
+            _streams.AddRibbon(hit.Point, (along * speed * high) + drift, (along * speed * low) + drift, total / bands, BloodKind.CastOff, copper, Look);
         }
     }
 
@@ -559,6 +598,7 @@ public sealed class BloodSpill
         ArgumentNullException.ThrowIfNull(into);
         _streams.WriteInstances(into, Look);
         _body.WriteInstances(into, Look, _time);
+        _body.WriteHanging(into, Look);
     }
 
     /// <summary>床の染みの布（物理の空間。表示の空間へは呼ぶ側が直す）。まだ何も落ちていなければ空。</summary>
@@ -588,6 +628,7 @@ public sealed class BloodSpill
     public void ClearDrops()
     {
         _streams.Clear();
+        _bursts.Clear();
         _body.Clear();
         _fragments.Clear();
     }
@@ -595,6 +636,13 @@ public sealed class BloodSpill
     private float Unit() => _rng.Unit();
 
     private Vector3 Jitter() => _rng.Jitter();
+
+    /// <summary>1 回の打撃で出た飛沫（離れる前にまとめる）。</summary>
+    private sealed class Burst
+    {
+        public Vector3 Position, Velocity; // 体積で重みを付けた平均
+        public float Speed, Volume, Copper, Age; // Speed は速さの平均（向きがばらつくほど、平均の速度より大きい）
+    }
 
     private readonly record struct FragmentTrack(Vector3 Position, float Falling, bool Landed);
 

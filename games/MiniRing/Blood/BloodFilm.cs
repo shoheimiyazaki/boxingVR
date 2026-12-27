@@ -39,8 +39,8 @@ internal sealed class BloodFilm
     /// <summary>これ [m³] より小さい滴（直径 1.4 mm 未満の霧）は、見えず数だけ増えるので足さない。</summary>
     public const float MinMark = 3e-9f;
 
-    /// <summary>これ [m³] より小さい滴は、近くの濡れた膜があればそこへ引き込まれる（大きな滴は落ちた所のまま）。</summary>
-    public const float MinSeed = 1.5e-7f;
+    /// <summary>これ [m³] より小さい滴（宙の 1 滴まで）は、近くの濡れた膜があればそこまで流れてつながる（それより大きな塊は落ちた所のまま）。</summary>
+    public const float MinSeed = 1.5e-6f;
 
     /// <summary>血が最後に入ってから乾き始めるまでの時間 [s]。</summary>
     public const float DryDelay = 8f;
@@ -276,15 +276,23 @@ internal sealed class BloodFilm
             return;
         }
 
-        if (volume < MinSeed && look.PoolMergeRadius > 0f && NearestWet(cx0, cy0, look.PoolMergeRadius) is { } wet)
-        {
-            at = _origin + ((new Vector2(wet.X, wet.Y) + new Vector2(0.5f)) * _cell); // 毛管力で膜へ引き込まれる
-        }
-
-        var stretch = slide.LengthSquared() < 1e-6f ? 1f : Math.Clamp(slide.Length() / MathF.Max(0.5f, fall), 1f, MaxStretch);
-        var dir = stretch > 1f ? Vector2.Normalize(slide) : Vector2.UnitX;
         var depth = MathF.Max(2e-4f, Depth * MathF.Min(1f, MathF.Cbrt(volume / ThickFrom)));
         var radius = MathF.Sqrt(volume / (MathF.PI * depth));
+        var stretch = slide.LengthSquared() < 1e-6f ? 1f : Math.Clamp(slide.Length() / MathF.Max(0.5f, fall), 1f, MaxStretch);
+        var dir = stretch > 1f ? Vector2.Normalize(slide) : Vector2.UnitX;
+        if (volume < MinSeed && look.PoolMergeRadius > 0f && NearestWet(cx0, cy0, look.PoolMergeRadius) is { } wet)
+        {
+            // 毛管力で膜へ引き込まれる: 落ちた所から膜の縁までを、同じ面積の細長い跡でつなぐ（離れた丸を残さない）。跡が切れるほど遠ければ膜の側へ寄せる。
+            var edge = _origin + ((new Vector2(wet.X, wet.Y) + new Vector2(0.5f)) * _cell);
+            var gap = Vector2.Distance(edge, at);
+            if (gap > 0.5f * _cell)
+            {
+                dir = (edge - at) / gap;
+                stretch = Math.Clamp(Square(((0.5f * gap) + (0.5f * radius)) / radius), 1f, 0.6f * MaxStretch);
+                at = edge - (dir * MathF.Min(0.5f * gap, 0.8f * radius * MathF.Sqrt(stretch)));
+            }
+        }
+
         var root = MathF.Sqrt(stretch);
         var along = radius * root;
         var across = radius / root;
@@ -775,6 +783,8 @@ internal sealed class BloodFilm
         _fed[i] = now;
         Touch(cx, cy, now);
     }
+
+    private static float Square(float x) => x * x;
 
     /// <summary>半径 <paramref name="radius"/> [m] 以内で、中心に最も近い濡れたセル。無ければ null。</summary>
     private (int X, int Y)? NearestWet(int cx, int cy, float radius)

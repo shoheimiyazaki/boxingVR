@@ -1,3 +1,4 @@
+using System.Numerics;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
@@ -44,19 +45,32 @@ public sealed class BloodSpillTests
         Assert.IsTrue(game.Spill.WetCells > 0, "弱い出血は傷の周りの面を濡らす");
     }
 
+    /// <summary>
+    /// 1 回の打撃で削れた 40 セルの血は、セルごとの粒でなく、つながった数本の舌になって飛び、切れても少数の塊のまま。量は変わらない
+    /// （2026-12-27、ユーザーの指摘「粒状にたくさんあるのが気になる」）。
+    /// </summary>
     [TestMethod]
-    public void TheSplashOfAHit_ScattersVolumeIntoDropsOfDifferentSizes()
+    public void TheSplashOfAHit_FliesAsAFewConnectedTongues_NotAsADropPerCell()
     {
+        const int cells = 40;
+        const float each = 3e-7f;
         var spill = new BloodSpill();
-        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
-        spill.Splash(new System.Numerics.Vector3(0f, 1.2f, 0f), new System.Numerics.Vector3(2f, 0.5f, 0f), 3e-6f);
-        // 細かな霧には砕けない（描く下限 BloodLook.MinDropVolume より小さい分は大きな滴に混ざる）: まとまった血が少数の大小の滴になる。
-        Assert.IsTrue(spill.Count is >= 2 and <= 3, "命中の飛沫は大小いくつかの滴になる（細かい粒にばらけない）");
-        var instances = new List<Aigis.Render.PrimitiveInstance>();
-        spill.WriteInstances(instances);
-        Assert.AreEqual(spill.Count, instances.Count, "滴は 1 つずつ描かれる");
-        var radii = instances.Select(i => i.Dimensions.X).ToList();
-        Assert.IsTrue(radii.Max() > radii.Min() * 1.1f, "大きさはそろっていない");
+        spill.Place(Vector3.Zero, 5.3f, 0f);
+        for (var i = 0; i < cells; i++)
+        {
+            var scatter = new Vector3(MathF.Sin(i), MathF.Cos(i * 1.7f), MathF.Sin(i * 2.3f));
+            spill.Splash(new Vector3(0f, 1.2f, 0f) + (scatter * 0.02f), new Vector3(2f, 0.5f, 0f) + scatter, each);
+        }
+
+        var most = 0;
+        for (var t = 0f; t < 0.3f; t += 1f / 240f)
+        {
+            spill.Step([], 1f / 240f);
+            most = Math.Max(most, spill.AirbornePieces);
+        }
+
+        Assert.AreEqual(cells * each * spill.Look.SplashScale, spill.AirborneVolume, 1e-9f, "まとめても量は変わらない");
+        Assert.IsTrue(most is >= 2 and <= cells / 2, $"離れて見える塊は、削れたセルの数よりずっと少ない（最大 {most}）");
     }
 
     [TestMethod]

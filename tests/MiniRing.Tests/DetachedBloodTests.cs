@@ -34,19 +34,24 @@ public sealed class DetachedBloodTests
     private static (int Wet, int Drips, float DripVolume) Run(VoxelPart part, float seconds)
     {
         var blood = new BodyBlood { VolumeScale = BloodLook.Default.VisualBloodVolumeMultiplier };
-        var drips = 0;
-        var volume = 0f;
+        var streams = new BloodStreams(new BloodNoise());
+        var noise = new BloodNoise();
+        var landed = new List<BloodStreams.Parcel>();
+        const float dt = 1f / 60f;
         var look = BloodLook.Default;
         var peak = 0;
         for (var t = 0f; t < seconds; t += 1f / 60f)
         {
             blood.Prepare([]);
             blood.TrackDetached([part], look);
-            blood.Step(1f / 60f, t, (_, v, _) => { drips++; volume += v; }, look);
+            blood.MoveTips(dt);
+            blood.Pour(dt, 0f, streams, noise, look);
+            streams.Step(dt, -1f, landed, null, look);
+            blood.Step(dt, t, look);
             peak = Math.Max(peak, blood.WetCells);
         }
 
-        return (peak, drips, volume);
+        return (peak, landed.Count, landed.Sum(p => p.Volume) + streams.AirborneVolume());
     }
 
     [TestMethod]
