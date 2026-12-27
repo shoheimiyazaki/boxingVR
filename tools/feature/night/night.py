@@ -522,7 +522,7 @@ def replay(s, f, w, p, t, org, left):
         if beat == "hit":
             one, two = takes
             n1 = s.length(one) - .02
-            s.clip(one, 0, n1, look=look, over=[*frame, TV.slow(SH.HIT_SLOW), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
+            s.clip(one, 0, n1, look=look, over=[*frame, TV.slow(SH.HIT_SLOW, org), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
             s.cheer(item + .5 / SH.HIT_SLOW, "ooh", CROWD[org][1] - 9)  # 会場も大画面で同じ物を見ている
             cam = L.Camera(f"{s.root}/clips/{two}.cam.csv")
             hit = cam.frame(t["t"])
@@ -541,7 +541,7 @@ def replay(s, f, w, p, t, org, left):
             elif x:
                 over.append(TV.meter(org, [("当たった速さ", F.kmh(x["speed"]), "km/h"), ("乗っていた重さ", round(x["mass"], 1), "kg")], start=wait))
                 over += [lambda g, q, d, v=v: v(g, q, d) for v in band(0, start=wait + .3)] if t["kind"] == "blow" else []
-            s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW), *clocks(start)], name=two)
+            s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW, org), *clocks(start)], name=two)
         elif beat == "inside":
             base = [f"{s.root}/clips/{k}" for k in takes]
             cam = L.Camera(base[0] + ".cam.csv")
@@ -553,7 +553,7 @@ def replay(s, f, w, p, t, org, left):
             keys = ["consciousness", "tone"] if x and x["core"][0] - x["core"][1] > .12 else ["consciousness", "blood"] if x is None or x["winded"] < .15 else ["consciousness", "winded"]
             z = a + d * speed
             half = min(5.0, d * .5)
-            s.clip(takes[0], 0, d, look=look, over=[L.graph(th, f, t["to"], keys, t["t"] - 1.0, max(z, t["t"] + 3), (1190, 250, 1660, 540), now, title=f"{f.names[t['to']]}の状態"), TV.slow(speed), *frame, *band(2, until=half), *band(3, start=half)], gain=-4)
+            s.clip(takes[0], 0, d, look=look, over=[L.graph(th, f, t["to"], keys, t["t"] - 1.0, max(z, t["t"] + 3), (1190, 250, 1660, 540), now, title=f"{f.names[t['to']]}の状態"), TV.slow(speed, org), *frame, *band(2, until=half), *band(3, start=half)], gain=-4)
         elif beat == "open":
             srcs = [next((q for q in t["sources"] if abs(q["t"] - t["opened"][i][0]) < 1), None) if t["kind"] == "blood" else None for i in range(len(takes))]
             for i, a, z in spoken_order([q["name"] if q else "" for q in srcs], lines, d):
@@ -562,7 +562,7 @@ def replay(s, f, w, p, t, org, left):
                 stretch = max(1.0, min(2.4, (each - .8) / n))  # 解説が長い所は、もっとゆっくり流して止め絵を短くする
                 note = [TV.third(org, f.when(src["t"]).replace(" ", ""), src["name"], f"流れた血の {src['share'] * 100:.0f}%")] if src else []
                 start = s.t
-                s.put(each, held(k, int(n * FPS), look, stretch), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[*note, TV.slow(SH.OPEN_SLOW / stretch), TV.frame(org), *clocks(start)], name=k)
+                s.put(each, held(k, int(n * FPS), look, stretch), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[*note, TV.slow(SH.OPEN_SLOW / stretch, org), TV.frame(org), *clocks(start)], name=k)
         elif beat == "curve":
             until = min(t["until"], t["down"] + 1.5 if t["down"] and t["kind"] != "fold" else t["until"])
             a = t.get("since", f.rounds[0][0])

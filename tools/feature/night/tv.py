@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from edit import FPS, H, W, Image, ImageDraw, blend, box, decode, dim, ease  # noqa: E402, F401
 from PIL import ImageFont  # noqa: E402
+from skins import of, skinned  # noqa: E402
 
 REPO = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")
 FONTS = "C:/Windows/Fonts/"
@@ -143,6 +144,7 @@ def logo(org, height):
 WIPE = .5  # 閉じるのにかかる秒（開くのも同じ）
 
 
+@skinned
 def wipe(org, q):
     """全画面のワイプ。q は切り替わりの瞬間からの秒（-WIPE〜WIPE）。色の帯が斜めに走って画面を覆い、真ん中でロゴが出る。"""
     st = STYLE[org]
@@ -188,6 +190,7 @@ def sweep(f, left, right, color):
     f[m] = color
 
 
+@skinned
 def frame(org, q=lambda t: 9.0):
     """リプレイの間の縁取りと、左上の REPLAY の札。"""
     st = STYLE[org]
@@ -201,13 +204,17 @@ def frame(org, q=lambda t: 9.0):
     return over
 
 
-def slow(speed):
+def slow(speed, org="vfc"):
     """リプレイの速さ（REPLAY の札の横）。"""
+    if hasattr(of(org), "slow"):
+        return of(org).slow(speed)
+
     def over(f, t, dur):
         put(f, "スロー" if speed > .02 else "静止画", 34, 352, 78, "lm", stroke=5, shadow=2)
     return over
 
 
+@skinned
 def big(org, s, sub="", at=0.0, hold=2.0, y=430, back=True):
     """画面の真ん中の大きなテロップ（第 2 ラウンド、第 1 ラウンド終了）。"""
     st = STYLE[org]
@@ -234,6 +241,7 @@ def clock(x):
     return f"{int(x // 60)}:{int(x % 60):02d}"
 
 
+@skinned
 def live(org, on=True):
     def over(f, t, dur):
         plate(f, W - 196, 40, W - 44, 98, (222, 14, 26), 1, .12)
@@ -241,6 +249,7 @@ def live(org, on=True):
     return over
 
 
+@skinned
 def bug(org, label, digits, warn=None, right=False):
     """時計の札（ラウンド・残り時間、休みなら「インターバル」）。label と digits は区間の秒からの関数。"""
     st = STYLE[org]
@@ -268,15 +277,16 @@ def bug(org, label, digits, warn=None, right=False):
     return over
 
 
-def small(path, a, look=""):
+def small(path, a, look="", size=0):
     """顔の撮り（360x720、上が赤・下が青）を 1 コマずつ。"""
     import subprocess
-    vf = ",".join(v for v in (look, f"scale={FACE}:{FACE * 2}:flags=area", f"fps={FPS}") if v)
+    size = size or FACE
+    vf = ",".join(v for v in (look, f"scale={size}:{size * 2}:flags=area", f"fps={FPS}") if v)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-i", path, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    n = FACE * FACE * 6
+    n = size * size * 6
     try:
         while len(raw := p.stdout.read(n)) == n:
-            yield np.frombuffer(raw, np.uint8).reshape(FACE * 2, FACE, 3)
+            yield np.frombuffer(raw, np.uint8).reshape(size * 2, size, 3)
     finally:
         p.stdout.close()
         p.kill()
@@ -287,6 +297,7 @@ FACE = 214
 BASE = H - 34   # 顔の窓と名札の下端
 
 
+@skinned
 def corners(org, fight, path, now_of, look=""):
     """左下・右下: 選手の顔の窓・名札・意識と血の残り（撲刀は取った一本）。"""
     st, feed = STYLE[org], {}
@@ -340,6 +351,7 @@ def dot(r, color):
     return _patches[key]
 
 
+@skinned
 def hits(org, rows, now_of):
     """強い当たりだけ: 当てた側の顔の窓の上に、当てた所と速さが飛び出す。rows は [(時刻, 側, 大きい字, 速さ km/h か None)]。"""
     st, hold = STYLE[org], 1.5
@@ -361,6 +373,7 @@ def hits(org, rows, now_of):
     return over
 
 
+@skinned
 def count(org, fight, now_of, step=1.678):
     """テンカウント: 数え始めの時刻から、1 つずつ大きく。"""
     st = STYLE[org]
@@ -393,6 +406,7 @@ def counted(fight, now, step=1.678):
     return None
 
 
+@skinned
 def third(org, head, main, note="", start=.3, side="left", y=None):
     """下の帯のテロップ: 色の札の見出し + 白地に太い字。"""
     st = STYLE[org]
@@ -416,6 +430,7 @@ def third(org, head, main, note="", start=.3, side="left", y=None):
     return over
 
 
+@skinned
 def meter(org, rows, start=0.2):
     """計った数の札（右側）: [(見出し, 値, 単位)]。"""
     st = STYLE[org]
@@ -438,21 +453,28 @@ def meter(org, rows, start=0.2):
     return over
 
 
+def split_line(s, width, room):
+    """幅 room を超える字幕を、句読点か助詞の後で 2 行に分ける。"""
+    if width(s) <= room:
+        return [s]
+    cut = min((i + 1 for i in range(4, len(s) - 3)), key=lambda i: abs(i - len(s) / 2) - (6 if s[i - 1] in "、。！？" else 2 if s[i - 1] in "はがをにでもと" else 0))
+    return [s[:cut], s[cut:]]
+
+
+@skinned
 def subtitle(org, colors):
     """字幕: 縁取りの字だけ。長ければ 2 行にする。"""
     def draw(f, row, alpha):
         s, who = row
         room, size = 1000, 44
-        lines = [s]
-        if letters(s, size, PLAIN).shape[1] > room:
-            cut = min((i + 1 for i in range(4, len(s) - 3)), key=lambda i: abs(i - len(s) / 2) - (6 if s[i - 1] in "、。！？" else 2 if s[i - 1] in "はがをにでもと" else 0))
-            lines = [s[:cut], s[cut:]]
+        lines = split_line(s, lambda q: letters(q, size, PLAIN).shape[1], room)
         for i, line in enumerate(lines):
             put(f, line, size, W / 2, H - 62 - (len(lines) - 1 - i) * 60, "mm", alpha, PLAIN, most=room, fill=colors.get(who, WHITE), stroke=6, shadow=3)
     return draw
 
 
 # ---- 対戦カード・紹介・結果 ----
+@skinned
 def ground(org):
     """図だけの画面の地: 団体の色の斜めの段。"""
     key = ("ground", org)
@@ -473,6 +495,7 @@ def screen(org, draw):
     return make
 
 
+@skinned
 def versus(org, fight, label, faces, look=""):
     """対戦カード: 左右に両選手の顔、真ん中に VS。faces は顔の撮り。"""
     st, shot = STYLE[org], {}
@@ -517,6 +540,7 @@ def record(p):
     return f"{p['wins']}勝{p['losses']}敗（{p['kos']}KO）" if p["wins"] is not None else ""
 
 
+@skinned
 def entrance(org, fight, side):
     """入場の紹介: 下いっぱいの名前の帯。"""
     st = STYLE[org]
@@ -537,6 +561,7 @@ def entrance(org, fight, side):
     return over
 
 
+@skinned
 def weapon(org, fight, side, drawing, start=1.4):
     """使う武器の札（空いた側の上）。"""
     st, p, w = STYLE[org], fight.people[side], fight.people[side]["weapon"]
@@ -559,6 +584,7 @@ def weapon(org, fight, side, drawing, start=1.4):
     return over
 
 
+@skinned
 def verdict(org, fight, how, detail):
     st = STYLE[org]
 
@@ -576,6 +602,7 @@ def verdict(org, fight, how, detail):
     return over
 
 
+@skinned
 def stats(org, fight, rows):
     """試合データ: rows は [(見出し, 赤, 青, 単位)]。"""
     st = STYLE[org]
@@ -602,6 +629,7 @@ def stats(org, fight, rows):
     return draw
 
 
+@skinned
 def bill(org, title, rows, upto=None):
     """対戦カードの一覧。rows は [(番号の呼び名, 赤, 青, 一言, 結果か None)]。"""
     st = STYLE[org]
@@ -633,6 +661,7 @@ def bill(org, title, rows, upto=None):
     return draw
 
 
+@skinned
 def title(org, lead, name, note):
     st = STYLE[org]
 

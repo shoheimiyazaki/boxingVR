@@ -61,7 +61,8 @@ def text(s, size, color=PAPER, face=SERIF, weight=700, stroke=0, stroke_color=IN
                     ImageDraw.Draw(g).text((size * .75, size * .75), c, font=f, fill=fill, anchor="mm")
                     im.alpha_composite(g.rotate(-90), (max(0, int(w / 2 - size * .75 + dx)), max(0, int(y + size * .92 - size * .75 + dy))))
                 else:
-                    d.text((w / 2 + dx, y + dy), c, font=f, fill=fill, anchor="ma", stroke_width=st, stroke_fill=sf)
+                    small = size * .1 if c in "ぁぃぅぇぉっゃゅょァィゥェォッャュョ" else 0  # 縦書きの小さい仮名は、右上へ寄る
+                    d.text((w / 2 + dx + small, y + dy - small), c, font=f, fill=fill, anchor="ma", stroke_width=st, stroke_fill=sf)
                 y += size * 1.08 + gap
         elif widths:
             x = m

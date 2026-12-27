@@ -61,7 +61,7 @@ public sealed class BroadcastHall
 
     /// <param name="kind">会場の作り。</param>
     /// <param name="layout">リング・檻（客席はその外から始まる）。</param>
-    /// <param name="sign">大きな電光に出す字（団体の略称。5 × 7 の点の字がある英大文字だけ）。</param>
+    /// <param name="sign">大きな電光に出す字（団体の略称。5 × 7 の点の字がある英大文字だけ。道場は電光でなく、連盟の印を染めた幕なので使わない）。</param>
     /// <param name="light">電光の色。</param>
     /// <param name="second">電光の 2 つ目の色。</param>
     public BroadcastHall(HallKind kind, RingLayout layout, string sign, Vector4 light, Vector4 second)
@@ -72,7 +72,7 @@ public sealed class BroadcastHall
         Apron(layout);
         if (kind == HallKind.Dojo)
         {
-            BuildDojo(sign);
+            BuildDojo();
         }
         else
         {
@@ -246,7 +246,7 @@ public sealed class BroadcastHall
 
     // ── 武道場 ──
 
-    private void BuildDojo(string sign)
+    private void BuildDojo()
     {
         var wood = new Vector4(0.66f, 0.45f, 0.26f, 1f);
         var pillar = new Vector4(0.30f, 0.19f, 0.11f, 1f);
@@ -285,7 +285,7 @@ public sealed class BroadcastHall
             if (side is 0 or 2)
             {
                 _still.Add(Box(_centre + (outward * (back - 0.2f)) with { Y = Floor + 2.45f }, new Vector3(3.6f, 1.5f, 0.05f), new Vector4(0.97f, 0.96f, 0.92f, 1f), yaw)); // 横断幕
-                Letters(sign, _centre + (outward * (back - 0.26f)) with { Y = Floor + 1.98f }, yaw, 0.135f, glow: false);
+                Crest(_centre + (outward * (back - 0.24f)) with { Y = Floor + 2.45f }, yaw, 0.62f);
             }
 
             // 座って見る客: 向かいと両脇に 3 列、間を空けて。
@@ -401,6 +401,43 @@ public sealed class BroadcastHall
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>交わる木の刀の 1 本（切っ先 → 柄頭。印の半径を 1 とした右・上）。もう 1 本は左右の鏡。</summary>
+    private static readonly Vector2[] CrestBlade = [new(-0.66f, 0.53f), new(-0.34f, 0.14f), new(0f, -0.15f), new(0.53f, -0.57f)];
+
+    /// <summary>全日本撲刀連盟の印（丸に 2 本の木の刀。docs/concept/bokuto/logo.png）を、藍の染め抜きとして幕に置く。</summary>
+    private void Crest(Vector3 middle, float yaw, float radius)
+    {
+        const int Dots = 27;
+        var right = new Vector3(-MathF.Cos(yaw), 0f, MathF.Sin(yaw));
+        var size = radius / Dots;
+        for (var i = -Dots; i <= Dots; i++)
+        {
+            for (var j = -Dots; j <= Dots; j++)
+            {
+                var p = new Vector2(i, j) / Dots;
+                if (p.Length() is >= 0.93f and <= 1.01f || OnBlade(p) || OnBlade(new Vector2(-p.X, p.Y)))
+                {
+                    _still.Add(Box(middle + (right * (i * size)) + new Vector3(0f, j * size, 0f), new Vector3(size, size, 0.012f), new Vector4(0.07f, 0.13f, 0.32f, 1f), yaw));
+                }
+            }
+        }
+
+        static bool OnBlade(Vector2 p)
+        {
+            for (var k = 1; k < CrestBlade.Length; k++)
+            {
+                var (a, b) = (CrestBlade[k - 1], CrestBlade[k]);
+                var along = Math.Clamp(Vector2.Dot(p - a, b - a) / (b - a).LengthSquared(), 0f, 1f);
+                if (Vector2.Distance(p, a + ((b - a) * along)) < 0.055f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

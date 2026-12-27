@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import tv as TV  # noqa: E402
+from skins import of, skinned  # noqa: E402
 from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease, text  # noqa: E402, F401
 
 NUM = "C:/Windows/Fonts/bahnschrift.ttf"
@@ -25,7 +26,7 @@ THEMES = {
             "look": "eq=contrast=1.05:gamma=1.05:saturation=1.08", "say": {"announcer": (255, 253, 247), "commentator": (255, 224, 150)}},
     "ivf": {"panel": (7, 24, 32), "ink": (240, 250, 250), "soft": (150, 186, 190), "accent": (64, 226, 156), "second": (120, 214, 255), "head": SANS, "weight": 800, "lab": "データルーム", "lab_en": "FIGHT DATA ROOM", "org": "IVF", "alpha": .86, "calls": 190,
             "look": "eq=contrast=1.05:gamma=1.05:saturation=1.05", "say": {"announcer": (240, 252, 255), "commentator": (170, 255, 214)}},
-    "vkf": {"panel": (248, 245, 236), "ink": (30, 27, 24), "soft": (112, 104, 94), "accent": (200, 44, 30), "second": (30, 52, 110), "head": SERIF, "weight": 900, "lab": "一本の検証", "lab_en": "", "org": "VKF", "alpha": .93, "calls": 540,
+    "vkf": {"panel": (246, 243, 234), "ink": (34, 36, 44), "soft": (112, 110, 106), "accent": (178, 48, 34), "second": (26, 84, 150), "head": SERIF, "weight": 900, "lab": "一本の検証", "lab_en": "", "org": "VKF", "alpha": .93, "calls": 540,
             "look": "eq=contrast=1.04:gamma=.98:saturation=.92", "say": {"announcer": (255, 255, 255), "commentator": (255, 232, 170)}},
 }
 
@@ -192,6 +193,7 @@ def scan(th, layers, holds):
     return make
 
 
+@skinned
 def wound_labels(th, cam, rows, start):
     """透視の体の、傷と臓器の札: rows は [(点か、時刻から点を返す関数, 見出し, 一言, 左右 -1/1)]。線で結ぶ。"""
     def over(f, t, dur):
@@ -247,7 +249,9 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
         now = min(z, now_of(t))
         if back:
             box(f, x0 - 74, y0 - 30, x1 + 190, y1 + 40, th["panel"], th["alpha"] * k)
-        if title:
+        if title and hasattr(of(th["org"].lower()), "GRAPH"):
+            of(th["org"].lower()).GRAPH["title"](f, title, x0 - 74, x1 + 190, y0 - 60, k)
+        elif title:
             TV.plate(f, x0 - 74, y0 - 90, x1 + 190, y0 - 30, TV.STYLE[th["org"].lower()]["main"], k)
             TV.put(f, title, 36, (x0 + x1) / 2 + 58, y0 - 60, "mm", k, TV.STYLE[th["org"].lower()]["face"])
         for r0, r1 in zip([r[1] for r in fight.rounds], [r[0] for r in fight.rounds[1:]]):
@@ -331,7 +335,7 @@ STUFF = {"iron": (206, 212, 220), "wood": (170, 118, 66), "bamboo": (186, 170, 9
 def shape_of(name):
     """武器の形 [(材質, 点の並び)]。カタログの武器はそのファイルから、既定の武器は見取り図から。"""
     folder = f"{REPO}/games/MiniRing/Weapons/Catalog"
-    out = []
+    out, name = [], {"木の刀": "木刀"}.get(name, name)  # 語りと画面での呼び名（fight.WEAPONS）
     for p in os.listdir(folder):
         d = json.load(open(f"{folder}/{p}", encoding="utf-8-sig"))
         if d.get("name", "").split("（")[0] != name.split("（")[0]:  # 「大鋸（のこ）」のように読みの付いた名がある

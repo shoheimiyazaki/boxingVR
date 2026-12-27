@@ -264,6 +264,22 @@ def test_the_wipe_hides_the_cut_and_nothing_else():
             assert (f != (3, 251, 7)).any(axis=2).mean() == whole, (org, q)
 
 
+def test_a_skin_only_redraws_parts_that_exist():
+    """団体の画面の部品は、tv・look の同じ名の部品を置き換える物だけ（名を間違えると、黙って元の形のまま出る）。"""
+    import inspect
+    import skins
+    import tv
+    own = {"ink", "nudge", "sheet_of", "crest", "side_color", "medal", "heading", "slow"}
+    for org in tv.STYLE:
+        skin = skins.of(org)
+        for name, part in inspect.getmembers(skin, inspect.isfunction) if skin else ():
+            if part.__module__ != skin.__name__ or name in own or name.startswith("_"):
+                continue
+            base = getattr(tv, name, None) or getattr(L, name, None)
+            assert hasattr(base, "plain"), (org, name)
+            assert list(inspect.signature(base.plain).parameters) == list(inspect.signature(part).parameters), (org, name)
+
+
 def test_the_round_is_seen_past_the_bell():
     rounds = [(8.0, 58.0), (100.0, 150.0)]
     rows = SH.spans(bout(rounds, 150.0), [(20.0, 1, "", "red"), (110.0, 1, "", "red")])
