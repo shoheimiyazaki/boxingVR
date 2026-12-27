@@ -98,7 +98,7 @@ def words(show, spec):
              "wvc": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。拳に乗った重さのうち、体の分がどれだけあったかが、今夜の決着とどう結び付いていたかを話します。",
              "ivf": "画面は 1 つ、\"table\": 選手ごとの、いちばん重い一撃の表。階級の違う選手の数字を比べて、今夜何が決着を分けたかを話します。",
              "vkf": "画面は 1 つ、\"table\": 一本データの表。一本になった打ちに共通していたことと、技による違いを話します。"}[org]
-    closing = [x | {"voice": desk.voice(x)} for x in seated(spec["close"])] if spec.get("close") else desk.ask(f"""今夜の全部の試合が終わりました。番組の最後に、今夜のデータをまとめます。
+    closing = [x | {"voice": desk.voice(x)} for x in seated(spec["close"])] if "close" in spec else desk.ask(f"""今夜の全部の試合が終わりました。番組の最後に、今夜のデータをまとめます。
 {extra}
 その後、"results" の画面で今夜の結果の一覧を出して、放送を締めます（ここは 9 秒くらい）。
 
@@ -149,7 +149,7 @@ def compose(show, spec, part):
         began = s.t
         s.card(lasts(by["title"], 5, .8), TV.screen(org, TV.title(org, spec["lead"], spec["title"], spec["note"])))
         s.talk(by["title"], began + .8)
-        s.effect("wail", began + .1, cheer - 7)
+        s.effect("wail", began + .1, cheer + 14)
         s.wipe()
         began = s.t
         s.card(lasts(by["list"], 7, .8), TV.screen(org, TV.bill(org, "本日の対戦カード", [r[:4] + (None,) for r in rows])))
@@ -160,20 +160,21 @@ def compose(show, spec, part):
         return s
     by = {k: [x for x in fr["close"] if x["on"] == k] for k in ("plot", "table", "results")}
     s.chapter("close")
-    if org == "vfc":
+    if by["plot"]:
         picks = list(dict.fromkeys(r[0] for r in fr["rows"]))
         s.card(lasts(by["plot"], 14, .8), backdrop(th, L.weapon_plot(th, fr["dots"], picks)))
         s.talk(by["plot"], .6)
-    began = s.t
-    s.card(lasts(by["table"], 12, 1.0), backdrop(th, L.sheet(th, NAMES[org], HEADS[org], fr["rows"])))
-    s.talk(by["table"], began + .8)
-    s.wipe()
-    s.crowd.append((0, s.t, amb - 3))
+    if by["table"]:
+        began = s.t
+        s.card(lasts(by["table"], 12, 1.0), backdrop(th, L.sheet(th, NAMES[org], HEADS[org], fr["rows"])))
+        s.talk(by["table"], began + .8)
+        s.wipe()
+        s.crowd.append((0, s.t, amb - 3))
     s.chapter("results")
     began = s.t
     s.card(lasts(by["results"], 9, 2.5), TV.screen(org, TV.bill(org, "本日の結果", rows)))
     s.talk(by["results"], began + .9)
-    s.effect("applause1", began + .3, cheer - 6)
+    s.effect("applause1", began + .3, cheer + 17)
     s.cheer(began + .3, "cheer", cheer)
     s.crowd.append((began, s.t - .3, amb))
     s.finish(org)

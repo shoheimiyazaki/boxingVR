@@ -96,6 +96,9 @@ def cams(f, events, s):
         if x < up - 1.2:
             holds.append((x, up, d["who"]))
     t = a
+    if any(abs(a - (x - PRE)) < .15 for x, _ in f.rounds):  # ラウンドの頭は、上から 2 人と会場を見せる
+        t = a + PRE + 1.2
+        out.append((a, t, "W"))
     while t < z - .05:
         held = next((h for h in holds if h[0] - .01 <= t < h[1] - .01), None)
         if held:
@@ -127,6 +130,15 @@ def pair(f, **k):
     return k | {"on": "pair", "rise": round(.1 + over * .5, 3), "zoom": round(k["zoom"] * (1.04 + over * .5), 3)}
 
 
+def crane(f, t):
+    """檻やロープの外の高い所から、2 人と会場を見下ろす置き方（赤が左）。2 人が檻の対角にいても入る。"""
+    r, b = (np.array(f.place(s, "chest", t), float) for s in ("red", "blue"))
+    along = (b - r) * [1, 0, 1]
+    along = along / max(.3, float(np.linalg.norm(along)))
+    eye = (r + b) / 2 + np.cross(along, [0, 1, 0]) * 5.2 + [0, 3.6, 0]
+    return {"eye": [round(float(v), 3) for v in eye], "on": "pair", "fov": 42}
+
+
 def room(f, a, z):
     """a〜z の間、離れた 2 人が画面の両端で切れない寄り。撮影の距離は（床の縦・横の間の大きい方 ＋ 1.5 m）÷ 1.3 × 寄りなので、斜めに離れた分を足す。画面の下の隅は顔の窓がふさぐ。"""
     need = [0]
@@ -147,6 +159,8 @@ def live(f, events, rows):
             if c[0] in "FO" and len(c) > 1:
                 who = c[1:] if c[0] == "F" else FOE[c[1:]]
                 k = {"on": who, "az": 66 if c[0] == "F" else -14, "el": 44 if c[0] == "F" else 6, "dist": 3.3 if c[0] == "F" else 2.7, "distTo": 2.7 if c[0] == "F" else 2.4, "fov": 38}
+            elif c == "W":
+                k = crane(f, max(0, a) + .5)
             else:
                 k = pair(f, **{"A": {"el": 9, "zoom": .84}, "L": {"el": 4, "az": -16, "zoom": .7}, "C": {"el": 20, "az": 20, "zoom": .82}, "R": {"el": 7, "az": 24, "zoom": .74}}[c])
                 k["zoom"] = max(k["zoom"], room(f, max(0, a), z))
@@ -224,7 +238,7 @@ def tale(f, side, dur, name):
 
 def floor(f, a, name, seconds=9.0):
     """休みの始め: コーナーへ戻る 2 人を広く。"""
-    return {"name": name, "from": round(a, 3), "to": round(a + seconds, 3)} | pair(f, el=18, az=-10, zoom=1.35)
+    return {"name": name, "from": round(a, 3), "to": round(a + seconds, 3)} | crane(f, a + 1)
 
 
 def rest(f, x, name):
