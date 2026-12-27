@@ -134,6 +134,7 @@ def retell(f, t):
     if before:
         close.append(G.add("その直前に、" + "、".join(f"{y['tool']}を{spot(y)}へ" for y in before[-2:]) + "当てている"))
     elif t["kind"] != "blow":
+        t = t | {"since": max(t["since"], f.rounds[0][0])}  # 入場の 8 秒を数えない
         body = [y for y in f.blows if y["to"] == to and t["since"] <= y["t"] <= t["t"] and not on_head(y)]
         close.append(G.add(("ここまで、試合を通して" if t["t"] - t["since"] > 60 else f"倒れるまでの {t['t'] - t['since']:.0f} 秒に") + f"、{n[by]}は{n[to]}の胴へ {len(body)} 発当てている。これは、倒れる前のいちばん大きな 1 発"))
     # 目線
