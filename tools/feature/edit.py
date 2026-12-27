@@ -330,12 +330,18 @@ class Show:
         i = names.index(chapter)
         return self.marks[i][1], self.marks[i + 1][1] if i + 1 < len(self.marks) else self.t
 
+    size = (W, H)
+
+    def finished(self, f, now):
+        """書き出す直前のコマ（now は番組の秒）。縦長の動画は、ここで置き直す。大きさは size に合わせる。"""
+        return f
+
     def render(self, chapter, out, preview=False):
         a, b = self.range(chapter)
         subs = [c for c in self.captions() if c[0] < b and c[1] > a]
         size = ["-vf", "scale=960:-2"] if preview else []
         codec = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-b:v", "0", "-maxrate", "40M", "-bufsize", "80M"] if os.environ.get("FEATURE_ENC") == "nvenc" else ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast"]
-        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *size, *codec, "-pix_fmt", "yuv420p",
+        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "{}x{}".format(*self.size), "-r", str(FPS), "-i", "-", *size, *codec, "-pix_fmt", "yuv420p",
                                 "-g", "120", "-video_track_timescale", "15360", out], stdin=subprocess.PIPE)
         for it in self.items:
             if it.start + 1e-6 < a or it.start >= b - 1e-6:
@@ -357,7 +363,7 @@ class Show:
                 for s0, s1, s in subs:
                     if s0 <= now < s1:
                         subtitle(f, s, min(1, (now - s0) / .08, (s1 - now) / .08))
-                enc.stdin.write(memoryview(f).cast("B"))
+                enc.stdin.write(memoryview(self.finished(f, now)).cast("B"))
                 count += 1
             src.close()
         enc.stdin.close()
