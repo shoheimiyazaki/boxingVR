@@ -159,7 +159,8 @@ def compose(show, spec, part):
         s.finish(org)
         return s
     by = {k: [x for x in fr["close"] if x["on"] == k] for k in ("plot", "table", "results")}
-    s.chapter("close")
+    if by["plot"] or by["table"]:
+        s.chapter("close")
     if by["plot"]:
         picks = list(dict.fromkeys(r[0] for r in fr["rows"]))
         s.card(lasts(by["plot"], 14, .8), backdrop(th, L.weapon_plot(th, fr["dots"], picks)))
