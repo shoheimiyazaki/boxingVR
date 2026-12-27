@@ -190,7 +190,9 @@ def shifted(f, t, az, point, off):
 
 
 def near_side(f, t, point, victim):
-    """当たった所が手前に見える側（0 か 180）。"""
+    """当たった所が手前に見える側（0 か 180）。主審はいつも中継のカメラの反対側（180）に立つので、主審のいる試合は 0 から撮る。"""
+    if f.card.get("referee"):
+        return 0
     d = np.array(point, float) - f.place(victim, "chest", t)
     return 0 if d @ heading(f, t, 0) >= 0 else 180
 

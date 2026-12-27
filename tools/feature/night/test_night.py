@@ -412,6 +412,15 @@ def test_a_bleeding_body_is_never_called_unbroken():
     assert "6 mL" in V.unbroken(6) and not V.unbroken(6).startswith("皮膚は切れていない")
 
 
+def test_replays_are_seen_from_the_side_without_the_referee():
+    at = {"red": (0, 3.5, 0), "blue": (1, 3.5, 0)}
+    f = SimpleNamespace(card={}, place=lambda side, spot, t: np.array(at[side], float))
+    behind = np.array((1, 3.5, 0)) - SH.heading(f, 0, 0) * .1
+    assert SH.near_side(f, 0, behind, "blue") == 180, "主審がいなければ、当たった所の見える側"
+    f.card = {"referee": True}
+    assert SH.near_side(f, 0, behind, "blue") == 0, "主審の立つ側からは撮らない"
+
+
 def test_an_arm_stretched_at_the_camera_is_in_the_way():
     import numpy as np
     import views as V

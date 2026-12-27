@@ -292,7 +292,7 @@ class Desk:
     def aid(self, facts, seconds, tail):
         """休みの始め: 会場の画。"""
         ground = "\n".join(r["text"] for r in facts)
-        return self.ask(f"""ラウンド終了のゴングが鳴って、インターバルに入りました。{tail}画面は {seconds:.0f} 秒間。
+        return self.ask(f"""{'主審の笛で試合が止まり、休みに入りました。' if self.org == 'vkf' else 'ラウンド終了のゴングが鳴って、インターバルに入りました。'}{tail}画面は {seconds:.0f} 秒間。
 
 記録:
 {ground}
