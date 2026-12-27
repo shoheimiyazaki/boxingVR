@@ -60,6 +60,9 @@ def by_hand(prompt, system=None):
     決まり（system）の無い問いは照合なので、書き手と別の目が答えられるように <root>/check/ へ分ける。"""
     folder = f"{TURN.root}/{'desk' if system else 'check'}"
     os.makedirs(folder, exist_ok=True)
+    for x in sorted(os.listdir(folder)):  # 同じ問いに前の答えがあれば、それを使う（途中で止まって、やり直したとき）
+        if not system and x.endswith(".q.md") and open(f"{folder}/{x}", encoding="utf-8").read() == prompt and os.path.exists(f"{folder}/{x[:3]}.a.md"):
+            return open(f"{folder}/{x[:3]}.a.md", encoding="utf-8").read()
     n = 1 + max([int(x[:3]) for x in os.listdir(folder) if x.endswith(".q.md")], default=0)
     if system:
         put(f"{folder}/system.md", system)

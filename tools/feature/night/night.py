@@ -169,7 +169,7 @@ def do_words(show, spec, one):
     out["verdict"], out["stats"] = mended(out["verdict"]), mended(out["stats"])
     ear = WD.Readings.shared(root)
     lines = [x for rows in (*out["tale"].values(), *out["live"].values(), *(r["lines"] for r in out["rest"].values()), *(b for t in out["topics"].values() for b in t.values()), out["verdict"], out["stats"], [out["call"]]) for x in rows]
-    new = ear.check([(x["say"], x["voice"].get("phonemes")) for x in [*lines, *out["ring"].values()]])
+    new = ear.check([(x["say"], x["voice"].get("phonemes")) for x in lines] + [(x["say"], x.get("phonemes")) for x in out["ring"].values()])
     out["ring"] = {s: ring_call(desk, f, s, org) for s in SIDES}
     for x in lines:
         if ear.apply(x["say"]) != x["say"]:
