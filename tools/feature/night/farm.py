@@ -55,8 +55,9 @@ def shoot(job, exe):
     return time.time() - began
 
 
-def mark(t):
-    return t | {"engine": ENGINE}
+def mark(t, card):
+    """撮りの指定に、絵を変える物（exe・服の色・照明）を足した印。どれかが替われば撮り直す。"""
+    return t | {"engine": ENGINE} | {k: card[k] for k in ("corners", "light") if k in card}
 
 
 def film(jobs, exe):
@@ -65,7 +66,7 @@ def film(jobs, exe):
     for root, card, takes in jobs:
         os.makedirs(f"{root}/clips", exist_ok=True)
         have = {t["name"]: t for t in json.load(open(f"{root}/taken.json", encoding="utf-8"))} if os.path.exists(f"{root}/taken.json") else {}
-        need = [t for t in takes if have.get(t["name"]) != mark(t) or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv") + ((".face.mp4",) if t.get("faces") else ()))]
+        need = [t for t in takes if have.get(t["name"]) != mark(t, card) or not all(os.path.exists(f"{root}/clips/{t['name']}{e}") for e in (".mp4", ".wav", ".cam.csv") + ((".face.mp4",) if t.get("faces") else ()))]
         tag = f"{os.path.basename(os.path.dirname(root))}-{os.path.basename(root)}"
         todo += [(root, card, b, f"{tag}-{i}") for i, b in enumerate(bundles(need))]
     if HOST and todo:
@@ -84,7 +85,7 @@ def film(jobs, exe):
         with lock:
             path = f"{job[0]}/taken.json"
             old = {t["name"]: t for t in json.load(open(path, encoding="utf-8"))} if os.path.exists(path) else {}
-            json.dump(list((old | {t["name"]: mark(t) for t in job[2]}).values()), open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            json.dump(list((old | {t["name"]: mark(t, job[1]) for t in job[2]}).values()), open(path, "w", encoding="utf-8"), ensure_ascii=False)
         print(f"{job[3]}: {len(job[2])} 撮り・{sum(map(frames, job[2])):.0f} コマ・{spent:.0f} 秒", flush=True)
 
     with ThreadPoolExecutor(WORKERS) as pool:

@@ -334,7 +334,7 @@ def shape_of(name):
     out = []
     for p in os.listdir(folder):
         d = json.load(open(f"{folder}/{p}", encoding="utf-8-sig"))
-        if d.get("name") != name:
+        if d.get("name", "").split("（")[0] != name.split("（")[0]:  # 「大鋸（のこ）」のように読みの付いた名がある
             continue
         for q in d["parts"]:
             if q["shape"] == "rod":

@@ -1,4 +1,5 @@
 """大会の番組の道具の確かめ（試合も LLM も声も要らない分）。  py -3 -X utf8 tools/feature/night/test_night.py"""
+import json
 import math
 import os
 import sys
@@ -244,6 +245,13 @@ def test_two_fighters_far_apart_stay_in_the_picture():
         wide = 2 * math.tan(math.radians(20)) * 16 / 9 * (max(x, z) + 1.5) / 1.3 * SH.room(Two(x, z), 0, 1)
         assert wide > math.hypot(x, z) + 1.0, (x, z, wide)
     assert SH.room(Two(1.2, 0), 0, 1) == 0  # 近い間は、今までの寄りのまま
+
+
+def test_every_catalog_weapon_has_a_drawing():
+    folder = f"{L.REPO}/games/MiniRing/Weapons/Catalog"
+    for p in os.listdir(folder):
+        name = json.load(open(f"{folder}/{p}", encoding="utf-8-sig"))["name"].split("（")[0]
+        assert L.shape_of(name)[0], name
 
 
 def test_the_wipe_hides_the_cut_and_nothing_else():
