@@ -9,6 +9,7 @@ import re
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 
 VOICE = {"voice": "Yuki", "speed": 1.02}
@@ -18,7 +19,13 @@ KANJI = {c: str(i) for i, c in enumerate("〇一二三四五六七八九")}
 
 def say(url, text, **k):
     req = urllib.request.Request(url, json.dumps({"text": text} | k).encode(), {"Content-Type": "application/json"})
-    return json.load(urllib.request.urlopen(req, timeout=120))
+    for wait in (1, 2, 4, 8, 15, None):  # 何本もの試合が同時に頼むと、受付があふれて断られることがある
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=300))
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            if wait is None or isinstance(e, urllib.error.HTTPError):
+                raise
+            time.sleep(wait)
 
 
 def numbers(s):
