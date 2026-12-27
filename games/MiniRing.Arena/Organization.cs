@@ -15,7 +15,12 @@ namespace MiniRing.Arena;
 /// <param name="VoxelTop">罫の飾り（ボクセル）の面の上。</param>
 /// <param name="VoxelBottom">罫の飾りの面の下。</param>
 /// <param name="VoxelSide">罫の飾りの側面。</param>
-internal sealed record OrgColors(Vector4 Accent, Vector4 AccentLight, Vector4 AccentDeep, Vector4 Text, Vector4 Muted, Vector4 Ink, Vector3 VoxelTop, Vector3 VoxelBottom, Vector3 VoxelSide);
+internal sealed record OrgColors(Vector4 Accent, Vector4 AccentLight, Vector4 AccentDeep, Vector4 Text, Vector4 Muted, Vector4 Ink, Vector3 VoxelTop, Vector3 VoxelBottom, Vector3 VoxelSide)
+{
+    /// <summary>青コーナー（2 人目の席）の板の明るい側と濃い側。撲刀は白方。</summary>
+    public Vector4 SecondCorner { get; init; } = new(0.2f, 0.42f, 0.95f, 0.94f);
+    public Vector4 SecondCornerDeep { get; init; } = new(0.05f, 0.14f, 0.52f, 0.94f);
+}
 
 /// <summary>会場の歓声の大きさ（団体の違い。1 が WVC の今の音）。</summary>
 /// <param name="ReactionGain">出来事への反応（歓声・どよめき・悲鳴）にかける倍率。</param>
@@ -33,6 +38,12 @@ internal sealed record OrgCrowd(float ReactionGain, float AmbienceGain);
 /// <param name="ColdOpen">番組の冒頭に 1 行ずつ出す字幕（VFC「ノーレフェリー」…。使わない番組の型は空）。</param>
 internal sealed record OrgText(string OpeningRule, string FinishWord, string DecisionLine, string LiveTag = "LIVE", string Strapline = "", string IntervalSign = "", IReadOnlyDictionary<string, string>? PointWords = null, IReadOnlyList<string>? ColdOpen = null)
 {
+    /// <summary>両コーナーの呼び名（赤・青の順。撲刀は赤方・白方）。null なら赤コーナー・青コーナー。</summary>
+    public IReadOnlyList<string>? CornerNames { get; init; }
+
+    /// <summary>コーナーの呼び名（日本語の画面。英語の画面は <paramref name="red"/> の色の英語）。</summary>
+    public string CornerName(bool red) => CornerNames is { } names && !TvLocale.IsEnglish ? names[red ? 0 : 1] : red ? TvLocale.T("赤コーナー", "RED CORNER") : TvLocale.T("青コーナー", CornerNames is null ? "BLUE CORNER" : "WHITE CORNER");
+
     /// <summary>冒頭の字幕（無ければ空）。</summary>
     public IReadOnlyList<string> ColdOpenLines => ColdOpen ?? [];
 }
@@ -98,6 +109,9 @@ internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json
 {
     /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負）。null なら無い。</summary>
     public PointRules? Points { get; init; }
+
+    /// <summary>試合場に立つ主審（撲刀。<see cref="MatchRules.Official"/>）。null ならいない。</summary>
+    public OfficialSpec? Official { get; init; }
 
     /// <summary>場（リング）の大きさと始めの間。null なら中継の標準。</summary>
     public RingLayout? Ring { get; init; }
@@ -512,9 +526,12 @@ internal static class Organizations
         public required float[] VoxelTop { get; init; }
         public required float[] VoxelBottom { get; init; }
         public required float[] VoxelSide { get; init; }
+        public float[]? SecondCorner { get; init; }
+        public float[]? SecondCornerDeep { get; init; }
 
-        public OrgColors ToColors() => new(Rgba(Accent, "colors.accent"), Rgba(AccentLight, "colors.accentLight"), Rgba(AccentDeep, "colors.accentDeep"), Rgba(Text, "colors.text"),
-            Rgba(Muted, "colors.muted"), Rgba(Ink, "colors.ink"), Rgb(VoxelTop, "colors.voxelTop"), Rgb(VoxelBottom, "colors.voxelBottom"), Rgb(VoxelSide, "colors.voxelSide"));
+        public OrgColors ToColors() => new OrgColors(Rgba(Accent, "colors.accent"), Rgba(AccentLight, "colors.accentLight"), Rgba(AccentDeep, "colors.accentDeep"), Rgba(Text, "colors.text"),
+            Rgba(Muted, "colors.muted"), Rgba(Ink, "colors.ink"), Rgb(VoxelTop, "colors.voxelTop"), Rgb(VoxelBottom, "colors.voxelBottom"), Rgb(VoxelSide, "colors.voxelSide")) is var colors && SecondCorner is { } second
+            ? colors with { SecondCorner = Rgba(second, "colors.secondCorner"), SecondCornerDeep = Rgba(SecondCornerDeep ?? second, "colors.secondCornerDeep") } : colors;
     }
 
     private sealed class EntryDto
@@ -639,9 +656,13 @@ internal static class Organizations
         public string? IntervalSign { get; init; }
         public Dictionary<string, string>? PointWords { get; init; }
         public List<string>? ColdOpen { get; init; }
+        public string[]? CornerNames { get; init; }
 
         public OrgText ToText() => new(Need(OpeningRule, "text.openingRule"), Need(FinishWord, "text.finishWord"), Need(DecisionLine, "text.decisionLine"),
-            string.IsNullOrWhiteSpace(LiveTag) ? "LIVE" : LiveTag, Strapline ?? "", IntervalSign ?? "", PointWords, ColdOpen?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList() ?? []);
+            string.IsNullOrWhiteSpace(LiveTag) ? "LIVE" : LiveTag, Strapline ?? "", IntervalSign ?? "", PointWords, ColdOpen?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList() ?? [])
+        {
+            CornerNames = CornerNames is null or { Length: 2 } ? CornerNames : throw new InvalidDataException("text.cornerNames は 2 つ（赤・青の席の順）にしてください。"),
+        };
     }
 
     private sealed class DraftDto

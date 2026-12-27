@@ -101,9 +101,9 @@ public static class BoxingRenderer
             AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
         }
 
-        foreach (var npc in game.Crowd)
+        foreach (var npc in game.Bystanders)
         {
-            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）
+            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）と主審
         }
 
         foreach (var weapon in game.Weapons)
@@ -124,6 +124,7 @@ public static class BoxingRenderer
         }
 
         game.AddPanels(instances); // 揺れる布
+        game.AddFlags(instances); // 主審の旗
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
         game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
@@ -281,7 +282,7 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
         var staging = game.Staging;
-        foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
+        foreach (var fighter in game.AllFighters.Concat(game.Bystanders)) // 選手・会場の NPC・主審
         {
             if (fighter.Voxels is not { } body)
             {

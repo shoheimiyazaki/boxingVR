@@ -360,6 +360,11 @@ internal sealed class ClothCover
     internal static Vector3? ColorAt(Costume costume, BodyPartKind kind, Vector3 n, int column, int row, bool distalHigh)
     {
         var clothes = costume.Clothes;
+        if (costume.Tasuki is { } tasuki && kind == BodyPartKind.Chest && OnTasuki(n))
+        {
+            return Clothes.Rgb(tasuki);
+        }
+
         var distal = distalHigh ? n.X : -n.X; // 腕の手の側が +1
         var down = -n.Y; // 脚の足の側が +1
         var (covered, along) = kind switch
@@ -390,6 +395,32 @@ internal sealed class ClothCover
         }
 
         return clothes.Pattern(kind, n, column, distalHigh) ?? (kind is BodyPartKind.Pelvis or BodyPartKind.Thigh or BodyPartKind.Shin ? Clothes.Rgb(clothes.Trousers) : clothes.TopColor);
+    }
+
+    /// <summary>たすきの帯の幅の半分（胸の箱の −1〜1。胸の幅の約 1/7 の帯）。</summary>
+    private const float TasukiHalfWidth = 0.14f;
+
+    /// <summary>
+    /// 胸の箱の場所 <paramref name="n"/> がたすきの上か: 前は肩から脇の下へ外に下り、脇は横へ回り、背中では反対の肩へ上って真ん中で交わる。
+    /// </summary>
+    private static bool OnTasuki(Vector3 n)
+    {
+        const float shoulder = 0.5f;
+        const float underArm = -0.45f;
+        var down = Math.Clamp((1f - n.Y) / (1f - underArm), 0f, 1f); // 肩 0 → 脇の下 1
+        if (n.Y < underArm - TasukiHalfWidth)
+        {
+            return false;
+        }
+
+        if (n.Z >= 0f)
+        {
+            return MathF.Abs(MathF.Abs(n.X) - float.Lerp(shoulder, 0.95f, down * down)) < TasukiHalfWidth;
+        }
+
+        // 背中: 左の肩 → 右の脇、右の肩 → 左の脇の 2 本。
+        var across = float.Lerp(shoulder, -0.95f, down);
+        return MathF.Abs(n.X - across) < TasukiHalfWidth || MathF.Abs(n.X + across) < TasukiHalfWidth;
     }
 
     /// <summary>布の目: セルごとのわずかな明るさの揺らぎと、縦のゆるいしわ。</summary>

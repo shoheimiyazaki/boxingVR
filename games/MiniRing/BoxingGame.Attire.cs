@@ -104,7 +104,9 @@ public sealed partial class BoxingGame
             foreach (var part in body.Layers)
             {
                 var top = part.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm;
-                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null, shoesOnly: AllCloth && (top ? costume.TopThick : costume.LegThick) > 0);
+                // 布（PBD）が覆う部位は靴だけ。上が裸・ボクセルの上着なら、上は殻で描く（たすき・T シャツ）。
+                var sewn = AllCloth && (top ? costume is { TopThick: > 0, Sleeve: >= 0f, VoxelTop: false } : costume.LegThick > 0);
+                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null, shoesOnly: sewn);
                 foreach (var spec in costume.Panels)
                 {
                     if (spec.Part == part.Kind && !(part.Kind == BodyPartKind.Head && part.CellColors is not null) && ClothPanel.Hang(part, spec) is { } panel)

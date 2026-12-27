@@ -17,7 +17,10 @@
     "ink": [0.03, 0.04, 0.13, 0.9],
     "voxelTop": [0.96, 0.4, 0.26],
     "voxelBottom": [0.66, 0.12, 0.08],
-    "voxelSide": [0.28, 0.04, 0.03]
+    "voxelSide": [0.28, 0.04, 0.03],
+    // 2 人目の席は白方（たすき・主審の旗と同じ）。
+    "secondCorner": [0.74, 0.76, 0.8, 0.94],
+    "secondCornerDeep": [0.4, 0.42, 0.48, 0.94]
   },
   // 明るい体育館: 影を薄く、周りを暗くしない。
   "arenaMood": {
@@ -29,7 +32,8 @@
     "vignette": 0.35,
     "exposure": 1
   },
-  "bell": "gong",
+  // ゴングは鳴らさない。始め・やめ・一本・勝負ありは、試合場の主審が声と赤白の旗で示す（match.official）。
+  "bell": "none",
   // 番組の型: WVC と同じ地上波の中継（紋章・色・言葉だけ団体の値）。選手の比較の表とコールは外す（IVF と同じ）。
   "show": "wvc",
   "showSkip": ["tape", "call"],
@@ -58,8 +62,13 @@
     "judgesDecision": false, "regrowth": { "speed": 0.0001, "tickSeconds": 0.4196, "stuckDoublingSeconds": 0 }, "referee": true, "arena": "openFloor",
     "roundSeconds": 60, "rounds": 3,
     "ring": { "size": 10.1, "startGap": 2.817, "shape": "openFloor", "court": 7.5 },
-    // 下は道着の袴・素足、上は裸が基本（T シャツの人もいる）。描画だけ（Characters/wardrobe.json の kendo、docs/CLOTHING.md）。
+    // 下は道着の袴・素足、上は裸が基本（黒っぽい T シャツの人もいる）。赤と白の印は胸のたすきだけ。描画だけ（Characters/wardrobe.json の kendo、docs/CLOTHING.md）。
     "attire": "kendo",
+    // 主審: 選手と同じ物理の体。右手に赤旗・左手に白旗を持ち、赤方が右・白方が左に見える側へ動き続ける。巻き込まれて倒れると、その試合はそこから規則なし（docs/BOKUTO.md）。
+    "official": {
+      "look": { "height": 1, "arms": 1, "legs": 1, "muscle": 0.95, "clothes": { "jacket": "#1f222c", "tie": "#5a1016" } },
+      "distance": 2.0, "lawlessSeconds": 120
+    },
     "points": {
       "points": 2,
       "targets": [
@@ -125,7 +134,8 @@
         "放送席は、どんなにひどい傷でも、武道の中継の品位を崩さない。傷は見えたとおりに言い、驚きも冗談も言わず、すぐに技量・残心・礼法の話へ戻る。",
         "規則は木刀之部と同じ。面・小手・胴・突きを、刃筋を立てて、刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
         "刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
-        "倒れて 10 カウントで立てない、または刀を持てなければ、体崩れでそこで負け。"
+        "倒れて 10 カウントで立てない、または刀を持てなければ、体崩れでそこで負け。",
+        "ゴングは無い。主審が試合場の中に立ち、声と赤白の旗で試合を進める。主審が巻き込まれて倒れたら、その試合はそこから規則が無くなり、死ぬか、意識を失って 10 カウント倒れたままの方が負け。"
       ],
       "commentary": { "intro": "全日本撲刀連盟が主催する全日本撲刀選手権大会の真剣之部。防具なしで日本刀を握り、面・小手・胴・突きの有効打突を先に 2 本取った方が勝つ。連盟は、木刀之部と同じ規則で足りるとしている。" }
     }
@@ -136,8 +146,9 @@
   "ranking": { "membersOnly": true, "win": 3, "draw": 1, "finishBonus": 0 },
   "text": {
     "openingRule": "打受相成　・　防具なし・木刀の三本勝負　・　本戦{seconds}秒、同数なら延長",
-    "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "木刀落とし 反則", "AIUCHI": "相打ち" },
+    "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "木刀落とし 反則", "AIUCHI": "相打ち", "LAWLESS": "主審が倒れた　規則なし" },
     "finishWord": "勝負あり",
+    "cornerNames": ["赤方", "白方"],
     "decisionLine": "延長終了　・　引き分け"
   },
   "rulesSheet": [
@@ -147,13 +158,15 @@
     "放送席は、どんなにひどい傷でも、武道の中継の品位を崩さない。傷は見えたとおりに言い、驚きも冗談も言わず、すぐに技量・残心・礼法の話へ戻る。",
     "面・小手・胴・突きを、刃筋を立てて、木刀の先の方で、十分な速さで打てば一本。先に 2 本取った方の勝ち。同時に打てば相打ちで、どちらも取らない。",
     "木刀を落とす・白線の外に出ると反則で、2 回で相手に一本。本戦が同数なら延長で、先に 1 本取った方の勝ち。",
-    "倒れて 10 カウントで立てない、または木刀を持てなければ、体崩れでそこで負け。"
+    "倒れて 10 カウントで立てない、または木刀を持てなければ、体崩れでそこで負け。",
+    "ゴングは無い。主審が試合場の中に立ち、「始め」「小手あり」「勝負あり」などの声と同時に、赤方が取れば赤旗、白方が取れば白旗を上げる。",
+    "主審も同じ場所にいる生身の人で、巻き込まれて倒れることがある。主審が倒れたら、その試合はそこから規則が無くなる。本数も反則も「やめ」も無く、死ぬか、意識を失って 10 カウント倒れたままの方が負け。"
   ],
   "draft": {
     "bellWord": "始め",
     "finishCall": "勝負あり！",
     "winLine": "{winner}の勝ち！",
-    "drawLine": "",
+    "drawLine": "引き分け。両者、分けました。",
     "fallenCall": "{victim}、倒れた！"
   },
   "lint": { "callWords": ["面", "小手", "胴", "突き", "一本", "倒れ", "勝負あり", "引き分け"] },
@@ -189,7 +202,7 @@
       "sport": "Bokuto",
       "text": {
         "openingRule": "Wooden swords, no armour  ·  First to two points  ·  {seconds} sec, then overtime",
-        "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SWORD", "AIUCHI": "SIMULTANEOUS" },
+        "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SWORD", "AIUCHI": "SIMULTANEOUS", "LAWLESS": "REFEREE DOWN — NO RULES" },
         "finishWord": "MATCH",
         "decisionLine": "Overtime complete  ·  Draw"
       },
@@ -211,7 +224,7 @@
         "bellWord": "Hajime",
         "finishCall": "That's the match!",
         "winLine": "{winner} wins!",
-        "drawLine": "",
+        "drawLine": "It's a draw!",
         "fallenCall": "{victim} is down!"
       },
       "cast": {

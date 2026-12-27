@@ -44,6 +44,12 @@
 | `StageVox/*.vox`（下の自作を除く） | [Poly Haven](https://polyhaven.com/models) のモデル: `Barrel_01`・`CashRegister_01`・`Chandelier_01`・`Chandelier_03`・`CoffeeCart_01`・`SchoolChair_01`・`WetFloorSign_01`・`bar_chair_round_01`・`barrel_03`・`brass_candleholders`・`brass_goblets`・`caged_hanging_light`・`cardboard_box_01`・`ceiling_fan`・`cement_bag`・`ceramic_vase_01`・`classic_laptop`・`concrete_road_barrier`・`concrete_road_barrier_02`・`covered_car`・`dining_chair_02`・`drawer_cabinet`・`drill_press_01`・`electric_stove`・`exterior_aircon_unit`・`fancy_picture_frame_01`・`fancy_picture_frame_02`・`fire_hydrant`・`flood_lights`・`hand_truck`・`hanging_industrial_lamp`・`hanging_picture_frame_01`・`hanging_picture_frame_02`・`industrial_storage_cart`・`industrial_wall_lamp`・`korean_fire_extinguisher_01`・`korean_public_payphone_01`・`ladder_sectioned_01`・`metal_office_desk`・`metal_tool_chest`・`metal_trash_can`・`modern_ceiling_lamp_01`・`modular_airduct_circular_01`・`modular_airduct_rectangular_01`・`modular_industrial_pipes_01`・`modular_pipes`・`modular_street_seating`・`mounted_fluorescent_lights`・`old_military_compressor`・`old_tyre`・`ornate_mirror_01`・`overhead_crane`・`painted_wooden_bench`・`planter_box_01`・`planter_box_02`・`plastic_crate_02`・`portable_generator`・`portable_welding_cart`・`potted_plant_01`・`potted_plant_02`・`power_box_01`・`propane_tank`・`round_wooden_table_01`・`security_camera_01`・`standing_chalkboard_01`・`steel_frame_shelves_01`・`steel_frame_shelves_03`・`street_lamp_01`・`tea_set_01`・`tool_cart`・`trashbag`・`utility_box_01`・`utility_box_02`・`vintage_cabinet_01`・`vintage_grandfather_clock_01`・`vintage_suitcase`・`wall_clock`・`wine_barrel_01`・`wine_bottles_01`・`wooden_crate_02`・`wooden_ladder_02`・`worn_metal_rack` | CC0 | 1K の glTF をマスの立体へ直した（`tools/stage-assets/voxelize.py`、名前の対応は `stage_models.json`） |
 | `StageVox/` の電車・駅の看板・瓦礫・ショベルカー・ブロックの山・鉄骨・鉄筋・フック・コイル・歯車・炉・バルブ・制御盤・鋼板・酒の棚・カーテン・花・ネオン・絵 | 自作（`tools/stage-assets/make_props.py`） | このリポジトリ | 計算で作る |
 
+# 撲刀の主審の声の出典
+
+| 素材 | 出典 | ライセンス | 使い方 |
+|---|---|---|---|
+| `Official/*.wav`（24 点） | Windows の読み上げ（OneCore の Microsoft Ichiro）で作った声（`tools/official-voice/make.py`） | **未確認**: Windows の声で作った音をゲームに入れて配ってよいかの条件を確かめていない。配る前に確かめるか、人の声・条件の分かる声に差し替える | 44.1 kHz・モノラルにし、鳴らすときに部屋の響きを足す |
+
 # 銃の音の出典
 
 | 素材 | 出典 | ライセンス | 使い方 |

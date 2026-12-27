@@ -276,6 +276,14 @@ public sealed partial class Fighter
     /// <summary>診断用の、生成時に解決された体の設定。</summary>
     public FighterTuning Tuning => _tuning;
 
+    /// <summary>腰を落とせる深さの上限（規則が無くなった試合では <see cref="FighterTuning.GroundCrouch"/>）。</summary>
+    private float MaxCrouch => _toGround ? _tuning.GroundCrouch : _tuning.MaxCrouch;
+
+    private bool _toGround;
+
+    /// <summary>倒れた相手を打ち下ろせる深さまで腰を落としてよいことにする（主審が倒れて規則が無くなったとき。レフェリーなしの試合の体と同じ）。</summary>
+    internal void CrouchToGround() => _toGround = true;
+
     /// <summary>体の剛体の現在の質量 [kg]。</summary>
     public float PartMass(int part) => _world.GetMass(part);
 

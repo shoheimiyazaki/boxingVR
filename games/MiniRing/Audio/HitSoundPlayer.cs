@@ -258,6 +258,23 @@ public sealed class HitSoundPlayer : IDisposable
         }
     }
 
+    /// <summary>主審の声（<see cref="OfficialVoice"/>）。ゴングと同じく、ほかの音が多くても必ず鳴らす。</summary>
+    public void PlayOfficial(IReadOnlyList<string> words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        if (!_backend.IsAvailable || words.Count == 0)
+        {
+            return;
+        }
+
+        OpenAlAudioBackend.MakeCurrentOnThisThread();
+        foreach (var word in words)
+        {
+            Reap();
+            Start(new AudioClip("official", AudioSampleFormat.Mono16, HitSound.SampleRate, OfficialVoice.Synthesize(word), IsGenerated: true), 1f);
+        }
+    }
+
     /// <summary>1 ステップぶんの、部位が切り離された音（骨が折れる音と裂ける音）。</summary>
     public void PlaySevers(IReadOnlyList<SeverEvent> severs)
     {

@@ -28,6 +28,12 @@ public sealed record Costume
 
     public int LegThick { get; init; } = 1;
 
+    /// <summary>上をいつも体に沿うボクセルの殻で作るか（<see cref="BoxingGame.AllCloth"/> の撮影でも布（PBD）にしない。ぴったりした T シャツ）。</summary>
+    public bool VoxelTop { get; init; }
+
+    /// <summary>たすきの色（肩の前から脇の下を通り、背中で交わる帯。上が裸でも掛ける）。席ごとの色は <see cref="Wardrobe.For"/> が入れる。</summary>
+    public string? Tasuki { get; init; }
+
     /// <summary>胴・腕・すねに巻く横の帯の色（作業着の反射材・ジャージの線）。</summary>
     public string? Bands { get; init; }
 
@@ -48,7 +54,7 @@ public sealed record Costume
             throw new ArgumentException($"{where}: Sleeve は −1〜2、Leg は 0〜2、TopThick・LegThick は 0〜2 です。");
         }
 
-        foreach (var color in new[] { Bands, Hat?.Color }.Concat(Panels.SelectMany(p => new[] { p.Color, p.Hem })))
+        foreach (var color in new[] { Bands, Tasuki, Hat?.Color }.Concat(Panels.SelectMany(p => new[] { p.Color, p.Hem })))
         {
             _ = color is null ? default : Clothes.Rgb(color);
         }

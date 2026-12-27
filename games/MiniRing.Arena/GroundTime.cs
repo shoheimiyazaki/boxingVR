@@ -120,7 +120,7 @@ internal static class GroundTime
         }
 
         return new GroundBout(redId, blueId, seed, game.Decision ?? game.Message, game.Decision is null && TvScoutResult.IsDeath(game.Message),
-            game.MatchRound, rules.RoundSeconds - game.RoundLeft, episodes, $"physics {Fighter.PhysicsVersion} logic {BoxerBot.LogicVersion}") { Chances = chances };
+            game.MatchRound, game.RoundElapsed, episodes, $"physics {Fighter.PhysicsVersion} logic {BoxerBot.LogicVersion}") { Chances = chances };
 
         void TrackChance(string victim, Fighter self, Fighter attacker)
         {

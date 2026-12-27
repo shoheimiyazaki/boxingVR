@@ -2,18 +2,20 @@ namespace MiniRing.Audio;
 
 /// <summary>
 /// ラウンドの合図の音の選択（団体のファイルの <c>bell</c>）。<c>gong</c> は <see cref="GongSound"/>（今のゴング、音のバイト列は変えない）、
-/// <c>horn</c> は <see cref="HornSound"/>（低く太いホーン）。
+/// <c>horn</c> は <see cref="HornSound"/>（低く太いホーン）、
+/// <c>none</c> は鳴らさない（主審の声 <see cref="OfficialVoice"/> で始めて終わる撲刀）。
 /// </summary>
 public static class BellSound
 {
     /// <summary>音の id の一覧。</summary>
-    public static readonly IReadOnlyList<string> Ids = ["gong", "horn"];
+    public static readonly IReadOnlyList<string> Ids = ["gong", "horn", "none"];
 
     /// <summary>id の合図の音（16-bit モノラル）。<see cref="RoundBell.None"/> なら null。知らない id は例外。</summary>
     public static byte[]? Synthesize(string id, RoundBell bell) => id switch
     {
         "gong" => GongSound.Synthesize(bell),
         "horn" => HornSound.Synthesize(bell),
+        "none" => null,
         _ => throw new ArgumentException($"合図の音 '{id}' は知りません（{string.Join(", ", Ids)}）。", nameof(id)),
     };
 

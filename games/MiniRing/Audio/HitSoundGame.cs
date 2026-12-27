@@ -41,6 +41,9 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     /// <summary>その歩の銃の音の合図（<see cref="GunAudio.Gather"/>）。無ければ鳴らさない。</summary>
     public Func<IReadOnlyList<GunCue>>? CaptureGuns { get; init; }
 
+    /// <summary>その歩の主審の声の言葉（<see cref="OfficialVoice.Gather"/>）。無ければ鳴らさない。</summary>
+    public Func<IReadOnlyList<string>>? CaptureOfficial { get; init; }
+
     /// <param name="inner">包む試合。</param>
     /// <param name="hits">直前の <see cref="Step"/> で起きた打撃。</param>
     /// <param name="sounds">鳴らす先。これはこのオブジェクトと一緒に破棄する。</param>
@@ -95,6 +98,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
             var site = CaptureSite?.Invoke(dt) ?? [];
             var listener = CaptureListener?.Invoke();
             var guns = CaptureGuns?.Invoke() ?? [];
+            var official = CaptureOfficial?.Invoke() ?? [];
             _pendingSounds.Enqueue(() =>
             {
                 _sounds.Listener = listener;
@@ -106,6 +110,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
                 _sounds.PlayPlasma(plasma);
                 _sounds.PlaySite(site);
                 _sounds.PlayGuns(guns);
+                _sounds.PlayOfficial(official);
                 foreach (var cue in crowd) { _sounds.PlayCrowd(cue); }
             });
             return;
@@ -148,6 +153,11 @@ public sealed class HitSoundGame : IGame<BoxingInput>
         if (CaptureGuns is not null)
         {
             _sounds.PlayGuns(CaptureGuns());
+        }
+
+        if (CaptureOfficial is not null)
+        {
+            _sounds.PlayOfficial(CaptureOfficial());
         }
 
         _afterStep?.Invoke(_sounds, dt); // 会場の歓声など、包んだ側が足す音
