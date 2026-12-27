@@ -48,7 +48,7 @@
 
 | 素材 | 出典 | ライセンス | 使い方 |
 |---|---|---|---|
-| `Official/*.wav`（24 点） | Windows の読み上げ（OneCore の Microsoft Ichiro）で作った声（`tools/official-voice/make.py`） | **未確認**: Windows の声で作った音をゲームに入れて配ってよいかの条件を確かめていない。配る前に確かめるか、人の声・条件の分かる声に差し替える | 44.1 kHz・モノラルにし、鳴らすときに部屋の響きを足す |
+| `Official/*.wav`（24 点） | [Qwen3-TTS-12Hz-1.7B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)（話者 Uncle_Fu、2026-12-27 に手元の PC で生成）。AI の合成音声（`tools/official-voice/`） | モデルと道具は Apache-2.0 | 44.1 kHz・モノラルにし、鳴らすときに部屋の響きを足す |
 
 # 銃の音の出典
 

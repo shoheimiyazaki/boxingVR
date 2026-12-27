@@ -222,7 +222,7 @@ public sealed class KendoTests
         Assert.AreEqual(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, plain).X, "線が無ければ、まだ縁は遠い");
     }
 
-    /// <summary>真剣之部は木刀之部と握る物だけが違う: 審判の線・時間・試合場・使ってよい型は同じで、刀には木刀に合わせた型の補正を掛けない（docs/BOKUTO.md §5）。</summary>
+    /// <summary>真剣之部は木刀之部と、握る物と出られる国だけが違う: 審判の線・時間・試合場・使ってよい型は同じで、刀には木刀に合わせた型の補正を掛けない（docs/BOKUTO.md §5）。</summary>
     [TestMethod]
     public void TheLiveBladeDivisionChangesOnlyTheSword()
     {
@@ -231,9 +231,9 @@ public sealed class KendoTests
         CollectionAssert.AreEqual(Vkf.Entry.Forms!.ToList(), live.Entry.Forms!.ToList());
         Assert.AreEqual(WeaponKind.Katana, live.Entry.Issue);
 
-        var (jin, yoandry, division) = OrgBouts.Enter(live, CharacterRoster.Get("jin"), CharacterRoster.Get("yoandry"));
+        var (jin, takumi, division) = OrgBouts.Enter(live, CharacterRoster.Get("jin"), CharacterRoster.Get("takumi-ishiguro"));
         Assert.AreEqual("shinken", division.Id);
-        foreach (var fighter in new[] { jin, yoandry })
+        foreach (var fighter in new[] { jin, takumi })
         {
             Assert.AreEqual(WeaponKind.Katana, fighter.Weapon);
             var used = fighter.WeaponStyle!.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
@@ -241,7 +241,21 @@ public sealed class KendoTests
         }
 
         var textbook = WeaponCatalog.Textbook(WeaponKind.Katana).Forms?.GetValueOrDefault("flow-men");
-        Assert.AreEqual(textbook, yoandry.WeaponStyle!.Forms?.GetValueOrDefault("flow-men"), "刀の教科書のまま");
+        Assert.AreEqual(textbook, takumi.WeaponStyle!.Forms?.GetValueOrDefault("flow-men"), "刀の教科書のまま");
+    }
+
+    /// <summary>全日本の大会（真剣之部）に出られるのは日本の選手だけ。世界の大会（木刀之部）は国を問わない（docs/BOKUTO.md §5）。</summary>
+    [TestMethod]
+    public void OnlyJapaneseFightersEnterTheAllJapanDivision()
+    {
+        var (home, abroad) = (CharacterRoster.Get("jin"), CharacterRoster.Get("konrad"));
+        var (world, japan) = (Vkf.In(Vkf.Division("open")), Vkf.In(Vkf.Division("shinken")));
+        Assert.IsNull(OrgBouts.Ineligible(world, abroad));
+        Assert.IsNull(OrgBouts.Ineligible(japan, home));
+        Assert.Contains("日本", OrgBouts.Ineligible(japan, abroad)!);
+        Assert.IsNull(OrgBouts.Ineligible(Vkf, abroad), "団体には出られる");
+        Assert.AreEqual("open", string.Join(' ', OrgBouts.DivisionsOf(Vkf, abroad).Select(d => d.Id)));
+        Assert.AreEqual("open shinken", string.Join(' ', OrgBouts.DivisionsOf(Vkf, home).Select(d => d.Id)));
     }
 
     /// <summary>誰も本籍を置かない真剣之部には、キャンペーンの大会を置かない。木刀之部の大会の id は前のまま（作ったボクサーの戦績が引く）。</summary>

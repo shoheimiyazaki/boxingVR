@@ -236,7 +236,7 @@ internal static class OrgBouts
         return CharacterProfile.ScaleWeightOf(character.Build);
     }
 
-    /// <summary>出られない理由（出られるなら null）。武器・教科書・指定装備を着用できるかを見る（体重は階級を選ぶだけ）。</summary>
+    /// <summary>出られない理由（出られるなら null）。武器・教科書・国・指定装備を着用できるかを見る（体重は階級を選ぶだけ）。</summary>
     public static string? Ineligible(Organization org, FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(org);
@@ -277,6 +277,12 @@ internal static class OrgBouts
         if (org.Entry.Textbooks is { } books && !books.Contains(character.StyleName))
         {
             return $"{org.LogoText} に出られる流派ではありません（{character.HudName} の教科書は {character.StyleName}）。";
+        }
+
+        if (org.Entry.Countries is { } countries && !countries.Contains(character.Country.Id))
+        {
+            var names = string.Join("・", countries.Select(c => CharacterRoster.Countries[c].Name));
+            return $"{org.LogoText} {org.Section?.Name}に出られるのは {names} の選手だけです（{character.HudName} は {character.Country.Name}）。";
         }
 
         return null;

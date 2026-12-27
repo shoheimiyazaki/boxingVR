@@ -136,7 +136,7 @@ internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json
 internal sealed record OrgRegrowth(float Speed, float TickSeconds, float StuckDoublingSeconds);
 
 /// <summary>
-/// 出場の条件（団体のファイルの <c>entry</c>）。条件は選手の見える物（はめる物・武器・教科書）だけで決め、強さの値は見ない（CLAUDE.md §1.7）。
+/// 出場の条件（団体のファイルの <c>entry</c>）。条件は選手の見える物（はめる物・武器・教科書・国）だけで決め、強さの値は見ない（CLAUDE.md §1.7）。
 /// </summary>
 /// <param name="Gear">団体が着けさせるはめる物（IVF はグローブ）。null なら選手のはめる物のまま。</param>
 /// <param name="Weapons">武器を握った選手が出られるか。</param>
@@ -153,6 +153,9 @@ internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, I
     /// null なら武器の教科書のまま。
     /// </summary>
     public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
+
+    /// <summary>出られる国の id（国の表 <c>countries.json</c>。全日本撲刀選手権大会は日本だけ）。null なら国を問わない。</summary>
+    public IReadOnlyList<string>? Countries { get; init; }
 }
 
 /// <summary>階級か部門（団体のファイルの <c>divisions</c>。体重の階級は軽い順、部門は並びの先が本籍: <see cref="OrgBouts.DivisionOf"/>）。</summary>
@@ -544,6 +547,7 @@ internal static class Organizations
         public string? Issue { get; init; }
         public string[]? Forms { get; init; }
         public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
+        public string[]? Countries { get; init; }
 
         private static MiniRing.Weapons.HandWear Wear(string name, string field)
         {
@@ -595,9 +599,14 @@ internal static class Organizations
                 throw new InvalidDataException($"entry.textbooks は BotCatalog のスタイルの名前の並びにしてください（{string.Join(", ", MiniRing.Bots.BotCatalog.Styles.Select(s => s.Name))}）。何でもよければ書かない。");
             }
 
+            if (Countries is { } countries && (countries.Length == 0 || countries.Any(c => !MiniRing.Characters.CharacterRoster.Countries.ContainsKey(c))))
+            {
+                throw new InvalidDataException($"entry.countries は国の表の id の並びにしてください（{string.Join(", ", MiniRing.Characters.CharacterRoster.Countries.Keys)}）。国を問わなければ書かない。");
+            }
+
             // null の欄は「差分なし」= 渡す武器の教科書のまま（部門の決まりが、団体の差分を外すのに使う。null のまま重ねると教科書の値まで消える）。
             var weaponBot = WeaponBot is null ? null : new System.Text.Json.Nodes.JsonObject(WeaponBot.Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
-            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = weaponBot };
+            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = weaponBot, Countries = Countries };
         }
     }
 
