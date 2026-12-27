@@ -528,7 +528,7 @@ def not_do(x, s):
 
 
 def ippon(f, t, name):
-    """剣道の一本: 何が決まりの線を越えたか。"""
+    """撲刀の一本: 何が決まりの線を越えたか。"""
     who, call = next((w, c) for s, w, c, good in f.points() if abs(s - t) < .01 and good)
     F, n, foe = Facts(), f.names, {"red": "blue", "blue": "red"}[who]
     x = min((x for x in f.blows if x["by"] == who and -.6 < t - x["t"] < 2.5), key=lambda x: abs(t - x["last"]), default=None)
@@ -617,7 +617,7 @@ def pick(f, k, used, kinds=("weapon", "fist")):
 
 def topics(f, plan=None):
     """{"rest1": [題材…], …, "end": [題材…], "stop": [題材…]}。plan（番組の定義）があれば、その指定（種類と時刻）を使う。
-    stop は、ラウンドの途中で試合の時計を止めて見せる題材（"at" が止める時刻）。剣道は休みが無いので、一本ごとに止める。"""
+    stop は、ラウンドの途中で試合の時計を止めて見せる題材（"at" が止める時刻）。撲刀は休みが無いので、一本ごとに止める。"""
     def make(c, name, until):
         kind = c["kind"]
         if kind == "blow":
@@ -638,7 +638,7 @@ def topics(f, plan=None):
 
     out, used = {}, []
     goals = [p[0] for p in f.points() if p[3]]
-    by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)  # 剣道が一本で決まった
+    by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)  # 撲刀が一本で決まった
     end = ippon(f, goals[-1], "end") if by_point else why(f)
     stops = (plan or {}).get("stop", [{"kind": "ippon", "t": t} for t in (goals[:-1] if by_point else goals)])
     out["stop"] = []

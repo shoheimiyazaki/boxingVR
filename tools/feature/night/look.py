@@ -301,7 +301,7 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
 
 @skinned
 def gauges(th, g, start=.2):
-    """剣道の一本の 3 つの計器: 速さ・当たった所（切っ先から）・刃筋。線を越えたかどうかも出す。"""
+    """撲刀の一本の 3 つの計器: 速さ・当たった所（切っ先から）・刃筋。線を越えたかどうかも出す。"""
     rows = [("速さ", f"{round(g['speed'] * 3.6)}", "km/h", f"一本の線 {round(g['need'] * 3.6)} km/h 以上", min(1, g["speed"] / 16), g["need"] / 16, g["speed"] >= g["need"]),
             ("切っ先からの距離", f"{max(0, g['tip']) * 100:.0f}", "cm", "一本の線 45 cm まで", min(1, max(0, g["tip"]) / .9), .5, g["tip"] <= .45)]
     if g["edge"] is not None:
