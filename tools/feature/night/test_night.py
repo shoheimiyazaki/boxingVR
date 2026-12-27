@@ -432,6 +432,13 @@ def test_replays_are_seen_from_the_side_without_the_referee():
     assert SH.near_side(f, 0, behind, "blue") == 0, "主審の立つ側からは撮らない"
 
 
+def test_the_first_frame_is_replaced_by_the_next_one():
+    import edit
+    frames = lambda n: iter([np.array([i]) for i in range(n)])
+    assert [int(x[0]) for x in edit.settled(frames(4))] == [1, 1, 2, 3], "長さは変えず、先頭だけを次のコマにする"
+    assert [int(x[0]) for x in edit.settled(frames(1))] == [0] and list(edit.settled(frames(0))) == []
+
+
 def test_an_arm_stretched_at_the_camera_is_in_the_way():
     import numpy as np
     import views as V

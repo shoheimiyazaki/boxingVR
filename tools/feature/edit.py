@@ -479,8 +479,25 @@ def limit(x, ceiling):
     return np.clip(x * gain[:, None], -ceiling, ceiling)
 
 
+def settled(frames):
+    """先頭の 1 コマを、次のコマで置き換える。撮りの先頭のコマは、床の血の描き込み（1 コマに直すタイルに上限がある）がまだ追いついていないことがある。"""
+    first = next(frames, None)
+    if first is None:
+        return
+    second = next(frames, None)
+    yield first if second is None else second.copy()
+    if second is not None:
+        yield second
+        yield from frames
+
+
 def decode(path, a, dur, look=""):
     """動画の a 秒から dur 秒を 1 コマずつ。look は ffmpeg の絵の調整。"""
+    frames = decoded(path, a, dur, look)
+    return settled(frames) if a < 1 / FPS else frames
+
+
+def decoded(path, a, dur, look):
     vf = ",".join(v for v in [look, f"scale={W}:{H}:flags=bicubic", f"fps={FPS}"] if v)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-i", path, "-t", f"{dur + .1:.4f}", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, bufsize=W * H * 3)
     try:

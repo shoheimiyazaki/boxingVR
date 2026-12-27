@@ -202,7 +202,8 @@ def plan(root):
     f, w = Fight(root), read(f"{root}/words.json")
     events = F.events(f)
     spans = w["spans"]
-    takes = SH.live(f, events, spans)
+    one = next(x for x in read(f"{os.path.dirname(root)}/show.json")["fights"] if x["id"] == os.path.basename(root))
+    takes = SH.live(f, events, spans, one.get("fallen", 66))
     p = {"spans": spans, "tale": {}, "beats": {}, "rest": {}}
     for s in SIDES:
         p["tale"][s] = lasts(w["tale"][s], 7.5, .5, w["ring"][s]["seconds"] + .9)

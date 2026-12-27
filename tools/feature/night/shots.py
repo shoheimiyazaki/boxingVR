@@ -149,8 +149,8 @@ def room(f, a, z):
     return round(max(need), 3)
 
 
-def live(f, events, rows):
-    """生の区間の撮り。rows（spans の返り値）の各区間に "cuts": [{"take", "a", "z"}] を足して返す。"""
+def live(f, events, rows, fallen=66):
+    """生の区間の撮り。rows（spans の返り値）の各区間に "cuts": [{"take", "a", "z"}] を足して返す。fallen は、倒れた選手を見下ろすカメラの向き [度]。"""
     takes = []
     for s in rows:
         s["cuts"] = []
@@ -158,7 +158,7 @@ def live(f, events, rows):
             name = f"{s['id']}{'abcdefghij'[i]}"
             if c[0] in "FO" and len(c) > 1:
                 who = c[1:] if c[0] == "F" else FOE[c[1:]]
-                k = {"on": who, "az": 66 if c[0] == "F" else -14, "el": 44 if c[0] == "F" else 6, "dist": 3.3 if c[0] == "F" else 2.7, "distTo": 2.7 if c[0] == "F" else 2.4, "fov": 38}
+                k = {"on": who, "az": fallen if c[0] == "F" else -14, "el": 44 if c[0] == "F" else 6, "dist": 3.3 if c[0] == "F" else 2.7, "distTo": 2.7 if c[0] == "F" else 2.4, "fov": 38}
             elif c == "W":
                 k = crane(f, max(0, a) + .5)
             else:
