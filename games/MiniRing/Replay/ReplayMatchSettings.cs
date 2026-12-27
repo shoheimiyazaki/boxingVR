@@ -94,6 +94,7 @@ public sealed record ReplayMatchSettings(
         _ = Ring?.Validated();
         _ = Venue?.Validated();
         Rules?.PointRules?.Validate();
+        _ = Rules?.Official?.Validate();
         if (!Enum.IsDefined(Armor))
         {
             throw new ArgumentException("Invalid armor in replay settings.");

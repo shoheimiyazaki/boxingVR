@@ -102,7 +102,7 @@ public sealed class MenuStateTests
         Assert.AreEqual(MenuAction.StartMatch, start.Action);
         Assert.AreEqual("sean", start.Match!.Red.Id);
         Assert.AreEqual(state.Roster[state.BlueCursor].Id, start.Match.Blue.Id);
-        Assert.AreEqual(WeaponKind.WoodenClub, start.Match.Corners.PlayerWeapon, "the picked character's weapon goes to the match (no weapon row)");
+        Assert.AreEqual(CharacterRoster.Get("sean").Weapon, start.Match.Corners.PlayerWeapon, "the picked character's weapon goes to the match (no weapon row)");
         Assert.AreEqual(MatchMode.Single, start.Match.Mode);
         Assert.IsTrue(start.Match.Referee);
     }

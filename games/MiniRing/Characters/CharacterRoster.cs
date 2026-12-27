@@ -183,6 +183,15 @@ public static class CharacterRoster
             knownIds, language);
     }
 
+    /// <summary>目録の文字列と、オリジナルの武器の中身（<c>body.weapon: "custom"</c> のとき。無ければ null）から 1 人を読む。</summary>
+    public static FighterCharacter FromFile(string fileName, string json, WeaponSource? weapon, IReadOnlyCollection<string>? knownIds = null, string language = DisplayLanguage.Japanese)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        var hash = FighterPackage.HashOfManifest(json);
+        var content = weapon is null ? null : new FighterPackageContent(json, hash, FighterMoves.None, new Dictionary<string, string>(), weapon);
+        return FromSources([new FighterSource(fileName, json, hash, null, content)], knownIds, language).Single();
+    }
+
     private static IReadOnlyList<FighterCharacter> FromSources(IReadOnlyList<FighterSource> sources, IReadOnlyCollection<string>? knownIds, string language)
     {
         var parsed = new List<(string FileName, FileDto Dto, FighterSource Source)>();

@@ -94,11 +94,17 @@ public static class UserFighters
             throw new InvalidDataException($"id '{id}' のファイターは既にあります（{path}）。別の名前にするか、上書きしてください。");
         }
 
+        FighterPackage.RefuseLeftoverWeapon(FighterPackage.DirectoryOf(root, id), checkedCharacter);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
         try
         {
+            if (CharacterFile.CustomWeapon(checkedCharacter) is { } weapon)
+            {
+                FighterPackage.WriteWeapon(FighterPackage.DirectoryOf(root, id), weapon);
+            }
+
             File.Move(temp, path, overwrite: true);
             var reread = CharacterRoster.LoadFile(FighterPackage.DirectoryOf(root, id), [.. others.Where(other => other != id)]);
             return (reread, path);

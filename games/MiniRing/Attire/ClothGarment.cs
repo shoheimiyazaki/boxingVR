@@ -287,7 +287,7 @@ internal sealed class ClothGarment
             Add(0.025f, false, legs);
         }
 
-        if (costume.TopThick > 0 && costume.Sleeve >= 0f)
+        if (costume.TopThick > 0 && costume.Sleeve >= 0f && !costume.VoxelTop)
         {
             BodyPartKind[] body = [BodyPartKind.Chest, BodyPartKind.Abdomen, BodyPartKind.Pelvis, .. costume.Sleeve > 0f ? new[] { BodyPartKind.UpperArm } : [], .. costume.Sleeve > 1f ? new[] { BodyPartKind.Forearm } : []];
             Add(0.029f, true, body);

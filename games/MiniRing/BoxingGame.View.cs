@@ -327,7 +327,7 @@ public sealed partial class BoxingGame
         var calling = PointWords is not null && SincePointCall <= PointCallHud.ShowSeconds;
         if (calling)
         {
-            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : new Vector4(0.5f, 0.65f, 1f, 1f), PointWords));
+            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : SecondTint(new Vector4(0.5f, 0.65f, 1f, 1f)), PointWords));
         }
 
         if (Message.Length > 0 && !calling)

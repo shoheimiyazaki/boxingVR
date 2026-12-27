@@ -20,6 +20,7 @@ public sealed partial class BoxingGame
     private readonly List<ClothSweep> _sweeps = [];
     private readonly List<ClothCollider> _clothBody = [];
     private readonly List<(Fighter Wearer, ClothGarment Garment)> _garments = [];
+    private readonly List<(Fighter Wearer, TasukiCloth Cloth)> _tasuki = [];
     private bool _dressed;
     private string? _occasion;
     private float _clothClock;
@@ -73,11 +74,15 @@ public sealed partial class BoxingGame
     /// <summary>揺れる布（テスト・調べ用）。</summary>
     internal IReadOnlyList<(Fighter Wearer, ClothPanel Panel)> Panels => _panels;
 
+    /// <summary>たすき（テスト・調べ用）。</summary>
+    internal IReadOnlyList<(Fighter Wearer, TasukiCloth Cloth)> Tasuki => _tasuki;
+
     /// <summary>いまの体に服を着せ直す（ラウンドで体を作り直した後にも呼ぶ）。</summary>
     private void Dress()
     {
         _panels.Clear();
         _garments.Clear();
+        _tasuki.Clear();
         _bladeBefore.Clear();
         Costumes = [];
         foreach (var part in AllFighters.SelectMany(f => f.Voxels?.Layers ?? []))
@@ -115,7 +120,15 @@ public sealed partial class BoxingGame
             foreach (var part in body.Layers)
             {
                 var top = part.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm;
-                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null, shoesOnly: AllCloth && (top ? costume.TopThick : costume.LegThick) > 0);
+                // 布（PBD）が覆う部位は靴だけ。上が裸・ボクセルの上着なら、上は殻で描く（T シャツ）。
+                var sewn = AllCloth && (top ? costume is { TopThick: > 0, Sleeve: >= 0f, VoxelTop: false } : costume.LegThick > 0);
+                part.Cover = ClothCover.For(part, costume, faceLayer: part.CellColors is not null, shoesOnly: sewn);
+                if (part.Kind == BodyPartKind.Chest && costume.Tasuki is { } color)
+                {
+                    var cell = part.Body.Grid.CellSize; // 上着の上に掛ける: 殻は体の表から TopThick セル、丸い肩では角（対角）がその 1.7 倍まで出る
+                    _tasuki.Add((fighter, TasukiCloth.Tie(part, color, costume.Sleeve >= 0f ? 1.7f * costume.TopThick * MathF.Max(cell.X, MathF.Max(cell.Y, cell.Z)) : 0f)));
+                }
+
                 foreach (var spec in costume.Panels)
                 {
                     if (spec.Part == part.Kind && !(part.Kind == BodyPartKind.Head && part.CellColors is not null) && ClothPanel.Hang(part, spec) is { } panel)
@@ -174,10 +187,15 @@ public sealed partial class BoxingGame
 
             ShelterBodies();
 
-            foreach (var group in _panels.GroupBy(p => p.Wearer))
+            foreach (var wearer in AllFighters)
             {
+                if (!_panels.Any(p => ReferenceEquals(p.Wearer, wearer)) && !_tasuki.Any(t => ReferenceEquals(t.Wearer, wearer)))
+                {
+                    continue;
+                }
+
                 _clothBody.Clear();
-                foreach (var part in group.Key.Voxels!.Layers)
+                foreach (var part in wearer.Voxels!.Layers)
                 {
                     if (part.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.Pelvis or BodyPartKind.Thigh or BodyPartKind.Shin)
                     {
@@ -187,9 +205,14 @@ public sealed partial class BoxingGame
                     }
                 }
 
-                foreach (var (_, panel) in group)
+                foreach (var (_, panel) in _panels.Where(p => ReferenceEquals(p.Wearer, wearer)))
                 {
-                    panel.Step(group.Key, ClothStep, _clothBody, _sweeps, Terrain.GroundAt, ClothWind, Scrap);
+                    panel.Step(wearer, ClothStep, _clothBody, _sweeps, Terrain.GroundAt, ClothWind, Scrap);
+                }
+
+                foreach (var (_, tasuki) in _tasuki.Where(t => ReferenceEquals(t.Wearer, wearer)))
+                {
+                    tasuki.Step(wearer, ClothStep, _clothBody, _sweeps, Terrain.GroundAt, ClothWind, Scrap);
                 }
             }
         }
@@ -297,6 +320,14 @@ public sealed partial class BoxingGame
             if (!Opened(wearer))
             {
                 garment.Draw(instances);
+            }
+        }
+
+        foreach (var (wearer, tasuki) in _tasuki)
+        {
+            if (!Opened(wearer) && !(HidePlayerHead && ReferenceEquals(wearer, Player) && PlayerBodyOpacity <= 0f))
+            {
+                tasuki.Draw(instances);
             }
         }
 

@@ -819,8 +819,22 @@ public sealed partial class BoxingGame
             fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind), gripRadius: Weapon.IsWorn(kind) ? 0f : Weapon.HandleRadiusAt(kind, Weapon.GripOf(kind).X)); // はめる物は柄を握らないので 0。片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
         }
 
+        return Hold(fighter, weapon, WeaponHand);
+    }
+
+    /// <summary><paramref name="hand"/> の手だけに <paramref name="kind"/> を片手で握らせる（両手に 1 本ずつ持つ主審の旗）。</summary>
+    private Weapon ArmHand(Fighter fighter, WeaponKind kind, Hand hand)
+    {
+        var weapon = AddWeapon(kind, fighter.GloveCenter(hand), Quaternion.Identity);
+        fighter.Wield(hand, weapon.Body.BodyId, Weapon.GripOf(kind), clench: true, gripRadius: Weapon.HandleRadiusAt(kind, Weapon.GripOf(kind).X));
+        return Hold(fighter, weapon, hand);
+    }
+
+    /// <summary>生成した武器を <paramref name="hand"/> が握ったことにし、構えへ追いつくまで本人に当てない。</summary>
+    private Weapon Hold(Fighter fighter, Weapon weapon, Hand hand)
+    {
         _wielders[weapon] = fighter;
-        _wieldHand[weapon] = WeaponHand;
+        _wieldHand[weapon] = hand;
         SyncGripHands(fighter); // 握った手の拳（素手と同じボクセルの手）を柄の上へ
         if (MarkSpawnOverlaps(weapon, fighter) > 0)
         {
@@ -1181,7 +1195,7 @@ public sealed partial class BoxingGame
 
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow(), SelfFloor = self.FloorY };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !Refereed, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow(), SelfFloor = self.FloorY };
         if (_wielders.Count == 0)
         {
             return sense;
@@ -2410,8 +2424,11 @@ public sealed partial class BoxingGame
                 NoteHit(swinger, victim, zone, damage);
 
                 // 体が壊れるのは、刃があってもなくても、ボクセル同士の接触（材質の圧力と骨の曲げ）が壊した分だけ（下の Wound）。
-                // 見た目のあざ（皮膚の色だけ。臓器の打撲・スタミナには触れない）: 運んだ運動量 × 当たった速さ ÷ 2 を当たりのエネルギーの見積もりにする。
-                victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
+                // 皮膚の上からの圧力が体の中へ届くのは、拳・肘・蹴りと同じ（HeldPressure）。
+                if (HeldPressure(part, hit, delivered, contactVelocity - struckVelocity, contactSpeed) is { } pressing)
+                {
+                    victim.TakePressure(pressing);
+                }
                 if (hit.RemovedA.Count + hit.RemovedB.Count == 0)
                 {
                     ImpactFlash(hit.Point, hit.Direction, HitStrength(strength), swinger); // 何も削れなかった重い打撃も、当たったことを光で伝える（削れた当たりの光は Shatter）

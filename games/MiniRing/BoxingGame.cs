@@ -8,6 +8,7 @@ using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
 using Aigis.Render.Voxels;
 using MiniRing.Audio;
+using MiniRing.Crowd;
 using MiniRing.LowPoly;
 using MiniRing.Voxels;
 
@@ -339,7 +340,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public BoxerSkin SkinOf(Fighter fighter) => fighter == Player ? PlayerSkin
         : fighter == Cpu ? CpuSkin
         : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherSkins[k]
-        : Array.IndexOf(_crowd, fighter) >= 0 ? CrowdSkinOf(fighter) // 会場の NPC（選手に打たれる・物に当たる）
+        : IsBystander(fighter) ? CrowdSkinOf(fighter) // 会場の NPC（選手に打たれる・物に当たる）
         : throw new ArgumentException($"この試合のファイターではありません: {fighter?.Name}", nameof(fighter));
     public int PlayerWins { get; private set; }
     public int CpuWins { get; private set; }
@@ -401,6 +402,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RecentBell = _startBellPending ? RoundBell.Start : RoundBell.None;
         _startBellPending = false;
         _roundFadeIn = MathF.Max(0f, _roundFadeIn - dt);
+        _recentOfficialCalls.Clear();
         _recentHits.Clear();
         _recentCuts.Clear();
         WeaponHits.Clear();
@@ -456,6 +458,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
         StepAttire(dt);
+        StepFlags(dt);
         StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
@@ -660,6 +663,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         DriveCrowd(dt); // 会場の NPC（試合の決まりに入らない: 休み・ダウンの間も自分の頭で動く）
+        DriveOfficial(dt); // 主審（いなければ何もしない）
         var tailStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -795,16 +799,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 審判が「やめ」をかけている間（<see cref="InReset"/>）は誰にも数えない。
     /// レフェリーがいれば数えない（ダウンはカウントで決着）、いなければ数える（<see cref="BoxingCorners.Referee"/>。技の種類では分けない）。
     /// </summary>
-    private bool MayStrike(Fighter victim) => !InReset && (victim.State == FighterState.Standing || !_corners.Referee);
+    private bool MayStrike(Fighter victim) => !InReset && (victim.State == FighterState.Standing || !Refereed);
 
     /// <summary>ダウンを数えるか（<see cref="MatchRules.CountsDowns"/>。<see cref="Rules"/> が無ければ数える）。数えないなら 10 カウント・動かないままの K.O. で決着せず、一呼吸も無い。</summary>
-    public bool CountsDowns => VenueCounts && (Rules?.CountsDowns ?? true);
+    public bool CountsDowns => VenueCounts && !Lawless && (Rules?.CountsDowns ?? true);
 
     /// <summary>会場が数えを認めるか（<see cref="Venues.Venue.Count"/>）。偽なら、倒れた体の 10 カウント・動かないままの K.O.・意識を失ったままの K.O. で決着しない。</summary>
     private bool VenueCounts => _corners.Venue?.Count ?? true;
 
     /// <summary>レフェリーがいるか（いなければ数えている間も攻撃でき、立ち直った後の一呼吸も無い）。</summary>
-    public bool Referee => _corners.Referee;
+    public bool Referee => Refereed;
 
     /// <summary>試合を一呼吸止めているか（ダウンから立ち直った直後）。打撃は数えず、両者その場で構える。</summary>
     public bool Holding => _settling || (_resumeHold > 0f && !Resting && !RoundOver);
@@ -813,14 +817,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// レフェリーがダウンを数えているか（どちらかが <see cref="Fighter.IsKnockedDown"/>）。数えている間は審判の指示で動く（<see cref="DownCommand"/>）。
     /// レフェリーのいない試合では数えていても入力元のまま（倒れた相手を攻めてよい）。
     /// </summary>
-    public bool Counting => _corners.Referee && !Resting && !RoundOver && AnyKnockedDown();
+    public bool Counting => Refereed && !Resting && !RoundOver && AnyKnockedDown();
 
     /// <summary>ダウンの数えから立ち直った（立って構えた）ファイターがいたら、試合を <see cref="ResumePause"/> だけ止める。</summary>
     private void WatchRecoveries()
     {
         foreach (var fighter in _fighters)
         {
-            if (_corners.Referee && CountsDowns && _wasCounted.Contains(fighter) && fighter.State == FighterState.Standing && !Resting)
+            if (Refereed && CountsDowns && _wasCounted.Contains(fighter) && fighter.State == FighterState.Standing && !Resting)
             {
                 _resumeHold = ResumePause;
             }
@@ -1576,7 +1580,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     private void AdvanceBlackout(MatchRules rules, float dt)
     {
-        if (rules.UnconsciousCountSeconds <= 0f || IsRoyale || !VenueCounts)
+        if (OutColdSeconds <= 0f || IsRoyale || !VenueCounts)
         {
             return;
         }
@@ -1601,7 +1605,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var dead = Player.IsDead ? Player : Cpu;
             EndRound(cpuWon: dead == Player, $"K.O. — {dead.DeathCause!.ToUpperInvariant()} DESTROYED");
         }
-        else if (Rules is { UnconsciousCountSeconds: > 0f } count && _fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
+        else if (OutColdSeconds is > 0f and var count && _fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count) is { } blackedOut)
         {
             EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識を失って倒れたまま 10 カウント（VFC）。数えている間も試合は止まらない
         }
@@ -1783,6 +1787,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 InIntro = false;
                 IntroLeft = 0f;
+                Call("HAJIME", FlagSignal.Lowered);
                 RecentBell = RoundBell.Start;
                 ShowMessage("ROUND 1", 1.5f);
             }
@@ -1790,6 +1795,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
+        WatchOfficial();
+        CallCount();
         if (InBreak)
         {
             if (IsRoyale)
@@ -1848,7 +1855,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
-        if (rules.PointRules is { } pointRules && !IsRoyale)
+        if (rules.PointRules is { } pointRules && !IsRoyale && !Lawless)
         {
             CheckPoints(pointRules, dt); // 有効打突・反則
             if (InReset)
@@ -1883,6 +1890,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         RoundLeft = 0f;
+        if (Lawless)
+        {
+            Decision = "DRAW — BOTH SURVIVE"; // 規則が無いまま時間が尽きた: 決める人がいない
+            MatchOver = true;
+            ShowMessage(Decision, 1e6f);
+            return;
+        }
+
         if (rules.PointRules is not null && !IsRoyale && TimeUpOnPoints(rules))
         {
             return;
@@ -1903,6 +1918,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             // 判定しない団体: 5 ラウンドを終えて両者が生きていれば引き分け（勝ち数は増やさない）。バトルロイヤルは判定を持たず、生き残りの数を出す。
             Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : rules.PointRules is null ? "DRAW — BOTH SURVIVE" : "DRAW";
+            Call("HIKIWAKE", FlagSignal.Draw);
             MatchOver = true;
             ShowMessage(Decision, 1e6f);
             return;
@@ -2043,6 +2059,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         _roundOverTimer = RoundResetDelay;
         FinishReason = reason;
+        Call("SHOBUARI", FlagSignal.Award, cpuWon ? Cpu : Player);
         RecentBell = RoundBell.End;
         ShowMessage($"{reason}  {(cpuWon ? $"{BlueLabel} WINS" : $"{RedLabel} WIN")}", RoundResetDelay);
     }
@@ -2255,6 +2272,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         _crowdTunings = SpawnCrowd(surface); // 会場の NPC（段 S4。いなければ何も足さない）
+        SpawnOfficial(surface);
         StepProfile.End(StepProfile.Slot.RoundSpawn, spawnStart);
         return (playerTuning, cpuTuning, otherTunings);
     }
@@ -2295,6 +2313,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _otherSkins[k] = new BoxerSkin(model, _others[k], otherTunings[k]);
         }
         BuildCrowdBodies(_crowdTunings, limbBendStrength);
+        BuildOfficialBody(limbBendStrength);
         StepProfile.End(StepProfile.Slot.RoundBodies, bodiesStart);
         CpuSkin = new BoxerSkin(cpuModel, Cpu, cpuTuning);
     }
@@ -2312,7 +2331,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _debris.GroundAt = terrain.GroundAt; // 部品の無いリングの会場では LivingRoom.GroundAt と同じ値
         _debris.Gravity = 9.81f * _tuning.DebrisGravityScale;
         _fighters = [Player, Cpu, .. _others];
-        _bodies = [.. _fighters, .. _crowd]; // 物理と当たりを回す並び: 選手の後に会場の NPC
+        _bodies = [.. _fighters, .. Bystanders]; // 物理と当たりを回す並び: 選手の後に会場の NPC と主審
         _wielders.Clear();
         _handLedgers.Clear(); // 選手は作り直した（手の傷も新しい体のもの）
         _deadHands.Clear();
@@ -2385,6 +2404,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
+        ArmOfficial();
         BuildGimmicksAfterFighters(); // 会場の仕掛け（壁・崩れる物・鉄球…）: 拾える物・NPC の持ち物の後
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
@@ -2402,7 +2422,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear, _corners.CpuTwoHanded) ?? _corners.Cpu(cpuSeed);
         var playerSeed = (_seed * 7919) + _round;
         _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear, _corners.PlayerTwoHanded) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
-        if (!_corners.Referee)
+        // 主審のいる試合は、主審が倒れると規則が無くなるので、始めから包んでおく（攻めてよいかは FighterSense.MayStrikeDowned が決める）。
+        var groundFight = !_corners.Referee || _official is not null;
+        if (groundFight)
         {
             // レフェリーなし: ボットは倒れた相手への攻め（GroundStrike）を足す。レフェリーありの試合には何も足さない（振る舞いも記録も今のまま）。
             if (!_corners.ExternalBlue && _cpuControl is not (IntentControl or ExternalControl or Bots.PassiveControl))
@@ -2453,7 +2475,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var entrant = others[k];
             var seed = unchecked((_seed * 104729) + ((k + 2) * 7919) + _round);
             IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear, entrant.TwoHanded) ?? new Bots.BoxerBot(entrant.Style, seed);
-            if (!_corners.Referee)
+            if (groundFight)
             {
                 control = GroundStriking(control, _others[k], WithWeaponGround(GroundStyle(entrant.Style), entrant.WeaponStyle, entrant.Weapon), entrant.Weapon, entrant.TwoHanded, seed);
             }
@@ -2487,6 +2509,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         IntroLeft = InIntro ? Rules!.IntroSeconds : 0f;
         ShowMessage(InIntro ? string.Empty : Rules is null ? "FIGHT!" : "ROUND 1", InIntro ? 0f : 1.5f);
         _startBellPending = !InIntro;
+        if (!InIntro)
+        {
+            Call("HAJIME", FlagSignal.Lowered);
+        }
+
         _suppliedAfterRound.Clear();
         _supplies.Clear();
         _regrowClock = 0f;
@@ -2508,7 +2535,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 直近の <see cref="Step"/> で鳴ったゴング（ホストの音用。試合には響かない）。ラウンドの始まりは、そのラウンドの最初の <see cref="Step"/> で
     /// <see cref="RoundBell.Start"/>、終わり（K.O.・リングアウト）は終わった <see cref="Step"/> で <see cref="RoundBell.End"/>。
     /// </summary>
-    public RoundBell RecentBell { get; private set; }
+    public RoundBell RecentBell
+    {
+        get => _official is null ? field : RoundBell.None; // 主審のいる試合はゴングを鳴らさず、声で始めて声で終わる
+        private set;
+    }
 
     private bool _startBellPending;
 
@@ -2557,7 +2588,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     private IFighterControl? ControlOf(Fighter fighter) => fighter == Cpu ? _cpuControl
         : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherControls[k]
-        : Array.IndexOf(_crowd, fighter) >= 0 ? null // 会場の NPC の頭は当たりを聞かない（赤の入力元に NPC の当たりを伝えない）
+        : IsBystander(fighter) ? null // 会場の NPC の頭は当たりを聞かない（赤の入力元に NPC の当たりを伝えない）
         : _playerControl;
 
     /// <summary>入力元に渡す、<paramref name="self"/> から見た状況。</summary>
@@ -2794,6 +2825,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         sink.Add(StateGroup.Match, 0, 0, PlayerWins);
         sink.Add(StateGroup.Match, 0, 1, CpuWins);
         sink.Add(StateGroup.Match, 0, 2, _round);
+        if (_official is { } official)
+        {
+            sink.Add(StateGroup.Match, 0, 3, Lawless ? 1f : 0f);
+            sink.Add(StateGroup.Match, 0, 4, (float)official.State);
+        }
     }
 
     public void Dispose() => _world.Dispose();
@@ -2985,6 +3021,9 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
 
     /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負。<see cref="BoxingGame.PointCalls"/>）。null なら無い（既定）。1 ラウンド目が本戦、2 ラウンド目からは延長（休みは挟まない）。</summary>
     public PointRules? PointRules { get; init; }
+
+    /// <summary>試合場に立つ主審（物理の体・赤白の旗・声。撲刀）。null ならいない（既定。レフェリーは画面の外の決まりだけ）。</summary>
+    public OfficialSpec? Official { get; init; }
 
     /// <summary>
     /// 相打ちの間 [s]: 先に有効打を取られた側の有効打がこの間に返れば相打ち。既定は人の最も速い反応（<see cref="Bots.BotStyle.MinReactionTime"/>）:

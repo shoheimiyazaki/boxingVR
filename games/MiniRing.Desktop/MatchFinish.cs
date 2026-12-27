@@ -29,7 +29,7 @@ internal static class MatchFinish
             ? winner is null ? $"引き分け（{decision}）" : "判定"
             : game.FinishReason ?? (winner is null ? "引き分け" : "K.O.");
         var (round, clock) = game.Rules is { } rules
-            ? (game.MatchRound, Clock(rules.RoundSeconds - game.RoundLeft))
+            ? (game.MatchRound, Clock(game.RoundElapsed))
             : (0, string.Empty);
         return new BoutSummary(game.RedLabel, game.BlueLabel, winner, method, round, clock, campaign);
     }

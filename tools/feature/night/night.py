@@ -237,6 +237,7 @@ class Part(BoutShow):
         self.crowd, self.n = [], 0  # 客席: (始まり, 終わり, 大きさ dB) と、反応 (時刻, 種類, 大きさ)
         self.cheers, self.heat, self.turns = [], [], []  # 反応・盛り上がり（時刻, 重み）・場面の変わり目
         self.crowd_duck = 13.0
+        self.still = False  # 静かに見る客席（撲刀）: どよめきも叫び声も無く、一本と勝負ありに拍手だけ
 
     def talk(self, lines, at):
         """台詞を at（番組の秒）から順に置く。返り値は終わりの時刻。"""
@@ -248,9 +249,13 @@ class Part(BoutShow):
 
     def effect(self, name, at, gain=0.0):
         """合図・拍手などの音（<番組の置き場>/sounds）を、番組の秒 at に置く。"""
+        if self.still and name == "wail":
+            return
         self.sounds.append((f"{home(self.root)}/sounds/{name}.wav", at, gain))
 
     def cheer(self, at, kind, gain):
+        if self.still:
+            return
         self.cheers.append((at, kind, gain))
 
     def hall(self, voice, at):
@@ -321,7 +326,6 @@ class Part(BoutShow):
 
 CROWD = {"vfc": (-31, -21), "wvc": (-30, -20), "ivf": (-31, -21), "vkf": (-40, -29)}  # 客席の地の音と、反応の大きさ [dB、RMS]。声は −15 dB
 BELLS = {"start": ("bell1", -3), "end": ("bell3", -3)}
-WHISTLES = {"start": ("whistle_short", -6), "end": ("whistle_long", -6)}  # 撲刀は鐘でなく、主審の笛
 PRE, POST = SH.PRE, SH.POST     # ラウンドの前と後に見せる秒
 CORNERS = {"vkf": ("赤方", "白方")}
 
@@ -332,7 +336,8 @@ def compose(root, spec, one):
     org, th = spec["org"], L.THEMES[spec["org"]]
     s, look = Part(root, th), th["look"]
     amb, cheer = CROWD[org]
-    marks = WHISTLES if org == "vkf" else BELLS
+    s.still = org == "vkf"
+    marks = None if s.still else BELLS  # 撲刀は鐘でなく、撮りの音に入っている主審の笛
     events = F.events(f)
     rows = [(x["t"], x["by"], F.spot(x), F.kmh(x["speed"])) for x in f.blows if x["weight"] > F.BIG]
     rows += [(t, who, F.GAUGE.get(c, c) + "　一本" if good else "反則", None) for t, who, c, good in f.points()]
@@ -388,10 +393,12 @@ def compose(root, spec, one):
             inside = lambda t: sp["a"] <= t < sp["z"]
             at = lambda t: begin + t - sp["a"]
             if inside(ra):
-                s.effect(*marks["start"][:1], at(ra), marks["start"][1])
+                if marks:
+                    s.effect(marks["start"][0], at(ra), marks["start"][1])
                 s.cheer(at(ra) + .3, "cheer", cheer - 2)
             if inside(rz) and not last:
-                s.effect(marks["end"][0], at(rz), marks["end"][1])
+                if marks:
+                    s.effect(marks["end"][0], at(rz), marks["end"][1])
                 s.effect("applause1", at(rz) + .5, cheer + 17)
                 s.cheer(at(rz) + .4, "cheer", cheer - 2)
             ten = ra + f.info["roundSeconds"] - 10
@@ -436,7 +443,8 @@ def compose(root, spec, one):
     how, detail = w["how"]
     take = spans[-1]["cuts"][-1]["take"]
     d = max(6.0, lasts(w["verdict"], 5.0, .8))
-    s.effect(marks["end"][0], began, marks["end"][1])
+    if marks:
+        s.effect(marks["end"][0], began, marks["end"][1])
     s.freeze(take, max(0, s.length(take) - .15), d, look=look, zoom=.05, over=[TV.live(org), TV.verdict(org, f, how, detail)])
     s.talk(w["verdict"], began + 1.1)
     s.effect("wail", began + .15, cheer + 15)
@@ -468,6 +476,8 @@ def react(s, f, events, inside, at, cheer, org):
         s.heat.append((at(t), weight))
         if "倒れた" in text or "一本" in text or weight >= 3:
             s.effect("wail", at(t) + .1, cheer + 13)
+            if s.still and "一本" in text and "ならな" not in text:
+                s.effect("applause1", at(t) + .7, cheer + 14)
             s.cheer(at(t) + .1, "eruption", cheer)
             busy.append(at(t) + 3)
         elif not busy or at(t) > busy[-1]:

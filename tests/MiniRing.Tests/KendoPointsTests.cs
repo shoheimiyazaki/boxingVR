@@ -122,7 +122,7 @@ public sealed class KendoPointsTests
         Run(game, 1f);
         game.Cpu.Concussion = 0.95f;
         var outside = false;
-        Run(game, 15f, () =>
+        Run(game, 25f, () => // 数え終わる（16.78 s）まで待つ
         {
             outside |= game.Counting && game.Layout.EdgeDistance(game.Player.PelvisPosition) < game.Layout.Half - game.Layout.PlayHalf;
             return game.InReset || game.RoundOver;
@@ -130,7 +130,7 @@ public sealed class KendoPointsTests
         Assert.IsTrue(outside, "立っている側が白線の外のコーナーまで下がっていない（この試合では確かめられない）");
         Assert.IsFalse(game.PointCalls.Any(c => c.Name is "OUT" or "HANSOKU"), string.Join(", ", game.PointCalls.Select(c => c.Name)));
         Assert.AreEqual(0, game.FoulsOf(game.Player));
-        Assert.IsTrue(game.InReset, game.Message);
+        Assert.IsTrue(game.InReset, $"{game.Message} lawless {game.Lawless} {game.Cpu.State}");
         Run(game, game.Rules!.PointRules!.ResetSeconds + 1f, () => !game.InReset);
         Assert.IsFalse(game.InReset || game.RoundOver, game.Message);
         foreach (var fighter in new[] { game.Player, game.Cpu })

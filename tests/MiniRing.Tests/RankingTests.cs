@@ -181,8 +181,11 @@ public class RankingTests
     {
         foreach (var id in RankingConfig.Orgs)
         {
-            var standings = OrgStandings.Of(Organizations.Get(id));
-            var seats = Organizations.Get(id).HasWeightClasses ? 20 : 100;
+            var org = Organizations.Get(id);
+            var held = MiniRing.Arena.Campaign.CampaignEvents.All.Where(e => e.Org == id).Select(e => e.Division.Id).ToHashSet(); // 大会のある部門（全撲連の真剣之部は、まだ順位が無い）
+            var standings = OrgStandings.Of(org) with { Divisions = [.. OrgStandings.Of(org).Divisions.Where(d => held.Contains(d.Division))] };
+            Assert.IsNotEmpty(standings.Divisions, id);
+            var seats = org.HasWeightClasses ? 20 : 100;
             Assert.IsTrue(standings.Divisions.All(d => d.Ranking.Count == seats), $"{id}: 部門・階級ごとに {seats} 位まで");
             Assert.IsTrue(standings.Divisions.All(d => d.Champion is not null), $"{id} に空位があります");
             Assert.IsTrue(standings.Divisions.SelectMany(d => d.Ranking).All(f => RankedPool.Find(f) is not null), id);
