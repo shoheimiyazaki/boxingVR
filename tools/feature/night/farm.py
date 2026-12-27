@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 HOST = os.environ.get("NIGHT_FILM", "")
 REMOTE = "D:/LegacyCFDWork/miyazaki/rt-arena-sword-snap-2-34dbd8"  # この PC の決められた作業場所の中（docs/WORKFLOW.md §5.1）
 ENGINE = os.environ.get("NIGHT_ENGINE", "v6")  # 撮る exe の置き場の名前。taken.json にも残し、exe が替われば撮り直す
+INTRO = os.environ.get("NIGHT_INTRO", ENGINE)  # 入場だけを撮る exe（試合を選んだ exe のまま、入場の動きの直しだけを入れるとき。入場と第 1 ラウンドは画が切り替わる）
 BUNDLE = 3600    # 1 束のコマ数の目安
 WORKERS = int(os.environ.get("NIGHT_WORKERS", 6 if HOST else 1))
 
@@ -20,10 +21,14 @@ def frames(t):
     return (t["to"] - t["from"]) / t.get("speed", 1.0) * 60
 
 
+def engine(t):
+    return INTRO if t["name"] in ("tred", "tblue") else ENGINE
+
+
 def bundles(takes):
     out, size = [[]], 0
     for t in sorted(takes, key=lambda t: t["from"]):
-        if out[-1] and size + frames(t) > BUNDLE:
+        if out[-1] and (size + frames(t) > BUNDLE or engine(out[-1][-1]) != engine(t)):
             out.append([])
             size = 0
         out[-1].append(t)
@@ -40,24 +45,25 @@ def run(cmd):
 
 def shoot(job, exe):
     root, card, takes, name = job
+    made = engine(takes[0])
     began = time.time()
     path = f"{root}/clips/{name}.json"
     json.dump(card | {"takes": takes}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
     if HOST:
         win = REMOTE.replace("/", "\\")
         run(["scp", "-q", path, f"{HOST}:{REMOTE}/night/{name}.json"])
-        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\{ENGINE};%PATH%&& {ENGINE}\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
+        run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\{made};%PATH%&& {made}\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
         run(["scp", "-q", f"{HOST}:{REMOTE}/night/{name}/*", f"{root}/clips/"])
         run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json"])
     else:
-        run([exe, "feature", "--card", path, "--film", f"{root}/clips", "--supersample", "1.5"])
+        run([exe.replace(f"/{ENGINE}/", f"/{made}/"), "feature", "--card", path, "--film", f"{root}/clips", "--supersample", "1.5"])
     os.remove(path)
     return time.time() - began
 
 
 def mark(t, card):
     """撮りの指定に、絵を変える物（exe・服の色・照明）を足した印。どれかが替われば撮り直す。"""
-    return t | {"engine": ENGINE} | {k: card[k] for k in ("corners", "light") if k in card}
+    return t | {"engine": engine(t)} | {k: card[k] for k in ("corners", "light") if k in card}
 
 
 def film(jobs, exe):

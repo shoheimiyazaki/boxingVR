@@ -117,6 +117,14 @@ public sealed class FeatureRecordTests
     public void HallSign_RejectsLettersItCannotDraw() =>
         Assert.ThrowsExactly<ArgumentException>(() => new BroadcastHall(HallKind.Warehouse, RingLayout.Cage, "xyz?", Vector4.One, Vector4.One));
 
+    /// <summary>道場は、電光の字でなく連盟の印を掛ける。団体の略称が漢字でも撮れる。</summary>
+    [TestMethod]
+    public void Dojo_HangsTheCrest_WhateverTheFederationIsCalled()
+    {
+        var hall = new BroadcastHall(HallKind.Dojo, RingLayout.Cage, "全撲連", Vector4.One, Vector4.One);
+        Assert.IsTrue(hall.Spectators > 100, "客席が空");
+    }
+
     private static List<Dictionary<string, string>> Rows(string path)
     {
         var lines = File.ReadAllLines(path);

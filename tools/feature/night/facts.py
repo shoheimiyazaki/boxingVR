@@ -528,7 +528,7 @@ def not_do(x, s):
 
 
 def ippon(f, t, name):
-    """剣道の一本: 何が決まりの線を越えたか。"""
+    """撲刀の一本: 何が決まりの線を越えたか。"""
     who, call = next((w, c) for s, w, c, good in f.points() if abs(s - t) < .01 and good)
     F, n, foe = Facts(), f.names, {"red": "blue", "blue": "red"}[who]
     x = min((x for x in f.blows if x["by"] == who and -.6 < t - x["t"] < 2.5), key=lambda x: abs(t - x["last"]), default=None)
@@ -537,7 +537,7 @@ def ippon(f, t, name):
     s = next((s for s in x["touch"] if s["target"] == call), None) or max(x["touch"], key=lambda s: s["speed"])
     thrust = call == "TSUKI"
     a = [F.add(f"{n[who]}の{GAUGE.get(call, call)}に一本。試合開始から {f.clock(x['t'])[1]:.0f} 秒"),
-         F.add(f"当たった時の木刀の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
+         F.add(f"当たった時の木の刀の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
          F.add(("当たった所は切っ先のいちばん先" if (s["from_tip"] or 0) < .02 else f"当たった所は切っ先から {s['from_tip'] * 100:.0f} センチ") + "。一本になるのは切っ先から 45 センチまでで打った時だけ")]
     if call == "DO":
         a.append(F.add("当たったのは胸か腹の脇で、横へ払った打ち。胴はこの打ち方だけが一本になる"))
@@ -549,7 +549,7 @@ def ippon(f, t, name):
     for y, q in fail[-1:]:
         why = [w for w in (f"速さが時速 {kmh(q['speed'])} キロで足りない" if q["speed"] < 8 else "", f"切っ先から {q['from_tip'] * 100:.0f} センチと、手元に近い" if (q["from_tip"] or 0) > .45 else "", f"刃筋が {q['edge']:.0f} 度ずれた" if (q["edge"] or 0) > 45 else "", *not_do(y, q)) if w]
         if why:
-            b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の木刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
+            b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の木の刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
     return {"name": name, "kind": "ippon", "t": s["t"], "last": s["t"], "to": foe, "by": who, "call": GAUGE.get(call, call), "gauge": {"speed": s["speed"], "need": 4 if thrust else 8, "tip": s["from_tip"] or 0, "edge": None if thrust else s["edge"]}, "facts": F.rows, "until": t, "chain": [],
             "beats": [{"name": "hit", "facts": a + b, "shows": "打った瞬間を、まず何も重ねずにスローで。もう 1 回、切っ先の通り道と、速さ・当たった所・刃筋の 3 つの計器を重ね、当たった所で止める"}]}
 
@@ -617,7 +617,7 @@ def pick(f, k, used, kinds=("weapon", "fist")):
 
 def topics(f, plan=None):
     """{"rest1": [題材…], …, "end": [題材…], "stop": [題材…]}。plan（番組の定義）があれば、その指定（種類と時刻）を使う。
-    stop は、ラウンドの途中で試合の時計を止めて見せる題材（"at" が止める時刻）。剣道は休みが無いので、一本ごとに止める。"""
+    stop は、ラウンドの途中で試合の時計を止めて見せる題材（"at" が止める時刻）。撲刀は休みが無いので、一本ごとに止める。"""
     def make(c, name, until):
         kind = c["kind"]
         if kind == "blow":
@@ -638,7 +638,7 @@ def topics(f, plan=None):
 
     out, used = {}, []
     goals = [p[0] for p in f.points() if p[3]]
-    by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)  # 剣道が一本で決まった
+    by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)  # 撲刀が一本で決まった
     end = ippon(f, goals[-1], "end") if by_point else why(f)
     stops = (plan or {}).get("stop", [{"kind": "ippon", "t": t} for t in (goals[:-1] if by_point else goals)])
     out["stop"] = []
@@ -673,6 +673,9 @@ def topics(f, plan=None):
             name = f"end{'abc'[i]}"
             made.append(end if c["kind"] == "auto" else make(c, name, f.end))
         out["end"] = [m for m in made if m]
+    if f.org == "ivf":  # 体の中の図でなく、選手の目線と外から見える傷で見せる団体
+        import views
+        out = {k: [views.retell(f, t) for t in rows] for k, rows in out.items()}
     return out
 
 
@@ -681,7 +684,7 @@ def tale(f):
     F = Facts()
     for s in SIDES:
         p, w = f.people[s], f.people[s]["weapon"]
-        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline']}", who=s)
+        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline'].replace('木刀', '木の刀')}", who=s)
         if w:
             F.add(f"{f.names[s]}の武器は{p['gear']}。重さ {w['massKg']:.1f} キロ、長さ {w['lengthM'] * 100:.0f} センチ、重心は握りから {w['balanceM'] * 100:.0f} センチ先。" + ("刃は無く、当てて潰す武器" if w["blunt"] else "刃で斬る武器"), who=s)
         elif p["gear"]:

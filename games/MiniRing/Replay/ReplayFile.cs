@@ -79,6 +79,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// 版 11: Step の最後に左右の握りを滑らせる指令（bool Slide。<see cref="HandCommand.Slide"/>。版 10 までの記録は false）。
 /// 版 12: 脚指令の最後に膝の制御（膝の位置・ねじり・曲げ。それぞれ 有無 bool + 値。<see cref="LegCommand.KneeLocal"/>）。
 /// 版 10: Step の最後に左右の肘の締め（float Tuck、0..1。<see cref="HandCommand.Tuck"/>）。
+/// 版 34: 見出しの並びは同じで、matchSettings の Rules に Official（試合場の主審）が入りうる（無ければいない）。知らない古いビルドが黙って主審なしで再生しないように上げた。
 /// 版 9: 見出しの並びは版 8 と同じで、matchSettings の JSON に PlayerWeaponStyleJson・CpuWeaponStyleJson（武器のボットの判断の値。教科書に教育を重ねた解決済みの <see cref="Bots.WeaponStyle"/>）が入りうる（無ければ null = その武器の組み込みの教科書）。
 /// 版 8: 見出しの並びは版 7 と同じで、matchSettings の JSON に PlayerStyleJson（人が操る赤の意図の解釈に使う、教育を重ねた解決済みのスタイル）が入りうる（無ければ null = 今までの決め方）。
 /// v3 の Step は追加部分を持たず、Spring・ひねりは 0 として読む。
@@ -86,7 +87,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 33;
+    public const int Version = 34;
 
     /// <summary>この版より前の三本勝負（<see cref="MatchRules.PointRules"/>）の記録は、ダウンの扱いが違うので読まない。</summary>
     private const int FirstDownAwarePointsVersion = 33;

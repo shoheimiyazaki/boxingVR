@@ -14,6 +14,7 @@ import facts as F
 import look as L
 import shots as SH
 import tv as TV
+import views as V
 from bout import voices
 from fight import SIDES, Fight
 from night import CROWD, URL, Part, finish_words, lasts, read, root_of, save
@@ -125,6 +126,17 @@ def teasers(show, spec):
     return out
 
 
+def eyes(show, spec):
+    """視点で見せる団体の結び: 試合ごとに、最後に解説した 1 発の、打たれた側の目線 [(撮りの場所, 選手, 色)]。"""
+    out = []
+    for one in spec["fights"]:
+        f = Fight(root_of(show, one))
+        w = read(f"{f.root}/words.json")
+        last = [t for k in sorted(w["tops"], key=lambda k: (k == "end", k)) for t in w["tops"][k] if t.get("view")][-1:]
+        out += [(f"../../{one['id']}/clips/{t['name']}e{t['to'][0]}", f.names[t["to"]], t["to"]) for t in last]
+    return out
+
+
 def compose(show, spec, part):
     """冒頭（見せ場をつなぐ → ロゴ → 対戦カード）と、結び（武器のデータ → 結果）。"""
     org = spec["org"]
@@ -158,13 +170,24 @@ def compose(show, spec, part):
         s.crowd.append((0, s.t, amb))
         s.finish(org)
         return s
-    by = {k: [x for x in fr["close"] if x["on"] == k] for k in ("plot", "table", "results")}
-    if by["plot"] or by["table"]:
+    by = {k: [x for x in fr["close"] if x["on"] == k] for k in ("plot", "views", "table", "results")}
+    if by["plot"] or by["table"] or by["views"]:
         s.chapter("close")
     if by["plot"]:
         picks = list(dict.fromkeys(r[0] for r in fr["rows"]))
         s.card(lasts(by["plot"], 14, .8), backdrop(th, L.weapon_plot(th, fr["dots"], picks)))
         s.talk(by["plot"], .6)
+    if by["views"]:
+        began, shots, skin = s.t, eyes(show, spec), L.of(org)
+        each = lasts(by["views"], 2.4 * len(shots), .6) / len(shots)
+        for take, name, side in shots:
+            n = s.length(take) - .02
+            hit = .68 * n  # 撮りの中で当たる所（views.films と同じ割合）
+            a = max(0, min(n - each, hit - each * .6))
+            s.clip(take, a, min(n, a + each), look=th["look"], over=[V.eyelid, TV.frame(org), TV.slow(V.SEEN, org), skin.eyes(name, side, "打たれた側")], gain=-2)
+        s.talk(by["views"], began + .4)
+        s.wipe()
+        s.crowd.append((0, s.t, amb - 3))
     if by["table"]:
         began = s.t
         s.card(lasts(by["table"], 12, 1.0), backdrop(th, L.sheet(th, NAMES[org], HEADS[org], fr["rows"])))

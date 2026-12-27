@@ -124,6 +124,7 @@ internal sealed record TvResult(int Winner, string? Finish, int Round, float Rou
         "RING OUT" => "リングの外へ",
         "10 COUNT K.O." => "10 カウント",
         "K.O. — OUT COLD" => "失神",
+        "UNABLE TO CONTINUE" => "体崩れ", // 武器を持てず構えられない（有効打突の試合だけ、docs/BOKUTO.md §4）
         { } tko when tko.StartsWith("TKO — ", StringComparison.Ordinal) => $"1 ラウンドに {tko["TKO — ".Length..].Split(' ')[0]} 度のダウン",
         { } ko when ko.StartsWith("K.O. — ", StringComparison.Ordinal) => Organ(ko["K.O. — ".Length..].Replace(" DESTROYED", "", StringComparison.Ordinal)) is var organ && organ is "失血" or "酸欠" ? organ : organ + "の破壊",
         _ => "",
@@ -181,8 +182,8 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
 
     private static readonly Vector4 RedDeep = new(0.62f, 0.06f, 0.07f, 0.94f);
     private static readonly Vector4 RedBright = new(0.92f, 0.2f, 0.16f, 0.94f);
-    private static readonly Vector4 BlueDeep = new(0.05f, 0.14f, 0.52f, 0.94f);
-    private static readonly Vector4 BlueBright = new(0.2f, 0.42f, 0.95f, 0.94f);
+    private Vector4 BlueDeep => _org.Colors.SecondCornerDeep;
+    private Vector4 BlueBright => _org.Colors.SecondCorner;
 
     /// <summary>冒頭のタイトル: 大会名 → 両コーナーの紹介が左右から → VS → 決まりの帯。最後の 0.5 秒で消える。</summary>
     public (IReadOnlyList<ScreenTextDraw> Text, IReadOnlyList<UiShapeDraw> Shapes) Opening(TvCard card, float t)
@@ -224,8 +225,8 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
         var panelY = h * 0.53f;
         var redX = Lerp(-panelSize.X * 0.5f, w * 0.25f, slide);
         var blueX = Lerp(w + (panelSize.X * 0.5f), w * 0.75f, slide);
-        CornerPanel(text, shapes, card.Red, new Vector2(redX, panelY), panelSize, RedBright, RedDeep, TvLocale.T("赤コーナー", "RED CORNER"), fade);
-        CornerPanel(text, shapes, card.Blue, new Vector2(blueX, panelY), panelSize, BlueBright, BlueDeep, TvLocale.T("青コーナー", "BLUE CORNER"), fade);
+        CornerPanel(text, shapes, card.Red, new Vector2(redX, panelY), panelSize, RedBright, RedDeep, _org.Text.CornerName(true), fade);
+        CornerPanel(text, shapes, card.Blue, new Vector2(blueX, panelY), panelSize, BlueBright, BlueDeep, _org.Text.CornerName(false), fade);
 
         // VS: 少し大きく出て落ち着く。
         var vs = Clamp01((t - 2.3f) / 0.45f);
@@ -467,7 +468,7 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
         else
         {
             var winner = result.Winner > 0 ? card.Red : card.Blue;
-            var corner = result.Winner > 0 ? TvLocale.T("赤コーナー", "RED CORNER") : TvLocale.T("青コーナー", "BLUE CORNER");
+            var corner = _org.Text.CornerName(result.Winner > 0);
             Shadowed(text, TvLocale.T("勝者", "WINNER"), new Vector2(w * 0.5f - 250f, bandY - 22f), 38f, Gold with { W = nameIn }, TextAnchor.Right);
             Shadowed(text, winner.Name, new Vector2(w * 0.5f - 220f, bandY - 54f), 64f, White with { W = nameIn });
             Shadowed(text, $"{corner}　{winner.Discipline}", new Vector2(w * 0.5f - 216f, bandY + 20f), 26f, Gold with { W = nameIn });

@@ -45,4 +45,17 @@ public sealed partial class BoxingGame
 
         return MathF.Max(impulse, hit.ImpulseOnB.Length());
     }
+
+    /// <summary>
+    /// 握った武器の打撃が、皮膚の上から体の中を押す 1 発（拳・肘・蹴りと同じ <see cref="Fighter.TakePressure"/> へ渡す）。押さない当たりは null。
+    /// エネルギーは、運んだ運動量 × 当たる速さ ÷ 2（ゆっくり押し当てた分は拳と同じ鋭さで除く）から、セルを壊すのに使った分を引いた残り。抜けた刃（止まらなかった当たり）は、
+    /// 残りを自分が持って行くので押さない。面の広さは、接触が触れた面積（力 ÷ 圧力）を円にした半径: 細い刃は狭く、棒の腹は広い。武器の種類では分けない。
+    /// </summary>
+    private static PressingBlow? HeldPressure(VoxelPart part, VoxelContactResult hit, float delivered, Vector3 relative, float speed)
+    {
+        var energy = (0.5f * delivered * speed * PunchMechanics.Sharpness(speed)) - hit.EnergySpent;
+        return hit.Stopped && energy > 0f && hit.Pressure > 0f && hit.Force > 0f
+            ? new PressingBlow(part.Body.BodyId, hit.Point, relative, energy, MathF.Sqrt(hit.Force / (hit.Pressure * MathF.PI)))
+            : null;
+    }
 }

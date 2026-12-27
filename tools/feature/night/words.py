@@ -12,6 +12,7 @@ import threading
 
 import director
 import facts as F
+import views as V
 from fight import SIDES
 from live_talk import Mind, now
 
@@ -29,8 +30,25 @@ RULES = {
     "vfc": "VFC の決まり: 武器を持った 1 対 1。六角形の金網の中。レフェリーはいない。ダウンは数えない。倒れた相手を打ってもよい。決着は、死ぬか、意識を失って倒れたまま 10 を数えられるか。立つか意識が戻れば数え直し。1 ラウンド 50 秒、最大 5 ラウンド。5 ラウンドで決着が付かなければ引き分け。休みの間に、傷に包帯を巻き、折れた所に添え木を当てる。",
     "wvc": "WVC の決まり: 武器は無し、体重の区切りの無い 1 対 1。ボクシング部門はグローブを着けて拳だけ。レフェリーがいて、倒れたら 10 まで数える。総合の部門は蹴りも肘もあり、倒れた相手も打てる。ダウンは数えず、意識を失えば止まる。1 ラウンド 50 秒、3 ラウンド（王座戦は 5 ラウンド）。最後まで行けば判定。",
     "ivf": "IVF の決まり: 体重で階級を分けたボクシング。1 ラウンド 50 秒。倒れたら 10 まで数える。1 つのラウンドで 3 回倒れると、その場で負け。最後まで行けば判定。",
-    "vkf": "VKF の決まり: 防具を着けず、木刀で行う剣道の三本勝負。面・小手・胴・突きの有効打突で一本、先に 2 本取った側の勝ち。一本になるのは、切っ先から 45 センチまでの所で、時速 29 キロ以上（突きは 14 キロ以上）で、刃筋（刃の向きと振りの向き）のずれが 45 度以内（突きは 30 度以内）の打ち。胴は、胸か腹の脇を横へ払った打ちだけで、胸や腹の正面への打ちと、上から振り下ろした打ちは、当たっても胴にならない。突きは、のどかあごへの突きだけ（ある当たりがなぜ一本でないかは、その理由が事実に書いてある時だけ言う）。反則 2 回で相手に一本。倒れて 10 を数えられるか、気を失えば、その場で負け。",
+    "vkf": "撲刀（ぼくとう）の決まり: 全日本撲刀連盟の競技。防具を着けず、木の刀で打ち合う三本勝負。剣道とは別の競技。赤方と白方に分かれ、胸のたすきの色で見分ける。試合場には主審が 1 人立ち、声は出さず、笛と赤白の旗で示す（始め・一本は短く 1 回、反則は続けて 2 回、勝負ありは長く 1 回）。ゴングもラウンドも無い。面・小手・胴・突きの有効打突で一本、先に 2 本取った側の勝ち。一本になるのは、切っ先から 45 センチまでの所で、時速 29 キロ以上（突きは 14 キロ以上）で、刃筋（刃の向きと振りの向き）のずれが 45 度以内（突きは 30 度以内）の打ち。胴は、胸か腹の脇を横へ払った打ちだけで、胸や腹の正面への打ちと、上から振り下ろした打ちは、当たっても胴にならない。突きは、のどかあごへの突きだけ（ある当たりがなぜ一本でないかは、その理由が事実に書いてある時だけ言う）。反則 2 回で相手に一本。倒れて 10 を数えられるか、気を失えば、その場で負け。主審が倒れると、その試合はそこから規則が無くなる。",
 }
+MANNER = {
+    "ivf": """
+この放送の見せ方（リプレイ）:
+- リプレイは、選手の目線のカメラ、パンチの寄りのスロー、顔や体の傷の前後の並べで見せます。体の中の図やグラフは出ません。
+- 話すのは、その目線から何が見えて何が見えなかったか、手はどこにあったか、どうやって当てたか、打たれた顔や体がどう変わったかです。リングの中に立っている人の話し方で。体の中の仕組みや、臓器・酸素・脳の説明はしません。
+""",  # 団体ごとの放送の作法（docs/BOKUTO.md §0: 理念は崇高、試合は凄惨。その落差に、放送席は最後まで気づかない）
+    "vkf": """
+この放送の作法（上の書き方より優先します）:
+- 2 人は、撲刀を人をつくる道として心から敬っています。伝統ある武道の大会の中継として、静かに、折り目正しい「です・ます」で話します。声を張り上げず、叫びません。一本が決まっても、短く告げるだけです。heat は 0 か 1 です。
+- 起きたことは、隠さず、見えたとおりに言います。骨が折れても、腕が落ちても、血が流れても、天気を伝えるように落ち着いて言い、すぐに技量・間合い・姿勢・残心・礼法の話へ戻ります。良い例「小手あり。腕が落ちましたが、残心は見事でした」。悪い例「うわあ、腕が飛びました！」。
+- 驚く、怖がる、心配して騒ぐ、冗談を言う、皮肉を言う、おかしさに気づいているそぶりを見せる、はどれもしません。2 人にとっては、ふだんどおりの良い大会です。
+- 打たれた側にも敬意を払います。打たれ方、倒れ方、起き上がり方にも、修錬の跡を見ます。
+- 競技の名前は「撲刀」、手に持つ道具は「木の刀」と言います（どちらも同じ音なので、道具をほかの言葉で呼びません）。
+- 連盟の標語「打受相成」（打つ者と受ける者が、互いに成長する）や、「倒れることもまた修錬なり」「強打必ずしも良打ならず」「刀は折れても心は折れず」のような教えは、1 試合に 1 回までなら引けます。
+""",
+}
+BARRED = {"vkf": r"剣道|VKF|ゴング|木刀|竹刀|うわ|やば|ひどい|むごい"}  # 団体ごとの、使わない言葉
 BAN = r"VGV|ボット|プログラム|シミュレ|セル(?!フ)|JSON|物語|運命|宿命|伝説|ドラマ|まるで|命運|悲劇|死闘|激闘|魂|散っ|彼女|彼(?![方岸])|語り継|幕を|幕が|舞台|戦士|血祭|地獄|悪夢|切り札|まさに|フィクション|ゲーム|キャラ"
 
 SYSTEM = """格闘技の生中継で、放送席の 2 人が実際にしゃべった言葉を書きます。読み上げ原稿でも、説明文でもありません。試合を見ながら口から出た言葉です。
@@ -43,7 +61,7 @@ SYSTEM = """格闘技の生中継で、放送席の 2 人が実際にしゃべ�
 {rules}
 
 選手の体は、細かい立方体（ボクセル）が集まってできています。皮膚・筋肉・骨・動脈・臓器がそれぞれの固さを持ち、打たれた所が実際に失われ、そこから血が流れ、足りなくなれば脳の酸素が落ちます。この競技ではふつうのことで、視聴者も知っています。
-
+{manner}
 実況のしゃべり:
 - 動きを追いかけます。名前、技、当たった所を、起きた順に短く切って言います。文として整っていなくてかまいません。驚いたら声が先に出ます。
 - 動きが無い時は、間合いや構え、会場の様子、これまでの流れをひとこと。無理に埋めません。
@@ -86,10 +104,10 @@ SIDED = re.compile(r"(左|右)(の)?(上腕|前腕|腕|太もも|すね|脚|足|
 SAME = {"腕": ("上腕", "前腕", "手", "小手"), "脚": ("太もも", "すね", "足"), "足": ("太もも", "すね", "足"), "手": ("前腕", "手", "拳"), "手首": ("前腕", "手")}
 
 
-def faults(say, ground, names, live=False):
+def faults(say, ground, names, live=False, org=""):
     """台詞の中の、記録に無い物。ground は渡した記録の文。"""
     out = []
-    bad = re.findall(BAN, say)
+    bad = re.findall(BAN, say) + (re.findall(BARRED[org], say) if org in BARRED else [])
     if bad:
         out.append(f"使わない言葉: {'・'.join(dict.fromkeys(bad))}")
     known = numbers(ground)
@@ -162,7 +180,7 @@ class Desk:
     def __init__(self, f, org, show, root, url, note=""):
         self.f, self.org, self.url, self.root = f, org, url, root
         c = CAST[org]
-        self.mind = Mind(root, SYSTEM.format(announcer=c["announcer"][0], commentator=c["commentator"][0], announcer_who=persona(c["announcer"][1]), commentator_who=persona(c["commentator"][1]), show=show, rules=RULES[org] + note, names="と".join(f.names.values())), MODEL)
+        self.mind = Mind(root, SYSTEM.format(announcer=c["announcer"][0], commentator=c["commentator"][0], announcer_who=persona(c["announcer"][1]), commentator_who=persona(c["commentator"][1]), show=show, rules=RULES[org] + note, manner=MANNER.get(org, ""), names="と".join(f.names.values())), MODEL)
         self.said, self.dropped = [], []
 
     # ---- 声 ----
@@ -177,7 +195,7 @@ class Desk:
         for attempt in range(3):
             try:
                 lines = [{"who": SEATS[x["who"]], "say": str(x["say"]).strip(), "heat": x.get("heat", 0)} | {k: x.get(k) for k in extra} for x in json.loads(re.search(r"\{.*\}", reply, re.S)[0])["lines"]]
-                bad = [(i, why) for i, x in enumerate(lines) for why in faults(x["say"], ground, self.f.names, live)]
+                bad = [(i, why) for i, x in enumerate(lines) for why in faults(x["say"], ground, self.f.names, live, self.org)]
                 for x in lines:
                     x["voice"] = self.voice(x)
                 late = fit(lines) if fit else None
@@ -257,7 +275,7 @@ class Desk:
     def topic(self, t, lead, first=False):
         rows = "\n".join(f"{r['id']}. {r['text']}" for r in t["facts"])
         beats = "\n".join(f"- \"{b['name']}\": {b['shows']}。使える事実: {'、'.join(map(str, b['facts']))}" for b in t["beats"])
-        room = {"hit": 13, "inside": 14, "body": 12, "open": 13, "curve": 14}
+        room = V.ROOM | {"hit": 13, "inside": 14, "body": 12, "open": 13, "curve": 14}
         whole = sum(room[b["name"]] for b in t["beats"])
         ground = "\n".join(r["text"] for r in t["facts"])
         out = self.ask(f"""{lead}
@@ -268,7 +286,7 @@ class Desk:
 記録:
 {rows}
 
-頼むこと: リプレイを見ながらの 2 人のしゃべり。当たりから、体の中、その後の動きまでがどうつながったのかが、初めて見る人にも伝わるように。画面が変われば、話も次へ進みます。全部で {whole} 秒、{int(whole * 6.2)} 字くらい（画面 1 つは {int(14 * 6.2)} 字まで）。各台詞に、どの画面で言うかを "beat" で、使った事実の番号を "facts": [番号, …] で付けます。""", ground, ("beat", "facts"), fit=chatter)
+頼むこと: リプレイを見ながらの 2 人のしゃべり。{"その目線で何が見えていたのか、見ている人がリングの中に立った気になるように。" if t.get("view") else "当たりから、体の中、その後の動きまでがどうつながったのかが、初めて見る人にも伝わるように。"}画面が変われば、話も次へ進みます。全部で {whole} 秒、{int(whole * 6.2)} 字くらい（画面 1 つは {int(14 * 6.2)} 字まで）。各台詞に、どの画面で言うかを "beat" で、使った事実の番号を "facts": [番号, …] で付けます。""", ground, ("beat", "facts"), fit=chatter)
         return {b["name"]: [x for x in out if x["beat"] == b["name"]] for b in t["beats"]}
 
     def aid(self, facts, seconds, tail):
@@ -284,7 +302,7 @@ class Desk:
     def verdict(self, seconds, how):
         f = self.f
         ground = f"{how}。" + "。".join(e[2] for e in F.events(f) if e[0] > f.end - 12 and e[1] >= 2)
-        return self.ask(f"""たった今、試合が終わりました。会場は総立ちです。画面には大きく「{how}」と出ます。{seconds:.0f} 秒間。
+        return self.ask(f"""たった今、試合が終わりました。{'主審の笛が長く鳴り、旗が上がりました。客席は静かに拍手を送っています。' if self.org == 'vkf' else '会場は総立ちです。'}画面には大きく「{how}」と出ます。{seconds:.0f} 秒間。
 
 記録: {ground}
 
@@ -337,7 +355,7 @@ class Desk:
             y = x | {"say": say}
             if say:
                 y["voice"] = self.voice(y)
-            if not say or faults(say, x["ground"], self.f.names, True) or y["voice"]["seconds"] > most + 1:
+            if not say or faults(say, x["ground"], self.f.names, True, self.org) or y["voice"]["seconds"] > most + 1:
                 self.dropped.append((x["say"], why))
                 fixed[i] = None
             else:

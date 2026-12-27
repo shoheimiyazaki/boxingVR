@@ -43,7 +43,7 @@ public static class StateFields
         ["damage", "cleanHits", "dead", "state"],
         ["filled", "version"],
         ["filled", "version"],
-        ["redWins", "blueWins", "round"],
+        ["redWins", "blueWins", "round", "lawless", "official"],
         ["rounds", "chambered", "shots", "action"],
         ["px", "py", "pz"],
         ["px", "py", "pz", "eaten", "mood"],

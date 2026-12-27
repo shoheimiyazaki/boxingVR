@@ -20,7 +20,7 @@ sys.path[:0] = [os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout
 import record  # noqa: E402
 
 SIDES = ("red", "blue")
-WEAPONS = {"Katana": "刀", "Longsword": "ロングソード", "IronSword": "片手剣", "Shield": "盾", "WoodenClub": "こん棒", "Bat": "バット", "Staff": "六尺棒", "Tonfa": "トンファー", "Lightsaber": "光の刃", "Bokuto": "木刀", "Shinai": "竹刀"}
+WEAPONS = {"Katana": "刀", "Longsword": "ロングソード", "IronSword": "片手剣", "Shield": "盾", "WoodenClub": "こん棒", "Bat": "バット", "Staff": "六尺棒", "Tonfa": "トンファー", "Lightsaber": "光の刃", "Bokuto": "木の刀", "Shinai": "竹刀", "木刀": "木の刀"}  # 撲刀と同じ音なので、語りでは「木の刀」（docs/BOKUTO.md §4）
 PARTS = {"Head": "頭", "Face": "顔", "Chest": "胸", "Abdomen": "腹", "Pelvis": "腰", "UpperArm": "上腕", "Forearm": "前腕", "Thigh": "太もも", "Shin": "すね", "Foot": "足", "Toe": "つま先", "Neck": "首", "Hand": "手", "Shield": "盾"}
 FLESH = {"Skin": "皮膚", "HandSkin": "皮膚", "Muscle": "筋肉", "HandMuscle": "筋肉", "Bone": "骨", "Skull": "頭蓋骨", "Artery": "動脈", "Heart": "心臓", "Lung": "肺", "Liver": "肝臓", "Gut": "腸", "Stomach": "胃", "Kidney": "腎臓", "Spleen": "脾臓", "Brain": "脳", "Eye": "目", "Spine": "背骨"}
 SHALLOW = {"皮膚", "筋肉", "骨", "頭蓋骨"}  # これ以外は血の通り道か臓器
@@ -401,12 +401,12 @@ class Fight:
         return n, min(max(0.0, t - a), z - a)
 
     def when(self, t, link=""):
-        """時刻の言い方。剣道はラウンドが無いので、試合の始まりから。"""
+        """時刻の言い方。撲刀はラウンドが無いので、試合の始まりから。"""
         n, sec = self.clock(t)
         return f"試合開始から {sec:.0f} 秒" if self.org == "vkf" else f"第 {n} ラウンド{link} {sec:.0f} 秒"
 
     def points(self, a=0.0, z=1e9):
-        """剣道の一本・反則 [(時刻, 取った側, 名前)]。"""
+        """撲刀の一本・反則 [(時刻, 取った側, 名前)]。"""
         side = {n: s for s, n in self.b.names.items()}
         return [(e[0], side[e[2]], e[4], bool(e[3])) for e in self.line["events"] if e[1] == "call" and e[2] in side and a <= e[0] <= z]
 

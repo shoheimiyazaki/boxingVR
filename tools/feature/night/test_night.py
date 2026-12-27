@@ -10,6 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
+import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
@@ -264,6 +265,22 @@ def test_the_wipe_hides_the_cut_and_nothing_else():
             assert (f != (3, 251, 7)).any(axis=2).mean() == whole, (org, q)
 
 
+def test_a_skin_only_redraws_parts_that_exist():
+    """団体の画面の部品は、tv・look の同じ名の部品を置き換える物だけ（名を間違えると、黙って元の形のまま出る）。"""
+    import inspect
+    import skins
+    import tv
+    own = {"ink", "nudge", "sheet_of", "crest", "side_color", "medal", "heading", "slow", "word", "stage", "mark", "note_", "digits_", "value", "eyes", "beside"}
+    for org in tv.STYLE:
+        skin = skins.of(org)
+        for name, part in inspect.getmembers(skin, inspect.isfunction) if skin else ():
+            if part.__module__ != skin.__name__ or name in own or name.startswith("_"):
+                continue
+            base = getattr(tv, name, None) or getattr(L, name, None)
+            assert hasattr(base, "plain"), (org, name)
+            assert list(inspect.signature(base.plain).parameters) == list(inspect.signature(part).parameters), (org, name)
+
+
 def test_the_round_is_seen_past_the_bell():
     rounds = [(8.0, 58.0), (100.0, 150.0)]
     rows = SH.spans(bout(rounds, 150.0), [(20.0, 1, "", "red"), (110.0, 1, "", "red")])
@@ -328,6 +345,50 @@ def test_wrong_readings_are_replaced_only_for_the_voice():
         assert r.apply("深い傷です。深い。") == "ふかいきずです。ふかい。"
         r.words = {"2発": "にはつ", "柄": "え"}
         assert r.apply("12発、2発。大柄が柄で打つ。") == "12発、にはつ。大柄がえで打つ。"
+
+
+
+def test_the_screen_is_english_only_when_the_show_asks():
+    EN.load({"org": "ivf"})
+    assert EN.screen("第2ラウンド") == "第2ラウンド"
+    EN.load({"screen": "en", "english": {"アカ": "AKA", "日本": "JAPAN"}})
+    try:
+        assert EN.screen("第 2 ラウンド") == "ROUND 2"
+        assert EN.screen("第2ラウンド 0:05") == "ROUND 2  0:05"
+        assert EN.screen("アカの状態") == "AKA'S VITALS"
+        assert EN.screen("左上腕") == "LEFT UPPER ARM"
+        assert EN.screen("K.O.") == "K.O."
+        assert not EN.left
+        with EN.japanese():
+            assert EN.screen("リプレイ") == "リプレイ", "字幕は日本語のまま"
+        assert EN.screen("リプレイ") == "REPLAY"
+        EN.screen("名の無い言葉")
+        assert EN.left, "訳の無い言葉は残して知らせる"
+    finally:
+        EN.load({})
+
+
+def test_the_count_never_covers_the_fallen_fighter():
+    """倒れた選手は画面の真ん中に写る。IVF と WVC のカウントは、右上の端だけを使う。"""
+    f = SimpleNamespace(b=SimpleNamespace(downs=[]))
+    was = N.TV.counted
+    N.TV.counted = lambda *a: (7, .5)
+    try:
+        for org in ("ivf", "wvc"):
+            pic = np.zeros((1080, 1920, 3), np.uint8)
+            N.TV.count(org, f, lambda t: 0)(pic, 1, 2)
+            ys, xs = np.nonzero(pic.any(axis=2))
+            assert len(ys) and xs.min() > 1500 and ys.max() < 460, (org, xs.min(), ys.max())
+    finally:
+        N.TV.counted = was
+
+
+def test_a_southpaw_jabs_with_the_right():
+    import record as R
+    lefty = [k for k, v in R.MOVES.items() if "左" in v]
+    assert lefty
+    for k in lefty:
+        assert "左" in R.punch(k, 0) and "右" in R.punch(k, 1), k
 
 
 if __name__ == "__main__":

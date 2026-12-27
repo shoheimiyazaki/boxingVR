@@ -10,8 +10,16 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import english as EN  # noqa: E402
 import tv as TV  # noqa: E402
-from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease, text  # noqa: E402, F401
+from skins import of, skinned  # noqa: E402
+from edit import FPS, H, SANS, SERIF, W, Image, ImageDraw, blend, box, dim, ease  # noqa: E402, F401
+from edit import text as plain_text  # noqa: E402
+
+
+def text(s, *a, **k):
+    """字の板（画面の表示が英語の番組なら、訳してから）。"""
+    return plain_text(EN.screen(s), *a, **k)
 
 NUM = "C:/Windows/Fonts/bahnschrift.ttf"
 REPO = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")
@@ -21,11 +29,11 @@ WHITE = (250, 250, 248)
 THEMES = {
     "vfc": {"panel": (11, 11, 13), "ink": (246, 240, 226), "soft": (166, 162, 154), "accent": (232, 44, 34), "second": (240, 214, 150), "head": SANS, "weight": 900, "lab": "損傷解析", "lab_en": "TRAUMA LAB", "org": "VFC", "alpha": .84, "calls": 342,
             "look": "eq=contrast=1.08:gamma=1.04:saturation=1.02", "say": {"announcer": (255, 253, 247), "commentator": (255, 214, 140)}},
-    "wvc": {"panel": (13, 21, 52), "ink": (250, 248, 240), "soft": (178, 188, 216), "accent": (232, 188, 88), "second": (150, 190, 255), "head": SERIF, "weight": 900, "lab": "一撃の科学", "lab_en": "IMPACT SCIENCE", "org": "WVC", "alpha": .86, "calls": 216,
-            "look": "eq=contrast=1.05:gamma=1.05:saturation=1.08", "say": {"announcer": (255, 253, 247), "commentator": (255, 224, 150)}},
-    "ivf": {"panel": (7, 24, 32), "ink": (240, 250, 250), "soft": (150, 186, 190), "accent": (64, 226, 156), "second": (120, 214, 255), "head": SANS, "weight": 800, "lab": "データルーム", "lab_en": "FIGHT DATA ROOM", "org": "IVF", "alpha": .86, "calls": 190,
-            "look": "eq=contrast=1.05:gamma=1.05:saturation=1.05", "say": {"announcer": (240, 252, 255), "commentator": (170, 255, 214)}},
-    "vkf": {"panel": (248, 245, 236), "ink": (30, 27, 24), "soft": (112, 104, 94), "accent": (200, 44, 30), "second": (30, 52, 110), "head": SERIF, "weight": 900, "lab": "一本の検証", "lab_en": "", "org": "VKF", "alpha": .93, "calls": 540,
+    "wvc": {"panel": (255, 246, 230), "ink": (40, 31, 27), "soft": (110, 105, 99), "accent": (228, 88, 20), "second": (30, 110, 130), "head": SERIF, "weight": 900, "lab": "一撃の科学", "lab_en": "IMPACT SCIENCE", "org": "WVC", "alpha": .86, "calls": 216,
+            "look": "eq=contrast=1.05:gamma=1.05:saturation=1.08", "say": {"announcer": (255, 253, 247), "commentator": (255, 206, 120)}},
+    "ivf": {"panel": (18, 19, 21), "ink": (224, 216, 201), "soft": (164, 162, 154), "accent": (226, 150, 92), "second": (133, 190, 160), "head": SANS, "weight": 800, "lab": "データルーム", "lab_en": "FIGHT DATA ROOM", "org": "IVF", "alpha": .86, "calls": 190,
+            "look": "eq=contrast=1.05:gamma=1.05:saturation=1.05", "say": {"announcer": (248, 245, 238), "commentator": (240, 196, 152)}},
+    "vkf": {"panel": (246, 243, 234), "ink": (34, 36, 44), "soft": (112, 110, 106), "accent": (178, 48, 34), "second": (26, 84, 150), "head": SERIF, "weight": 900, "lab": "一本の検証", "lab_en": "", "org": "VKF", "alpha": .93, "calls": 540,
             "look": "eq=contrast=1.04:gamma=.98:saturation=.92", "say": {"announcer": (255, 255, 255), "commentator": (255, 232, 170)}},
 }
 
@@ -192,6 +200,7 @@ def scan(th, layers, holds):
     return make
 
 
+@skinned
 def wound_labels(th, cam, rows, start):
     """透視の体の、傷と臓器の札: rows は [(点か、時刻から点を返す関数, 見出し, 一言, 左右 -1/1)]。線で結ぶ。"""
     def over(f, t, dur):
@@ -247,7 +256,9 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
         now = min(z, now_of(t))
         if back:
             box(f, x0 - 74, y0 - 30, x1 + 190, y1 + 40, th["panel"], th["alpha"] * k)
-        if title:
+        if title and hasattr(of(th["org"].lower()), "GRAPH"):
+            of(th["org"].lower()).GRAPH["title"](f, title, x0 - 74, x1 + 190, y0 - 60, k)
+        elif title:
             TV.plate(f, x0 - 74, y0 - 90, x1 + 190, y0 - 30, TV.STYLE[th["org"].lower()]["main"], k)
             TV.put(f, title, 36, (x0 + x1) / 2 + 58, y0 - 60, "mm", k, TV.STYLE[th["org"].lower()]["face"])
         for r0, r1 in zip([r[1] for r in fight.rounds], [r[0] for r in fight.rounds[1:]]):
@@ -288,8 +299,9 @@ def graph(th, fight, side, keys, a, z, area, now_of, marks=(), title="", back=Tr
     return over
 
 
+@skinned
 def gauges(th, g, start=.2):
-    """剣道の一本の 3 つの計器: 速さ・当たった所（切っ先から）・刃筋。線を越えたかどうかも出す。"""
+    """撲刀の一本の 3 つの計器: 速さ・当たった所（切っ先から）・刃筋。線を越えたかどうかも出す。"""
     rows = [("速さ", f"{round(g['speed'] * 3.6)}", "km/h", f"一本の線 {round(g['need'] * 3.6)} km/h 以上", min(1, g["speed"] / 16), g["need"] / 16, g["speed"] >= g["need"]),
             ("切っ先からの距離", f"{max(0, g['tip']) * 100:.0f}", "cm", "一本の線 45 cm まで", min(1, max(0, g["tip"]) / .9), .5, g["tip"] <= .45)]
     if g["edge"] is not None:
@@ -331,7 +343,7 @@ STUFF = {"iron": (206, 212, 220), "wood": (170, 118, 66), "bamboo": (186, 170, 9
 def shape_of(name):
     """武器の形 [(材質, 点の並び)]。カタログの武器はそのファイルから、既定の武器は見取り図から。"""
     folder = f"{REPO}/games/MiniRing/Weapons/Catalog"
-    out = []
+    out, name = [], {"木の刀": "木刀"}.get(name, name)  # 語りと画面での呼び名（fight.WEAPONS）
     for p in os.listdir(folder):
         d = json.load(open(f"{folder}/{p}", encoding="utf-8-sig"))
         if d.get("name", "").split("（")[0] != name.split("（")[0]:  # 「大鋸（のこ）」のように読みの付いた名がある

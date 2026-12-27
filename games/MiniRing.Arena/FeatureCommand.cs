@@ -30,13 +30,13 @@ internal static class FeatureCommand
     /// <summary>試合の 1 歩 [s]。撮る速さを変えても歩は同じ（スローでも同じ試合）。</summary>
     internal const float Dt = 1f / 240f;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
     /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、2 人の服をコーナーの色に染める Corners（描画だけ）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false, string? Overlay = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -91,10 +91,11 @@ internal static class FeatureCommand
         return division is null ? org : org.In(org.Division(division));
     }
 
-    internal static BoxingGame Create(Card card)
+    internal static BoxingGame Create(Card card, Func<BoxingCorners, BoxingCorners>? adjust = null)
     {
         var org = card.Org is { } id ? OrgOf(id, card.Division) : null;
-        var fighters = card.Fighters.Select(f => RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。")).Select(f => org is null ? f : OrgBouts.Equip(org, f)).ToArray();
+        var fighters = card.Fighters.Select(f => f.Contains('@', StringComparison.Ordinal) ? WeaponExcitementLab.Named(f) : RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。"))
+            .Select(f => WeaponExcitementLab.WithOverlay(f, card.Overlay)).Select(f => org is null ? f : OrgBouts.Equip(org, f)).ToArray(); // 候補の経路・教育を重ねて比べる（weaponexcitement の --overlay と同じファイル）
         var rules = MatchRules.Vfc with { Rounds = 1, RoundSeconds = card.Seconds, UnconsciousCountSeconds = card.OutCount, IntroSeconds = 0f, EndSeconds = 0f };
         var mood = card.Light ?? Organizations.Get(card.Mood).ArenaMood;
         if (fighters.Length > 2)
@@ -108,7 +109,7 @@ internal static class FeatureCommand
         if (org is not null)
         {
             var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, card.Break, org) with { IntroSeconds = card.Intro, EndSeconds = card.Outro };
-            return new BoxingGame(seed: card.Seed, corners: TvShowRules.Stage(corners, org) with { BreakActions = card.Routines }, rules: orgRules, mood: card.Light ?? org.ArenaMood);
+            return new BoxingGame(seed: card.Seed, corners: (adjust ?? (c => c))(TvShowRules.Stage(corners, org) with { BreakActions = card.Routines }), rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
         if (WeaponAt(card, 0) is { } redWeapon)
@@ -408,6 +409,8 @@ internal static class FeatureCommand
         using var record = new FeatureRecord(game, path, [.. card.Fighters.Select(f => RankedPool.Find(f)!)]);
         using var body = new StreamWriter(path + ".body.csv");
         body.WriteLine("t,seat,heart,pressure,blood_lost,brain_perfusion,concussion,consciousness,tone,stamina,core,head_x,head_y,head_z,head_spin,tip_speed,hip_y,state");
+        using var official = new StreamWriter(path + ".official.csv"); // 主審の合図（いない試合では見出しだけ）
+        official.WriteLine("t,word,lawless");
         var last = new Dictionary<int, (Vector3 Tip, Quaternion Head)>();
         var t = 0f;
         for (var i = 1; !game.MatchOver && t < card.Seconds + 3f; i++)
@@ -416,6 +419,11 @@ internal static class FeatureCommand
             t = i * Dt;
             log.Record(t);
             record.Record(i, t);
+            foreach (var word in OfficialWhistle.Gather(game))
+            {
+                official.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.000},{word},{game.Lawless}"));
+            }
+
             if (i % 4 != 0)
             {
                 continue;
@@ -930,6 +938,14 @@ internal static class FeatureCommand
         foreach (var sever in game.RecentSevers)
         {
             All(SeverSound.Synthesize(sever.Strength, step));
+        }
+
+        foreach (var word in OfficialWhistle.Gather(game))
+        {
+            if (OfficialWhistle.Synthesize(word) is { } whistle)
+            {
+                reels.Where(r => r.Take.Speed >= 1f).ToList().ForEach(r => r.Sound(t, whistle)); // スローの撮りは後から見直す画なので、笛は入れない
+            }
         }
 
         foreach (var pcm in plasma.Step(game, Dt, step))

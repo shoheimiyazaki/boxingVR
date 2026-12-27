@@ -7,6 +7,7 @@
 試合 1 つが、1 つの番組の部品（<場所>/<id>/: card.json・record/・plan.json・words.json・clips/・part.mp4・part.wav）。説明は docs/commentary/NIGHT_SHOW.md。
 環境変数 ARENA で exe、NIGHT_FILM=tower32 なら撮影をその PC で行う（tools/feature/night/farm.py）。
 """
+import glob
 import json
 import os
 import re
@@ -20,11 +21,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
 import edit  # noqa: E402
+import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import sounds  # noqa: E402
 import tv as TV  # noqa: E402
+import views as V  # noqa: E402
 from bout import BoutShow, voices  # noqa: E402
 from edit import FPS, SR, db, decode, load, write  # noqa: E402
 from fight import LOOSE, SIDES, Fight, broken, on_head  # noqa: E402
@@ -209,8 +212,9 @@ def plan(root):
         p["rest"][k] = [x["name"] for x in made]
         takes += made
     for name, t in ((t["name"], t) for rows in w["tops"].values() for t in rows):
-        durs = {b["name"]: lasts(w["topics"][name][b["name"]], max(MIN[b["name"]], 3.9 * len(t.get("opened", [])) if b["name"] == "open" else 0)) for b in t["beats"]}
-        made = SH.films(f, t, durs)
+        least = V.LEAST if t.get("view") else MIN
+        durs = {b["name"]: lasts(w["topics"][name][b["name"]], max(least[b["name"]], 3.9 * len(t.get("opened", [])) if b["name"] == "open" else 0)) for b in t["beats"]}
+        made = (V if t.get("view") else SH).films(f, t, durs)
         p["beats"][name] = {b: {"dur": durs[b], "takes": [x["name"] for x in made[b]]} for b in durs}
         takes += [x for rows in made.values() for x in rows]
     return p, takes
@@ -237,6 +241,7 @@ class Part(BoutShow):
         self.crowd, self.n = [], 0  # 客席: (始まり, 終わり, 大きさ dB) と、反応 (時刻, 種類, 大きさ)
         self.cheers, self.heat, self.turns = [], [], []  # 反応・盛り上がり（時刻, 重み）・場面の変わり目
         self.crowd_duck = 13.0
+        self.still = False  # 静かに見る客席（撲刀）: どよめきも叫び声も無く、一本と勝負ありに拍手だけ
 
     def talk(self, lines, at):
         """台詞を at（番組の秒）から順に置く。返り値は終わりの時刻。"""
@@ -248,9 +253,13 @@ class Part(BoutShow):
 
     def effect(self, name, at, gain=0.0):
         """合図・拍手などの音（<番組の置き場>/sounds）を、番組の秒 at に置く。"""
+        if self.still and name == "wail":
+            return
         self.sounds.append((f"{home(self.root)}/sounds/{name}.wav", at, gain))
 
     def cheer(self, at, kind, gain):
+        if self.still:
+            return
         self.cheers.append((at, kind, gain))
 
     def hall(self, voice, at):
@@ -321,7 +330,6 @@ class Part(BoutShow):
 
 CROWD = {"vfc": (-31, -21), "wvc": (-30, -20), "ivf": (-31, -21), "vkf": (-40, -29)}  # 客席の地の音と、反応の大きさ [dB、RMS]。声は −15 dB
 BELLS = {"start": ("bell1", -3), "end": ("bell3", -3)}
-WHISTLES = {"start": ("whistle_short", -6), "end": ("whistle_long", -6)}  # 撲刀は鐘でなく、主審の笛
 PRE, POST = SH.PRE, SH.POST     # ラウンドの前と後に見せる秒
 CORNERS = {"vkf": ("赤方", "白方")}
 
@@ -332,7 +340,8 @@ def compose(root, spec, one):
     org, th = spec["org"], L.THEMES[spec["org"]]
     s, look = Part(root, th), th["look"]
     amb, cheer = CROWD[org]
-    marks = WHISTLES if org == "vkf" else BELLS
+    s.still = org == "vkf"
+    marks = None if s.still else BELLS  # 撲刀は鐘でなく、撮りの音に入っている主審の笛
     events = F.events(f)
     rows = [(x["t"], x["by"], F.spot(x), F.kmh(x["speed"])) for x in f.blows if x["weight"] > F.BIG]
     rows += [(t, who, F.GAUGE.get(c, c) + "　一本" if good else "反則", None) for t, who, c, good in f.points()]
@@ -388,10 +397,12 @@ def compose(root, spec, one):
             inside = lambda t: sp["a"] <= t < sp["z"]
             at = lambda t: begin + t - sp["a"]
             if inside(ra):
-                s.effect(*marks["start"][:1], at(ra), marks["start"][1])
+                if marks:
+                    s.effect(marks["start"][0], at(ra), marks["start"][1])
                 s.cheer(at(ra) + .3, "cheer", cheer - 2)
             if inside(rz) and not last:
-                s.effect(marks["end"][0], at(rz), marks["end"][1])
+                if marks:
+                    s.effect(marks["end"][0], at(rz), marks["end"][1])
                 s.effect("applause1", at(rz) + .5, cheer + 17)
                 s.cheer(at(rz) + .4, "cheer", cheer - 2)
             ten = ra + f.info["roundSeconds"] - 10
@@ -436,7 +447,8 @@ def compose(root, spec, one):
     how, detail = w["how"]
     take = spans[-1]["cuts"][-1]["take"]
     d = max(6.0, lasts(w["verdict"], 5.0, .8))
-    s.effect(marks["end"][0], began, marks["end"][1])
+    if marks:
+        s.effect(marks["end"][0], began, marks["end"][1])
     s.freeze(take, max(0, s.length(take) - .15), d, look=look, zoom=.05, over=[TV.live(org), TV.verdict(org, f, how, detail)])
     s.talk(w["verdict"], began + 1.1)
     s.effect("wail", began + .15, cheer + 15)
@@ -468,6 +480,8 @@ def react(s, f, events, inside, at, cheer, org):
         s.heat.append((at(t), weight))
         if "倒れた" in text or "一本" in text or weight >= 3:
             s.effect("wail", at(t) + .1, cheer + 13)
+            if s.still and "一本" in text and "ならな" not in text:
+                s.effect("applause1", at(t) + .7, cheer + 14)
             s.cheer(at(t) + .1, "eruption", cheer)
             busy.append(at(t) + 3)
         elif not busy or at(t) > busy[-1]:
@@ -485,6 +499,11 @@ def react(s, f, events, inside, at, cheer, org):
 def replay(s, f, w, p, t, org, left):
     """リプレイと解析 1 題。left(区間の秒, 区間の始まり) は休みの残り（0 以下なら時計を止めている。試合の後は None）。入りは全画面のワイプ。"""
     s.wipe()
+    if t.get("view"):
+        def clock(at):
+            return [TV.bug(org, lambda q: "インターバル" if left(q, at) > 0 else "時計ストップ", lambda q: L.clock(left(q, at) + .99) if left(q, at) > 0 else "", right=True)] if left else []
+        V.replay(s, f, w, p, t, org, clock, L.THEMES[org]["look"], CROWD[org][1])
+        return
     name, beats, th = t["name"], p["beats"][t["name"]], L.THEMES[org]
     look = th["look"]
     chain = t["chain"]
@@ -512,7 +531,7 @@ def replay(s, f, w, p, t, org, left):
         if beat == "hit":
             one, two = takes
             n1 = s.length(one) - .02
-            s.clip(one, 0, n1, look=look, over=[*frame, TV.slow(SH.HIT_SLOW), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
+            s.clip(one, 0, n1, look=look, over=[*frame, TV.slow(SH.HIT_SLOW, org), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
             s.cheer(item + .5 / SH.HIT_SLOW, "ooh", CROWD[org][1] - 9)  # 会場も大画面で同じ物を見ている
             cam = L.Camera(f"{s.root}/clips/{two}.cam.csv")
             hit = cam.frame(t["t"])
@@ -531,7 +550,7 @@ def replay(s, f, w, p, t, org, left):
             elif x:
                 over.append(TV.meter(org, [("当たった速さ", F.kmh(x["speed"]), "km/h"), ("乗っていた重さ", round(x["mass"], 1), "kg")], start=wait))
                 over += [lambda g, q, d, v=v: v(g, q, d) for v in band(0, start=wait + .3)] if t["kind"] == "blow" else []
-            s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW), *clocks(start)], name=two)
+            s.put(max(wait + 3.4, d - n1), held(two, hit, look, skip=skip), audio=f"{s.root}/clips/{two}.wav", audio_from=skip / FPS, gain=-2, over=over + [TV.frame(org), TV.slow(SH.SHOW_SLOW, org), *clocks(start)], name=two)
         elif beat == "inside":
             base = [f"{s.root}/clips/{k}" for k in takes]
             cam = L.Camera(base[0] + ".cam.csv")
@@ -543,7 +562,7 @@ def replay(s, f, w, p, t, org, left):
             keys = ["consciousness", "tone"] if x and x["core"][0] - x["core"][1] > .12 else ["consciousness", "blood"] if x is None or x["winded"] < .15 else ["consciousness", "winded"]
             z = a + d * speed
             half = min(5.0, d * .5)
-            s.clip(takes[0], 0, d, look=look, over=[L.graph(th, f, t["to"], keys, t["t"] - 1.0, max(z, t["t"] + 3), (1190, 250, 1660, 540), now, title=f"{f.names[t['to']]}の状態"), TV.slow(speed), *frame, *band(2, until=half), *band(3, start=half)], gain=-4)
+            s.clip(takes[0], 0, d, look=look, over=[L.graph(th, f, t["to"], keys, t["t"] - 1.0, max(z, t["t"] + 3), (1190, 250, 1660, 540), now, title=f"{f.names[t['to']]}の状態"), TV.slow(speed, org), *frame, *band(2, until=half), *band(3, start=half)], gain=-4)
         elif beat == "open":
             srcs = [next((q for q in t["sources"] if abs(q["t"] - t["opened"][i][0]) < 1), None) if t["kind"] == "blood" else None for i in range(len(takes))]
             for i, a, z in spoken_order([q["name"] if q else "" for q in srcs], lines, d):
@@ -552,14 +571,14 @@ def replay(s, f, w, p, t, org, left):
                 stretch = max(1.0, min(2.4, (each - .8) / n))  # 解説が長い所は、もっとゆっくり流して止め絵を短くする
                 note = [TV.third(org, f.when(src["t"]).replace(" ", ""), src["name"], f"流れた血の {src['share'] * 100:.0f}%")] if src else []
                 start = s.t
-                s.put(each, held(k, int(n * FPS), look, stretch), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[*note, TV.slow(SH.OPEN_SLOW / stretch), TV.frame(org), *clocks(start)], name=k)
+                s.put(each, held(k, int(n * FPS), look, stretch), audio=f"{s.root}/clips/{k}.wav", audio_from=0, gain=-3, over=[*note, TV.slow(SH.OPEN_SLOW / stretch, org), TV.frame(org), *clocks(start)], name=k)
         elif beat == "curve":
             until = min(t["until"], t["down"] + 1.5 if t["down"] and t["kind"] != "fold" else t["until"])
             a = t.get("since", f.rounds[0][0])
             now = (lambda q, a=a, z=until, d=d: a + (z - a) * min(1, q / (d * .72)))
             keys = ["consciousness", "brain_oxygen", "blood"] if t["kind"] == "blood" else ["consciousness", "tone", "core"] if t["kind"] == "fold" else ["consciousness", "brain_oxygen", "winded"]
             marks = [(o, L.short(f, t, i)) for i, (o, _) in enumerate(t["opened"])] + ([(t["down"], "倒れる")] if t["down"] else [])
-            s.card(d, TV.screen(org, lambda g, q, dd: None), over=[L.graph(th, f, t["to"], keys, a, until, (240, 260, 1580, 740), now, marks=marks, title=f"{f.names[t['to']]}の状態"), *clocks(item)])
+            s.card(d, TV.screen(org, lambda g, q, dd: None), over=[L.graph(th, f, t["to"], keys, a, until, ((520, 260, 1720, 740) if org == "ivf" else (240, 260, 1580, 740)), now, marks=marks, title=f"{f.names[t['to']]}の状態"), *clocks(item)])
         s.talk(lines, item + .35)
 
 
@@ -667,9 +686,14 @@ def do_build(show, spec, one):
     print(one["id"], f"{s.t:.1f} 秒", "注意:", s.warnings, "無い素材:", s.missing, flush=True)
     s.mix(f"{root}/part.wav")
     s.render_all(f"{root}/part.mp4")
+    left = sorted({w for p in glob.glob(f"{root}/build/*.left.json") for w in read(p)})
+    if left:
+        print(one["id"], "英訳の無い表示:", left, flush=True)
 
 
-def themed(org):
+def themed(spec):
+    org = spec["org"]
+    EN.load(spec)
     edit.subtitle = TV.subtitle(org, L.THEMES[org]["say"])
 
 
@@ -683,16 +707,17 @@ def main():
     if len(args) > 1 and args[1] == "chapter":  # 章の書き出し（別のプロセス。show は部品の場所）
         parent = os.path.dirname(show)
         spec = read(f"{parent}/show.json")
-        themed(spec["org"])
+        themed(spec)
         if os.path.basename(show) in ("open", "close"):
             import frame
             s = frame.compose(parent, spec, os.path.basename(show))
         else:
             s = compose(show, spec, next(x for x in spec["fights"] if x["id"] == os.path.basename(show)))
         s.render(args[2], args[3], len(args) > 4 and args[4] == "1")
+        save(f"{show}/build/{args[2]}.left.json", sorted(EN.left))
         return
     spec = read(f"{show}/show.json")
-    themed(spec["org"])
+    themed(spec)
     stages = args[1:] or ["record", "words", "film", "build", "open", "join"]
     ones = [x for x in spec["fights"] if not only or x["id"] in only.split(",")]
     for stage in stages:

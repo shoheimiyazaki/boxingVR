@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- 中継の団体のファイル（WVC・VFC・IVF）。名簿 roster/*.json と同じく組み込みにして、実行場所によらず読む。 -->
     <EmbeddedResource Include="Orgs\*.json" LogicalName="MiniRing.Arena.Orgs.%(Filename)%(Extension)" />
+    <!-- 絵から写した紋章の格子（tools/emblem_grid.py） -->
+    <EmbeddedResource Include="Emblems\*.txt" LogicalName="MiniRing.Arena.Emblems.%(Filename)%(Extension)" />
     <!-- コマンドの使い方（help・知らないコマンドのときに出す。ArenaUsageTests が switch と合っているかを確かめる）。 -->
     <EmbeddedResource Include="Usage.txt" LogicalName="MiniRing.Arena.Usage.txt" />
     <!-- キャラメイクの画面（maker のコマンドが localhost で出す 1 枚の HTML）。 -->

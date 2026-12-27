@@ -73,6 +73,7 @@ public sealed class BreakRoutine : IBreakSource
     private readonly IReadOnlyList<string>? _only;
     private readonly BreakScene _scene;
     private readonly float _mood;
+    private readonly (bool Left, bool Right) _busy;
     private List<Scheduled>? _plan;
     private float _clock;
     private float _walked;
@@ -82,7 +83,8 @@ public sealed class BreakRoutine : IBreakSource
     /// <param name="style">ボットのスタイル（<see cref="BotStyle.BreakLikes"/> と利き手）。無ければ好みは全部 1。</param>
     /// <param name="scene">場面（始め・休み・終わり）。その場面で選べる動作の表からくじ引きする。</param>
     /// <param name="mood">気分（試合の終わりの勝ち負け: 勝者 +1・敗者 −1・それ以外 0）。重みの <see cref="BreakWeights.Joy"/> に掛かる。</param>
-    public BreakRoutine(int seed, BotStyle? style = null, IReadOnlyList<string>? only = null, BreakScene scene = BreakScene.Break, float mood = 0f)
+    /// <param name="busy">武器の柄を握っていて動作に使えない手。その手は土台の構えのまま、動作は空いた手で行う（両手がふさがっていれば、体と頭の動きだけ）。</param>
+    public BreakRoutine(int seed, BotStyle? style = null, IReadOnlyList<string>? only = null, BreakScene scene = BreakScene.Break, float mood = 0f, (bool Left, bool Right) busy = default)
     {
         _random = new Random(seed);
         _style = style;
@@ -90,6 +92,7 @@ public sealed class BreakRoutine : IBreakSource
         _only = only;
         _scene = scene;
         _mood = Math.Clamp(mood, -1f, 1f);
+        _busy = busy;
     }
 
     /// <summary>いま口から出ている煙・飛沫。</summary>
@@ -186,7 +189,7 @@ public sealed class BreakRoutine : IBreakSource
 
         while (chosen.Count < count && actions.Count > 0)
         {
-            var weights = actions.Select(a => a.Weights.Of(stamina, faintness, _mood) * Like(a.Name)).ToList();
+            var weights = actions.Select(a => a.Weights.Of(stamina, faintness, _mood) * Like(a.Name) * Doable(a)).ToList();
             var total = weights.Sum();
             if (total <= 0f)
             {
@@ -228,7 +231,9 @@ public sealed class BreakRoutine : IBreakSource
             // 小物を持つ手は利き手が多く、ときどきもう一方（種付き）。
             var action = chosen[i];
             var dominant = (_random.NextSingle() < 0.75f) == _rightHanded ? Hand.Right : Hand.Left;
-            var hand = forced.TryGetValue(i, out var chosenHand) ? chosenHand : dominant;
+            var other = dominant == Hand.Left ? Hand.Right : Hand.Left;
+            var free = Busy(dominant) && !Busy(other) ? other : dominant;
+            var hand = forced.TryGetValue(i, out var chosenHand) ? chosenHand : free;
             plan.Add(new Scheduled(cursor, action, hand));
             cursor += action.Seconds + gap;
         }
@@ -236,10 +241,32 @@ public sealed class BreakRoutine : IBreakSource
         return plan;
     }
 
+    private bool Busy(Hand hand) => hand == Hand.Left ? _busy.Left : _busy.Right;
+
+    /// <summary>
+    /// 両手がふさがっているときの選ばれやすさ: 手を除いて残る体・頭の動きの大きさ（腕の長さ・rad）に比例する。小物は持てないので 0。空いた手があれば 1。
+    /// </summary>
+    private float Doable(BreakAction action)
+    {
+        if (!_busy.Left || !_busy.Right)
+        {
+            return 1f;
+        }
+
+        var size = 0f;
+        for (var i = 0; i <= 20 && action.Prop is null; i++)
+        {
+            var t = i / 20f;
+            size = MathF.Max(size, action.Head.At(t).Length() + MathF.Abs(action.Twist.At(t).X) + MathF.Abs(action.FaceYaw.At(t).X));
+        }
+
+        return size;
+    }
+
     private float Like(string name) => _style?.BreakLikes is { } likes && likes.TryGetValue(name, out var factor) ? factor : 1f;
 
     /// <summary>動作の経路から、いまの手・頭・胴・向きの目標を出し、休みの構えへ重ねる。</summary>
-    private static FighterCommand Overlay(in FighterSense sense, in FighterCommand rest, BreakAction action, Hand main, float s)
+    private FighterCommand Overlay(in FighterSense sense, in FighterCommand rest, BreakAction action, Hand main, float s)
     {
         var inner = action.Seconds - action.Lead - action.Release;
         var t01 = inner > 0f ? Math.Clamp((s - action.Lead) / inner, 0f, 1f) : 1f;
@@ -252,7 +279,7 @@ public sealed class BreakRoutine : IBreakSource
         HandCommand Aim(Hand hand, HandPath? path)
         {
             var baseCommand = restCommand.For(hand);
-            if (path is null)
+            if (path is null || Busy(hand))
             {
                 return baseCommand;
             }
