@@ -696,7 +696,7 @@ def topics(f, plan=None):
     else:
         made = []
         for i, c in enumerate(chosen):
-            name = f"end{'abc'[i]}"
+            name = f"end{'abcdefgh'[i]}"
             made.append(end if c["kind"] == "auto" else make(c, name, f.end))
         out["end"] = [m for m in made if m]
     if f.org == "ivf":  # 体の中の図でなく、選手の目線と外から見える傷で見せる団体
