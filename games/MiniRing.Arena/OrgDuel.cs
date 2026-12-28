@@ -5,6 +5,7 @@ using MiniRing.Arena.Circuit;
 using MiniRing.Arena.Ranking;
 using MiniRing.Bots;
 using MiniRing.Characters;
+using MiniRing.Highlights;
 
 namespace MiniRing.Arena;
 
@@ -12,8 +13,7 @@ namespace MiniRing.Arena;
 /// 団体の決まり（一本・反則・主審・渡す武器）のまま、1 人の教育の案を同じ相手・同じ種・同じ赤白で回して比べる（<c>orgduel</c>）。順位の記録には残さない。
 /// 1 試合 1 行の JSON に、勝敗・一本と、剣士の技 1 回ごとの「始めた時に相手が何をしていたか」を書く。後の先（相手が先に振り、その打ちを外させて返す）を数えるため。読むだけで試合は変えない。
 /// <para>案は <c>--cands</c> のフォルダの JSON（<c>{"weaponBot":{…},"style":{…}}</c>。ファイル名が案の名前）。</para>
-/// <para>案の <c>flows</c>（型のファイルの中身の並び）は選手の技になる（同じ名前なら差し替え）。団体の一覧に無い名前の技は試合では使えない（重み 0）ので、
-/// 比べる間だけ案の重みで使わせる（<see cref="WithOwnMoves"/>）。試合に出すには団体の一覧（<c>entry.forms</c>）に名前が要る。</para>
+/// <para>案の <c>flows</c>（型のファイルの中身の並び）は選手の技になる（同じ名前なら差し替え）。使える技の一覧を持つ団体（<c>entry.forms</c>）では、一覧に無い名前の技は出ない。</para>
 /// </summary>
 internal static class OrgDuel
 {
@@ -82,32 +82,28 @@ internal static class OrgDuel
         }
     }
 
-    /// <summary>団体の武器を持った <paramref name="entered"/> に、案（<paramref name="taught"/>）が新しい名前の技へ付けた重みを戻す。無ければそのまま。</summary>
-    internal static FighterCharacter WithOwnMoves(FighterCharacter entered, FighterCharacter taught)
-    {
-        const string key = nameof(WeaponStyle.TechniqueWeights);
-        var known = FormSwordsman.FormNames(entered.Weapon!.Value);
-        var own = taught.Education.WeaponBot?[key]?.AsObject().Where(p => entered.Moves.Flows.ContainsKey(p.Key) && !known.Contains(p.Key)).ToList() ?? [];
-        if (own.Count == 0)
-        {
-            return entered;
-        }
-
-        var bot = entered.Education.WeaponBot?.DeepClone().AsObject() ?? [];
-        var weights = bot[key]?.AsObject() ?? [];
-        own.ForEach(p => weights[p.Key] = p.Value?.DeepClone());
-        bot[key] = weights;
-        return entered with { Education = entered.Education with { WeaponBot = bot } };
-    }
-
     private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand)
     {
         var (red, blue, entered) = OrgBouts.Enter(org, whoRed ? who : opponent, whoRed ? opponent : who, division);
-        (red, blue) = whoRed ? (WithOwnMoves(red, who), blue) : (red, WithOwnMoves(blue, who));
         var techs = new List<Tech>();
+        // 面白さ（docs/EXCITEMENT.md §7）: 武器戦と同じ観測と採点。読むだけで試合は変わらない。
+        var (highlights, weapons, seconds) = (new MatchHighlights(null, org.In(entered).Match?.RoundSeconds ?? MatchRules.Tv.RoundSeconds), new WeaponHighlights(), 0f);
         var result = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             MatchRules.Tv.Rounds, [seed], CircuitLeague.Speed, CircuitLeague.Fps, red, blue, referee: true, MatchRules.Tv.BreakSeconds, org.In(entered),
-            (_, game) => Watch(game, whoRed ? 0 : 1, techs)).Single();
+            (_, game) =>
+            {
+                var watch = Watch(game, whoRed ? 0 : 1, techs);
+                return now =>
+                {
+                    watch(now);
+                    highlights.Observe(game, now, now - seconds);
+                    weapons.Observe(game, now, now - seconds);
+                    seconds = now;
+                };
+            }).Single();
+        highlights.Finish();
+        weapons.Finish();
+        var fun = WeaponExcitement.From(highlights, weapons, seconds, result.Winner != 0);
         var mine = whoRed ? 1 : -1;
         return JsonSerializer.Serialize(new
         {
@@ -125,6 +121,8 @@ internal static class OrgDuel
             downs = whoRed ? result.BlueDowns : result.RedDowns,
             downed = whoRed ? result.RedDowns : result.BlueDowns,
             calls = result.Calls,
+            total = MathF.Round(seconds, 1),
+            fun = new { fun.Score, fun.Technique, fun.Defense, fun.Rhythm, fun.Pacing, fun.Drama, fun.Length, fun.Reckless },
             techs,
         }, Json);
     }
