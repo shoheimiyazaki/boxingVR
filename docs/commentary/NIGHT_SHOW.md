@@ -40,6 +40,10 @@ ARENA=<miniring-arena.exe> py -3 -X utf8 tools/feature/night/night.py <番組の
 - **表示を英語にする**のは `show.json` の `"screen": "en"`（`english.py`）。描く直前に訳すので、部品は日本語のまま書く。選手と国の名は `"english"` の表に書く。字幕と声は日本語のまま。訳の無い言葉は、組み立ての終わりに「英訳の無い表示」として出る。
 - 団体の違い（色・書体・得点板・会場・照明・構成）は `tv.py` の `STYLE`・`look.py` の `THEMES` と `words.py` の `CAST`・`RULES`、番組のファイル（`hall`・`light`）が持つ。
 
+## 講評（`show.json` の `"review": true`）
+
+試合の途中で時計を止めず、勝負がついた後に「講評」として、すべての一本と、一本にならなかったが試合を左右した場面を 1 つ、起きた順に見せる（`facts.review`。撲刀の全日本、2026-12-28 のユーザーの指定）。試合ごとの `topics` があればそちらを使う。
+
 ## 題材（`show.json` の試合ごとの `topics`。書かなければ記録から選ぶ）
 
 | `kind` | 見せる物 |

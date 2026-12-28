@@ -125,7 +125,8 @@ def do_words(show, spec, one):
     events = F.events(f)
     voices(root)
     desk = WD.Desk(f, org, spec["about"], root, URL, "\nこの試合: " + one["note"] if one.get("note") else "")
-    tops = F.topics(f, one.get("topics"))
+    review = spec.get("review")
+    tops = F.topics(f, one.get("topics") or (F.review(f) if review else None))
     spans = SH.spans(f, events, one.get("live", spec.get("live", 125)), [(t["at"], t["name"]) for t in tops["stop"]])
     out = {"tale": desk.tale(), "live": {}, "rest": {}, "topics": {}}
     call = {"who": "announcer", "say": f"{one['label'].replace(' ', '')}。{f.names['red']}、対、{f.names['blue']}。", "heat": 1}
@@ -152,7 +153,7 @@ def do_words(show, spec, one):
     how, detail = finish_words(f, org)
     out["verdict"] = desk.verdict(6, f"{how}　{'勝者 ' + f.names[f.winner] if f.winner else ''}　{detail}")
     for t in tops["end"]:
-        out["topics"][t["name"]] = desk.topic(t, "試合が終わりました。決着までを、リプレイで振り返ります。" if t is tops["end"][0] else "リプレイの、もう 1 つです。")
+        out["topics"][t["name"]] = desk.topic(t, ("試合が終わりました。ここから講評です。試合の流れを決めた場面を、起きた順にリプレイで振り返ります。" if review else "試合が終わりました。決着までを、リプレイで振り返ります。") if t is tops["end"][0] else "講評のリプレイの、次の場面です。" if review else "リプレイの、もう 1 つです。")
     rows = table(f, org)
     out["stats"] = desk.stats(rows, 11)
     fixed = desk.judge()
@@ -457,7 +458,7 @@ def compose(root, spec, one):
     s.crowd.append((began, s.t, amb + 2))
     began = s.t
     for t in w["tops"]["end"]:
-        replay(s, f, w, p, t, org, None)
+        replay(s, f, w, p, t, org, "講評" if spec.get("review") else None)
     s.wipe()
     s.crowd.append((began, s.t, amb - 5))
     # --- 数字 ---
@@ -498,7 +499,7 @@ def react(s, f, events, inside, at, cheer, org):
 
 
 def replay(s, f, w, p, t, org, left):
-    """リプレイと解析 1 題。left(区間の秒, 区間の始まり) は休みの残り（0 以下なら時計を止めている。試合の後は None）。入りは全画面のワイプ。"""
+    """リプレイと解析 1 題。left(区間の秒, 区間の始まり) は休みの残り（0 以下なら時計を止めている。試合の後は None か、右上に出す場面の名前）。入りは全画面のワイプ。"""
     s.wipe()
     if t.get("view"):
         def clock(at):
@@ -515,6 +516,8 @@ def replay(s, f, w, p, t, org, left):
     def clocks(i):
         if not left:
             return []
+        if isinstance(left, str):  # 場面の名前（講評）
+            return [TV.bug(org, lambda q: left, lambda q: "", right=True)]
         return [TV.bug(org, lambda q: "インターバル" if left(q, i) > 0 else "時計ストップ", lambda q: L.clock(left(q, i) + .99) if left(q, i) > 0 else "", right=True)]
 
     def band(no, start=.3, until=1e9):

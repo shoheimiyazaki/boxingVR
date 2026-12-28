@@ -624,6 +624,22 @@ def pick(f, k, used, kinds=("weapon", "fist")):
     return max(fresh, key=lambda x: x["weight"], default=None)
 
 
+def review(f):
+    """講評で振り返る場面（番組の定義の "review": true）: 試合中は時計を止めず、決着の後にまとめて見せる。時刻の順に、すべての一本と、一本にならなかったが
+    試合を左右した場面を 1 つ（手足を失った瞬間。無ければ、いちばん体を変えた当たり）。一本でなく決着したら、最後はその決着のわけ。"""
+    goals = [p[0] for p in f.points() if p[3]]
+    rows = [{"kind": "ippon", "t": t} for t in goals]
+    apart = lambda t: all(abs(t - g) > 1.5 for g in goals)
+    by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)
+    lost = next((q for q in f.losses if apart(q["t"])), None)
+    hard = max((x for x in f.blows if apart(x["t"]) and (by_point or x["t"] < f.end - 4)), key=lambda x: x["weight"], default=None)
+    if lost:
+        rows.append({"kind": "loss", "t": lost["t"]})
+    elif hard:
+        rows.append({"kind": "blow", "t": hard["t"]})
+    return {"stop": [], "end": sorted(rows, key=lambda r: r["t"]) + ([] if by_point else [{"kind": "auto"}])}
+
+
 def topics(f, plan=None):
     """{"rest1": [題材…], …, "end": [題材…], "stop": [題材…]}。plan（番組の定義）があれば、その指定（種類と時刻）を使う。
     stop は、ラウンドの途中で試合の時計を止めて見せる題材（"at" が止める時刻）。撲刀は休みが無いので、一本ごとに止める。"""

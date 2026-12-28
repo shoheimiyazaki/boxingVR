@@ -26,7 +26,7 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class FeatureCommand
 {
-    public static readonly string[] OptionNames = ["card", "seeds", "out", "film", "only", "width", "height", "fps", "supersample", "clinic"];
+    public static readonly string[] OptionNames = ["card", "seeds", "out", "film", "only", "width", "height", "fps", "supersample", "clinic", "treat"];
 
     /// <summary>試合の 1 歩 [s]。撮る速さを変えても歩は同じ（スローでも同じ試合）。</summary>
     internal const float Dt = 1f / 240f;

@@ -111,6 +111,18 @@ def test_stopping_the_clock_splits_the_picture_there():
     assert after["a"] == s["z"] and "stop" not in after, "解析の後は、止めた所から続ける"
 
 
+def test_the_review_after_the_bout_shows_every_point_and_one_turning_scene():
+    blows = [{"t": 9.9, "weight": 9}, {"t": 15.0, "weight": 5}, {"t": 18.0, "weight": 2}, {"t": 29.9, "weight": 7}]
+    f = SimpleNamespace(points=lambda: [(10.0, "red", "MEN", True), (12.0, "blue", "", False), (30.0, "red", "DO", True)], blows=blows, losses=[], finish="2-0", end=30.0)
+    r = F.review(f)
+    assert r["stop"] == [], "試合の時計は止めない"
+    assert r["end"] == [{"kind": "ippon", "t": 10.0}, {"kind": "blow", "t": 15.0}, {"kind": "ippon", "t": 30.0}], "一本の当たりは二度見せない"
+    f.losses = [{"t": 22.0}]
+    assert {"kind": "loss", "t": 22.0} in F.review(f)["end"]
+    f.finish = "K.O."
+    assert F.review(f)["end"][-1] == {"kind": "auto"}, "一本でない決着は、そのわけで終わる"
+
+
 def test_rest_shows_the_worst_bandage_and_a_splint():
     aid = [{"t": t, "who": "red", "part": part, "side": "L", "kind": kind} for t, part, kind in ((52, "Thigh", "bandage"), (58, "Forearm", "bandage"), (64, "Forearm", "splint"), (75, "Shin", "splint"))]
     flow = lambda v: Table([{"t": "0", "bleed_ml_s": str(v)}], ["bleed_ml_s"])
