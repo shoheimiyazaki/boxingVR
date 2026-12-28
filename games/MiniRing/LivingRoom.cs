@@ -74,6 +74,24 @@ public static class LivingRoom
             Math.Clamp(point.Z, MinZ + margin, MaxZ - margin));
     }
 
+    /// <summary>
+    /// 目が部屋の外へ出るとき、注視点 <paramref name="target"/> への線の上を部屋の内側（<see cref="KeepInside"/> と同じ範囲）まで寄せた点。
+    /// 視線の向きは変わらない。注視点も外なら寄せようが無いのでそのまま。
+    /// </summary>
+    public static Vector3 PullInside(Vector3 eye, Vector3 target, float margin)
+    {
+        if (KeepInside(target, margin) != target) { return eye; }
+        var inside = KeepInside(eye, margin);
+        var ray = eye - target;
+        var share = 1f;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            if (inside[axis] != eye[axis]) { share = MathF.Min(share, (inside[axis] - target[axis]) / ray[axis]); }
+        }
+
+        return target + (ray * share);
+    }
+
     /// <summary>天井の照明が天井から下がっている長さ [m]（<see cref="CeilingLamp"/>）。</summary>
     public const float LampDrop = 0.08f;
 

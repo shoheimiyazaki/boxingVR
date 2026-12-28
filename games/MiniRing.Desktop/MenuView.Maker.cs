@@ -99,7 +99,13 @@ internal sealed partial class MenuView
         label($"{(string.IsNullOrWhiteSpace(shown) ? "（名前なし）" : shown)}   {draft.HeightCm} cm / {draft.WeightKg} kg", 487, 262, 15, Pale, TextAnchor.Center, maxWidth: 280f);
         var country = CharacterRoster.Countries.TryGetValue(draft.Country, out var info) ? info : null;
         if (country is not null) { MenuIcons.DrawFlag(shapes, canvas.At(352, 292), 12 * canvas.Scale, country.Flag); }
-        label(country?.Name ?? "（国 未設定）", 362, 285, 14, Dim, maxWidth: 200f);
+        label(country?.Name ?? "（国 未設定）", 362, 285, 14, Dim, maxWidth: state.MakerFor == MakerTarget.Roster ? 200f : 115f);
+
+        if (state.MakerFor != MakerTarget.Roster)
+        {
+            var org = MenuState.WeightOrg;
+            label($"{org.Id.ToUpperInvariant()} では {org.DivisionOf(draft.WeightKg)?.Name ?? "階級なし"}", 620, 285, 12, Dim, TextAnchor.Right, maxWidth: 150f);
+        }
 
         // 右下: ボタン（上の 4 つは、ランダムで作り直す範囲）。
         label("ランダムで作る:", 340, 309, 12, Dim);
@@ -112,7 +118,7 @@ internal sealed partial class MenuView
             plate(c.X, c.Y, MakerLayout.ButtonSize.X, MakerLayout.ButtonSize.Y,
                 selected ? new(0.18f, 0.54f, 0.78f, 1) : primary ? new(0.14f, 0.42f, 0.30f, 1) : new(0.10f, 0.28f, 0.40f, 1), new(0.04f, 0.13f, 0.26f, 1), 5);
             frame(c.X, c.Y, MakerLayout.ButtonSize.X, MakerLayout.ButtonSize.Y, selected ? Cyan : new(0.19f, 0.38f, 0.51f, 1), 2, 5);
-            label(MakerButtonNames[i], c.X, c.Y - 7, 14, selected ? Gold : Pale, TextAnchor.Center, maxWidth: 82f);
+            label(primary && state.MakerFor != MakerTarget.Roster ? "決める" : MakerButtonNames[i], c.X, c.Y - 7, 14, selected ? Gold : Pale, TextAnchor.Center, maxWidth: 82f);
         }
     }
 

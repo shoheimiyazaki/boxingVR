@@ -10,6 +10,8 @@ rem                                K / left click    heavy (rear hand): tap = qu
 rem                                tap J J K in order for jab-jab-straight (up to 4 presses are queued for 0.5 s)
 rem                                Space             guard; Space + forward = slip/duck/weave, + back = sway, + side = quick side step
 rem                                J/K while holding Space = counter from the evasion (duck: body hook, slip: hook with the opposite hand)
+rem                                Shift (or L) + direction  step in fast / step back; with a weapon, Space parries
+rem                                mouse control with a third-person camera: run-mouse.cmd (or "run.cmd --control mouse")
 rem                                R reset, 1/2/3 speed, middle-drag orbit the camera, Escape return to Game Select
 rem   run.cmd vr [options]       play in VR. Default runtime: Meta Quest Link, then Virtual Desktop (no SteamVR)
 rem                              options: --runtime auto^|meta^|vd^|steamvr^|system^|file.json  --scale 0.3..1.0

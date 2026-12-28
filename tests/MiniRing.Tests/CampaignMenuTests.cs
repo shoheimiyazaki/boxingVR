@@ -18,13 +18,26 @@ public sealed class CampaignMenuTests
         return (menu, dir);
     }
 
+    private static void Select(MatchMenu menu, string org, int tier)
+    {
+        while (CampaignPlan.Orgs[menu.State.BoardRow].Id != org) { menu.Handle(Dir(y: 1)); }
+        while (menu.State.BoardTier != tier) { menu.Handle(Dir(x: Math.Sign(tier - menu.State.BoardTier))); }
+    }
+
+    /// <summary>作成画面の「決める」を押す。</summary>
+    private static void Save(MatchMenu menu)
+    {
+        menu.Handle(new MenuInput(Pointer: MakerLayout.ButtonCenter((int)MakerButton.Save), Click: true));
+        menu.Handle(new MenuInput());
+    }
+
     private static void Create(MatchMenu menu)
     {
         while (menu.State.CampaignIndex != menu.State.Boxers.Count) { menu.Handle(Dir(y: 1)); }
         menu.Handle(Confirm);
-        Assert.AreEqual(MenuPage.Create, menu.State.Page);
-        menu.Handle(Dir(y: 3));
-        menu.Handle(Confirm);
+        Assert.AreEqual(MenuPage.Maker, menu.State.Page);
+        Assert.AreEqual(MakerTarget.NewBoxer, menu.State.MakerFor);
+        Save(menu);
         Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
     }
 
@@ -43,9 +56,9 @@ public sealed class CampaignMenuTests
             Create(menu);
             Assert.AreEqual(2, menu.State.Boxers.Count);
 
-            // 本拠地は「次の試合」に合っている（標準の体: 何かの新人戦には出られる）。
-            Assert.AreEqual(MenuState.HomeNext, menu.State.HomeIndex);
-            Assert.IsNotNull(menu.State.Next?.Entry);
+            // カーソルはおすすめの試合に合っている（標準の体: 何かの新人戦には出られる）。
+            Assert.AreEqual(MenuState.HomeBoard, menu.State.HomeIndex);
+            Assert.IsNotNull(menu.State.Selected?.Entry);
             var (match, _) = menu.Handle(Confirm);
             Assert.IsNotNull(match);
             Assert.IsNotNull(match.Campaign);
@@ -84,6 +97,98 @@ public sealed class CampaignMenuTests
         }
     }
 
+    /// <summary>「全部新人 X になる」（2026-12-28）: 新しい選手は毎回ちがう名前と顔で、後からも作り変えられ、戦績は残る。</summary>
+    [TestMethod]
+    public void NewBoxersAreDifferentPeople_AndRemakingKeepsTheRecord()
+    {
+        var (menu, dir) = NewMenu();
+        try
+        {
+            menu.Handle(Dir(x: 1));
+            menu.Handle(Confirm);
+            for (var i = 0; i < 3; i++) { Create(menu); menu.Handle(Cancel); }
+            var boxers = menu.State.Boxers;
+            Assert.AreEqual(3, boxers.Select(b => b.Character.Name).Distinct().Count(), string.Join("・", boxers.Select(b => b.Character.Name)));
+            Assert.AreEqual(3, boxers.Select(b => System.Text.Json.JsonSerializer.Serialize(MiniRing.Characters.CharacterMaker.FromCharacter(b.Character).Face)).Distinct().Count(), "faces differ");
+            Assert.IsFalse(boxers.Any(b => b.Character.Name.StartsWith("新人", StringComparison.Ordinal)));
+
+            menu.State.OpenBoxer(boxers[0].Id);
+            menu.Handle(Confirm);
+            menu.Return(outcome: new BoutOutcome(BoutResult.Win, Finish: true));
+            while (menu.State.Cards.Count > 0) { menu.Handle(Confirm); }
+            while (menu.State.HomeIndex != MenuState.HomeRemake) { menu.Handle(Dir(y: 1)); }
+            menu.Handle(Confirm);
+            Assert.AreEqual((MenuPage.Maker, MakerTarget.Remake), (menu.State.Page, menu.State.MakerFor));
+            Assert.AreEqual(boxers[0].Character.Name, menu.State.MakerDraft!.Name, "starts from the boxer as they are");
+
+            menu.Handle(Cancel);
+            Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
+            Assert.AreEqual(boxers[0].Character.Name, menu.State.Boxer!.Character.Name, "cancelling changes nothing");
+
+            while (menu.State.HomeIndex != MenuState.HomeRemake) { menu.Handle(Dir(y: 1)); }
+            menu.Handle(Confirm);
+            menu.State.Roll(MiniRing.Characters.GenerateScope.All);
+            var wanted = menu.State.MakerDraft!;
+            Save(menu);
+            Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
+            var remade = new CampaignStore(Path.Combine(dir, "campaign")).LoadAll().Single(b => b.Id == boxers[0].Id);
+            Assert.AreEqual(wanted.Name, remade.Character.Name);
+            Assert.AreEqual(wanted.WeightKg, remade.WeightKg);
+            Assert.AreEqual(1, remade.Career.Wins, "the record stays");
+            Assert.AreEqual(3, menu.State.Boxers.Count);
+        }
+        finally
+        {
+            menu.Dispose();
+            if (Directory.Exists(dir)) { Directory.Delete(dir, recursive: true); }
+        }
+    }
+
+    /// <summary>名簿用の作りかけは、キャンペーンの人を作った後も同じ人のまま（頭の絵も作り直す）。名前を書き換えたら、画面の名前も新しい名前になる。</summary>
+    [TestMethod]
+    public void RosterDraftSurvivesACampaignBoxer_AndRenamingRenamesTheHud()
+    {
+        var (menu, dir) = NewMenu();
+        try
+        {
+            void Top(TopItem item)
+            {
+                menu.Handle(new MenuInput(Pointer: MenuLayout.TopButtonCenter((int)item), Click: true));
+                menu.Handle(new MenuInput());
+            }
+
+            Top(TopItem.Maker);
+            var mine = menu.State.MakerDraft;
+            menu.Handle(Cancel);
+            Top(TopItem.Campaign);
+            menu.Handle(Confirm);
+            Assert.AreEqual(MakerTarget.NewBoxer, menu.State.MakerFor);
+            Assert.AreNotEqual(mine, menu.State.MakerDraft);
+
+            var old = menu.State.MakerDraft!.HudName;
+            menu.Handle(Confirm); // 名前の欄
+            Assert.IsTrue(menu.State.MakerEditing);
+            menu.Handle(new MenuInput(Typed: "ズ"));
+            menu.Handle(Confirm);
+            var saved = menu.State.MakerSaveDraft();
+            Assert.AreNotEqual(old, saved.HudName);
+            Assert.AreEqual(saved.Name, saved.HudName);
+
+            var revision = menu.State.MakerRevision;
+            menu.Handle(Cancel);
+            Assert.AreEqual(MenuPage.Campaign, menu.State.Page);
+            menu.Handle(Cancel);
+            Top(TopItem.Maker);
+            Assert.AreEqual(mine, menu.State.MakerDraft, "the unfinished roster fighter is still there");
+            Assert.AreNotEqual(revision, menu.State.MakerRevision, "and the head is drawn again");
+        }
+        finally
+        {
+            menu.Dispose();
+            if (Directory.Exists(dir)) { Directory.Delete(dir, recursive: true); }
+        }
+    }
+
     [TestMethod]
     public void WeaponsAreChosenPerEvent_WeightCutIsSaved_DeleteNeedsTwoConfirms()
     {
@@ -93,40 +198,27 @@ public sealed class CampaignMenuTests
             menu.Handle(Dir(x: 1));
             menu.Handle(Confirm);
             Create(menu);
-            // 本拠地 → 団体と大会 → VFC → 道の新人戦 → 次の試合にする → 武器を選んで出る。
-            menu.Handle(Dir(y: 1));
-            Assert.AreEqual(MenuState.HomeOrgs, menu.State.HomeIndex);
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Orgs, menu.State.Page);
-            while (menu.State.PathOrg.Id != "vfc") { menu.Handle(Dir(y: 1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Path, menu.State.Page);
-            Assert.AreEqual(3, menu.State.PathStops.Count, "rookie, ranking, title");
-            while (menu.State.PathIndex != 0) { menu.Handle(Dir(x: -1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
-            Assert.AreEqual("vfc-rookie", menu.State.Next!.Event.Id, "the path's pick becomes the next match");
-            menu.Handle(Dir(x: 1));
+            // 同じ画面の表で VFC の新人戦を選び、Q / E で武器を選んで、そのまま出る。
+            Select(menu, "vfc", 0);
+            Assert.AreEqual("vfc-rookie", menu.State.Selected!.Event.Id);
+            menu.Handle(new MenuInput(Tab: 1));
+            Assert.AreEqual(0, menu.State.BoardTier, "changing the weapon keeps the cell");
             var (match, _) = menu.Handle(Confirm);
-            Assert.IsNotNull(match!.Red.Weapon, "the picked weapon goes to this event's bout");
-            Assert.IsNotNull(match.Campaign!.Weapon);
+            Assert.AreEqual("vfc-rookie", match!.Campaign!.Entry.Event.Id, "one Enter starts the selected bout");
+            Assert.IsNotNull(match.Red.Weapon, "the picked weapon goes to this event's bout");
+            Assert.IsNotNull(match.Campaign.Weapon);
             menu.Return();
+            Assert.AreEqual("vfc-rookie", menu.State.Selected!.Event.Id, "an unfinished bout comes back to the same cell");
 
-            // 閉じた段を選ぶと理由を知らせ、ページは変わらない。戻るで 1 段ずつ。
-            menu.Handle(Dir(y: 1));
-            menu.Handle(Confirm);
-            menu.Handle(Confirm);
-            while (menu.State.PathIndex != 2) { menu.Handle(Dir(x: 1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Path, menu.State.Page, "a closed step does not start anything");
-            menu.Handle(Cancel);
-            Assert.AreEqual(MenuPage.Orgs, menu.State.Page);
-            menu.Handle(Cancel);
+            // 閉じた段を選んでも始まらない。端で止まる。
+            Select(menu, "vfc", 2);
+            menu.Handle(Dir(x: 1));
+            Assert.AreEqual(2, menu.State.BoardTier, "the columns stop at the end");
+            Assert.IsNull(menu.Handle(Confirm).Match, "a closed event does not start anything");
             Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
 
-            Assert.AreEqual(MenuState.HomeOrgs, menu.State.HomeIndex, "back on the button that opened the orgs");
-            menu.Handle(Dir(x: 1));
-            Assert.AreEqual(MenuState.HomeWeight, menu.State.HomeIndex);
+            while (menu.State.HomeIndex == MenuState.HomeBoard) { menu.Handle(Dir(y: 1)); }
+            while (menu.State.HomeIndex != MenuState.HomeWeight) { menu.Handle(Dir(x: 1)); }
             menu.Handle(Confirm);
             Assert.AreEqual(MenuPage.Weight, menu.State.Page);
             var before = menu.State.Boxer!.WeightKg;

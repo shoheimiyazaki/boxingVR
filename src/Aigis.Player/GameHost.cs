@@ -515,6 +515,8 @@ public static class GameHost
                 // player's window between modes every frame.
                 window.IsFullscreen = barrier.Guard(
                     "game.PrefersFullscreen", game, static g => g.PrefersFullscreen, window.IsFullscreen);
+                // Fallback false: a game that breaks must give the player their pointer back.
+                window.PointerCaptured = barrier.Guard("game.CapturesPointer", game, static g => g.CapturesPointer, false);
 
                 if (input.IsMouseButtonDown(options.OrbitButton))
                 {

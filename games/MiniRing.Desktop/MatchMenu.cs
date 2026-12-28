@@ -236,6 +236,12 @@ internal sealed class MatchMenu : IDisposable
                     State.OpenBoxer(made.Id);
                     _view.Notice = $"{made.Character.HudName} を作りました（{made.WeightKg} kg）。";
                     break;
+                case CampaignRequest.Remake remake:
+                    var remade = _campaign.Remake(State.Boxers.First(b => b.Id == remake.BoxerId), remake.Draft);
+                    ReloadBoxers();
+                    State.OpenBoxer(remade.Id);
+                    _view.Notice = $"{remade.Character.HudName} に作り変えました（{remade.WeightKg} kg。戦績は残っています）。";
+                    break;
                 case CampaignRequest.Delete delete:
                     _campaign.Delete(delete.BoxerId);
                     ReloadBoxers();

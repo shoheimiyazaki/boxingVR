@@ -17,6 +17,9 @@ public sealed class SnapshotMatchGame : IGame<BoxingInput>, IMatchPresentation
         string Status, bool IsOver, ScreenTextDraw[] Text, UiShapeDraw[] Shapes,
         (Matrix4x4 Matrix, Vector3 Eye)? RedFace, (Matrix4x4 Matrix, Vector3 Eye)? BlueFace);
 
+    /// <summary>マウスの動きで操作する試合か（<c>IGame.CapturesPointer</c>。ゲームセレクトを通さない <c>--quick</c> のとき、ホストがここを読む）。</summary>
+    public bool CapturesPointer { get; init; }
+
     private sealed record OverlayRequest(Matrix4x4 Matrix, Vector2 Size);
     private readonly FixedSimulation<BoxingInput, Scene> _simulation;
     private readonly VoxelSnapshotConsumer _voxels = new();
