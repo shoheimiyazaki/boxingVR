@@ -12,7 +12,8 @@ namespace MiniRing;
 /// <item>流れ: 薄い膜が重力で斜面を下る速さ u = ρ g h² sinθ / (3 μ)（粘性の薄膜）で、体の姿勢が変われば、局所の重力の向きが変わって流れる向きも変わる。
 /// セルの膜が保てる厚さ（<see cref="Retain"/>）を超えた分だけ流れる。</item>
 /// <item>重ねた格子: 頭には、皮膚を持つ顔の層が重なっている。外から見えないセル（重なった層の下・体の中）には置かず、いちばん近い見えるセルへ移す。</item>
-/// <item>滴り: 流れの行き止まりで下が空いているセルに <see cref="BloodFluid.DripVolume"/> 以上溜まると、1 滴が離れて落ちる。</item>
+/// <item>滴り: 流れの行き止まりで下が空いているセルの血は、近くのいちばん低い先（<see cref="Tip"/>）へ集まってぶら下がり、重さで離れるときに糸を引いて落ちる
+/// （<see cref="Pour"/>。流れ込む量が多ければ切れ目のない糸、少なければ間の空いた滴）。</item>
 /// <item>壊れたボクセル: セルが空になればそのセルの血は消える。露出しなくなったセル（周りが埋まった）も消す。</item>
 /// <item>見た目: 濡れたセルを、体の組織の色とは別に決めた血の膜の色（厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）で覆う。
 /// 膜の不透明度は厚さで決まり（<see cref="BloodLook.BloodFilmOpacity"/>）、薄い膜は下の皮膚の色が透け、厚くなるほど血の色になる。</item>
@@ -35,11 +36,17 @@ internal sealed class BodyBlood
     /// <summary>血が止まってから乾き始めるまでの時間 [s]。</summary>
     public const float DryDelay = 6f;
 
-    /// <summary>1 つのセルから 1 回の流れの計算で離れる滴の上限。</summary>
-    public const int MaxDripsPerStep = 4;
-
     /// <summary>膜の不透明度が 1 − 1/e になる厚さ [m]（これより薄い膜は皮膚が透ける）。</summary>
     public const float OpaqueDepth = 9e-5f;
+
+    /// <summary>行き止まりのセルの血が、近くの先へ移る時定数 [s]。</summary>
+    private const float GatherSeconds = 0.05f;
+
+    /// <summary>ぶら下がった血の根もとの半径 [m]（離れる速さ = 流量 / この断面）。</summary>
+    private const float NeckRadius = 5e-3f;
+
+    /// <summary>垂れる糸の塊の間隔 [s]（120 Hz。落ちる糸はなめらかな曲線なので、噴流より粗くてよい）。</summary>
+    private const float PourStep = 1f / 120f;
 
     /// <summary>流れを数える間隔 [s]（30 Hz）。</summary>
     public const float FlowStep = 1f / 30f;
@@ -51,6 +58,7 @@ internal sealed class BodyBlood
     private readonly List<Bound> _bounds = [];
     private readonly Dictionary<VoxelPart, Reservoir> _reservoirs = [];
     private readonly Dictionary<VoxelPart, Overlap> _overlaps = []; // 同じ剛体に重なった、もう一方の格子（頭 ↔ 顔の層）
+    private readonly List<Tip> _tips = [];
     private readonly List<Move> _moves = [];
     private readonly List<int> _gone = [];
     private float _flowClock;
@@ -63,7 +71,10 @@ internal sealed class BodyBlood
     public int WetCellsOn(VoxelPart part) => _wet.TryGetValue(part, out var cells) ? cells.Count : 0;
 
     /// <summary>1 つの部位の表面にある血の体積 [m³]（見た目の倍率を掛けた後。調べもの・テスト用）。</summary>
-    public float VolumeOn(VoxelPart part) => _wet.TryGetValue(part, out var cells) ? cells.Values.Sum(c => c.Volume) : 0f;
+    public float VolumeOn(VoxelPart part) => _wet.TryGetValue(part, out var cells) ? cells.Values.Sum(c => c.Volume) + _tips.Where(t => t.Part == part).Sum(t => t.Pending) : 0f;
+
+    /// <summary>血がぶら下がっている先の数（調べもの・テスト用）。</summary>
+    public int Tips => _tips.Count;
 
     /// <summary>この歩で体の位置を読む（滴が当たるか調べるための、部位ごとの外接球と世界 → 格子の変換）。</summary>
     public void Prepare(IEnumerable<Fighter> fighters)
@@ -292,10 +303,10 @@ internal sealed class BodyBlood
     public float VolumeScale { get; set; } = 1f;
 
     /// <summary>
-    /// 血を流す: 重力の向きの斜面を下り、行き止まりで溜まれば滴が離れる（<paramref name="drip"/> に位置と体積を入れる）。
+    /// 血を流す: 重力の向きの斜面を下り、行き止まりの血は近くの低い先に集まってぶら下がる（落とすのは <see cref="Pour"/>）。
     /// 壊れたセル・露出しなくなったセルは捨てる。
     /// </summary>
-    public void Step(float dt, float now, Action<Vector3, float, float> drip, BloodLook look)
+    public void Step(float dt, float now, BloodLook look)
     {
         _look = look;
         _flowClockNow = now;
@@ -315,11 +326,105 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            Flow(part, cells, step, drip);
+            Flow(part, cells, step);
         }
     }
 
-    private void Flow(VoxelPart part, Dictionary<int, WetCell> cells, float dt, Action<Vector3, float, float> drip)
+    /// <summary>血が集まって落ちる先を、この歩の体の位置へ動かす（<paramref name="dt"/> の間の動きから速さも出す）。使われなくなった先は忘れる。</summary>
+    public void MoveTips(float dt)
+    {
+        for (var i = _tips.Count - 1; i >= 0; i--)
+        {
+            var tip = _tips[i];
+            var at = Vector3.Transform(tip.Local, tip.Part.Body.GridToWorld());
+            // 先が別のセルへ移った歩・作られた歩は、動いた分を速さと見ない。
+            tip.Velocity = tip.Moved ? Vector3.Zero : (at - tip.At) / MathF.Max(dt, 1e-4f);
+            tip.Moved = false;
+            tip.At = at;
+            tip.Unfed += dt;
+            if (tip.Unfed > 2f && !tip.Pouring && tip.Pending < 0.05f * BloodFluid.DripVolume)
+            {
+                _tips.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// ぶら下がった血を小さな歩 <paramref name="h"/> のぶん落とす。支えきれる量（タテの法則）を超えると離れ始め、溜まった量に比例した勢いで流れ出て、
+    /// 尽きれば切れる。<paramref name="back"/> は歩の終わりまでの残り [s]（先の位置を戻す）。
+    /// </summary>
+    public void Pour(float h, float back, BloodStreams streams, BloodNoise noise, BloodLook look)
+    {
+        foreach (var tip in _tips)
+        {
+            PourFrom(tip, h, back, streams, noise, look);
+        }
+    }
+
+    /// <summary>1 つの先のぶん（<see cref="Pour"/>）。</summary>
+    internal static void PourFrom(Tip tip, float h, float back, BloodStreams streams, BloodNoise noise, BloodLook look)
+    {
+        if (!tip.Pouring)
+        {
+            if (tip.Pending < tip.Hold)
+            {
+                return;
+            }
+
+            (tip.Pouring, tip.Fresh) = (true, true);
+        }
+
+        var flow = tip.Pending / look.PourSeconds;
+        var part = flow * h;
+        tip.Pending -= part;
+        tip.Owed += part;
+        tip.Clock += h;
+        var done = tip.Pending < 0.1f * tip.Contact;
+        if (tip.Clock >= PourStep - 1e-5f || done)
+        {
+            // 離れる速さ = 流量 / ぶら下がった根もとの断面。細い流れでも、止まったままにはならない。
+            var speed = MathF.Max(0.08f, flow / (MathF.PI * NeckRadius * NeckRadius));
+            streams.Pour(tip, tip.At - (tip.Velocity * back), tip.Velocity, tip.Owed, flow, speed, tip.Clock, tip.Fresh, tip.Copper, look);
+            (tip.Owed, tip.Clock, tip.Fresh) = (0f, 0f, false);
+        }
+
+        if (done)
+        {
+            tip.Pouring = false;
+            tip.Hold = tip.Contact * MathF.Exp(0.9f * noise.Signed()); // 次に離れる量（接触の面の形で 0.4〜2.5 倍）
+        }
+    }
+
+    /// <summary>行き止まりのセルの血を、近くのいちばん低い先へ集める。</summary>
+    private void Hang(VoxelPart part, Vector3 local, Vector3 world, float volume, float contact, float copper)
+    {
+        Tip? near = null;
+        var best = _look.DripGather * _look.DripGather;
+        foreach (var tip in _tips)
+        {
+            var distance = Vector3.DistanceSquared(tip.At, world);
+            if (distance < best && (tip.Part == part || tip.At.Y <= world.Y))
+            {
+                (near, best) = (tip, distance);
+            }
+        }
+
+        if (near is null)
+        {
+            near = new Tip(part, contact) { Local = local, At = world, Moved = true };
+            _tips.Add(near);
+        }
+        else if (near.Part == part && !near.Pouring && world.Y < near.At.Y - 0.005f)
+        {
+            (near.Local, near.At, near.Moved) = (local, world, true); // もっと低い所が見つかれば、そこへ集まる
+        }
+
+        near.Copper = Mix(near.Copper, near.Pending, copper, volume);
+        near.Pending += volume;
+        near.Unfed = 0f;
+    }
+
+    private void Flow(VoxelPart part, Dictionary<int, WetCell> cells, float dt)
     {
         var grid = part.Body.Grid;
         var toWorld = part.Body.GridToWorld();
@@ -332,7 +437,7 @@ internal sealed class BodyBlood
         var size = grid.CellSize;
         var area = size.X * size.Y;
         var retain = Retain * _look.SurfaceAdhesion * area; // 付着しやすいほど厚い膜が流れずに残る
-        // 体から滴る血は、濡れたセルの面（幅 size.X。濡れた筋は隣のセルへも広がるので、接触の半径はセル 1 つ分）で支えられてぶら下がり、1 つの大きな滴に育ってから離れる（傷の口より広いので、細かい点にならない）。
+        // ぶら下がって支えきれる量: 体から滴る血は、濡れたセルの面（幅 size.X。濡れた筋は隣のセルへも広がるので、接触の半径はセル 1 つ分）で支えられてぶら下がり、1 つの大きな滴に育ってから離れる（傷の口より広いので、細かい点にならない）。
         var dripVolume = MathF.Max(BloodFluid.DripVolume, BloodFluid.DripVolumeAt(size.X));
         Span<(float Fall, float Reach)> falls = stackalloc (float, float)[Neighbours.Length]; // 隣の向きごとの、重力の向きの下がりと距離
         for (var n = 0; n < falls.Length; n++)
@@ -396,17 +501,12 @@ internal sealed class BodyBlood
                 }
             }
 
-            if (!downhill && cell.Volume >= dripVolume + held && AirBelow(grid, x, y, z, down))
+            if (!downhill && AirBelow(grid, x, y, z, down))
             {
-                // 溜まった分だけ続けて離れる（多く出る傷では、1 歩に複数の滴。上限 <see cref="MaxDripsPerStep"/>）
-                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - held) / dripVolume));
-                var at = Vector3.Transform(grid.CellCenter(x, y, z) + (down * size.X * 0.5f), toWorld);
-                for (var i = 0; i < drops; i++)
-                {
-                    drip(at, dripVolume, cell.Copper);
-                }
-
-                _moves.Add(new Move(index, -1, drops * dripVolume));
+                var at = grid.CellCenter(x, y, z) + (down * size.X * 0.5f);
+                var leaving = excess * (1f - MathF.Exp(-dt / GatherSeconds));
+                Hang(part, at, Vector3.Transform(at, toWorld), leaving, dripVolume, cell.Copper);
+                _moves.Add(new Move(index, -1, leaving));
             }
             else if (best >= 0)
             {
@@ -489,12 +589,30 @@ internal sealed class BodyBlood
         }
     }
 
+    /// <summary>落ちる前の、先にぶら下がった血（溜まるほど下へ膨らむ）。</summary>
+    public void WriteHanging(ICollection<PrimitiveInstance> into, BloodLook look)
+    {
+        var finish = new SurfaceFinish(look.WetRoughness, look.Metallic);
+        foreach (var tip in _tips)
+        {
+            if (tip.Pending < 0.25f * tip.Contact)
+            {
+                continue; // 濡れているだけ
+            }
+
+            var real = BloodFluid.SphereRadius(MathF.Min(tip.Pending, tip.Contact));
+            var radius = real * look.DropGainAt(real) * 0.8f;
+            BloodStreams.WriteTapered(tip.At - (Vector3.UnitY * radius * 0.4f), -Vector3.UnitY, radius * 1.4f, radius * 0.8f, into, BloodStreams.AirColor(real, tip.Copper, look), finish);
+        }
+    }
+
     /// <summary>全部忘れる（試合の作り直し。体が新しくなるので）。</summary>
     public void Clear()
     {
         _wet.Clear();
         _woundCells.Clear();
         _reservoirs.Clear();
+        _tips.Clear();
         _total = 0;
     }
 
@@ -608,6 +726,16 @@ internal sealed class BodyBlood
 
     /// <summary>同じ剛体に重なった格子と、こちらの局所の座標をその局所へ移す変換。</summary>
     private readonly record struct Overlap(VoxelPart Other, Matrix4x4 ToOther);
+
+    /// <summary>血が集まって落ちる先（裾・指先・ひじの低い所）。</summary>
+    internal sealed class Tip(VoxelPart part, float contact)
+    {
+        public readonly VoxelPart Part = part;
+        public readonly float Contact = contact; // ぶら下がって支えきれる量 [m³]
+        public Vector3 Local, At, Velocity;
+        public float Pending, Hold = contact, Owed, Clock, Unfed, Copper;
+        public bool Pouring, Fresh, Moved;
+    }
 
     private readonly record struct WetCell(float Volume, float Fed, float Copper);
 

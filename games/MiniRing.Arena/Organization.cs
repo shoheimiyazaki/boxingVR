@@ -15,7 +15,12 @@ namespace MiniRing.Arena;
 /// <param name="VoxelTop">罫の飾り（ボクセル）の面の上。</param>
 /// <param name="VoxelBottom">罫の飾りの面の下。</param>
 /// <param name="VoxelSide">罫の飾りの側面。</param>
-internal sealed record OrgColors(Vector4 Accent, Vector4 AccentLight, Vector4 AccentDeep, Vector4 Text, Vector4 Muted, Vector4 Ink, Vector3 VoxelTop, Vector3 VoxelBottom, Vector3 VoxelSide);
+internal sealed record OrgColors(Vector4 Accent, Vector4 AccentLight, Vector4 AccentDeep, Vector4 Text, Vector4 Muted, Vector4 Ink, Vector3 VoxelTop, Vector3 VoxelBottom, Vector3 VoxelSide)
+{
+    /// <summary>青コーナー（2 人目の席）の板の明るい側と濃い側。撲刀は白方。</summary>
+    public Vector4 SecondCorner { get; init; } = new(0.2f, 0.42f, 0.95f, 0.94f);
+    public Vector4 SecondCornerDeep { get; init; } = new(0.05f, 0.14f, 0.52f, 0.94f);
+}
 
 /// <summary>会場の歓声の大きさ（団体の違い。1 が WVC の今の音）。</summary>
 /// <param name="ReactionGain">出来事への反応（歓声・どよめき・悲鳴）にかける倍率。</param>
@@ -33,6 +38,12 @@ internal sealed record OrgCrowd(float ReactionGain, float AmbienceGain);
 /// <param name="ColdOpen">番組の冒頭に 1 行ずつ出す字幕（VFC「ノーレフェリー」…。使わない番組の型は空）。</param>
 internal sealed record OrgText(string OpeningRule, string FinishWord, string DecisionLine, string LiveTag = "LIVE", string Strapline = "", string IntervalSign = "", IReadOnlyDictionary<string, string>? PointWords = null, IReadOnlyList<string>? ColdOpen = null)
 {
+    /// <summary>両コーナーの呼び名（赤・青の順。撲刀は赤方・白方）。null なら赤コーナー・青コーナー。</summary>
+    public IReadOnlyList<string>? CornerNames { get; init; }
+
+    /// <summary>コーナーの呼び名（日本語の画面。英語の画面は <paramref name="red"/> の色の英語）。</summary>
+    public string CornerName(bool red) => CornerNames is { } names && !TvLocale.IsEnglish ? names[red ? 0 : 1] : red ? TvLocale.T("赤コーナー", "RED CORNER") : TvLocale.T("青コーナー", CornerNames is null ? "BLUE CORNER" : "WHITE CORNER");
+
     /// <summary>冒頭の字幕（無ければ空）。</summary>
     public IReadOnlyList<string> ColdOpenLines => ColdOpen ?? [];
 }
@@ -99,6 +110,9 @@ internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json
     /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負）。null なら無い。</summary>
     public PointRules? Points { get; init; }
 
+    /// <summary>試合場に立つ主審（撲刀。<see cref="MatchRules.Official"/>）。null ならいない。</summary>
+    public OfficialSpec? Official { get; init; }
+
     /// <summary>場（リング）の大きさと始めの間。null なら中継の標準。</summary>
     public RingLayout? Ring { get; init; }
 
@@ -122,14 +136,14 @@ internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json
 internal sealed record OrgRegrowth(float Speed, float TickSeconds, float StuckDoublingSeconds);
 
 /// <summary>
-/// 出場の条件（団体のファイルの <c>entry</c>）。条件は選手の見える物（はめる物・武器・教科書）だけで決め、強さの値は見ない（CLAUDE.md §1.7）。
+/// 出場の条件（団体のファイルの <c>entry</c>）。条件は選手の見える物（はめる物・武器・教科書・国）だけで決め、強さの値は見ない（CLAUDE.md §1.7）。
 /// </summary>
 /// <param name="Gear">団体が着けさせるはめる物（IVF はグローブ）。null なら選手のはめる物のまま。</param>
 /// <param name="Weapons">武器を握った選手が出られるか。</param>
 /// <param name="Textbooks">出られる教科書（スタイル）の名前。null なら何でも。</param>
 /// <param name="WeighIn">前日計量をするか。true なら、大会の階級の上限を計量の体重が超えた選手は失格（<c>CampaignLadder.Check</c>）。false なら体重は発表だけ。</param>
 /// <param name="Wears">出られるはめる物の一覧（<paramref name="Gear"/> を着けさせない団体で、硬い物を断つとき）。null なら何でも。</param>
-/// <param name="Issue">団体が全員に渡す武器（剣道の木刀）。選手の武器は置いて来るので、武器の選手も素手の選手も出られる。null なら渡さない。</param>
+/// <param name="Issue">団体が全員に渡す武器（撲刀の木刀・真剣）。選手の武器は置いて来るので、武器の選手も素手の選手も出られる。null なら渡さない。</param>
 /// <param name="Forms">使ってよい武器の型の名前（<paramref name="Issue"/> の武器の教科書の型。ほかの型は選ばない）。null なら教科書のまま。</param>
 internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, IReadOnlyList<string>? Textbooks, bool WeighIn = false,
     IReadOnlyList<MiniRing.Weapons.HandWear>? Wears = null, MiniRing.Weapons.WeaponKind? Issue = null, IReadOnlyList<string>? Forms = null)
@@ -139,6 +153,9 @@ internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, I
     /// null なら武器の教科書のまま。
     /// </summary>
     public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
+
+    /// <summary>出られる国の id（国の表 <c>countries.json</c>。全日本撲刀選手権大会は日本だけ）。null なら国を問わない。</summary>
+    public IReadOnlyList<string>? Countries { get; init; }
 }
 
 /// <summary>階級か部門（団体のファイルの <c>divisions</c>。体重の階級は軽い順、部門は並びの先が本籍: <see cref="OrgBouts.DivisionOf"/>）。</summary>
@@ -512,9 +529,12 @@ internal static class Organizations
         public required float[] VoxelTop { get; init; }
         public required float[] VoxelBottom { get; init; }
         public required float[] VoxelSide { get; init; }
+        public float[]? SecondCorner { get; init; }
+        public float[]? SecondCornerDeep { get; init; }
 
-        public OrgColors ToColors() => new(Rgba(Accent, "colors.accent"), Rgba(AccentLight, "colors.accentLight"), Rgba(AccentDeep, "colors.accentDeep"), Rgba(Text, "colors.text"),
-            Rgba(Muted, "colors.muted"), Rgba(Ink, "colors.ink"), Rgb(VoxelTop, "colors.voxelTop"), Rgb(VoxelBottom, "colors.voxelBottom"), Rgb(VoxelSide, "colors.voxelSide"));
+        public OrgColors ToColors() => new OrgColors(Rgba(Accent, "colors.accent"), Rgba(AccentLight, "colors.accentLight"), Rgba(AccentDeep, "colors.accentDeep"), Rgba(Text, "colors.text"),
+            Rgba(Muted, "colors.muted"), Rgba(Ink, "colors.ink"), Rgb(VoxelTop, "colors.voxelTop"), Rgb(VoxelBottom, "colors.voxelBottom"), Rgb(VoxelSide, "colors.voxelSide")) is var colors && SecondCorner is { } second
+            ? colors with { SecondCorner = Rgba(second, "colors.secondCorner"), SecondCornerDeep = Rgba(SecondCornerDeep ?? second, "colors.secondCornerDeep") } : colors;
     }
 
     private sealed class EntryDto
@@ -527,6 +547,7 @@ internal static class Organizations
         public string? Issue { get; init; }
         public string[]? Forms { get; init; }
         public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
+        public string[]? Countries { get; init; }
 
         private static MiniRing.Weapons.HandWear Wear(string name, string field)
         {
@@ -578,7 +599,14 @@ internal static class Organizations
                 throw new InvalidDataException($"entry.textbooks は BotCatalog のスタイルの名前の並びにしてください（{string.Join(", ", MiniRing.Bots.BotCatalog.Styles.Select(s => s.Name))}）。何でもよければ書かない。");
             }
 
-            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = WeaponBot };
+            if (Countries is { } countries && (countries.Length == 0 || countries.Any(c => !MiniRing.Characters.CharacterRoster.Countries.ContainsKey(c))))
+            {
+                throw new InvalidDataException($"entry.countries は国の表の id の並びにしてください（{string.Join(", ", MiniRing.Characters.CharacterRoster.Countries.Keys)}）。国を問わなければ書かない。");
+            }
+
+            // null の欄は「差分なし」= 渡す武器の教科書のまま（部門の決まりが、団体の差分を外すのに使う。null のまま重ねると教科書の値まで消える）。
+            var weaponBot = WeaponBot is null ? null : new System.Text.Json.Nodes.JsonObject(WeaponBot.Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
+            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = weaponBot, Countries = Countries };
         }
     }
 
@@ -637,9 +665,13 @@ internal static class Organizations
         public string? IntervalSign { get; init; }
         public Dictionary<string, string>? PointWords { get; init; }
         public List<string>? ColdOpen { get; init; }
+        public string[]? CornerNames { get; init; }
 
         public OrgText ToText() => new(Need(OpeningRule, "text.openingRule"), Need(FinishWord, "text.finishWord"), Need(DecisionLine, "text.decisionLine"),
-            string.IsNullOrWhiteSpace(LiveTag) ? "LIVE" : LiveTag, Strapline ?? "", IntervalSign ?? "", PointWords, ColdOpen?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList() ?? []);
+            string.IsNullOrWhiteSpace(LiveTag) ? "LIVE" : LiveTag, Strapline ?? "", IntervalSign ?? "", PointWords, ColdOpen?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList() ?? [])
+        {
+            CornerNames = CornerNames is null or { Length: 2 } ? CornerNames : throw new InvalidDataException("text.cornerNames は 2 つ（赤・青の席の順）にしてください。"),
+        };
     }
 
     private sealed class DraftDto

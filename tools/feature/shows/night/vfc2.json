@@ -1,0 +1,345 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "竹槍、大鋸、長巻、鉄棒！ メインは、ハルバード対クレイモア！"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "VFCファイトナイト、全6試合を生中継でお送りします。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "実況の久世です。解説は鷹宮さん。よろしくお願いします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "よろしくお願いします。長い武器が多いですね、今回は。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "それでは、第1試合です。"
+  }
+ ],
+ "org": "vfc",
+ "hall": "warehouse",
+ "cloth": "voxel",
+ "light": {
+  "ambient": 0.42,
+  "key": 0.4,
+  "lamp": 0.4,
+  "window": 0.12,
+  "cageSpotIntensity": 0.55,
+  "cageSpotColor": [
+   1,
+   0.95,
+   0.88
+  ],
+  "vignette": 0.5,
+  "exposure": 0.95
+ },
+ "file": "vfc_2_reach",
+ "lead": "VFC ファイトナイト",
+ "title": "ラミロ × ケイレブ",
+ "note": "メインイベント　ほか全 6 試合",
+ "about": "VFC ファイトナイトの生中継。武器で戦う大会で、全 6 試合。メインイベントはハルバードのラミロとクレイモアのケイレブ。",
+ "fights": [
+  {
+   "id": "bd",
+   "label": "第 1 試合",
+   "seed": 4,
+   "card": {
+    "fighters": [
+     "bekzod-ergashev",
+     "daichi"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 11.98
+     },
+     {
+      "kind": "blow",
+      "t": 23.88
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 131.44
+     }
+    ]
+   }
+  },
+  {
+   "id": "mv",
+   "label": "第 2 試合",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "mathis-marchand",
+     "vikram"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    null,
+    "カタール"
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 16.2
+     },
+     {
+      "kind": "blow",
+      "t": 31.3
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 106.45
+     },
+     {
+      "kind": "blow",
+      "t": 106.97
+     }
+    ]
+   }
+  },
+  {
+   "id": "as",
+   "label": "第 3 試合",
+   "seed": 67,
+   "card": {
+    "fighters": [
+     "matias-aguirre",
+     "sean"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "loss",
+      "t": 24.29
+     },
+     {
+      "kind": "blow",
+      "t": 38.12
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 129.15
+     }
+    ],
+    "rest3": [
+     {
+      "kind": "blow",
+      "t": 196.89
+     }
+    ],
+    "rest4": [
+     {
+      "kind": "blow",
+      "t": 299.77
+     }
+    ]
+   }
+  },
+  {
+   "id": "bh",
+   "label": "第 4 試合",
+   "seed": 20,
+   "card": {
+    "fighters": [
+     "baurzhan-zhunusov",
+     "henrik-dietrich"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 12.05
+     },
+     {
+      "kind": "blow",
+      "t": 26.86
+     }
+    ],
+    "stop": [
+     {
+      "kind": "blow",
+      "t": 104.85
+     }
+    ]
+   }
+  },
+  {
+   "id": "ol",
+   "label": "第 5 試合",
+   "seed": 23,
+   "card": {
+    "fighters": [
+     "oisin-mulcahy",
+     "lwazi-mokoena"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    "大鋸",
+    null
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 32.1
+     },
+     {
+      "kind": "blow",
+      "t": 27.28
+     }
+    ]
+   }
+  },
+  {
+   "id": "rc",
+   "label": "メインイベント",
+   "seed": 19,
+   "card": {
+    "fighters": [
+     "ramiro-mendoza",
+     "caleb-stroud"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 23.14
+     },
+     {
+      "kind": "blow",
+      "t": 49.62
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 135.65
+     },
+     {
+      "kind": "blow",
+      "t": 147.97
+     }
+    ]
+   }
+  }
+ ],
+ "close": [
+  {
+   "on": "plot",
+   "who": "実況",
+   "say": "主な当たりです。右が速い、上が重い。"
+  },
+  {
+   "on": "plot",
+   "who": "解説",
+   "say": "きれいに分かれたなあ。長巻は速くて軽い。鉄棒は遅いけど、ずしんと来るんですよ。"
+  },
+  {
+   "on": "table",
+   "who": "実況",
+   "say": "一発の傷は、大鋸がいちばん大きいんですね。"
+  },
+  {
+   "on": "table",
+   "who": "解説",
+   "say": "そうなんです。でも勝ったのはタルワールのほう。血がいちばん出たのは、あっちの傷なんですよ。"
+  },
+  {
+   "on": "table",
+   "who": "実況",
+   "say": "ハルバードはどうでしょう。"
+  },
+  {
+   "on": "table",
+   "who": "解説",
+   "say": "ほとんど柄で当たってます。中に入られちゃうと、刃は使えないんですよね。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "全6試合、すべてK.O.決着でした。"
+  },
+  {
+   "on": "results",
+   "who": "解説",
+   "say": "最後まで気が抜けなかったですね。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "VFCファイトナイト、ここで失礼します。ありがとうございました。"
+  }
+ ],
+ "corners": true
+}

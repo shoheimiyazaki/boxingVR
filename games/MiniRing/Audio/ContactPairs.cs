@@ -25,6 +25,11 @@ public static class ContactPairs
             return null;
         }
 
+        if (x == Stuff.Wood && y == Stuff.Wood && (SiteSound.IsStructure(a) || SiteSound.IsStructure(b)))
+        {
+            return ContactPair.WoodStone;
+        }
+
         var (lo, hi) = x <= y ? (x, y) : (y, x);
         return (lo, hi) switch
         {

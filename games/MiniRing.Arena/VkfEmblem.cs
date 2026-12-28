@@ -4,85 +4,101 @@ using Aigis.Render;
 namespace MiniRing.Arena;
 
 /// <summary>
-/// VKF（剣道）の紋章: 藍の地に朱の日輪、その前で交わる 2 本の木刀、白いボクセルの太い「VKF」、下の朱の帯「KENDO」。
-/// すべて画面の四角形で描く（<see cref="WvcEmblem"/> と同じ描き方・同じ枠）。
+/// 全日本撲刀連盟（内部の id は vkf）の紋章: 藍の札の左に、細い輪の中で交わる 2 本の木刀（白地に藍 1 色の円形の章）、右に白いボクセルの「撲刀」、その下の細い線の下に連盟の名。派手にしない（2026-12-27 ユーザーの指定）。
+/// すべて画面の四角形で描く（<see cref="WvcEmblem"/> と同じ描き方・同じ枠）。実在の団体の紋章は写していない（docs/BOKUTO.md §7）。
 /// </summary>
 internal static class VkfEmblem
 {
     private static readonly WvcEmblem.Palette White = new(new Vector3(1f, 1f, 0.98f), new Vector3(0.78f, 0.8f, 0.86f), new Vector3(0.2f, 0.22f, 0.34f));
-    private static readonly WvcEmblem.Palette Red = new(new Vector3(0.96f, 0.36f, 0.22f), new Vector3(0.72f, 0.13f, 0.08f), new Vector3(0.3f, 0.04f, 0.03f));
-    private static readonly WvcEmblem.Palette Oak = new(new Vector3(0.86f, 0.62f, 0.36f), new Vector3(0.62f, 0.38f, 0.18f), new Vector3(0.28f, 0.16f, 0.07f));
+    private static readonly Vector3 Navy = new(0.106f, 0.141f, 0.251f);
+    private static readonly Vector3 Quiet = new(0.72f, 0.74f, 0.8f);
 
-    private static readonly WvcEmblem.Palette DarkOak = new(new Vector3(0.52f, 0.32f, 0.17f), new Vector3(0.36f, 0.2f, 0.1f), new Vector3(0.16f, 0.09f, 0.04f));
+    /// <summary>章の格子（<c>Emblems/vkf.txt</c>。Codex が描いた <c>docs/concept/bokuto/logo-source.png</c> から <c>tools/emblem_grid.py</c> が写す）を、四角にまとめた物。白は下地の円が見える。</summary>
+    private static readonly Lazy<(int Cells, IReadOnlyList<(int X, int Y, int Wide, int Tall)> Boxes)> Crest = new(LoadCrest);
 
-    private static readonly Dictionary<char, string[]> BoldGlyphs = new()
-    {
-        ['V'] = ["##...##", "##...##", "##...##", ".##.##.", ".##.##.", "..###..", "...#..."],
-        ['K'] = ["##..###", "##.###.", "#####..", "####...", "#####..", "##.###.", "##..###"],
-        ['F'] = ["#######", "#######", "##.....", "######.", "######.", "##.....", "##....."],
-    };
+    // 字形は同梱のフォント DotGothic16（SIL OFL 1.1）の 16 ドットの格子。
+    private static readonly string[] Boku =
+    [
+        "...##.....#.#...", "...##..#..#.#..#", "...##...#.#.#.#.", "...##..#########", ".######..#...#..", "...##.....#.#...", "...##..#########",
+        "...####....#....", "..####..#######.", ".####......#....", "...##..#########", "...##......#....", "...##.....#.#...", "..###..###...###",
+    ];
 
-    private static readonly Dictionary<char, string[]> SmallGlyphs = new()
-    {
-        ['K'] = ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
-        ['E'] = ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
-        ['N'] = ["#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#"],
-        ['D'] = ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-        ['O'] = [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-    };
+    private static readonly string[] To =
+    [
+        "................", "..#############.", "........#.....#.", "........#.....#.", "........#.....#.", "........#.....#.", ".......#......#.",
+        ".......#......#.", ".......#......#.", "......#.......#.", "......#.......#.", ".....#.......#..", "...##.....#.##..", ".##........##...",
+    ];
 
     /// <summary>紋章を描く（引数は <see cref="IvfEmblem.Draw"/> と同じ）。</summary>
     public static void Draw(List<ScreenTextDraw> text, List<UiShapeDraw> shapes, Vector2 center, float u, float alpha = 1f, float shine = float.NaN)
     {
         shapes.Add(new UiShapeDraw(center, new Vector2(WvcEmblem.Width, WvcEmblem.Height) * u, new Vector4(0.03f, 0.04f, 0.14f, 0.96f * alpha), UiShapeDraw.Uniform(0.6f * u),
             FillColorEnd: new Vector4(0.05f, 0.08f, 0.24f, 0.96f * alpha), GradientAxis: Vector2.UnitY));
-        // 日輪: 真ん中の朱の円（角の丸い四角）。
-        var sun = center - new Vector2(0f, 1.4f * u);
-        shapes.Add(new UiShapeDraw(sun, new Vector2(14.5f) * u, new Vector4(Red.Top, alpha), UiShapeDraw.Uniform(7.25f * u), FillColorEnd: new Vector4(Red.Bottom, alpha), GradientAxis: Vector2.UnitY));
 
-        // 交わる木刀: 斜めに並べたボクセル。先へ反らせ、柄だけ濃い色にする（木刀は鍔も革も無い、1 本の木）。
-        const int Length = 27;
-        var cell = 0.62f * u;
-        foreach (var side in new[] { -1f, 1f })
+        // 連盟の章: 白い縁を足した円の中に、絵から写した格子（藍の札の上でも輪が沈まない）。
+        var crest = center - new Vector2(12.6f * u, 0f);
+        Disc(shapes, crest, 17.4f * u, White.Top, White.Top, alpha);
+        var cell = 16.4f * u / Crest.Value.Cells;
+        foreach (var (x, y, wide, tall) in Crest.Value.Boxes)
         {
-            var blade = new List<Vector2>();
-            var handle = new List<Vector2>();
-            for (var i = 0; i < Length; i++)
-            {
-                var bend = (float)(i - (Length / 2)) / (Length / 2);
-                (i < 7 ? handle : blade).Add(sun + (new Vector2(side * ((i - (Length / 2)) * 1.15f), ((Length / 2 - i) * 0.5f) - (1.4f * bend * bend)) * cell));
-            }
-
-            WvcEmblem.Voxels(shapes, blade, cell, Oak, alpha, float.NaN);
-            WvcEmblem.Voxels(shapes, handle, cell, DarkOak, alpha, float.NaN);
+            // 隣との継ぎ目に下の色が透けないよう、少しだけ重ねる。
+            shapes.Add(new UiShapeDraw(crest + (new Vector2(x + (0.5f * wide), y + (0.5f * tall)) * cell) - new Vector2(8.2f * u), (new Vector2(wide, tall) * cell) + new Vector2(0.9f), new Vector4(Navy, alpha)));
         }
 
-        Letters(shapes, "VKF", BoldGlyphs, 8, sun, 1.15f * u, White, alpha, shine);
+        // 「撲刀」。
+        var glyph = 0.74f * u;
+        var word = center + new Vector2(8.6f * u, -2.4f * u);
+        var cells = new List<Vector2>();
+        WvcEmblem.Mask(cells, Boku, word + (new Vector2(-16.5f, -Boku.Length * 0.5f) * glyph), glyph, mirror: false);
+        WvcEmblem.Mask(cells, To, word + (new Vector2(0.5f, -To.Length * 0.5f) * glyph), glyph, mirror: false);
+        WvcEmblem.Voxels(shapes, cells, glyph, White, alpha, shine);
 
-        var band = center + new Vector2(0f, 7.4f * u);
-        var size = new Vector2(20f, 2.8f) * u;
-        shapes.Add(new UiShapeDraw(band + new Vector2(0.2f * u), size, new Vector4(Red.Side, alpha)));
-        shapes.Add(new UiShapeDraw(band, size, new Vector4(Red.Top, alpha), FillColorEnd: new Vector4(Red.Bottom, alpha), GradientAxis: Vector2.UnitY));
-        if (0.26f * u >= 1.4f)
-        {
-            Letters(shapes, "KENDO", SmallGlyphs, 7, band, 0.26f * u, White, alpha, float.NaN);
-        }
-        else
-        {
-            text.Add(new ScreenTextDraw("KENDO", band - new Vector2(0f, 1.1f * u), 1.9f * u, new Vector4(White.Top, alpha), TextAnchor.Center));
-        }
+        // 細い線と連盟の名。
+        var band = center + new Vector2(8.6f * u, 6.3f * u);
+        shapes.Add(new UiShapeDraw(band - new Vector2(0f, 1.7f * u), new Vector2(24.6f, 0.22f) * u, new Vector4(Quiet, 0.8f * alpha)));
+        text.Add(new ScreenTextDraw(TvLocale.T("全日本撲刀連盟", "ALL JAPAN BOKUTO FED."), band - new Vector2(0f, 1.3f * u), 2.1f * u, new Vector4(Quiet, alpha), TextAnchor.Center));
     }
 
-    /// <summary>字形を横に並べ、<paramref name="center"/> を中心に描く（<paramref name="pitch"/> は 1 文字の送り）。</summary>
-    private static void Letters(List<UiShapeDraw> shapes, string word, Dictionary<char, string[]> glyphs, int pitch, Vector2 center, float cell, WvcEmblem.Palette palette, float alpha, float shine)
+    private static void Disc(List<UiShapeDraw> shapes, Vector2 center, float size, Vector3 top, Vector3 bottom, float alpha)
+        => shapes.Add(new UiShapeDraw(center, new Vector2(size), new Vector4(top, alpha), UiShapeDraw.Uniform(size * 0.5f), FillColorEnd: new Vector4(bottom, alpha), GradientAxis: Vector2.UnitY));
+
+    private static (int, IReadOnlyList<(int, int, int, int)>) LoadCrest()
     {
-        var width = ((word.Length - 1) * pitch) + glyphs[word[0]][0].Length;
-        var cells = new List<Vector2>();
-        for (var i = 0; i < word.Length; i++)
+        using var stream = typeof(VkfEmblem).Assembly.GetManifestResourceStream("MiniRing.Arena.Emblems.vkf.txt")
+            ?? throw new InvalidOperationException("紋章の格子 Emblems/vkf.txt が埋め込まれていません。");
+        using var reader = new StreamReader(stream);
+        var rows = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(r => r.ToCharArray()).ToArray();
+        var boxes = new List<(int, int, int, int)>();
+        for (var y = 0; y < rows.Length; y++)
         {
-            WvcEmblem.Mask(cells, glyphs[word[i]], center + (new Vector2((i * pitch) - (width * 0.5f), -3.5f) * cell), cell, mirror: false);
+            for (var x = 0; x < rows[y].Length; x++)
+            {
+                var ink = rows[y][x];
+                if (ink != 'N')
+                {
+                    continue;
+                }
+
+                var (wide, tall) = (1, 1);
+                while (x + wide < rows[y].Length && rows[y][x + wide] == ink)
+                {
+                    wide++;
+                }
+
+                while (y + tall < rows.Length && rows[y + tall].AsSpan(x, wide).IndexOfAnyExcept(ink) < 0)
+                {
+                    tall++;
+                }
+
+                for (var row = y; row < y + tall; row++)
+                {
+                    rows[row].AsSpan(x, wide).Fill('.');
+                }
+
+                boxes.Add((x, y, wide, tall));
+            }
         }
 
-        WvcEmblem.Voxels(shapes, cells, cell, palette, alpha, shine);
+        return (rows.Length, boxes);
     }
 }

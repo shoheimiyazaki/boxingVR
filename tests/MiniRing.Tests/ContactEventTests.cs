@@ -19,6 +19,8 @@ public sealed class ContactEventTests
         Assert.AreEqual(ContactPair.MetalMetal, ContactPairs.Of(BoxerAnatomy.Iron, BoxerAnatomy.Iron));
         Assert.AreEqual(ContactPair.MetalWood, ContactPairs.Of(BoxerAnatomy.Wood, BoxerAnatomy.Iron));
         Assert.AreEqual(ContactPair.WoodWood, ContactPairs.Of(BoxerAnatomy.Wood, BoxerAnatomy.Wood));
+        Assert.AreEqual(ContactPair.WoodStone, ContactPairs.Of(BoxerAnatomy.Wood, BoxerAnatomy.Concrete), "壁や床に当たった木は、木刀どうしの高い音にしない");
+        Assert.AreEqual(ContactPair.WoodStone, ContactPairs.Of(BoxerAnatomy.Brick, BoxerAnatomy.Wood));
         Assert.AreEqual(ContactPair.GloveGlove, ContactPairs.Of(BoxerAnatomy.RedGlove, BoxerAnatomy.BlueGlove));
         Assert.AreEqual(ContactPair.GloveFlesh, ContactPairs.Of(BoxerAnatomy.Skin, BoxerAnatomy.RedGlove));
         Assert.AreEqual(ContactPair.MetalFlesh, ContactPairs.Of(BoxerAnatomy.Iron, BoxerAnatomy.Bone));

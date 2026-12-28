@@ -94,7 +94,7 @@ public sealed class ContactSoundTests
     [TestMethod]
     public void HarderContactsSoundLowerAndFatter()
     {
-        foreach (var pair in AllPairs)
+        foreach (var pair in AllPairs.Where(p => p != ContactPair.WoodWood)) // 木刀の高さは棒の寸法で決まり、強さでは変えない（ユーザーが選んだ音）
         {
             var weak = WholeCentroid(ContactSound.Synthesize(pair, 0.1f, 4));
             var strong = WholeCentroid(ContactSound.Synthesize(pair, 1f, 4));
@@ -168,6 +168,26 @@ public sealed class ContactSoundTests
             var metal = ToFloats(ContactSound.Synthesize(ContactPair.MetalMetal, 1f, seed));
             var segment = metal[(int)(0.02f * Rate)..(int)(0.4f * Rate)];
             Assert.IsLessThan(0.75f, StrongestBinsShare(segment, Rate, 1000f, 14000f, 8), $"seed {seed}");
+        }
+    }
+
+    /// <summary>
+    /// 木刀どうしは高く詰まった「カッ」（2026-12-28、ユーザーの指定「もっと密度の高い、高い音」）: 頭の 20 ms の重心は石に当たった鈍い音の 1 オクターブより上、
+    /// 数本の線ではなく多くの山が分け合い、0.1 秒かからずに止まる。
+    /// </summary>
+    [TestMethod]
+    public void WoodOnWood_IsHighDenseAndShort()
+    {
+        foreach (var strength in new[] { 0.2f, 0.6f, 1f })
+        {
+            foreach (var seed in new[] { 1, 2, 3 })
+            {
+                var wood = ToFloats(ContactSound.Synthesize(ContactPair.WoodWood, strength, seed));
+                var stone = SegmentCentroid(ToFloats(ContactSound.Synthesize(ContactPair.WoodStone, strength, seed)), Rate, 0f, 20f);
+                Assert.IsGreaterThan(2f * stone, SegmentCentroid(wood, Rate, 0f, 20f), $"{strength} {seed}: an octave above the dull knock against stone");
+                Assert.IsLessThan(0.75f, StrongestBinsShare(wood[..(int)(0.06f * Rate)], Rate, 1000f, 14000f, 8), $"{strength} {seed}: dense");
+                Assert.IsLessThan(0.1f, FallTime(wood, Rate, -20f), $"{strength} {seed}: stops");
+            }
         }
     }
 

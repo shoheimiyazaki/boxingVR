@@ -1,0 +1,360 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "武器なし、体重の区切りもなし。75キロが、158キロの前に立ちます。"
+  },
+  {
+   "on": "teaser",
+   "who": "解説",
+   "say": "普通に考えたら、軽いほうはきついですよ。でも、毎回そうならないんですよね。"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "WVC無差別級中継！拳と蹴りの6試合！"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "ボクシング部門と総合部門を3試合ずつ。立花と、佐伯さんでお送りします！"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "頭で倒れるのと腹で倒れるのは、まるで別物なんです。そこ、体の中まで見ていきますね。"
+  }
+ ],
+ "org": "wvc",
+ "hall": "grandArena",
+ "cloth": "voxel",
+ "file": "wvc_open_weight",
+ "lead": "WVC 無差別級",
+ "title": "キティサック × マンドラ",
+ "note": "総合部門 王座戦　ほか全 6 試合",
+ "about": "WVC の生中継。武器なし・無差別級で、全 6 試合。ボクシング部門と総合部門が 3 試合ずつ。メインは総合部門の王座戦で、王者はキティサック。",
+ "fights": [
+  {
+   "id": "ry",
+   "label": "第 1 試合",
+   "seed": 1,
+   "card": {
+    "fighters": [
+     "ramon",
+     "yoandry"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 39.53
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 55.4
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 122.55
+     }
+    ]
+   }
+  },
+  {
+   "id": "nr",
+   "label": "第 2 試合",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "narong",
+     "ren"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 38.7
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 58.0
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 115.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sk",
+   "label": "第 3 試合",
+   "seed": 10,
+   "card": {
+    "fighters": [
+     "sipho-mokoena",
+     "kofi-hargreaves"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 39.47
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 126.9
+     }
+    ]
+   }
+  },
+  {
+   "id": "at",
+   "label": "第 4 試合",
+   "seed": 12,
+   "card": {
+    "fighters": [
+     "akira",
+     "taeyun"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 12.7
+     },
+     {
+      "kind": "blow",
+      "t": 17.88
+     }
+    ]
+   }
+  },
+  {
+   "id": "da",
+   "label": "第 5 試合",
+   "seed": 1,
+   "card": {
+    "fighters": [
+     "dmitri",
+     "albert"
+    ],
+    "org": "wvc",
+    "rounds": 3,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": true,
+    "division": "boxing"
+   },
+   "sub": "ボクシング部門",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 45.1
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 103.89
+     },
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 140.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "km",
+   "label": "メインイベント",
+   "seed": 5,
+   "card": {
+    "fighters": [
+     "kittisak-boonmee",
+     "mandla-mokoena"
+    ],
+    "org": "wvc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "wvc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6,
+    "referee": false,
+    "division": "mma"
+   },
+   "sub": "総合部門 王座戦",
+   "note": "総合部門の王座戦。キティサックが王者、マンドラは 4 位の挑戦者。",
+   "topics": {
+    "rest1": [
+     {
+      "kind": "down",
+      "who": "blue",
+      "t": 45.5
+     },
+     {
+      "kind": "down",
+      "who": "red",
+      "t": 53.0
+     }
+    ]
+   }
+  }
+ ],
+ "light": {
+  "ambient": 0.54,
+  "key": 0.48,
+  "lamp": 0.46,
+  "window": 0.12,
+  "cageSpotIntensity": 0.5,
+  "cageSpotColor": [
+   1,
+   0.93,
+   0.8
+  ],
+  "vignette": 0.45,
+  "exposure": 0.97
+ },
+ "close": [
+  {
+   "on": "table",
+   "who": "実況",
+   "say": "選手ごとの、いちばん重い一撃です！体の分、という列がありますね。"
+  },
+  {
+   "on": "table",
+   "who": "解説",
+   "say": "拳や足に乗った重さのうち、腕や脚より内側の、体から来た分です。6試合のうち5試合で、この割合の高い側が勝ちました。"
+  },
+  {
+   "on": "table",
+   "who": "実況",
+   "say": "王者キティサックの蹴りは、37.5キロ！"
+  },
+  {
+   "on": "table",
+   "who": "解説",
+   "say": "その半分ほどが、体の分です。挑戦者は最速で時速60キロでしたが、いちばん重い一撃でも、体の分はほぼゼロでした。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "6試合、すべてK.O.決着！王座はキティサックが守りました！"
+  },
+  {
+   "on": "results",
+   "who": "解説",
+   "say": "総合部門は3試合とも頭への一撃。ボクシング部門は3試合とも、腹や息で決まりました。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "WVC無差別級中継でした！"
+  }
+ ],
+ "corners": true,
+ "screen": "en",
+ "english": {
+  "ラモン・\"エル・トロ\"・カスティージョ": "Ramon \"El Toro\" Castillo",
+  "エル・トロ": "EL TORO",
+  "ヨアンドリ・モラレス": "Yoandry Morales",
+  "ヨアンドリ": "YOANDRY",
+  "ナロン・ソー・ウォンサワット": "Narong Sor Wongsawat",
+  "ナロン": "NARONG",
+  "白石 蓮": "Ren Shiraishi",
+  "レン": "REN",
+  "シフォ・モコエナ": "Sipho Mokoena",
+  "シフォ": "SIPHO",
+  "コフィ・ハーグリーブス": "Kofi Hargreaves",
+  "コフィ": "KOFI",
+  "比嘉 明": "Akira Higa",
+  "アキラ": "AKIRA",
+  "カン・テユン": "Kang Taeyun",
+  "テユン": "TAEYUN",
+  "ドミトリー・ヴォルコフ": "Dmitri Volkov",
+  "ドミトリー": "DMITRI",
+  "アルバート・クロムウェル": "Albert Cromwell",
+  "アルバート": "ALBERT",
+  "キティサック・ブンミー": "Kittisak Boonmee",
+  "キティサック": "KITTISAK",
+  "マンドラ・モコエナ": "Mandla Mokoena",
+  "マンドラ": "MANDLA",
+  "メキシコ": "MEXICO",
+  "キューバ": "CUBA",
+  "タイ": "THAILAND",
+  "日本": "JAPAN",
+  "南アフリカ": "SOUTH AFRICA",
+  "イギリス": "GREAT BRITAIN",
+  "韓国": "KOREA",
+  "ロシア": "RUSSIA"
+ }
+}

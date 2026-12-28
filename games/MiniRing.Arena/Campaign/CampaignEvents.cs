@@ -99,6 +99,11 @@ internal static class CampaignEvents
             var record = dto.Record?.ToRequirement() ?? CareerRequirement.None;
             if (record.MinWins < 0 || record.MaxBouts < 1 || dto.MaxSeat < 1) { throw new InvalidDataException($"大会 {dto.Id}: maxBouts・maxSeat は 1 以上、minWins は 0 以上にしてください。"); }
             if (dto.Climb is not (>= 0f and < 1f)) { throw new InvalidDataException($"大会 {dto.Id}: climb は 0 以上 1 未満にしてください。"); }
+            if (dto.Divisions is { } only && (only.Length == 0 || only.Except(Organizations.Get(dto.Org).Divisions.Select(d => d.Id), StringComparer.Ordinal).Any()))
+            {
+                throw new InvalidDataException($"大会 {dto.Id}: divisions は {dto.Org} の階級の id を 1 つ以上書いてください（{string.Join(", ", Organizations.Get(dto.Org).Divisions.Select(d => d.Id))}）。");
+            }
+
             templates.Add(dto);
         }
 
@@ -109,9 +114,9 @@ internal static class CampaignEvents
             var org = Organizations.Get(orgId);
             foreach (var division in org.Divisions)
             {
-                foreach (var t in templates.Where(t => t.Org == orgId))
+                foreach (var t in templates.Where(t => t.Org == orgId && t.Divisions?.Contains(division.Id) != false))
                 {
-                    var id = org.HasDivisions ? $"{t.Id}-{division.Id}" : t.Id;
+                    var id = org.HasDivisions && t.Divisions?.Length != 1 ? $"{t.Id}-{division.Id}" : t.Id; // 1 つの部門だけの大会は、表の id のまま
                     if (events.Any(e => e.Id == id) || templates.Any(x => x.Id == id && !ReferenceEquals(x, t))) { throw new InvalidDataException($"大会の id '{id}' が重なっています。"); }
                     events.Add(new CampaignEvent(id, t.Name.Replace("{division}", division.Name, StringComparison.Ordinal), orgId, division, t.Tier,
                         t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note, t.Education, t.Climb));
@@ -132,6 +137,10 @@ internal static class CampaignEvents
         public required string Id { get; init; }
         public required string Name { get; init; }
         public required string Org { get; init; }
+
+        /// <summary>大会を置く階級・部門の id。書かなければ団体の全部。</summary>
+        public string[]? Divisions { get; init; }
+
         public required CampaignTier Tier { get; init; }
         public RecordDto? Record { get; init; }
         public int? MaxSeat { get; init; }

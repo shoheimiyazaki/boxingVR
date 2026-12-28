@@ -1,5 +1,6 @@
 using System.Numerics;
 using MiniRing.Bots;
+using MiniRing.Crowd;
 using MiniRing.Weapons;
 
 namespace MiniRing;
@@ -44,7 +45,7 @@ public sealed partial class BoxingGame
     /// 時計の上の見出し（画面のどれも同じ言葉）: ふつうの試合はラウンド（ROUND 1/3）、一本を取り合う試合は取った本数（赤 - 青）で、延長に入れば EXTRA と何回目か。
     /// </summary>
     public string PeriodLabel => Rules?.PointRules is null ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ROUND {MatchRound}/{Rules?.Rounds ?? 0}")
-        : MatchRound > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{PointsScore}  EXTRA {MatchRound - 1}") : PointsScore;
+        : Lawless ? "NO RULES" : MatchRound > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{PointsScore}  EXTRA {MatchRound - 1}") : PointsScore;
 
     /// <summary>試合の後の見出しの下に出す物: ふつうの試合は決まったラウンド（R2）、一本を取り合う試合は本数。</summary>
     public string FinalLabel => Rules?.PointRules is null ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"R{MatchRound}") : PointsScore;
@@ -120,6 +121,7 @@ public sealed partial class BoxingGame
             {
                 _pendingPoint = null;
                 _pointCalls.Add(new PointCall(null, "AIUCHI", false, _time, MatchRound));
+                CallAiuchi();
                 ShowMessage("AIUCHI", 1f);
                 return;
             }
@@ -139,6 +141,7 @@ public sealed partial class BoxingGame
         if (red is not null && blue is not null)
         {
             _pointCalls.Add(new PointCall(null, "AIUCHI", false, _time, MatchRound));
+            CallAiuchi();
             ShowMessage("AIUCHI", 1f);
             return;
         }
@@ -163,6 +166,7 @@ public sealed partial class BoxingGame
                 return; // 数えている間に時計が切れていた: 戻って始めずに、同じ歩の TimeUpOnPoints が決める
             }
 
+            Call("YAME", FlagSignal.BothUp);
             BeginReset("YAME", "HAJIME"); // ダウンから立ち直った: 一本の後と同じく、両者を開始線へ戻してから始める
             return;
         }
@@ -200,10 +204,12 @@ public sealed partial class BoxingGame
     private void GiveFouls(IReadOnlyList<(Fighter Fighter, string Why)> fouls, PointRules rules)
     {
         var called = fouls.Where(f => f.Why.Length > 0).ToList();
+        Call("YAME", FlagSignal.BothUp);
         foreach (var (fighter, why) in called)
         {
             _pointCalls.Add(new PointCall(fighter, why, false, _time, MatchRound));
             _fouls[fighter] = FoulsOf(fighter) + 1;
+            Call("HANSOKU", FlagSignal.Foul, fighter);
         }
 
         var reached = called.Where(f => FoulsOf(f.Fighter) >= rules.FoulLimit).Select(f => f.Fighter).ToList();
@@ -229,6 +235,7 @@ public sealed partial class BoxingGame
     private void GivePoint(Fighter fighter, string name, PointRules rules)
     {
         _points[fighter] = PointsOf(fighter) + 1;
+        Call(name == "HANSOKU" ? "IPPON" : name, FlagSignal.Award, fighter);
         _pointCalls.Add(new PointCall(fighter, name, true, _time, MatchRound));
         // 本戦は先に決まった本数、延長は先に 1 本。
         if (PointsOf(fighter) >= rules.Points || MatchRound > 1)
@@ -262,6 +269,7 @@ public sealed partial class BoxingGame
             return true;
         }
 
+        Call("YAME", FlagSignal.BothUp);
         var lead = PointsOf(Player) - PointsOf(Cpu);
         if (lead != 0)
         {
@@ -356,6 +364,26 @@ public sealed partial class BoxingGame
 
         _lostWhileDown.Clear();
         ShowMessage(_resumeCall, 1f);
+        Call(ResumeWord(points), FlagSignal.Lowered);
+    }
+
+    /// <summary>始め直す声: 1 本取った後は「二本目」、並んで次で決まるなら「勝負」、延長は「延長、始め」。取る前の始め直し（場外・ダウン）は「始め」。</summary>
+    private string ResumeWord(PointRules points)
+    {
+        if (_resumeCall == "ENCHO")
+        {
+            return "ENCHO";
+        }
+
+        var fresh = _pointCalls.FindLastIndex(c => c.Point) is var last and >= 0 && last == _pointCalls.Count - 1; // 直前の宣告が一本
+        return !fresh || MatchRound > 1 ? "HAJIME" : PointsOf(Player) == PointsOf(Cpu) && PointsOf(Player) == points.Points - 1 ? "SHOBU" : "NIHONME";
+    }
+
+    /// <summary>相打ち: 両旗を前で交わし、試合は止めない（少しして旗を下ろす）。</summary>
+    private void CallAiuchi()
+    {
+        Call("AIUCHI", FlagSignal.Crossed);
+        Call("", FlagSignal.Lowered);
     }
 
     /// <summary>「やめ」の間の指令: 開始線へ歩き、武器の構え（<see cref="FormSwordsman.GuardCommand"/>）で相手を向く。</summary>

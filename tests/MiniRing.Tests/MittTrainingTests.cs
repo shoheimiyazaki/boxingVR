@@ -109,19 +109,22 @@ public sealed class MittSessionTests
     [TestMethod]
     public void Mitts_TakePunches_AndReturnsAreSlow()
     {
-        var maxReturnSpeed = 0f;
+        var returnSpeeds = new List<float>();
         var result = MittSession.Run(BotCatalog.Style("champion"), null, [new("1-2", 10f)], seed: 3, afterStep: (game, _, trainer, _, _) =>
         {
             if (trainer.Returning)
             {
-                maxReturnSpeed = MathF.Max(maxReturnSpeed, game.Player.GloveVelocity(trainer.ReturnHand).Length());
+                returnSpeeds.Add(game.Player.GloveVelocity(trainer.ReturnHand).Length());
             }
         });
         Assert.IsNotEmpty(result.Hits, $"10 秒のワンツーでミットに 1 発も入らない（打った {result.Thrown.Values.Sum()} 本）");
         Assert.IsTrue(result.Hits.All(h => h.Technique is null or Technique.Jab or Technique.Cross), "ワンツーの区切りで、ジャブ・ストレートのほかの技がミットに入った");
         Assert.IsGreaterThanOrEqualTo(3, result.Returns.Count);
         // 返しは見せる拳: 練習生のストレートの拳（袋で測った近づく速さ 6.1〜7.6 m/s）より遅い（目標の経路は 2〜3 m/s、体がバネで追う行き過ぎを含めて）。
-        Assert.IsLessThan(6f, maxReturnSpeed, $"返しの拳 {maxReturnSpeed:0.0} m/s");
+        // 拳の点の速さは当たった歩にグローブの回りで跳ねる（20 種の最大 3.5〜7.0 m/s、体の版 178 は 3.5〜5.7）ので、9 割目（178・179 とも 2.2〜2.9 m/s）で見る。
+        returnSpeeds.Sort();
+        var typicalFast = returnSpeeds[(int)(0.9f * (returnSpeeds.Count - 1))];
+        Assert.IsLessThan(4f, typicalFast, $"返しの拳 {typicalFast:0.0} m/s");
     }
 
     [TestMethod]

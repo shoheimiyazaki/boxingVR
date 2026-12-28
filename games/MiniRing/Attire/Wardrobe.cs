@@ -28,8 +28,11 @@ public sealed class Wardrobe
     private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _occasions;
     private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _people;
 
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _tasuki;
+
     private Wardrobe(File file)
     {
+        _tasuki = file.Tasuki;
         _costumes = file.Costumes.ToDictionary(p => p.Key, p => (p.Value ?? throw new ArgumentException($"服 {p.Key} が空です。")).Validated($"服 {p.Key}"));
         _occasions = file.Occasions;
         _people = file.People;
@@ -46,6 +49,19 @@ public sealed class Wardrobe
             if (names.Count == 0)
             {
                 throw new ArgumentException($"場 {occasion} の服の候補がありません。");
+            }
+        }
+
+        foreach (var (occasion, colors) in _tasuki)
+        {
+            if (!_occasions.ContainsKey(occasion) || colors is not { Count: > 0 })
+            {
+                throw new ArgumentException($"たすきの場 {occasion} が無いか、色がありません。");
+            }
+
+            foreach (var color in colors)
+            {
+                _ = Voxels.Clothes.Rgb(color);
             }
         }
 
@@ -104,7 +120,8 @@ public sealed class Wardrobe
             }
 
             worn.Add(name);
-            chosen.Add(_costumes[name] with { Name = name });
+            var tasuki = _tasuki.GetValueOrDefault(occasion) is { } colors ? colors[chosen.Count % colors.Count] : null; // 席の印
+            chosen.Add(_costumes[name] with { Name = name, Tasuki = tasuki ?? _costumes[name].Tasuki });
         }
 
         return chosen;
@@ -128,6 +145,10 @@ public sealed class Wardrobe
 
         [JsonPropertyName("occasions")]
         public Dictionary<string, IReadOnlyList<string>> Occasions { get; init; } = null!;
+
+        /// <summary>場ごとの、席の順のたすきの色（赤・白で両者を見分ける場だけ）。</summary>
+        [JsonPropertyName("tasuki")]
+        public Dictionary<string, IReadOnlyList<string>> Tasuki { get; init; } = [];
 
         [JsonPropertyName("people")]
         public Dictionary<string, IReadOnlyDictionary<string, string>> People { get; init; } = null!;

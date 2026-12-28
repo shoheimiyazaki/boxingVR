@@ -40,9 +40,9 @@ public sealed partial class Fighter
         var footwork = _tuning.Footwork.Enabled && State == FighterState.Standing && grounded && (!LegSevered || _rearFootwork is not null);
         // 脚のバネ（ステップ）が空いている分だけ腰が伸び上がる（足の運びの間だけ。貯めきった構えでは 0）。
         var headCrouch = ((command.HeadOffset.Y - drop) + (drop * (1f - _tuning.HipHingeShare))) / _standHeight;
-        _crouch = Math.Clamp(headCrouch + (footwork ? StepSinkShare : 0f), -_tuning.MaxCrouch, 0.05f);
+        _crouch = Math.Clamp(headCrouch + (footwork ? StepSinkShare : 0f), -MaxCrouch, 0.05f);
         // 頭の指令で腰を落とす分（脚のバネが空いて伸び上がる分を除く）。ヒップヒンジはこの分で届かない頭の下げを受け持つ。
-        _headCrouch = Math.Clamp(headCrouch, -_tuning.MaxCrouch, 0.05f);
+        _headCrouch = Math.Clamp(headCrouch, -MaxCrouch, 0.05f);
         if (footwork && !_footworkActive)
         {
             ResetFootwork();

@@ -37,11 +37,23 @@ internal sealed class BloodStreams
     /// <summary>にじみ出る流れの向きの揺らぎ。</summary>
     public const float WellSpread = 0.35f;
 
+    /// <summary>つながった隣どうしの塊が、1 歩に速さの差を縮める割合。</summary>
+    private const float ThreadCoupling = 0.3f;
+
+    /// <summary>切れた区間が 1 つの塊のままでいられる長さ（見える半径の何倍か）。これより長ければ途中のくびれでも切れる。</summary>
+    private const float SlenderPiece = 10f;
+
+    /// <summary>一度に離れる帯 1 本の塊の数の上限（曲がりと太さの変化が見える数）。</summary>
+    private const int RibbonParcels = 10;
+
     private readonly Dictionary<object, Wound> _wounds = [];
     private readonly List<Stream> _streams = []; // 全部の傷の筋
+    private readonly List<Stream> _ribbons = []; // 飛沫の舌・刃から離れた帯（一度に出て、傷とはつながらない）
+    private readonly Dictionary<object, Stream> _pours = []; // 体の先（裾・指先・ひじ）から垂れる糸
     private readonly Stream _loose = new();
     private readonly List<Parcel> _satellites = [];
     private readonly List<Slug> _slugs = [];
+    private readonly List<Slug> _split = []; // この歩に切れた塊の後ろ半分
     private readonly BloodNoise _noise;
     private int _count;
 
@@ -54,7 +66,7 @@ internal sealed class BloodStreams
     public float AirborneVolume()
     {
         var sum = 0f;
-        foreach (var stream in _streams)
+        foreach (var stream in _streams.Concat(_ribbons).Concat(_pours.Values))
         {
             foreach (var p in stream.Items)
             {
@@ -80,22 +92,33 @@ internal sealed class BloodStreams
         return sum;
     }
 
+    /// <summary>離れて見える塊の数: つながった筋は何個の塊の列でも 1 つと数える（調べもの・テスト用）。</summary>
+    public int Pieces() => _loose.Items.Count + _slugs.Count + _streams.Concat(_ribbons).Concat(_pours.Values).Sum(s => s.Items.Count(p => !p.Linked));
+
+    /// <summary>体の先 <paramref name="key"/> から垂れて、まだつながっている糸の長さ [m]（調べもの・テスト用）。</summary>
+    public float PourLength(object key) => _pours.TryGetValue(key, out var stream) && stream.Idle < 0.02f ? Unbroken(stream) : 0f;
+
     /// <summary>傷口 <paramref name="key"/> からつながったままの、いちばん長い筋の長さ [m]（調べもの・テスト用）。</summary>
     public float UnbrokenLength(object key)
     {
         var longest = 0f;
         foreach (var stream in _wounds.TryGetValue(key, out var wound) ? wound.Strands : [])
         {
-            var length = 0f;
-            for (var i = stream.Items.Count - 1; i > 0 && stream.Items[i].Linked; i--)
-            {
-                length += Vector3.Distance(stream.Items[i].Position, stream.Items[i - 1].Position);
-            }
-
-            longest = MathF.Max(longest, length);
+            longest = MathF.Max(longest, Unbroken(stream));
         }
 
         return longest;
+    }
+
+    private static float Unbroken(Stream stream)
+    {
+        var length = 0f;
+        for (var i = stream.Items.Count - 1; i > 0 && stream.Items[i].Linked; i--)
+        {
+            length += Vector3.Distance(stream.Items[i].Position, stream.Items[i - 1].Position);
+        }
+
+        return length;
     }
 
     /// <summary>傷口 <paramref name="key"/> から今出ている筋の、出る場所と向き（調べもの・テスト用）。</summary>
@@ -115,6 +138,92 @@ internal sealed class BloodStreams
 
         _loose.Items.Add(new Parcel(position, velocity, volume, 0f, 0f, false, kind, Copper: copper));
         _count++;
+    }
+
+    /// <summary>
+    /// 体の先 <paramref name="key"/> から垂れる血を 1 歩ぶん足す。続けて呼ぶ間は 1 本の糸で、落ちるほど速くなって引き伸ばされ、細くなって切れる
+    /// （<paramref name="fresh"/> なら前の糸とはつながらない）。<paramref name="flow"/> は流量 [m³/s]、<paramref name="speed"/> は離れる速さ [m/s]。
+    /// </summary>
+    public void Pour(object key, Vector3 point, Vector3 velocity, float volume, float flow, float speed, float h, bool fresh, float copper, BloodLook look)
+    {
+        if (!_pours.TryGetValue(key, out var stream))
+        {
+            _pours[key] = stream = new Stream { Kind = BloodKind.BodyDrip };
+        }
+
+        stream.Cut |= fresh || _count >= Capacity;
+        if (_count >= Capacity)
+        {
+            stream.Owed += volume; // 上限のときも血は捨てず、次に出す
+            return;
+        }
+
+        volume += stream.Owed;
+        stream.Owed = 0f;
+        var linked = stream.Items.Count > 0 && !stream.Cut;
+        stream.Cut = false;
+        stream.Idle = 0f;
+        var along = Segment(stream, linked, volume, MathF.Sqrt(flow / (MathF.PI * speed)), look.PourRoughness, look);
+        stream.Items.Add(new Parcel(point, velocity - (Vector3.UnitY * speed), volume, 0f, stream.SegBreak, linked, stream.Kind, stream.Seg, along, copper, speed * h));
+        _count++;
+    }
+
+    /// <summary>
+    /// 一度に離れる血の帯（飛沫の舌・刃から離れた血）: 先が速く根が遅いので、飛ぶほど引き伸ばされ、細くなった所で切れて少数の塊になる。
+    /// 体積は先へ寄る（表面張力で先が膨らむ）。
+    /// </summary>
+    public void AddRibbon(Vector3 from, Vector3 tipVelocity, Vector3 rootVelocity, float volume, BloodKind kind, float copper, BloodLook look)
+    {
+        // 帯の始めの太さ・長さは、この速さの差で 1 歩に伸びる分から始まり、先は運動だけで決まる。
+        var count = Math.Clamp((int)(volume / look.MinDropVolume * 2f), 2, RibbonParcels);
+        if (_count + count > Capacity)
+        {
+            AddLoose(from, tipVelocity, volume, kind, copper);
+            return;
+        }
+
+        var ribbon = new Stream { Kind = kind };
+        var radius = 0.5f * BloodFluid.SphereRadius(volume);
+        var direction = tipVelocity - rootVelocity;
+        direction = direction.LengthSquared() > 1e-8f ? Vector3.Normalize(direction) : Vector3.UnitY;
+        var length = volume / (MathF.PI * radius * radius);
+        for (var i = 0; i < count; i++)
+        {
+            var toRoot = (float)i / (count - 1);
+            var share = volume / count * (1.5f - toRoot); // 平均 1（先 1.5 → 根 0.5）
+            var linked = i > 0;
+            var along = Segment(ribbon, linked, share, radius, look.JetRoughness, look);
+            var at = from + (direction * (length * (1f - toRoot)));
+            ribbon.Items.Add(new Parcel(at, Vector3.Lerp(tipVelocity, rootVelocity, toRoot), share, 0f, ribbon.SegBreak, linked, kind, ribbon.Seg, along, copper, length / (count - 1)));
+            _count++;
+        }
+
+        ribbon.Idle = 1f; // もう足さない（最後の区間も閉じてよい）
+        _ribbons.Add(ribbon);
+    }
+
+    /// <summary>
+    /// 筋に <paramref name="volume"/> を足すとき、それが入る区間（くびれからくびれまで = 1 つの塊になる分）を決めて、区間の中の位置（0..1）を返す。
+    /// 波長と切れる時間は<b>見えている太さ</b>（半径 × <see cref="BloodLook.ThreadGainAt"/>）から出す: 太らせて描いた筋を実物の細さの波長で切ると、
+    /// 長さと直径が同じくらいの玉が数珠に並ぶ。
+    /// </summary>
+    private float Segment(Stream stream, bool linked, float volume, float radius, float roughness, BloodLook look)
+    {
+        if (!linked || stream.SegVolume >= stream.SegTarget)
+        {
+            var viscosity = BloodFluid.Viscosity * look.ThreadViscosityScale;
+            var seen = radius * look.ThreadGainAt(radius);
+            stream.Seg++;
+            stream.SegVolume = 0f;
+            // 大小の塊が混ざるように、体積は波長 1 つ分の 1/4〜4 倍（対数で一様）にばらつく。描く下限より細かい粒には切らない（霧に見せない）。
+            stream.SegTarget = MathF.Max(look.MinDropVolume, MathF.PI * radius * radius * BloodFluid.SegmentLength(seen, viscosity) * MathF.Exp(1.4f * _noise.Signed()));
+            // 切れる時間は区間ごとに 0.5〜1.5 倍ばらつく: 出口の近くはつながった流れ、離れるほど切れた塊が増える。
+            stream.SegBreak = BloodFluid.BreakupTime(seen, viscosity) * BloodFluid.BreakupHaste(roughness) * (0.5f + _noise.Unit());
+        }
+
+        var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);
+        stream.SegVolume += volume;
+        return along;
     }
 
     /// <summary>傷口 <paramref name="key"/> から、この小さな歩（<paramref name="h"/>）に出る血を塊にして列へ足す。</summary>
@@ -237,7 +346,7 @@ internal sealed class BloodStreams
         }
 
         strand.Slowing *= 1f - (0.6f * struck * _noise.Unit()); // 強くぶつかった分は遅く、同じ量なら太い
-        strand.Weight = MathF.Exp(1.2f * _noise.Signed()); // すき間の広さはまちまち（太さが 3 倍ほど違う）
+        strand.Weight = MathF.Exp(1.4f * _noise.Signed()); // すき間の広さはまちまち（太さが 3 倍ほど違う）
     }
 
     /// <summary>1 本の筋から、この歩に出る血（流量 <paramref name="flow"/>、速さ <paramref name="speed"/>）を塊にして足す。返すのは体の表面を伝う分 [m³]。</summary>
@@ -263,32 +372,22 @@ internal sealed class BloodStreams
 
         var radius = MathF.Sqrt(flow * share / (MathF.PI * speed)); // 筋の太さ = 噴く流量 / 速さ
 
-        stream.Wobble = Vector3.Lerp(stream.Wobble, _noise.Jitter(), 0.12f); // ゆっくり揺れる向き（毎歩ばらばらだと糸がちぎれて見える）
+        stream.Wobble = Vector3.Lerp(stream.Wobble, _noise.Jitter(), 0.05f); // ゆっくり揺れる向き（毎歩ばらばらだと糸がちぎれて見える）
         var spread = (outlet.Artery ? JetSpread : WellSpread) * (1f + (StruckSway * struck));
         var direction = Vector3.Normalize((stream.Direction == Vector3.Zero ? outlet.Outward : stream.Direction) + (stream.Wobble * spread));
         var linked = stream.Items.Count > 0 && !stream.Cut && stream.Gap <= 1.5f * h;
         stream.Cut = false;
         stream.Gap = 0f;
         stream.Idle = 0f;
-        var viscosity = BloodFluid.Viscosity * look.ThreadViscosityScale;
-        if (!linked || stream.SegVolume >= stream.SegTarget)
+        var segment = stream.Seg;
+        var along = Segment(stream, linked, volume, radius, look.JetRoughness, look);
+        if (stream.Seg != segment)
         {
-            // 新しい区間: 波長ごとに 1 つの塊になる。体積 = 筋の断面 × 波長、切れる時間は粘性で伸びる（区間ごとに少しずらす）。
-            stream.Seg++;
-            stream.SegVolume = 0f;
-            // 大小の塊が混ざるように、体積は波長 1 つ分の 1/3〜3 倍（対数で一様）にばらつく。
-            // 細い傷の筋も、描く下限（BloodLook.MinDropVolume）の 4 割より細かい粒には切らない（霧に見せない）。
-            stream.SegTarget = MathF.Max(0.4f * look.MinDropVolume,
-                MathF.PI * radius * radius * BloodFluid.SegmentLength(radius, viscosity) * MathF.Exp(1.1f * _noise.Signed()));
-            // 切れる時間は区間ごとに 0.5〜1.5 倍ばらつく: 傷口の近くはつながった流れ、離れるほど切れた塊が増える。
-            stream.SegBreak = BloodFluid.BreakupTime(radius, viscosity) * BloodFluid.BreakupHaste(look.JetRoughness) * (0.5f + _noise.Unit());
             // 傷の口の乱れ: 速さと向きのむらを区間の端で決め、間はなめらかにつなぐ（塊ごとに飛び方が違い、間の筋が引き伸ばされて切れる）。
             (stream.PuffFrom, stream.PuffTo) = (linked ? stream.PuffTo : Puff(look, struck), Puff(look, struck));
         }
 
-        var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);
-        stream.SegVolume += volume;
-        var puff = Vector4.Lerp(stream.PuffFrom, stream.PuffTo, along);
+        var puff = Vector4.Lerp(stream.PuffFrom, stream.PuffTo, Smooth(along));
         var velocity = ((direction * (1f + puff.W)) + new Vector3(puff.X, puff.Y, puff.Z)) * speed;
         stream.Items.Add(new Parcel(outlet.Point + stream.Offset, outlet.PartVelocity + velocity, volume, 0f, stream.SegBreak, linked, BloodKind.Body, stream.Seg, along, outlet.Part?.BloodCopper ?? 0f, speed * h));
         _count++;
@@ -312,6 +411,18 @@ internal sealed class BloodStreams
     public void Step(float h, float floor, List<Parcel> landed, BodyBlood? body, BloodLook look)
     {
         foreach (var stream in _streams)
+        {
+            stream.Idle += h;
+            Advance(stream, h, floor, landed, body, look, true);
+        }
+
+        foreach (var stream in _ribbons)
+        {
+            Advance(stream, h, floor, landed, body, look, true);
+        }
+
+        _ribbons.RemoveAll(r => r.Items.Count == 0);
+        foreach (var stream in _pours.Values)
         {
             stream.Idle += h;
             Advance(stream, h, floor, landed, body, look, true);
@@ -368,6 +479,15 @@ internal sealed class BloodStreams
             {
                 var stretched = Vector3.Distance(position, items[write - 1].Position) / MathF.Max(1e-5f, p.Rest);
                 linked = age < p.BreakAge * MathF.Pow(MathF.Max(1f, stretched), -0.75f);
+            }
+
+            if (linked)
+            {
+                // つながった液体は、粘性で隣との速さの差をならす（運動量は保つ）: 出口の細かな揺れで折れ線にならず、なめらかに曲がる。
+                var before = items[write - 1];
+                var exchange = (velocity - before.Velocity) * ThreadCoupling;
+                velocity -= exchange * (before.Volume / (before.Volume + p.Volume));
+                items[write - 1] = before with { Velocity = before.Velocity + (exchange * (p.Volume / (before.Volume + p.Volume))) };
             }
 
             items[write++] = p with { Position = position, Velocity = velocity, Age = age, Linked = linked };
@@ -433,8 +553,9 @@ internal sealed class BloodStreams
         }
 
         var thread = MathF.Sqrt(volume / (MathF.PI * MathF.Max(length, 1e-4f)));
-        var waves = length / BloodFluid.SegmentLength(thread, BloodFluid.Viscosity * look.ThreadViscosityScale);
-        var pieces = Math.Clamp((int)MathF.Min(waves / 1.5f, volume / (0.16f * look.MinDropVolume)), 1, last - first + 1);
+        var seen = thread * look.ThreadGainAt(thread);
+        var waves = length / MathF.Max(1.5f * BloodFluid.SegmentLength(seen, BloodFluid.Viscosity * look.ThreadViscosityScale), SlenderPiece * seen);
+        var pieces = Math.Clamp((int)MathF.Min(waves, volume / look.MinDropVolume), 1, last - first + 1);
         var from = first;
         for (var piece = 1; piece <= pieces; piece++)
         {
@@ -468,7 +589,7 @@ internal sealed class BloodStreams
             volume -= satellite;
             radius = BloodFluid.SphereRadius(volume);
             var spread = velocity.Length() * BreakScatter;
-            _satellites.Add(new Parcel(center, velocity + (_noise.Jitter() * spread * 2.5f), satellite, 0f, 0f, false, BloodKind.Body, Copper: items[first].Copper)); // 数えるのは Step で列へ移すとき
+            _satellites.Add(new Parcel(center, velocity + (_noise.Jitter() * spread * 2.5f), satellite, 0f, 0f, false, items[first].Kind, Copper: items[first].Copper)); // 数えるのは Step で列へ移すとき
         }
 
         var head = items[first].Position;
@@ -476,16 +597,15 @@ internal sealed class BloodStreams
         _count -= last - first; // n 個の塊が 1 つになる
         if (Vector3.Distance(head, tail) <= radius)
         {
-            _loose.Items.Add(new Parcel(center, velocity, volume, 0f, 0f, false, BloodKind.Body, Copper: items[first].Copper)); // もう丸い
+            _loose.Items.Add(new Parcel(center, velocity, volume, 0f, 0f, false, items[first].Kind, Copper: items[first].Copper)); // もう丸い
             return;
         }
 
-        _slugs.Add(new Slug { Head = head, HeadVelocity = items[first].Velocity, Tail = tail, TailVelocity = items[last].Velocity, Volume = volume, Radius = radius, Copper = items[first].Copper });
+        _slugs.Add(new Slug { Head = head, HeadVelocity = items[first].Velocity, Tail = tail, TailVelocity = items[last].Velocity, Volume = volume, Radius = radius, Copper = items[first].Copper, Kind = items[first].Kind });
     }
 
     private void AdvanceSlugs(float h, float floor, List<Parcel> landed, BodyBlood? body, BloodLook look)
     {
-        var viscosity = BloodFluid.Viscosity * look.ThreadViscosityScale;
         var settle = 1f - MathF.Exp(-h / MathF.Max(0.005f, look.SlugSettleSeconds));
         var write = 0;
         for (var i = 0; i < _slugs.Count; i++)
@@ -504,9 +624,9 @@ internal sealed class BloodStreams
             var length = axis.Length();
             if (length > 1e-5f)
             {
-                // 表面張力で両端がそれぞれこの速さで縮み合う（細いひもほど速く、粘いほど遅い）。
+                // 表面張力で両端がそれぞれこの速さで縮み合う（細いひもほど速い）。切れた後は血そのものの粘度: くびれを遅らせる見かけの粘度で縮めると、細い棒のまま床まで飛ぶ。
                 var thread = MathF.Sqrt(s.Volume / (MathF.PI * MathF.Max(length, 2f * s.Radius)));
-                var shift = MathF.Min(BloodFluid.RetractionSpeed(thread, viscosity) * h, 0.5f * length);
+                var shift = MathF.Min(BloodFluid.RetractionSpeed(thread, BloodFluid.Viscosity) * h, 0.5f * length);
                 var unit = axis / length;
                 s.Head -= unit * shift;
                 s.Tail += unit * shift;
@@ -522,21 +642,38 @@ internal sealed class BloodStreams
 
             if (MathF.Min(s.Head.Y, s.Tail.Y) <= floor)
             {
-                landed.Add(new Parcel(middle with { Y = floor }, mean, s.Volume, 0f, 0f, false, BloodKind.Body, Copper: s.Copper));
+                landed.Add(new Parcel(middle with { Y = floor }, mean, s.Volume, 0f, 0f, false, s.Kind, Copper: s.Copper));
                 _count--;
                 continue;
             }
 
             if (length <= 0.4f * s.Radius)
             {
-                _loose.Items.Add(new Parcel(middle, mean, s.Volume, 0f, 0f, false, BloodKind.Body, Copper: s.Copper)); // 縮みきって丸い滴になった
+                _loose.Items.Add(new Parcel(middle, mean, s.Volume, 0f, 0f, false, s.Kind, Copper: s.Copper)); // 縮みきって丸い滴になった
                 continue;
+            }
+
+            // 縮むより速く引き伸ばされた塊は、途中のくびれでもう一度切れる（細い棒のまま飛ばない）。
+            var slim = MathF.Sqrt(s.Volume / (MathF.PI * length));
+            slim *= look.ThreadGainAt(slim);
+            if (length > 2f * SlenderPiece * slim && s.Volume > 3f * look.MinDropVolume && _count < Capacity)
+            {
+                var least = look.MinDropVolume / s.Volume;
+                var share = Math.Clamp(0.5f + (0.35f * _noise.Signed()), least, 1f - least); // くびれの位置は揃わない（大小に分かれる）
+                var cut = Vector3.Lerp(s.Tail, s.Head, share);
+                var cutVelocity = Vector3.Lerp(s.TailVelocity, s.HeadVelocity, share);
+                var rear = share * s.Volume;
+                _split.Add(new Slug { Head = cut, HeadVelocity = cutVelocity, Tail = s.Tail, TailVelocity = s.TailVelocity, Volume = rear, Radius = BloodFluid.SphereRadius(rear), Copper = s.Copper, Kind = s.Kind });
+                (s.Tail, s.TailVelocity, s.Volume, s.Radius) = (cut, cutVelocity, s.Volume - rear, BloodFluid.SphereRadius(s.Volume - rear));
+                _count++;
             }
 
             _slugs[write++] = s;
         }
 
         _slugs.RemoveRange(write, _slugs.Count - write);
+        _slugs.AddRange(_split);
+        _split.Clear();
     }
 
     /// <summary>切れた区間が丸まる間、体積の一部が小さな付随滴になる割合の目安（粘性が小さいときだけ。粘い血では出にくい）。</summary>
@@ -548,7 +685,7 @@ internal sealed class BloodStreams
     /// <summary>空中の血を描く（物理の空間。表示の空間へは呼ぶ側が直す）。</summary>
     public void WriteInstances(ICollection<PrimitiveInstance> into, BloodLook look)
     {
-        foreach (var stream in _streams)
+        foreach (var stream in _streams.Concat(_ribbons).Concat(_pours.Values))
         {
             Write(stream.Items, into, look);
         }
@@ -598,10 +735,11 @@ internal sealed class BloodStreams
         var x = p.BreakAge > 0f ? MathF.Min(1f, p.Age / p.BreakAge) : 0f;
         var amplitude = 0.88f * (0.3f + (0.7f * MathF.Exp(-3.4f * (1f - x)))); // 噴く脈の強弱が元の揺らぎになり、切れるまで指数的に育つ
         var bead = (1f + (amplitude * MathF.Cos(MathF.Tau * (p.Phase - 0.5f)))) / MathF.Sqrt(1f + (0.5f * amplitude * amplitude));
-        var radius = MathF.Max(look.MinRadius, MathF.Sqrt(p.Volume / (MathF.PI * length)) * look.RadiusGain);
-        radius = MathF.Max(0.3f * look.MinRadius, radius * bead);
+        var real = MathF.Sqrt(p.Volume / (MathF.PI * length));
+        var radius = MathF.Max(look.MinRadius, real * look.ThreadGainAt(real));
+        radius = MathF.Max(0.5f * look.MinRadius, radius * bead);
         var half = MathF.Max(0f, (length * 0.5f) - radius + (radius * 0.5f)); // 隣のカプセルと少し重ねて、切れ目を見せない
-        var color = new Vector4(BloodLook.Metal(look.WetColor(radius / look.RadiusGain), p.Copper), 1f);
+        var color = AirColor(real * bead, p.Copper, look);
         into.Add(new PrimitiveInstance(PrimitiveKind.Capsule, Along((from + p.Position) * 0.5f, span / length), new Vector3(radius, half, 0f), color, Finish: finish));
     }
 
@@ -617,35 +755,46 @@ internal sealed class BloodStreams
         }
 
         var round = 1f / (1f + (length / (2f * s.Radius)));
-        var gain = float.Lerp(look.RadiusGain, look.DropGain, round); // 細長いうちはひもの倍率、丸くなれば滴の倍率
+        var gain = float.Lerp(look.ThreadGainAt(radius), look.DropGainAt(s.Radius), round); // 細長いうちはひもの倍率、丸くなれば滴の倍率
         var drawn = MathF.Max(look.MinRadius, radius * gain);
-        var color = new Vector4(BloodLook.Metal(look.WetColor(radius), s.Copper), 1f);
-        var center = 0.5f * (s.Head + s.Tail);
-        if (length < 1e-4f)
-        {
-            into.Add(new PrimitiveInstance(PrimitiveKind.Sphere, Matrix4x4.CreateTranslation(center), new Vector3(drawn, 0f, 0f), color, Finish: finish));
-            return;
-        }
-
-        into.Add(new PrimitiveInstance(PrimitiveKind.Capsule, Along(center, span / length), new Vector3(drawn, 0.5f * length, 0f), color, Finish: finish));
+        var color = AirColor(radius, s.Copper, look);
+        WriteTapered(0.5f * (s.Head + s.Tail), length < 1e-4f ? Vector3.UnitY : span / length, length, drawn, into, color, finish);
     }
 
     /// <summary>滴: 速さに応じて進む向きに伸びる（体積は同じ）。</summary>
     private static void WriteDrop(Parcel p, ICollection<PrimitiveInstance> into, BloodLook look, SurfaceFinish finish)
     {
-        var r0 = MathF.Max(look.MinRadius, BloodFluid.SphereRadius(p.Volume) * look.DropGain);
+        var real = BloodFluid.SphereRadius(p.Volume);
+        var r0 = MathF.Max(look.MinRadius, real * look.DropGainAt(real));
         var speed = p.Velocity.Length();
         var stretch = Math.Min(look.MaxStretch, 1f + (speed * look.StretchPerSpeed));
-        var color = new Vector4(BloodLook.Metal(look.WetColor(r0 / look.DropGain), p.Copper), 1f);
-        if (stretch < 1.05f || speed < 1e-3f)
-        {
-            into.Add(new PrimitiveInstance(PrimitiveKind.Sphere, Matrix4x4.CreateTranslation(p.Position), new Vector3(r0, 0f, 0f), color, Finish: finish));
-            return;
-        }
+        var color = AirColor(real, p.Copper, look);
+        // 丸まり終えた滴に尾は無い: 進む向きへ伸びた楕円体 1 つ。
+        Ellipsoid(p.Position, speed < 1e-3f ? Vector3.UnitY : p.Velocity / speed, r0 * MathF.Pow(stretch, 2f / 3f), r0 * MathF.Pow(stretch, -1f / 3f), into, color, finish);
+    }
 
-        var radius = r0 / MathF.Sqrt(stretch);
-        var half = 2f / 3f * r0 * stretch * (1f - MathF.Pow(stretch, -1.5f)); // 体積を保つ円筒部の半分の長さ
-        into.Add(new PrimitiveInstance(PrimitiveKind.Capsule, Along(p.Position, p.Velocity / speed), new Vector3(radius, half, 0f), color, Finish: finish));
+    private static void Ellipsoid(Vector3 center, Vector3 direction, float along, float across, ICollection<PrimitiveInstance> into, Vector4 color, SurfaceFinish finish) =>
+        into.Add(new PrimitiveInstance(PrimitiveKind.Sphere, Matrix4x4.CreateScale(across, along, across) * Along(center, direction), new Vector3(1f, 0f, 0f), color, Finish: finish));
+
+    /// <summary>空中の血の色。丸い塊は四方から光が入るので、膜の厚さとしては半径の 1/4 と見る（半分では、寄りの大きな滴が黒い玉に見えた）（床の膜は片側からだけ）。</summary>
+    internal static Vector4 AirColor(float radius, float copper, BloodLook look) => new(BloodLook.Metal(look.WetColor(0.25f * radius), copper), 1f);
+
+    /// <summary>
+    /// 飛んでいる塊の形: 進む側（<paramref name="direction"/>）が膨らみ、後ろへ細い尾を引く（楕円体 2 つ）。
+    /// 縮んで短くなるほど、ただの球に近づく。
+    /// </summary>
+    internal static void WriteTapered(Vector3 center, Vector3 direction, float length, float radius, ICollection<PrimitiveInstance> into, Vector4 color, SurfaceFinish finish)
+    {
+        var slender = length / (2f * radius);
+        // 前の太い楕円体と、後ろの細い楕円体。両端は円筒＋半球と同じ所まで。細長いほど尾がはっきりする。
+        var half = (0.5f * length) + radius;
+        var tail = Smooth((slender - 0.6f) / 2.4f); // 丸に近い塊は卵形のまま（柄の付いた玉にしない）
+        var front = half * (1f - (0.35f * tail));
+        Ellipsoid(center + (direction * (half - front)), direction, front, radius * 1.15f, into, color, finish);
+        if (tail > 0f)
+        {
+            Ellipsoid(center - (direction * (half * 0.28f)), direction, half * 0.72f, radius * (1f - (0.45f * tail)), into, color, finish);
+        }
     }
 
     /// <summary>カプセル（局所の +Y が軸）を <paramref name="direction"/> へ向けて <paramref name="center"/> に置く行列。</summary>
@@ -666,6 +815,8 @@ internal sealed class BloodStreams
     {
         _wounds.Clear();
         _streams.Clear();
+        _ribbons.Clear();
+        _pours.Clear();
         _loose.Items.Clear();
         _slugs.Clear();
         _satellites.Clear();
@@ -690,6 +841,7 @@ internal sealed class BloodStreams
         public float Weight, Slowing = 1f, Share; // すき間の広さ・ぶつかって残った速さの割合・今の流れの割合
         public bool Cut; // すき間を移ったので、前の筋とはつながらない
         public readonly List<Parcel> Items = [];
+        public BloodKind Kind = BloodKind.Body;
         public float Owed;
         public float Gap;
         public Vector3 Wobble;
@@ -708,6 +860,7 @@ internal sealed class BloodStreams
         public float Volume;
         public float Radius; // 同じ体積の球の半径
         public float Copper; // 銅の血の割合（色だけ）
+        public BloodKind Kind;
     }
 }
 

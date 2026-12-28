@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Bots;
 using MiniRing.Break;
 
 namespace MiniRing;
@@ -12,6 +13,7 @@ public sealed partial class BoxingGame
 {
     private readonly Dictionary<Fighter, IBreakSource> _breakSources = [];
     private readonly Dictionary<Fighter, BreakProp> _breakProps = [];
+    private readonly Dictionary<Fighter, ArmClearance> _armClearances = [];
 
     /// <summary>いま選手が手に持っている小物（動作の間だけ。描くため）。</summary>
     public IEnumerable<BreakProp> BreakProps => EmoteScene is not null ? Fighters.Where(f => _breakProps.ContainsKey(f)).Select(f => _breakProps[f]) : [];
@@ -49,6 +51,36 @@ public sealed partial class BoxingGame
     /// <summary>動作の場面の指令: 構えに、入力元の目標を重ねる（立っている選手だけ。倒れている選手は構えのまま）。</summary>
     private FighterCommand BreakCommand(Fighter self, Fighter opponent, float dt)
     {
+        var command = BreakGoals(self, opponent, dt);
+        if (EmoteScene is null || !_corners.BreakActions || self.State != FighterState.Standing)
+        {
+            _armClearances.Remove(self);
+            return command;
+        }
+
+        return ClearOfBody(self, command, dt);
+    }
+
+    /// <summary>
+    /// 助走（<see cref="BoxingCorners.SettleSeconds"/>）の指令: 始めの動作がある試合では、その土台と同じ構え（素手のガードを経ると、武器を構えへ回すときに自分の体を斬る）。無ければガード。
+    /// </summary>
+    private FighterCommand SettleCommand(Fighter self, Fighter opponent, float dt) =>
+        InIntro && _corners.BreakActions ? ClearOfBody(self, WithWeaponGuard(self, opponent, StandCommand(self, opponent)), dt) : HoldCommand(self, opponent);
+
+    /// <summary>腕が自分の体を通らない目標に直す（構えて立つ間も）。</summary>
+    private FighterCommand ClearOfBody(Fighter self, in FighterCommand command, float dt)
+    {
+        if (!_armClearances.TryGetValue(self, out var clearance))
+        {
+            _armClearances[self] = clearance = new ArmClearance();
+        }
+
+        return clearance.Clear(self, command, dt);
+    }
+
+    /// <summary>動作の場面の目標（体を避ける前）。</summary>
+    private FighterCommand BreakGoals(Fighter self, Fighter opponent, float dt)
+    {
         var scene = EmoteScene;
         // 休み・試合の終わり（動作が無いとき）はコーナーへ歩く休みの構え、始めと終わりの動作はその場に立つ構え。
         var rest = scene is BreakScene.Start or BreakScene.End ? StandCommand(self, opponent) : RestCommand(self, opponent);
@@ -58,6 +90,7 @@ public sealed partial class BoxingGame
             return rest;
         }
 
+        rest = WithWeaponGuard(self, opponent, rest);
         if (!_breakSources.TryGetValue(self, out var source))
         {
             var salt = scene.Value switch { BreakScene.Start => 3, BreakScene.End => 5, _ => 0 };
@@ -65,7 +98,8 @@ public sealed partial class BoxingGame
             var style = self == Cpu ? _corners.CpuStyle : self == Player ? _corners.RedBotStyle ?? _corners.PlayerStyle : StyleOfSeat(SeatOf(self));
             var created = scene == BreakScene.Break && _corners.BreakSource is { } factory
                 ? factory(seed, self)
-                : new BreakRoutine(seed, style, scene: scene.Value, mood: scene == BreakScene.End ? EndMood(self) : 0f);
+                : scene != BreakScene.Break && _corners.EmoteSource is { } emotes ? emotes(seed, self, scene.Value)
+                : new BreakRoutine(seed, style, scene: scene.Value, mood: scene == BreakScene.End ? EndMood(self) : 0f, busy: (self.Grips(Hand.Left), self.Grips(Hand.Right)));
             if (created is null)
             {
                 return rest;
@@ -107,6 +141,15 @@ public sealed partial class BoxingGame
             new HandCommand(AiControl.Guard(Hand.Right, self.ArmReach) + low, false));
     }
 
+    /// <summary>
+    /// 武器を持つ選手の土台の構え: 歩き方と向きは <paramref name="rest"/> のまま、手は武器の型の構え（握りの向きつき。「やめ」の間の <see cref="ResetCommand"/> と同じ）。
+    /// 素手のガードのままだと武器の向きの目標が無く、柄に添えた手が自分の腹の中へ引かれる。
+    /// </summary>
+    private FighterCommand WithWeaponGuard(Fighter self, Fighter opponent, FighterCommand rest) =>
+        WeaponOf(self) is { } weapon && FormSwordsman.HasForms(weapon.Kind)
+            ? FormSwordsman.GuardCommand(weapon.Kind, ArmedSense(self, opponent), rest.FaceDirection, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians) with { MoveWorld = rest.MoveWorld }
+            : rest;
+
     /// <summary>動作が終わった（または世界を作り直す）: 入力元と小物を捨てる。</summary>
     private void EndBreakActions()
     {
@@ -115,5 +158,7 @@ public sealed partial class BoxingGame
             _breakSources.Clear();
             _breakProps.Clear();
         }
+
+        _armClearances.Clear();
     }
 }

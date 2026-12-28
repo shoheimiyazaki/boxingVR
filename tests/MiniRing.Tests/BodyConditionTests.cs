@@ -221,12 +221,39 @@ public sealed class BodyConditionStaminaTests
         {
             Console.WriteLine($"stamina after flurry / after rest: none {normalFlurry:F3}/{normalRest:F3}  heart-failure {failingFlurry:F3}/{failingRest:F3}  trained {trainedFlurry:F3}/{trainedRest:F3}");
             Assert.IsLessThan(normalRest, failingRest, "心不全の体は、同じ連打のあと戻りが遅い");
-            Assert.IsGreaterThan(normalRest, trainedRest, "鍛えた心臓は戻りが速い");
             Assert.IsLessThan(normalRest - normalFlurry, failingRest - failingFlurry, "休みの間に戻る量も小さい");
 
             Assert.IsFalse(g2.Player.Build.Condition.IsNone);
             Assert.IsTrue(g2.Player.SeenBuild.Condition.IsNone, "感覚へ渡す体格に組織の状態は無い");
             Assert.IsTrue(g2.Player.SeenBuild.SameShape(g2.Player.Build));
+        }
+    }
+
+    /// <summary>
+    /// 鍛えた心臓は、連打をはさまず休むだけの 4 秒で比べる: 8 種とも 0.352 対 0.344（体の版 178・179）。連打をはさむと、拳の当たり方の違いで減る量が ±0.01 揺れ、
+    /// 戻りの差が隠れる（12 種の平均は版 178 で 0.287 対 0.289 と逆で、種 1 だけがたまたま通っていた）。
+    /// </summary>
+    [TestMethod]
+    public void ATrainedHeart_RestoresStaminaFasterAtRest()
+    {
+        static float Rest(BodyBuild? body, int seed)
+        {
+            var still = Bots.BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, Name = "still" };
+            using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("still", s => new Bots.BoxerBot(still, s), PlayerBody: body));
+            var reach = game.Player.ArmReach;
+            var command = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(new Vector3(0.17f, 0.25f, 0.5f) * reach, false), new HandCommand(new Vector3(-0.13f, 0.25f, 0.36f) * reach, false));
+            game.Player.Stamina = 0.3f;
+            for (var t = 0f; t < 4f; t += Dt)
+            {
+                game.Step(new BoxingInput(command), Dt);
+            }
+
+            return game.Player.Stamina;
+        }
+
+        foreach (var seed in new[] { 1, 2, 3 })
+        {
+            Assert.IsGreaterThan(Rest(null, seed), Rest(BodyBuild.Standard with { Condition = BodyConditions.Get("trained-heart").Tissues }, seed), $"種 {seed}: 鍛えた心臓は戻りが速い");
         }
     }
 

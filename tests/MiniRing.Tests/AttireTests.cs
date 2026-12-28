@@ -32,6 +32,42 @@ public class AttireTests
     }
 
     [TestMethod]
+    public void コーナーの色の服は_赤と青に染まり_試合を変えない()
+    {
+        using var plain = Bout("jin", "konrad", dressed: true);
+        using var corners = Bout("jin", "konrad", dressed: false);
+        corners.CornerColors = true;
+        corners.Occasion = plain.Occasion;
+        corners.Dressed = true;
+        for (var i = 0; i < 3 * 240; i++)
+        {
+            plain.Step(default, Dt);
+            corners.Step(default, Dt);
+        }
+
+        Assert.AreEqual(plain.StateChecksum(), corners.StateChecksum(), "服の色が試合に響いた");
+        for (var seat = 0; seat < 2; seat++)
+        {
+            Assert.IsTrue(Colours(corners.Costumes[seat]).Contains(BoxingGame.CornerCloth[seat]), $"席 {seat} の服にコーナーの色が無い");
+            Assert.IsFalse(Colours(corners.Costumes[seat]).Contains(BoxingGame.CornerCloth[1 - seat]), $"席 {seat} の服に相手の色がある");
+            Assert.AreEqual(plain.Costumes[seat].Panels.Count, corners.Costumes[seat].Panels.Count, "服の形は変わらない");
+        }
+
+        static IEnumerable<string?> Colours(Costume c) => [c.Clothes.Shirt, c.Clothes.Vest, c.Clothes.Jacket, c.Clothes.Trousers];
+    }
+
+    [TestMethod]
+    public void コーナーの色はかぶり物にも付く()
+    {
+        // 青コーナーの選手が赤いターバンのまま出て、どちらの選手か分かりにくかった。
+        using var game = Bout("jin", "vikram", dressed: false);
+        game.Occasion = "cage";
+        game.CornerColors = true;
+        game.Dressed = true;
+        Assert.AreEqual(BoxingGame.CornerCloth[1], game.Costumes[1].Hat?.Color);
+    }
+
+    [TestMethod]
     public void 斬られると布が裂け_裂けた布は戻らず_揺れる布は飛び散らない()
     {
         using var game = Bout("jin", "konrad", dressed: true);
@@ -195,13 +231,108 @@ public class AttireTests
         game.Occasion = "kendo";
         game.Dressed = true;
         var layers = game.Player.Voxels!.Layers;
-        Assert.IsTrue(game.Costumes[0].Sleeve < 0f && layers.Where(p => p.Kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm).All(p => p.Cover is null), "上半身に布がある");
+        Assert.IsTrue(game.Costumes[0].Sleeve < 0f && layers.Where(p => p.Kind is BodyPartKind.Abdomen or BodyPartKind.UpperArm or BodyPartKind.Forearm).All(p => p.Cover is null), "上半身に布がある");
+        Assert.HasCount(2, game.Tasuki, "2 人のたすきが無い");
         Assert.IsTrue(layers.Where(p => p.Kind is BodyPartKind.Pelvis or BodyPartKind.Thigh or BodyPartKind.Shin).All(p => p.Cover is not null), "袴が無い");
         var foot = layers.First(p => p.Kind == BodyPartKind.Foot);
         var grid = foot.Body.Grid;
         var skin = grid.Palette[Voxels.BoxerAnatomy.Skin].SurfaceColor;
         var painted = Enumerable.Range(0, grid.CellCount).Select(i => foot.Cover!.Painted(i)).OfType<Vector4>().ToArray();
         Assert.IsTrue(painted.Length > 0 && painted.All(c => Vector4.Distance(c, skin) < 1e-3f), "足が、着ている人の肌の色でない");
+    }
+
+    /// <summary>赤と白の印は胸のたすきだけ。上に着る人の T シャツは黒っぽい色で、布（PBD）でなく体に沿うボクセルの殻。</summary>
+    [TestMethod]
+    public void 撲刀の印は赤白のたすきだけで_Tシャツは黒っぽいボクセルの殻()
+    {
+        var wardrobe = Wardrobe.Shipped;
+        var shirted = Enumerable.Range(0, 200).Select(i => wardrobe.For("kendo", [$"選手{i}"]).Single()).Where(c => c.Sleeve >= 0f).ToArray();
+        Assert.IsTrue(shirted.All(c => c.VoxelTop), "布の T シャツがある");
+        foreach (var color in shirted.Select(c => c.Clothes.Shirt).Distinct())
+        {
+            var bright = Convert.FromHexString(color[1..]).Max(b => (int)b);
+            Assert.IsLessThan(80, bright, $"{color} は黒っぽくない");
+        }
+
+        var pair = wardrobe.For("kendo", ["一", "二"]);
+        Assert.AreNotEqual(pair[0].Tasuki, pair[1].Tasuki);
+        static int[] Rgb(string hex) => [.. Convert.FromHexString(hex[1..]).Select(b => (int)b)];
+        var (red, white) = (Rgb(pair[0].Tasuki!), Rgb(pair[1].Tasuki!));
+        Assert.IsTrue(red[0] > 150 && red[1] < 80 && red[2] < 80, "赤方のたすきが赤くない");
+        Assert.IsGreaterThan(220, white.Min(), "白方のたすきが白くない");
+    }
+
+    /// <summary>たすきは揺れる布: 締めた輪は動いても胸の表に沿い、結び目の端は揺れ、試合の計算は変えない。</summary>
+    [TestMethod]
+    public void たすきは胸に沿って掛かり_端は揺れる()
+    {
+        using var game = Bout("jin", "konrad", dressed: false);
+        using var bare = Bout("jin", "konrad", dressed: false);
+        game.Occasion = "kendo";
+        game.Dressed = true;
+        var (wearer, cloth) = game.Tasuki[0];
+        var chest = wearer.Voxels!.Layers.First(p => p.Kind == BodyPartKind.Chest);
+        var whole = cloth.Whole;
+        var (swing, most) = (0f, 0f);
+        Vector3? before = null;
+        for (var i = 0; i < 240 * 3; i++)
+        {
+            game.Step(default, Dt);
+            bare.Step(default, Dt);
+            Assert.IsTrue(Matrix4x4.Invert(chest.Body.GridToWorld(), out var toChest));
+            var end = Vector3.Transform(cloth.Tails[^1], toChest);
+            swing += before is { } b ? Vector3.Distance(end, b) : 0f;
+            before = end;
+            foreach (var p in cloth.Loop)
+            {
+                var local = Vector3.Transform(p, toChest);
+                var outside = Vector3.Max(Vector3.Abs(local) - chest.Body.Grid.HalfExtents, Vector3.Zero).Length();
+                most = MathF.Max(most, outside);
+            }
+        }
+
+        Assert.AreEqual(whole, cloth.Whole, "刃の無い時に切れた");
+        Assert.IsLessThan(0.06f, most, "輪が胸から離れた");
+        Assert.IsGreaterThan(0.05f, swing, "端が揺れない");
+        Assert.AreEqual(bare.Player.PelvisPosition, game.Player.PelvisPosition, "布が試合を変えた");
+    }
+
+    /// <summary>刃が帯を断つと締まりが無くなって体から落ちる。太い木刀は押すだけで断たない。</summary>
+    [TestMethod]
+    public void たすきは刃で断たれると落ち_木刀では切れない()
+    {
+        using var game = Bout("jin", "konrad", dressed: false);
+        game.Occasion = "kendo";
+        game.Dressed = true;
+        var (wearer, cloth) = game.Tasuki[0];
+        var whole = cloth.Whole;
+        var at = cloth.Loop[cloth.Loop.Length / 6];
+        var reach = new Vector3(0.3f, 0f, 0f);
+        ClothSweep Through(bool keen) => new(at - reach + new Vector3(0f, 0.06f, 0f), at + reach + new Vector3(0f, 0.06f, 0f), at - reach - new Vector3(0f, 0.06f, 0f), at + reach - new Vector3(0f, 0.06f, 0f), 0.02f, keen);
+        void Step(params ClothSweep[] sweeps) => cloth.Step(wearer, 1f / 120f, [], sweeps, _ => 0f, Vector3.Zero, (_, _, _, _) => { });
+
+        static float Highest(ReadOnlySpan<Vector3> loop)
+        {
+            var top = float.MinValue;
+            foreach (var p in loop)
+            {
+                top = MathF.Max(top, p.Y);
+            }
+
+            return top;
+        }
+
+        Step(Through(keen: false));
+        Assert.AreEqual(whole, cloth.Whole, "木刀で切れた");
+        var before = Highest(cloth.Loop);
+        Step(Through(keen: true));
+        Assert.IsLessThan(whole, cloth.Whole, "刃で切れない");
+        for (var i = 0; i < 120 * 4; i++)
+        {
+            Step();
+        }
+
+        Assert.IsTrue(Highest(cloth.Loop) is var after && float.IsFinite(after) && after < before - 0.02f, "断たれた帯が締まったまま");
     }
 
     [TestMethod]

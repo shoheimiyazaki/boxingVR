@@ -761,6 +761,14 @@ public sealed partial class Fighter
                 _bleeds.Add(new BleedSource(null, organ, LumenArea(flow), share));
             }
         }
+
+        if (_dressedBefore)
+        {
+            foreach (var source in _bleeds)
+            {
+                source.Seal = true; // 持ち越した傷は止血してある（この後に開いた分は、ふつうに血が出る）
+            }
+        }
     }
 
     /// <summary>
@@ -1000,6 +1008,24 @@ public sealed partial class Fighter
         var head = 2f * MathF.Max(g.HalfExtents.X, MathF.Max(g.HalfExtents.Y, g.HalfExtents.Z)); // 血柱の高さ: 外れた物のいちばん長い辺
         var blood = _world.GetMass(best.Body.BodyId) * _tuning.BloodVolumePerKg;
         return new PieceDrain(best, bestLocal, blood, MathF.Max(source.OpenArea, 0f), head);
+    }
+
+    /// <summary>部位（剛体の番号）ごとの、今の出血の速さ [m³/s]（番組の記録・調べもの用。読むだけ）。</summary>
+    internal Dictionary<int, float> BleedingByPart()
+    {
+        var rates = new Dictionary<int, float>();
+        if (Voxels is { } body)
+        {
+            foreach (var source in _bleeds)
+            {
+                if (source.Rate > 0f && (source.Part ?? WoundPartOf(source, body)) is { } part)
+                {
+                    rates[part.Body.BodyId] = rates.GetValueOrDefault(part.Body.BodyId) + source.Rate;
+                }
+            }
+        }
+
+        return rates;
     }
 
     /// <summary>臓器の出血が、どの部位の傷から出ているか（その臓器を失った量のいちばん多い部位）。</summary>

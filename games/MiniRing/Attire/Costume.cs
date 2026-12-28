@@ -28,12 +28,42 @@ public sealed record Costume
 
     public int LegThick { get; init; } = 1;
 
+    /// <summary>上をいつも体に沿うボクセルの殻で作るか（<see cref="BoxingGame.AllCloth"/> の撮影でも布（PBD）にしない。ぴったりした T シャツ）。</summary>
+    public bool VoxelTop { get; init; }
+
+    /// <summary>たすきの色（肩の前から脇の下を通り、背中で交わる揺れる帯 <see cref="TasukiCloth"/>。上が裸でも掛ける）。席ごとの色は <see cref="Wardrobe.For"/> が入れる。</summary>
+    public string? Tasuki { get; init; }
+
     /// <summary>胴・腕・すねに巻く横の帯の色（作業着の反射材・ジャージの線）。</summary>
     public string? Bands { get; init; }
 
     public Hat? Hat { get; init; }
 
     public IReadOnlyList<PanelSpec> Panels { get; init; } = [];
+
+    /// <summary>
+    /// コーナーの色 <paramref name="color"/> に染めた同じ服: 上に着る物（いちばん外の 1 枚。上が裸ならズボン・袴）と、それと同じ色の揺れる布、帯、かぶり物。
+    /// 服の形と、ほかの色は残る（引いた画面でも、どちらの選手か一目で分かるように）。
+    /// </summary>
+    public Costume InCorner(string color)
+    {
+        var bare = Sleeve < 0f;
+        var main = bare ? Clothes.Trousers : Clothes.Jacket ?? Clothes.Vest ?? Clothes.Shirt;
+        return this with
+        {
+            Clothes = Clothes with
+            {
+                Trousers = bare ? color : Clothes.Trousers,
+                Jacket = !bare && Clothes.Jacket is not null ? color : Clothes.Jacket,
+                Vest = !bare && Clothes.Jacket is null && Clothes.Vest is not null ? color : Clothes.Vest,
+                Shirt = !bare && Clothes.Jacket is null && Clothes.Vest is null ? color : Clothes.Shirt,
+                Belt = Clothes.Belt is null || bare ? Clothes.Belt : color,
+            },
+            Bands = Bands is null ? null : color,
+            Hat = Hat is null ? null : Hat with { Color = color },
+            Panels = [.. Panels.Select(p => string.Equals(p.Color, main, StringComparison.OrdinalIgnoreCase) || (bare && p.Part == BodyPartKind.Pelvis) ? p with { Color = color } : p)],
+        };
+    }
 
     internal Costume Validated(string where)
     {
@@ -48,7 +78,7 @@ public sealed record Costume
             throw new ArgumentException($"{where}: Sleeve は −1〜2、Leg は 0〜2、TopThick・LegThick は 0〜2 です。");
         }
 
-        foreach (var color in new[] { Bands, Hat?.Color }.Concat(Panels.SelectMany(p => new[] { p.Color, p.Hem })))
+        foreach (var color in new[] { Bands, Tasuki, Hat?.Color }.Concat(Panels.SelectMany(p => new[] { p.Color, p.Hem })))
         {
             _ = color is null ? default : Clothes.Rgb(color);
         }

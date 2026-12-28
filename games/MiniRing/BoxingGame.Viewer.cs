@@ -11,6 +11,9 @@ public sealed partial class BoxingGame
     /// <summary>この人の目から写しているか（その人の頭を描かない）。</summary>
     public Fighter? EyesOf { get; set; }
 
+    /// <summary>体を描かない人（解析の映像で、傷を隠す相手の体を外す。武器は残る。描画だけ）。</summary>
+    public Fighter? Unseen { get; set; }
+
     /// <summary>会場の空・灯りの明るさの倍率（1 = 会場のまま）。</summary>
     public float StageDim { get; set; } = 1f;
 

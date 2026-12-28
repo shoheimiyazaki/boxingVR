@@ -840,11 +840,18 @@ public sealed class Weapon
     };
 
     /// <summary>
-    /// はめる物のうち、手首を固めて支える長い刃（前腕の先に付いた鎌）か（2026-11-25、PhysicsVersion 103）。片手で刀を支えるときと同じ現象なので、
-    /// 同じ握り込んだ手首（<see cref="FighterTuning.GripWristServoHz"/>・<see cref="FighterTuning.GripWristMaxTorque"/>・<see cref="FighterTuning.GripWristDampingRatio"/>）で回す。
-    /// グローブ・拳・カタール（刃は 7 cm）・トンファー・盾は今まで通り。種類の一覧は近道（docs/DEBT.md「はめた鎌の向きと倒れた相手への鎌」）。
+    /// 中で拳を握ってはめる物か（グローブ・素手の拳・ナックル・カタール・篭手）。はめた物の向き = 握った手の向きなので、手首の可動域（<c>Fighter.Arm.AddWristStops</c>）で止まる。
+    /// トンファーは手の中で回り、盾は前腕に縛り、鎌は人の手でないので入らない。
     /// </summary>
-    public static bool ClenchesWrist(WeaponKind kind) => kind is WeaponKind.SickleClaw;
+    public static bool ClosesFist(WeaponKind kind) => kind is WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet;
+
+    /// <summary>
+    /// はめた手が、柄を握るときと同じに握り込まれて手首が固まるか。拳を握れば前腕の屈筋と伸筋が一緒に縮んで手首が固まるのは、刀の柄を握るのと同じ現象なので、
+    /// 同じ握り込んだ手首（<see cref="FighterTuning.GripWristServoHz"/>・<see cref="FighterTuning.GripWristMaxTorque"/>・<see cref="FighterTuning.GripWristDampingRatio"/>）で回す
+    /// （体の版 179。それまで拳は 8.94 Hz・10 N·m で、当たる直前にカタールが中央値 29°・1 割は 92° 以上曲がっていた: <c>WornWristProbe</c>）。前腕の先に付いた鎌も同じ（体の版 103）。
+    /// トンファー・盾は今まで通り（docs/DEBT.md「はめた鎌の向きと倒れた相手への鎌」）。
+    /// </summary>
+    public static bool ClenchesWrist(WeaponKind kind) => ClosesFist(kind) || kind is WeaponKind.SickleClaw;
 
     /// <summary>刃の無い（打って潰す）武器か。刃のある武器は、刃の形と材質だけで斬る（<see cref="VoxelContact"/>）。</summary>
     public static bool IsBlunt(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind) || WeaponDesign.Find(kind) is { Edge: null };

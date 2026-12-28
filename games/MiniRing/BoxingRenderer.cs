@@ -75,8 +75,10 @@ public static class BoxingRenderer
             figure.WriteInstances(instances); // 這う生き物
         }
 
+        game.WriteHall(instances); // 中継の会場（居間の代わり）
+
         var roomStart = instances.Count;
-        if (game.HasRing && !game.FlatBodies)
+        if (game.HasRing && !game.FlatBodies && game.Hall is null)
         {
             instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目・足場だけの会場では部屋を描かない
         }
@@ -101,9 +103,9 @@ public static class BoxingRenderer
             AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
         }
 
-        foreach (var npc in game.Crowd)
+        foreach (var npc in game.Bystanders)
         {
-            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）
+            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）と主審
         }
 
         foreach (var weapon in game.Weapons)
@@ -124,6 +126,7 @@ public static class BoxingRenderer
         }
 
         game.AddPanels(instances); // 揺れる布
+        game.AddFlags(instances); // 主審の旗
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
         game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
@@ -281,9 +284,9 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
         var staging = game.Staging;
-        foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
+        foreach (var fighter in game.AllFighters.Concat(game.Bystanders)) // 選手・会場の NPC・主審
         {
-            if (fighter.Voxels is not { } body)
+            if (fighter.Voxels is not { } body || ReferenceEquals(fighter, game.Unseen))
             {
                 continue;
             }

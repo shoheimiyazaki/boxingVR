@@ -7,6 +7,9 @@ import json
 import os
 import re
 import subprocess
+import threading
+import time
+import urllib.error
 import urllib.request
 
 VOICE = {"voice": "Yuki", "speed": 1.02}
@@ -16,7 +19,13 @@ KANJI = {c: str(i) for i, c in enumerate("〇一二三四五六七八九")}
 
 def say(url, text, **k):
     req = urllib.request.Request(url, json.dumps({"text": text} | k).encode(), {"Content-Type": "application/json"})
-    return json.load(urllib.request.urlopen(req, timeout=120))
+    for wait in (1, 2, 4, 8, 15, None):  # 何本もの試合が同時に頼むと、受付があふれて断られることがある
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=300))
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            if wait is None or isinstance(e, urllib.error.HTTPError):
+                raise
+            time.sleep(wait)
 
 
 def numbers(s):
@@ -45,13 +54,57 @@ def facts(b, people):
     return "\n".join(head + [r for _, r in sorted(r for r in rows if not isinstance(r, str))] + [f"- 決着: {b.end:.1f} 秒、{b.names[b.winner] + 'の勝ち' if b.winner else '引き分け'}（{b.finish.split('—')[0].strip()}）"])
 
 
+def first_json(text):
+    """文字列の始めの JSON を読む。答えの後ろに、もう 1 つの JSON や説明が続いていても、始めの 1 つだけを使う。"""
+    return json.JSONDecoder().raw_decode(text)[0]
+
+
+TURN = threading.local()  # いま問いを出している仕事の場所（root）。問いをファイルで渡すとき、どの試合の物かが分かるように
+
+
+def by_hand(prompt, system=None):
+    """問いをファイルで渡す: <root>/desk/001.q.md に問いを書き、答え 001.a.md が置かれるのを待つ（環境変数 NIGHT_WRITER=desk。`claude -p` を使わずに、ほかの書き手に書いてもらう）。
+    決まり（system）の無い問いは照合なので、書き手と別の目が答えられるように <root>/check/ へ分ける。"""
+    folder = f"{TURN.root}/{'desk' if system else 'check'}"
+    os.makedirs(folder, exist_ok=True)
+    for x in sorted(os.listdir(folder)):  # 同じ問いに前の答えがあれば、それを使う（途中で止まって、やり直したとき）
+        if not system and x.endswith(".q.md") and open(f"{folder}/{x}", encoding="utf-8").read() == prompt and os.path.exists(f"{folder}/{x[:3]}.a.md"):
+            return open(f"{folder}/{x[:3]}.a.md", encoding="utf-8").read()
+    n = 1 + max([int(x[:3]) for x in os.listdir(folder) if x.endswith(".q.md")], default=0)
+    if system:
+        put(f"{folder}/system.md", system)
+    put(f"{folder}/{n:03d}.q.md", prompt)
+    answer = f"{folder}/{n:03d}.a.md"
+    end = time.time() + 3600
+    was = None
+    while time.time() < end:
+        try:
+            now = open(answer, encoding="utf-8").read()
+        except (FileNotFoundError, PermissionError, UnicodeDecodeError):  # まだ無い・書いている途中
+            now = None
+        if now and now == was:  # 2 度続けて同じなら、書き終わっている
+            return now
+        was = now
+        time.sleep(.5)
+    raise RuntimeError(f"答えが 1 時間届きません: {answer}")
+
+
+def put(path, text):
+    """書き終わってから名前を付ける（読む側が書きかけを見ない）。"""
+    with open(path + ".part", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".part", path)
+
+
 def ask(prompt, model):
+    if os.environ.get("NIGHT_WRITER") == "desk":
+        return first_json(re.search(r"\[\s*\{.*\}\s*\]|\{.*\}", by_hand(prompt), re.S)[0])
     r = subprocess.run(["claude", "-p", "--model", model, "--setting-sources", "", "--strict-mcp-config", "--tools", ""], input=prompt, capture_output=True, text=True, encoding="utf-8", shell=os.name == "nt",
                        env=os.environ | {"CLAUDECODE": ""}, timeout=300)
     m = re.search(r"\[\s*\{.*\}\s*\]|\{.*\}", r.stdout, re.S)
     if not m:
         raise RuntimeError(f"演出役の答えが読めません: {(r.stdout + r.stderr)[:300]}")
-    return json.loads(m[0])
+    return first_json(m[0])
 
 
 SHAPE = """番組の形: 冒頭の {question:.1f} 秒は、試合の中の 1 つの場面のスロー映像です（下の「冒頭に使える場面」から選ぶ）。映像は結末の直前で止まり、題名が出ます。そのあと試合を始めから最後まで見せ（実況と解説が付く）、倒れた所はスローでもう一度見せます。最後の {answer:.1f} 秒で、番組の語りが冒頭の問いに答えて終わります。

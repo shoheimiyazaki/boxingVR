@@ -514,35 +514,38 @@ public sealed class SupportPairTests
     public void AsTheToneRunsOutTheLegsFoldAndTheHipsSinkFromTheLimbLimits()
     {
         var tuning = FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { StepTriggerDeficit = 0f } };
-        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
-        var cpu = game.Cpu;
-        var halfToneHeight = float.NaN;
-        var sunkWhileStanding = false;
-        var kneeAtSink = 0f;
-        for (var i = 0; i < 240 * 7; i++)
+        // 片膝から落ちる・尻から落ちるは揺れ方で決まり、骨盤が 0.6 m を切る歩の膝の角は種で 67〜117° と散る（体の版 178・179 とも）。8 種の平均を、同じ体の立つ膝と比べる。
+        var folds = Enumerable.Range(1, 8).AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(seed =>
         {
-            var t = (i + 1) / 240f;
-            cpu.Concussion = t < 3f ? 0f : 0.7f + (0.3f * Math.Clamp((t - 3f) / 3f, 0f, 1f));
-            game.Step(default, Dt);
-            var height = cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
-            if (float.IsNaN(halfToneHeight) && cpu.Tone <= 0.5f)
+            using var game = new BoxingGame(tuning, seed, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerFaceSpec: Voxels.FaceSpec.For($"red{seed}"), CpuFaceSpec: Voxels.FaceSpec.For($"blue{seed}")));
+            var cpu = game.Cpu;
+            float Bend(int leg)
             {
-                halfToneHeight = height;
-            }
-
-            if (!sunkWhileStanding && height < 0.6f && cpu.State == FighterState.Standing)
-            {
-                sunkWhileStanding = true;
-                var chain = cpu.GetLegChain(0);
+                var chain = cpu.GetLegChain(leg);
                 var up = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, game.World.GetState(chain.Thigh).Orientation));
                 var low = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, game.World.GetState(chain.Shin).Orientation));
-                kneeAtSink = MathF.Acos(Math.Clamp(Vector3.Dot(up, low), -1f, 1f)) * 180f / MathF.PI;
+                return MathF.Acos(Math.Clamp(Vector3.Dot(up, low), -1f, 1f)) * 180f / MathF.PI;
             }
-        }
 
-        Assert.IsGreaterThan(0.85f, halfToneHeight, "at half the tone the fighter still stands tall");
-        Assert.IsTrue(sunkWhileStanding, "the hips sink below 0.6 m while the state is still Standing: the legs gave out from the limits, the Down rule did not take the body");
-        Assert.IsGreaterThan(90f, kneeAtSink, "the knee is folded well past the standing stance when the hips are down");
+            float halfToneHeight = float.NaN, standing = 0f, atSink = float.NaN;
+            for (var i = 0; i < 240 * 7 && float.IsNaN(atSink); i++)
+            {
+                var t = (i + 1) / 240f;
+                cpu.Concussion = t < 3f ? 0f : 0.7f + (0.3f * Math.Clamp((t - 3f) / 3f, 0f, 1f));
+                game.Step(default, Dt);
+                standing = t < 3f ? MathF.Max(Bend(0), Bend(1)) : standing;
+                var height = cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+                halfToneHeight = float.IsNaN(halfToneHeight) && cpu.Tone <= 0.5f ? height : halfToneHeight;
+                atSink = height < 0.6f && cpu.State == FighterState.Standing ? MathF.Max(Bend(0), Bend(1)) : atSink;
+            }
+
+            return (Half: halfToneHeight, Standing: standing, AtSink: atSink);
+        }).ToArray();
+
+        Console.WriteLine(string.Join(" / ", folds.Select(f => $"{f.Half:F2} m {f.Standing:F0}>{f.AtSink:F0}")));
+        Assert.IsGreaterThan(0.85f, folds.Min(f => f.Half), "at half the tone the fighter still stands tall");
+        Assert.IsFalse(folds.Any(f => float.IsNaN(f.AtSink)), "the hips sink below 0.6 m while the state is still Standing: the legs gave out from the limits, the Down rule did not take the body");
+        Assert.IsGreaterThan(folds.Average(f => f.Standing) + 30f, folds.Average(f => f.AtSink), "the knee is folded well past the standing stance when the hips are down");
     }
 
     /// <summary>
