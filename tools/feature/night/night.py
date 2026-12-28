@@ -20,6 +20,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
+import cup  # noqa: E402
+import cup_vkf  # noqa: E402
 import edit  # noqa: E402
 import english as EN  # noqa: E402
 import facts as F  # noqa: E402
@@ -59,13 +61,14 @@ def home(root):
 def do_record(show, spec, one):
     root = root_of(show, one)
     os.makedirs(f"{root}/record", exist_ok=True)
-    card = one["card"] | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
+    old = cup.wounds(show, spec, one)
+    card = one["card"] | ({"wounds": old} if old else {}) | ({"region": [spec["regions"][x] for x in one["card"]["fighters"]]} if "regions" in spec else {}) | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
     same = lambda c: {k: v for k, v in c.items() if k not in ("light", "corners")}  # 照明と服の色は見た目だけなので、変えても記録し直さない
     if os.path.exists(f"{root}/card.json") and same(read(f"{root}/card.json")) == same(card) and os.path.exists(f"{root}/record/bout.jsonl") and os.path.getsize(f"{root}/record/bout.jsonl"):  # 1 行の結果は、終わりに書かれる
         save(f"{root}/card.json", card)
         return
     save(f"{root}/card.json", card)
-    runs = [subprocess.Popen([EXE, "feature", "--card", f"{root}/card.json", *x], stdout=subprocess.DEVNULL) for x in (["--clinic", f"{root}/record/bout"], ["--seeds", f"{one['seed']}-{one['seed']}", "--out", f"{root}/record/bout.jsonl"])]
+    runs = [subprocess.Popen([EXE, "feature", "--card", f"{root}/card.json", *x], stdout=subprocess.DEVNULL) for x in (["--clinic", f"{root}/record/bout"], ["--seeds", f"{one['seed']}-{one['seed']}", "--out", f"{root}/record/bout.jsonl", *(["--treat", f"{root}/record/next"] if "bracket" in spec else [])])]
     if any(p.wait() for p in runs):
         raise SystemExit(f"{one['id']}: 試合の記録が失敗しました")
     loose = [x for x in broken(f"{root}/record/bout.gear.csv") if x["gap"] > LOOSE]
@@ -132,6 +135,7 @@ def do_words(show, spec, one):
     call = {"who": "announcer", "say": f"{one['label'].replace(' ', '')}。{f.names['red']}、対、{f.names['blue']}。", "heat": 1}
     out["call"] = call | {"voice": desk.voice(call)}
     out["ring"] = {s: ring_call(desk, f, s, org) for s in SIDES}
+    out["before"] = [x | {"voice": desk.voice(x)} for x in ({**x, "who": WD.SEATS.get(x["who"], x["who"])} for x in one.get("before", []))]
     told = f.rounds[0][0]
     for k, (a, z) in enumerate(f.rounds):
         for s in [s for s in spans if s["round"] == k + 1]:
@@ -354,11 +358,20 @@ def compose(root, spec, one):
     # --- 対戦カードと入場 ---
     s.chapter("tale")
     a0 = s.t
+    for on in ("bracket", "treat"):  # 勝ち抜きの大会: 勝ち上がりと、試合の間の治療
+        said = [x for x in w.get("before", []) if x["on"] == on]
+        if said:
+            import frame
+            began = s.t
+            s.card(lasts(said, 7.0, .9), TV.screen(org, frame.tree(os.path.dirname(root), spec, one["label"], one["id"]) if on == "bracket" else cup_vkf.treated(org, f, {k: cup.scars(f, k, F.where) for k in SIDES})))
+            s.talk(said, began + .7)
+            s.wipe()
+    begin = s.t
     first = spans[0]["cuts"][0]["take"]
     d = lasts([w["call"]], 5.0, .6)
     s.card(d, TV.screen(org, TV.versus(org, f, one["label"].replace(" ", ""), face(first), look)))
-    s.talk([w["call"]], a0 + .7)
-    s.cheer(a0 + .2, "cheer", cheer - 2)
+    s.talk([w["call"]], begin + .7)
+    s.cheer(begin + .2, "cheer", cheer - 2)
     s.wipe()
     for side in SIDES:
         d, item = p["tale"][side], s.t
@@ -730,8 +743,12 @@ def main():
         elif stage in ("open", "join", "send"):
             import frame
             getattr(frame, "do_" + stage)(show, spec)
-        elif stage in ("record", "words"):  # 記録は 2 試合ずつ、語りは（LLM と声を待つだけなので）4 試合ずつ
-            with ThreadPoolExecutor(2 if stage == "record" else 4) as pool:
+        elif stage == "record":
+            with ThreadPoolExecutor(2) as pool:
+                for wave in cup.waves(ones):
+                    list(pool.map(lambda one: do_record(show, spec, one), wave))
+        elif stage == "words":  # 語りは LLM と声を待つだけなので 4 試合ずつ（記録は 2 試合ずつ）
+            with ThreadPoolExecutor(4) as pool:
                 list(pool.map(lambda one: globals()["do_" + stage](show, spec, one), ones))
         else:
             for one in ones:

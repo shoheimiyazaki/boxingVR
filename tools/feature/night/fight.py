@@ -151,6 +151,8 @@ class Fight:
         self.info = json.load(open(r + ".info.json", encoding="utf-8"))
         self.people = {s: f["person"] | {"weapon": f["weapon"], "massKg": f["massKg"], "bloodMl": f["bloodMl"], "headY": f["headY"]} for s, f in zip(SIDES, self.info["fighters"])}
         self.names = {s: p["hudName"] for s, p in self.people.items()}
+        for s, region in zip(SIDES, self.card.get("region") or ()):  # 国内の大会は、国でなく地方の代表
+            self.people[s]["country"] = f"{region}代表"
         for s, gear in zip(SIDES, self.card.get("gear") or (None, None)):  # 手にはめる武器（カタール・ナックル…）の名は札に書く
             self.people[s]["gear"] = gear or self.weapon_name(s)
         self.counted = bool(self.info["countsDowns"])

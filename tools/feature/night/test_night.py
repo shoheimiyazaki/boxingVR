@@ -10,6 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "bout")]
+import cup  # noqa: E402
 import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import farm  # noqa: E402
@@ -121,6 +122,28 @@ def test_the_review_after_the_bout_shows_every_point_and_one_turning_scene():
     assert {"kind": "loss", "t": 22.0} in F.review(f)["end"]
     f.finish = "K.O."
     assert F.review(f)["end"][-1] == {"kind": "auto"}, "一本でない決着は、そのわけで終わる"
+
+
+def test_a_wounded_winner_waits_for_the_bout_before():
+    ones = [{"id": "q1"}, {"id": "q2"}, {"id": "s", "carry": ["q1", "q2"]}]
+    assert [[x["id"] for x in w] for w in cup.waves(ones)] == [["q1", "q2"], ["s"]]
+    assert cup.waves(ones[2:]) == [ones[2:]], "1 試合だけ撮るときは、前の試合はもうある"
+
+
+def test_the_bracket_never_tells_a_result_before_its_bout():
+    bout_of = lambda a, b, w: SimpleNamespace(people={"red": {"id": a}, "blue": {"id": b}}, names={"red": a, "blue": b}, winner=w)
+    all_ = {"q1": bout_of("a", "b", "blue"), "q2": bout_of("c", "d", "red"), "f": bout_of("c", "b", "red")}
+    spec = {"bracket": [["q1", "q2"], ["f"]], "regions": {"a": "東北"}, "fights": [{"id": "q1"}, {"id": "q2"}, {"id": "f"}]}
+    slots, won = cup.state("", spec, all_.get, "q2")
+    assert slots[0] == ("東北", "a") and won == [[1, None], [None]]
+    assert cup.state("", spec, all_.get)[1] == [[1, 2], [2]], "赤白が入れ替わっても、同じ人を追う"
+
+
+def test_old_wounds_are_named_from_the_first_moment():
+    whole = {"attached": 1, "muscle": 10, "muscle0": 10, "bone": 5, "bone0": 5}
+    rows = {("red", "Forearm", "L"): whole | {"muscle": 4}, ("red", "Hand", "R"): whole | {"attached": 0}, ("red", "Chest", ""): whole, ("blue", "Head", ""): whole | {"bone": 1}}
+    f = SimpleNamespace(wounds={k: SimpleNamespace(at=lambda t, v=v: v) for k, v in rows.items()})
+    assert [(k, s) for _, k, s in cup.scars(f, "red", F.where)] == [("失った", 0.0), ("筋肉", .4)]
 
 
 def test_rest_shows_the_worst_bandage_and_a_splint():

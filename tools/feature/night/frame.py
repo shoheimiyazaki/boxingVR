@@ -6,9 +6,12 @@ import json
 import os
 import subprocess
 import wave
+from functools import cache
 from types import SimpleNamespace
 
 import numpy as np
+import cup
+import cup_vkf
 
 import facts as F
 import look as L
@@ -164,7 +167,7 @@ def compose(show, spec, part):
         s.effect("wail", began + .1, cheer + 14)
         s.wipe()
         began = s.t
-        s.card(lasts(by["list"], 7, .8), TV.screen(org, TV.bill(org, "本日の対戦カード", [r[:4] + (None,) for r in rows])))
+        s.card(lasts(by["list"], 7, .8), TV.screen(org, tree(show, spec, "組み合わせ", spec["fights"][0]["id"]) if "bracket" in spec else TV.bill(org, "本日の対戦カード", [r[:4] + (None,) for r in rows])))
         s.talk(by["list"], began + .6)
         s.wipe()
         s.crowd.append((0, s.t, amb))
@@ -196,13 +199,18 @@ def compose(show, spec, part):
         s.crowd.append((0, s.t, amb - 3))
     s.chapter("results")
     began = s.t
-    s.card(lasts(by["results"], 9, 2.5), TV.screen(org, TV.bill(org, "本日の結果", rows)))
+    s.card(lasts(by["results"], 9, 2.5), TV.screen(org, tree(show, spec, "大会の結果") if "bracket" in spec else TV.bill(org, "本日の結果", rows)))
     s.talk(by["results"], began + .9)
     s.effect("applause1", began + .3, cheer + 17)
     s.cheer(began + .3, "cheer", cheer)
     s.crowd.append((began, s.t - .3, amb))
     s.finish(org)
     return s
+
+
+def tree(show, spec, title, until=None):
+    """勝ち抜きの大会の、試合 until の前までの勝ち上がり表。"""
+    return cup_vkf.bracket(spec["org"], title, *cup.state(show, spec, cache(lambda i: Fight(f"{show}/{i}")), until))
 
 
 def backdrop(th, draw):

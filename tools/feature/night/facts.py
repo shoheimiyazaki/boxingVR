@@ -6,6 +6,7 @@
 import re
 
 import numpy as np
+import cup  # noqa: E402
 
 from fight import LIMITS, PARTS, SIDES, on_head, where  # noqa: F401
 from record import MOVES, ZONES, gap
@@ -714,6 +715,9 @@ def tale(f):
             F.add(f"{f.names[s]}の武器は{p['gear']}。重さ {w['massKg']:.1f} キロ、長さ {w['lengthM'] * 100:.0f} センチ、重心は握りから {w['balanceM'] * 100:.0f} センチ先。" + ("刃は無く、当てて潰す武器" if w["blunt"] else "刃で斬る武器"), who=s)
         elif p["gear"]:
             F.add(f"{f.names[s]}の武器は{p['gear']}（手にはめる）", who=s)
+        if f.card.get("wounds"):
+            old = cup.scars(f, s, where)
+            F.add(f"{f.names[s]}は、前の試合までのけがを持ち越している。{cup.text(old)}（無傷の時に比べて）" if old else f"{f.names[s]}に、前の試合までの大きなけがは残っていない", who=s)
     a, b = (f.people[s] for s in SIDES)
     if a["weapon"] and b["weapon"]:
         F.add(f"武器の長さの差は {abs(a['weapon']['lengthM'] - b['weapon']['lengthM']) * 100:.0f} センチ、重さの差は {abs(a['weapon']['massKg'] - b['weapon']['massKg']):.1f} キロ")

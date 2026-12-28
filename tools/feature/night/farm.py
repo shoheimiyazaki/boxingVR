@@ -48,13 +48,19 @@ def shoot(job, exe):
     made = engine(takes[0])
     began = time.time()
     path = f"{root}/clips/{name}.json"
+    old = [x and x for x in card.get("wounds") or []]
+    if HOST and old:  # 持ち越すけがのファイルも送る
+        card = card | {"wounds": [x and f"night/{name}.{i}.wounds.json" for i, x in enumerate(old)]}
     json.dump(card | {"takes": takes}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
     if HOST:
         win = REMOTE.replace("/", "\\")
         run(["scp", "-q", path, f"{HOST}:{REMOTE}/night/{name}.json"])
+        for i, x in enumerate(old):
+            if x:
+                run(["scp", "-q", x, f"{HOST}:{REMOTE}/night/{name}.{i}.wounds.json"])
         run(["ssh", HOST, f"cd /d {win} && set PATH=%CD%\\{made};%PATH%&& {made}\\miniring-arena.exe feature --card night\\{name}.json --film night\\{name} --supersample 1.5"])
         run(["scp", "-q", f"{HOST}:{REMOTE}/night/{name}/*", f"{root}/clips/"])
-        run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json"])
+        run(["ssh", HOST, f"cd /d {win}\\night && rmdir /s /q {name} && del {name}.json" + "".join(f" {name}.{i}.wounds.json" for i, x in enumerate(old) if x)])
     else:
         run([exe.replace(f"/{ENGINE}/", f"/{made}/"), "feature", "--card", path, "--film", f"{root}/clips", "--supersample", "1.5"])
     os.remove(path)
