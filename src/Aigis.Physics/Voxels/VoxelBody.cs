@@ -29,6 +29,11 @@ public readonly record struct VoxelCutFace(int X, int Y, int Z, byte Face);
 public sealed record VoxelChunk(Vector3 Position, Vector3 Velocity, Quaternion Orientation, Vector3 AngularVelocity, Vector3 CellSize, IReadOnlyList<VoxelChunkCell> Cells);
 
 /// <summary>
+/// A box in a body's frame that something holds it by (the space inside a closed fist), and the point its grip is joined at: <see cref="VoxelBody.Holds"/>.
+/// </summary>
+public readonly record struct VoxelHold(Vector3 Center, Vector3 HalfExtents, Vector3 Grip);
+
+/// <summary>
 /// A rigid body whose inside is a <see cref="VoxelGrid"/>: the grid is the body's box, centred at
 /// <see cref="GridCenterLocal"/> in the body's frame (zero for a body built around its grid).
 /// <list type="bullet">
@@ -684,9 +689,78 @@ public sealed class VoxelBody
     }
 
     /// <summary>
+    /// The places something holds this body by (a hand closed round a weapon's handle), the firmest hold first. Whoever holds the body is joined to its
+    /// rigid body, so when the cells come apart the part inside a hold must be the one that stays (<see cref="SplitAt"/>, <see cref="SeverDisconnected"/>):
+    /// what is not held is what flies off, however big it is. Empty (the default): nothing holds it, and the usual side stays.
+    /// </summary>
+    public IReadOnlyList<VoxelHold> Holds { get; set; } = [];
+
+    /// <summary>Whether any filled cell of this body's own grid has its centre inside <paramref name="hold"/> (false: nothing of the body is left there to hold).</summary>
+    public bool IsHeldBy(in VoxelHold hold) => NearestIn(hold, any: true) >= 0;
+
+    /// <summary>The filled cell the body is held by: the one nearest the grip of the firmest hold (<see cref="Holds"/>) that has any; -1 if no hold has.</summary>
+    private int HeldCell()
+    {
+        foreach (var hold in Holds)
+        {
+            if (NearestIn(hold, any: false) is >= 0 and var cell)
+            {
+                return cell;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The filled cell in <paramref name="hold"/> whose centre is nearest its grip (the first of equals, in cell order; with <paramref name="any"/> the first found);
+    /// -1 if there is none.
+    /// </summary>
+    private int NearestIn(in VoxelHold hold, bool any)
+    {
+        var (nx, ny, nz) = Grid.Dimensions;
+        var low = (hold.Center - hold.HalfExtents - GridCenterLocal + Grid.HalfExtents) / Grid.CellSize;
+        var high = (hold.Center + hold.HalfExtents - GridCenterLocal + Grid.HalfExtents) / Grid.CellSize;
+        // The cells whose centre (index + 0.5) is between the two.
+        static (int From, int To) Range(float low, float high, int count) => ((int)Math.Clamp(MathF.Ceiling(low - 0.5f), 0f, count), (int)Math.Clamp(MathF.Floor(high - 0.5f), -1f, count - 1));
+        var (x0, x1) = Range(low.X, high.X, nx);
+        var (y0, y1) = Range(low.Y, high.Y, ny);
+        var (z0, z1) = Range(low.Z, high.Z, nz);
+        var grip = hold.Grip - GridCenterLocal;
+        var (nearest, best) = (-1, float.MaxValue);
+        for (var z = z0; z <= z1; z++)
+        {
+            for (var y = y0; y <= y1; y++)
+            {
+                for (var x = x0; x <= x1; x++)
+                {
+                    if (Grid.At(x, y, z) == 0)
+                    {
+                        continue;
+                    }
+
+                    if (any)
+                    {
+                        return Grid.Index(x, y, z);
+                    }
+
+                    var distance = Vector3.DistanceSquared(Grid.CellCenter(x, y, z), grip);
+                    if (distance < best)
+                    {
+                        (nearest, best) = (Grid.Index(x, y, z), distance);
+                    }
+                }
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
     /// Breaks the body at slice <paramref name="slice"/> of <paramref name="axis"/> (the slice's cells stay with this
     /// body): everything on the <paramref name="takeHigh"/> side becomes a new dynamic body, as <see cref="Sever"/> does.
-    /// Null if nothing lies on that side.
+    /// If the body is held on that side (<see cref="Holds"/>), the break is the same but that side stays, and the other is the new body.
+    /// Null if nothing lies on the side that leaves.
     /// </summary>
     public VoxelBody? SplitAt(int axis, int slice, bool takeHigh)
     {
@@ -695,14 +769,36 @@ public sealed class VoxelBody
             return null;
         }
 
+        (slice, takeHigh) = LeavingSide(axis, slice, takeHigh);
         var split = Grid.Split(axis, slice, takeHigh: takeHigh);
         return split is { } piece ? Detach(piece.Piece, piece.CenterOffset) : null;
     }
 
     /// <summary>
+    /// The break <see cref="SplitAt"/> makes when asked to break at <paramref name="slice"/> taking the <paramref name="takeHigh"/> side: the same two pieces, but
+    /// if the side that would leave is the held one (<see cref="Holds"/>), the other leaves.
+    /// </summary>
+    public (int Slice, bool TakeHigh) LeavingSide(int axis, int slice, bool takeHigh) =>
+        !HeldSideLeaves(axis, slice, takeHigh) ? (slice, takeHigh) : takeHigh ? (slice + 1, false) : (slice - 1, true); // Split leaves the slice it is given behind
+
+    /// <summary>Whether the side that would leave at this break has the cell the body is held by (<see cref="HeldCell"/>).</summary>
+    private bool HeldSideLeaves(int axis, int slice, bool takeHigh)
+    {
+        if (HeldCell() is not (>= 0 and var cell))
+        {
+            return false;
+        }
+
+        var (x, y, z) = Grid.Coordinates(cell);
+        var s = axis == 0 ? x : axis == 1 ? y : z;
+        return takeHigh ? s > slice : s < slice;
+    }
+
+    /// <summary>
     /// Breaks off every part of the body that the cells no longer connect to the rest (a weapon carved through in the middle: the far end
-    /// is no longer part of it). The cells are grouped into 6-neighbour components; the one nearest <paramref name="keepNear"/> (grid-local;
-    /// null: the largest) stays in this body, and each other becomes its own new dynamic body, as <see cref="SplitAt"/> makes one.
+    /// is no longer part of it). The cells are grouped into 6-neighbour components; one stays in this body, and each other becomes its own new
+    /// dynamic body, as <see cref="SplitAt"/> makes one. The one that stays is the one the body is held by (<see cref="Holds"/>: the
+    /// cell nearest the grip, inside the firmest hold that has any); if nothing holds the body, the one nearest <paramref name="keepNear"/> (grid-local; null: the largest).
     /// Empty if the body is still one piece.
     /// </summary>
     public IReadOnlyList<VoxelBody> SeverDisconnected(Vector3? keepNear = null)
@@ -723,9 +819,16 @@ public sealed class VoxelBody
             return [];
         }
 
-        var keep = 0;
+        var heldBy = HeldCell();
+        int? held = null;
+        for (var c = 0; heldBy >= 0 && held is null && c < components.Count; c++)
+        {
+            held = Array.IndexOf(components[c], heldBy) >= 0 ? c : null;
+        }
+
+        var keep = held ?? 0;
         var best = keepNear is null ? -1f : float.MaxValue;
-        for (var c = 0; c < components.Count; c++)
+        for (var c = 0; held is null && c < components.Count; c++)
         {
             if (keepNear is { } point)
             {

@@ -359,6 +359,10 @@ public sealed partial class BoxingGame
         fighter.SetStrikeReach(hand, worn.StrikeReach);
         fighter.SetFistOffset(hand, worn.FistOffset);
         fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);
+        if (kind == WeaponKind.SickleClaw)
+        {
+            worn.Body.Holds = [SickleClawShape.Mount];
+        }
     }
 
     /// <summary>手 <paramref name="hand"/> の所に、はめる物を作る（革はコーナーの色、手の傷は台帳のまま）。つなぐのは呼ぶ側。</summary>
@@ -455,20 +459,14 @@ public sealed partial class BoxingGame
             if (weapon.Firearm is { } gun)
             {
                 SyncGunHands(fighter, weapon, gun, slot);
+                NoteHolds(weapon);
                 continue;
             }
 
             var along = !Weapon.HeldFromAbove(weapon.Kind); // 上から添える握りでない物は前の握りの手（AlongGripHand）
             if (count > 0)
             {
-                if (along)
-                {
-                    AlongGripHand.Wrists(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count]);
-                }
-                else
-                {
-                    GripHand.Centers(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count], Weapon.HandleObliqueOf(weapon.Kind));
-                }
+                PlaceHands(weapon.Kind, grips[..count], wrists[..count]);
             }
 
             foreach (var hand in Hands)
@@ -490,12 +488,11 @@ public sealed partial class BoxingGame
                     continue;
                 }
 
-                // 拳の位置は半セルの刻み（滑らせている間に、細かいずれのたびに当たりの箱を作り直さない）。
-                var step = 0.5f * HandSkeleton.Cell;
-                var snapped = MathF.Round(wrists[index] / step) * step;
-                var center = (along ? AlongGripHand.CenterLocal(snapped) : GripHand.CenterLocal(snapped)) + Weapon.HandleAxisOf(weapon.Kind);
+                var center = HandCenterAt(weapon.Kind, wrists[index]);
+                gripHand.GripLocal = Weapon.HandleAxisOf(weapon.Kind) with { X = grips[index] };
                 if (!gripHand.Occupied)
                 {
+                    gripHand.Cavity = CavityOf(weapon, hand, gunSupport: false);
                     var ledger = _handLedgers.GetValueOrDefault((fighter, hand)) ?? new BareHandState();
                     var radius = Weapon.HandleRadiusAt(weapon.Kind, grips[index]);
                     if (along)
@@ -512,6 +509,8 @@ public sealed partial class BoxingGame
                     gripHand.MoveTo(center);
                 }
             }
+
+            NoteHolds(weapon);
         }
 
         // 握る手の組織の質量は前腕へ（手首の腕側。物の質量には足さない）。握っていない・手が無ければ 0。
@@ -616,6 +615,13 @@ public sealed partial class BoxingGame
         if (!fighter.CanHoldWeapon(WeaponHand, mass) || !BareHandFree(fighter, WeaponHand))
         {
             return;
+        }
+
+        // 添える手だけに残った古い武器（主の手の握る所が削れて無くなった）は放す: 1 人が 2 本を持たない。
+        if (fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand))
+        {
+            LetGo(fighter, SupportHand, otherLetsGoToo: true);
+            SyncGripHands(fighter);
         }
 
         // 両手持ちの武器は、主の手が保持できれば支給する。添える手は、使えて空いていれば今までどおり添えに行く。
@@ -962,13 +968,13 @@ public sealed partial class BoxingGame
         var bestGrip = Vector3.Zero;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || OwnerOf(weapon) is not null || !MayPickUp(self, weapon.Kind))
+            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || weapon.IsPiece || OwnerOf(weapon) is not null || !MayPickUp(self, weapon.Kind))
             {
-                continue; // はめ物・会場の備え付け（鉄球・壁とその破片）・誰かが（切れた手でも）握っている物は拾えない
+                continue; // はめ物・会場の備え付け（鉄球・壁とその破片）・折れた先（握る所の座標が当てはまらない）・誰かが（切れた手でも）握っている物は拾えない
             }
 
             var (grip, distance) = GraspPoint(weapon, fist);
-            if (distance <= bestDistance)
+            if (distance <= bestDistance && HasCellsToHold(weapon, hand, grip))
             {
                 best = weapon;
                 bestDistance = distance;
@@ -984,7 +990,7 @@ public sealed partial class BoxingGame
         RetireWorn(self, hand);
         Unfloat(best);
         var kind = best.Kind;
-        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), Weapon.SlideSpanOf(kind), Weapon.HeldFromAbove(kind), Weapon.HandleObliqueOf(kind), Weapon.HandleRadiusAt(kind, bestGrip.X));
+        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), SlideSpanLeft(best), Weapon.HeldFromAbove(kind), Weapon.HandleObliqueOf(kind), Weapon.HandleRadiusAt(kind, bestGrip.X));
         _wielders[best] = self;
         _wieldHand[best] = hand;
         SyncGripHands(self);
@@ -1013,8 +1019,13 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            var main = hand == HandOf(weapon) && AtGrip(fighter, hand, gun.Spec);
-            var center = main ? gun.Spec.Grip : gun.Spec.Support + (gun.Spec.SelfLoading ? Vector3.Zero : new Vector3(0f, gun.Action * gun.Spec.Travel, 0f));
+            // 力の抜けた手は、継手のある所（握りか、添える点か）に置く。
+            var main = fighter.DeadGripPoint(hand, weapon.Body.BodyId) is { } dead
+                ? Vector3.DistanceSquared(dead, gun.Spec.Grip) < Vector3.DistanceSquared(dead, gun.Spec.Support)
+                : hand == HandOf(weapon) && AtGrip(fighter, hand, gun.Spec);
+            var center = GunHandCenter(gun, main);
+            gripHand.Cavity = CavityOf(weapon, hand, gunSupport: !main);
+            gripHand.GripLocal = center;
             if (gripHand.Occupied)
             {
                 gripHand.MoveTo(center);
@@ -1041,11 +1052,11 @@ public sealed partial class BoxingGame
         if (weapon.Firearm is { } gun)
         {
             // 銃: 添える点は 1 つ（拳銃の握った手の前・先台・被筒）で、柄の軸の上には無い。
-            var at = gun.Spec.Support + (gun.Spec.SelfLoading ? Vector3.Zero : new Vector3(0f, gun.Action * gun.Spec.Travel, 0f));
+            var at = GunHandCenter(gun, main: false);
             var toWorld = weapon.Body.GridToWorld();
             if (!AtGrip(self, main, gun.Spec))
             {
-                if (Vector3.Distance(fist, Vector3.Transform(gun.Spec.Grip, toWorld)) <= reach)
+                if (Vector3.Distance(fist, Vector3.Transform(gun.Spec.Grip, toWorld)) <= reach && HasCellsToHold(weapon, hand, gun.Spec.Grip))
                 {
                     TakeGrip(self, hand, main, weapon, gun.Spec, at);
                 }
@@ -1053,7 +1064,7 @@ public sealed partial class BoxingGame
                 return;
             }
 
-            if (Vector3.Distance(fist, Vector3.Transform(at, toWorld)) <= reach)
+            if (Vector3.Distance(fist, Vector3.Transform(at, toWorld)) <= reach && HasCellsToHold(weapon, hand, at))
             {
                 RetireWorn(self, hand);
                 self.Support(hand, main, at, gun.Spec.SupportTurn);
@@ -1079,7 +1090,7 @@ public sealed partial class BoxingGame
         var offAxis = Weapon.HandleAxisOf(kind); // 柄の芯の Y・Z（椅子の柱だけが軸からずれている）
         var origin = s.Position + Vector3.Transform(offAxis, s.Orientation);
         var along = Math.Clamp(Vector3.Dot(fist - origin, axis), low, high);
-        if (Vector3.Distance(fist, origin + (axis * along)) > reach)
+        if (Vector3.Distance(fist, origin + (axis * along)) > reach || !HasCellsToHold(weapon, hand, new Vector3(x, 0f, 0f), mainGrip.X))
         {
             return;
         }
@@ -1174,8 +1185,13 @@ public sealed partial class BoxingGame
                 continue;
             }
 
+            if (HoldPoint(weapon) is not { } point)
+            {
+                continue;
+            }
+
             var s = _world.GetState(weapon.Body.BodyId);
-            var distance = Vector3.Distance(self.ChestPosition, s.Position + Vector3.Transform(Weapon.GripOf(weapon.Kind), s.Orientation));
+            var distance = Vector3.Distance(self.ChestPosition, s.Position + Vector3.Transform(point, s.Orientation));
             if (distance < bestDistance)
             {
                 best = weapon;
@@ -1189,7 +1205,7 @@ public sealed partial class BoxingGame
         }
 
         var state = _world.GetState(best.Body.BodyId);
-        return new Grab.PropSense(best.Kind, state.Position + Vector3.Transform(Weapon.GripOf(best.Kind), state.Orientation), state.Position, state.LinearVelocity,
+        return new Grab.PropSense(best.Kind, state.Position + Vector3.Transform(held ? Weapon.GripOf(best.Kind) : HoldPoint(best) ?? Weapon.GripOf(best.Kind), state.Orientation), state.Position, state.LinearVelocity,
             GraspPoint(best, self.GloveCenter(Hand.Left)).Distance - _tuning.FloorGraspReach, GraspPoint(best, self.GloveCenter(Hand.Right)).Distance - _tuning.FloorGraspReach, held);
     }
 
@@ -1277,7 +1293,7 @@ public sealed partial class BoxingGame
         var state = _world.GetState(held.Body.BodyId);
         var grip = (holder.WieldedGrip(HandOf(held)) ?? Weapon.GripOf(held.Kind));
         return new WeaponSense(true, ReachOf(held, holder), FullReachOf(held, holder),
-            state.Position + Vector3.Transform(grip, state.Orientation), Vector3.Transform(Vector3.UnitX, state.Orientation));
+            state.Position + Vector3.Transform(grip, state.Orientation), Vector3.Transform(Vector3.UnitX, state.Orientation), OffHand: HandOf(held) != WeaponHand);
     }
 
     /// <summary>武器ごとの、いちばん先のセルの端（武器のローカル X。格子の版が変わったときだけ数え直す）。</summary>
@@ -3113,14 +3129,15 @@ public sealed partial class BoxingGame
         return (swing, Vector3.Transform(Vector3.UnitX, w.Orientation));
     }
 
-    /// <summary>武器ごとの、つながりを最後に調べたときの格子の形の版（削れていなければ調べ直さない）。</summary>
-    private readonly Dictionary<Weapon, int> _connectedAt = [];
+    /// <summary>武器ごとの、つながりと握る所を最後に調べたときの、格子の形の版と握られていた所（どちらも変わっていなければ調べ直さない）。</summary>
+    private readonly Dictionary<Weapon, (int Version, IReadOnlyList<VoxelHold> Holds)> _connectedAt = [];
     private readonly List<Weapon> _disconnectScratch = [];
 
     /// <summary>
-    /// 削れて途中のセルが無くなり、つながっていない部分が出た武器を分ける（物理: つながっていない物は別の物）。握っている手に近い部分
-    /// （握られていなければ最も大きい部分）が元の剛体に残り、ほかの部分は折れて分かれたとき（<see cref="Snapped"/>）と同じ道で、元と同じ材料の
-    /// 別の剛体として落ちる。格子が削れた歩（形の版が変わった武器）だけ調べる。手にはめる物は握り方が別（手に付く）なので対象外（CLAUDE.md §8）。
+    /// 削れて途中のセルが無くなり、つながっていない部分が出た武器を分ける（物理: つながっていない物は別の物）。握っている拳の中に残った部分
+    /// （<see cref="VoxelBody.Holds"/>。どの拳の中にも無ければ、握る所に近い部分、握られていなければ最も大きい部分）が元の剛体に残り、ほかの部分は
+    /// 折れて分かれたとき（<see cref="Snapped"/>）と同じ道で、元と同じ材料の別の剛体として落ちる。その後、拳の中にセルが残っていない手は武器を放す
+    /// （<see cref="DropLostGrips"/>）。格子が削れた・手が柄の上を動いた歩だけ調べる。手にはめる物は握り方が別（手に付く）なので対象外（CLAUDE.md §8）。
     /// </summary>
     private void SplitDisconnectedWeapons()
     {
@@ -3134,7 +3151,7 @@ public sealed partial class BoxingGame
         foreach (var weapon in _weapons)
         {
             if ((!Weapon.IsWorn(weapon.Kind) || weapon.Kind == WeaponKind.SickleClaw)
-                && (!_connectedAt.TryGetValue(weapon, out var version) || version != weapon.Body.Grid.GeometryVersion))
+                && (!_connectedAt.TryGetValue(weapon, out var known) || known.Version != weapon.Body.Grid.GeometryVersion || !ReferenceEquals(known.Holds, weapon.Body.Holds)))
             {
                 _disconnectScratch.Add(weapon);
             }
@@ -3143,15 +3160,21 @@ public sealed partial class BoxingGame
         foreach (var weapon in _disconnectScratch)
         {
             var body = weapon.Body;
-            Vector3? keepNear = HolderOf(weapon) is { } holder
-                ? (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)) - body.GridCenterLocal
-                : FootingOf(weapon); // 床に立てた壁は、足元（床に載っている所）につながった側が残る
-            foreach (var piece in body.SeverDisconnected(keepNear))
+            if (!_connectedAt.TryGetValue(weapon, out var known) || known.Version != body.Grid.GeometryVersion)
             {
-                Snapped(weapon, piece);
+                Vector3? keepNear = HolderOf(weapon) is { } holder
+                    ? (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)) - body.GridCenterLocal
+                    : FootingOf(weapon); // 床に立てた壁は、足元（床に載っている所）につながった側が残る
+                foreach (var piece in body.SeverDisconnected(keepNear))
+                {
+                    Snapped(weapon, piece);
+                }
+
+                KeepSlidesOnCells(weapon);
             }
 
-            _connectedAt[weapon] = body.Grid.GeometryVersion;
+            DropLostGrips(weapon);
+            _connectedAt[weapon] = (body.Grid.GeometryVersion, body.Holds);
         }
 
         StepProfile.End(StepProfile.Slot.Disconnect, profileStart);

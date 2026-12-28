@@ -317,7 +317,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 178; // 178（枝 claude/blunt-weapon-speed）: 握った武器の打撃も、拳・肘・蹴りと同じ圧力で体の中へ届く。177: 握った武器の打撃が運ぶ運動量も、斬るエネルギーと同じ有効質量の衝突で解く。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 179; // 179（枝 claude/peaceful-dijkstra-757064、仮番号。178 は master の claude/blunt-weapon-speed）: 握った所のセルが無くなった手は武器を放す・分かれた武器は握られた側が手に残る。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1958,6 +1958,9 @@ public sealed partial class Fighter
             throw new InvalidOperationException($"{hand} の手は {main} の手の武器に添えられません。");
         }
 
+        arm.Glove = false; // 前に素手の拳をはめていた手も、今は柄を握る（はめた物に数えたままだと、武器を放せず、腕が切れても抜けない）
+        arm.WornLever = false;
+        arm.OneHandHandle = false;
         arm.GripHome = null;
         arm.Support = new SupportGrip(held.Body, gripLocal, main, held.GripLocal, Socket: null, Reaching: true);
         arm.SlideSpan = mainArm.SlideSpan;
@@ -2037,6 +2040,39 @@ public sealed partial class Fighter
 
     /// <summary>添えている手 <paramref name="hand"/> を武器から放す（残った手は片手で持つ）。</summary>
     internal void LetGoSupport(Hand hand) => ReleaseSupport(_arms[(int)hand]);
+
+    /// <summary>添える手 <paramref name="hand"/> が、まだ届かずに握りに行っている武器の剛体と点（武器のローカル）。握った・行っていなければ null。</summary>
+    internal (int Body, Vector3 Grip)? ReachingFor(Hand hand) => _arms[(int)hand].Support is { Reaching: true } support ? (support.Body, support.GripLocal) : null;
+
+    /// <summary>手 <paramref name="hand"/> を滑らせられる範囲（武器のローカル X）。滑らせられない物・素手は null。</summary>
+    internal (float Min, float Max)? SlideSpanOf(Hand hand) => _arms[(int)hand].SlideSpan;
+
+    /// <summary>
+    /// 武器 <paramref name="body"/> を握って滑らせる手の範囲を、武器のローカル X の <paramref name="min"/>〜<paramref name="max"/>（セルの残っている所）までに狭める。
+    /// 今握っている所は範囲に残す（握る点を飛ばさない: その所のセルが無くなったら放すのは <c>BoxingGame.DropLostGrips</c>）。
+    /// </summary>
+    internal void KeepSlideWithin(int body, float min, float max)
+    {
+        foreach (var arm in _arms)
+        {
+            if (arm.WeaponBody != body || arm.SlideSpan is not { } span)
+            {
+                continue;
+            }
+
+            var (low, high) = (Math.Clamp(span.Min, min, max), Math.Clamp(span.Max, min, max));
+            if (arm.GripX is { } x)
+            {
+                (low, high) = (MathF.Min(low, x), MathF.Max(high, x));
+            }
+
+            arm.SlideSpan = (low, high);
+            if (arm.GripHome is { } home)
+            {
+                arm.GripHome = Math.Clamp(home, low, high);
+            }
+        }
+    }
 
     /// <summary>添えている手の握る所を、武器のローカルの点 <paramref name="gripLocal"/> へ動かす（銃の先台: 手が握ったまま、先台ごと前後へ動く）。</summary>
     internal void SlideSupport(Hand hand, Vector3 gripLocal) => _arms[(int)hand].SlideSupport(_world, gripLocal);
@@ -4125,6 +4161,7 @@ public sealed partial class Fighter
             var along = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(GloveBody).Orientation));
             Held = new HeldWeapon(support.Body, support.GripLocal, support.Socket, support.Wrist, along, world.GetMass(support.Body));
             Support = null;
+            GripHome = null; // 両手で滑らせて行く途中だった所
         }
 
         /// <summary>手の中で滑らせられる範囲（武器のローカル X。滑らせられない武器・素手・グローブは null）。</summary>

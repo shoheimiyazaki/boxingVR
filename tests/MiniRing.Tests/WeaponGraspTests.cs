@@ -145,6 +145,17 @@ public sealed class WeaponGraspTests
         var expected = MathF.Max(top.X - spacing, bottom.X);
         Assert.AreEqual(expected, game.Player.GripX(Hand.Left)!.Value, 1e-4f, "the second hand is a normal two-handed spacing from the first, toward the pommel");
         Assert.AreEqual(top.X, game.Player.GripX(Hand.Right)!.Value, 1e-5f, "the first hand did not move");
+
+        // 素手の拳だった左手も、今は武器を握った手: 右手が放せば持ち主になり、放すこともできる（2026-12-26 まで、はめた拳のままに数えて放せなかった）。
+        script.GripLeft = false;
+        script.LetGoRight = true;
+        Play(game, 0.05595f);
+        script.LetGoRight = false;
+        Assert.IsTrue(game.Player.Wields(Hand.Left), "the left hand holds a weapon, not a worn fist");
+        Assert.AreSame(game.Player, game.HolderOf(sword));
+        script.LetGoLeft = true;
+        Play(game, 0.05595f);
+        Assert.IsNull(game.HolderOf(sword), "and it can let go");
     }
 
     /// <summary>右手を放しても、添えていた左手が刀をそのまま片手で持つ。</summary>
