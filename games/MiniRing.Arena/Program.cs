@@ -3544,12 +3544,12 @@ static int Faces(Options o)
 // 名簿の肖像（メニューの顔・全身の絵）を PNG に（--out フォルダ、--scale 1 ピクセルの拡大、既定 4）。
 static int Maker(Options o) => MiniRing.Arena.Maker.MakerServer.Run(o.Int("port", 5180, min: 1), o.Get("save-dir"), o.Get("open") != "no");
 
-// --red-char / --blue-char: 名簿の id か、キャラクターのファイル（.json。キャラメイクで作ったファイル）かパッケージのフォルダ（<id>/fighter.json を持つ）。
+// --red-char / --blue-char: 名簿かランキングの選手の id か、キャラクターのファイル（.json。キャラメイクで作ったファイル）かパッケージのフォルダ（<id>/fighter.json を持つ）。
 // CharacterRoster.LoadFile が名簿と同じ検証をする。
 static MiniRing.Characters.FighterCharacter CharacterArg(string value)
     => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value)
         ? MiniRing.Characters.CharacterRoster.LoadFile(value)
-        : MiniRing.Characters.CharacterRoster.Get(value);
+        : MiniRing.Arena.Ranking.RankedPool.Find(value) ?? MiniRing.Characters.CharacterRoster.Get(value);
 
 static int Portraits(Options o) => PortraitExport.Run(o.Get("out") ?? "portraits", MiniRing.Characters.CharacterRoster.All, o.Int("scale", 4, min: 1));
 

@@ -316,10 +316,13 @@ internal static class OrgBouts
     private const string TechniqueWeights = nameof(MiniRing.Bots.WeaponStyle.TechniqueWeights);
 
     /// <summary>団体が渡す武器の、使ってよい型の重み（選手の教育を重ねる前。使えない型は 0）。渡す武器か型の決まりが無ければ null。</summary>
-    public static IReadOnlyDictionary<string, float>? IssuedWeights(Organization org)
+    public static IReadOnlyDictionary<string, float>? IssuedWeights(Organization org) => IssuedWeights(org, org.Entry.Forms);
+
+    /// <summary><see cref="IssuedWeights(Organization)"/> の、型の一覧を渡す形（ランキングの選手の得意技を選ぶ一覧: <see cref="Circuit.RankingRules.SignatureForms"/>）。</summary>
+    public static IReadOnlyDictionary<string, float>? IssuedWeights(Organization org, IReadOnlyList<string>? allowed)
     {
         ArgumentNullException.ThrowIfNull(org);
-        if (org.Entry is not { Issue: { } issue, Forms: { } forms })
+        if (org.Entry.Issue is not { } issue || allowed is not { } forms)
         {
             return null;
         }

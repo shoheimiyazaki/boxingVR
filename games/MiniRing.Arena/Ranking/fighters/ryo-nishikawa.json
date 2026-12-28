@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "ryo-nishikawa",
+  "order": 5141,
+  "org": "vkf",
+  "name": "西川 亮",
+  "reading": "ニシカワ リョウ",
+  "hudName": "リョウ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "木刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「面」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.01,
+      "jaw": 0.951,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.034,
+      "cheekbones": 1.153,
+      "faceWidth": 1.043
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.01,
+      "jaw": 0.951,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.034,
+      "cheekbones": 1.153,
+      "faceWidth": 1.043
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9724,
+      "arms": 1.039,
+      "legs": 1.048,
+      "muscle": 1.1927
+    },
+    "wear": "none",
+    "weapon": "catalog:bokken"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.871,
+      "Circling": 0.203,
+      "HeadMovement": 0.792,
+      "DefenseRate": 0.532,
+      "CounterRate": 0.676,
+      "ExitAfterCombo": 0.098,
+      "AttackRange": 0.762
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "made",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 141,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -152,7 +152,8 @@ public class RankingTests
         var fighters = RankedPool.Ids.Select(id => RankedPool.Find(id)!).ToList();
         foreach (var org in RankingConfig.Orgs)
         {
-            Assert.AreEqual(RankingConfig.Of(org).Total, fighters.Count(f => f.Org == org), org);
+            // 種から作った人数は決まりどおり。鍛えるために足した選手（record の先頭が generated でない）は、その外。
+            Assert.AreEqual(RankingConfig.Of(org).Total, fighters.Count(f => f.Org == org && (string?)f.Record[0]["kind"] == "generated"), org);
             Assert.IsTrue(fighters.Where(f => f.Org == org).All(f => OrgBouts.Ineligible(Organizations.Get(org), f) is null), $"{org} に出られない選手がいます");
         }
 
@@ -165,14 +166,52 @@ public class RankingTests
 
     /// <summary>組み込みの選手のファイルは、同じ決まりから作り直した物と同じ（手で書き換えていない）。</summary>
     [TestMethod]
-    public void EmbeddedFighterIsWhatTheSeedMakes()
+    [DataRow("wvc")]
+    [DataRow("vkf")] // 得意技は使ってよい技の決まりでなく、生成の一覧から（決まりを緩めても別人にならない）
+    public void EmbeddedFighterIsWhatTheSeedMakes(string org)
     {
-        var config = RankingConfig.Of("wvc");
+        var config = RankingConfig.Of(org);
         var slot = ProspectFactory.Slots(config)[0];
-        var made = ProspectFactory.Make(config, Organizations.Get("wvc"), 0, slot.Division, slot.Country, RankingCommand.ReservedIds(OrganizationTests.RepoRoot()), ProspectFactory.Gear(config)[0]);
+        var made = ProspectFactory.Make(config, Organizations.Get(org), 0, slot.Division, slot.Country, RankingCommand.ReservedIds(OrganizationTests.RepoRoot()), ProspectFactory.Gear(config)[0]);
         var embedded = RankedPool.Find(made.Character.Id);
         Assert.IsNotNull(embedded, $"{made.Character.Id} が組み込まれていません（rankleague generate を流し直してください）");
         Assert.AreEqual(CharacterFile.Write(made.Character), CharacterFile.Write(embedded));
+    }
+
+    /// <summary>鍛えた選手は、ファイルの moves に自分の技の経路を持ち、試合に出るときも、書き出して読み直しても残る。作り直しの対象からも外れる。</summary>
+    [TestMethod]
+    public void TrainedFighterCarriesItsOwnMovesInItsOneFile()
+    {
+        var trained = RankedPool.Find("haruki-miyagi")!;
+        Assert.AreEqual("flow-do flow-gyaku-do flow-kote flow-men", string.Join(' ', trained.Moves.Flows.Keys.Order(StringComparer.Ordinal)));
+        var (red, _, _) = OrgBouts.Enter(Organizations.Get("vkf"), trained, RankedPool.Find("dongwook-park")!, "open");
+        Assert.AreSame(trained.Moves.Flows["flow-men"], red.WeaponStyle!.FlowMoves!["flow-men"], "団体の木刀を持っても自分の技");
+
+        var text = CharacterFile.Write(trained);
+        var again = CharacterRoster.FromFiles([("haruki-miyagi.json", text)], [.. CharacterRoster.All.Select(c => c.Id)]).Single();
+        Assert.AreEqual(text, CharacterFile.Write(again));
+        Assert.AreEqual(trained.WeaponStyle!.ToJson(), again.WeaponStyle!.ToJson());
+        Assert.HasCount(4, again.Moves.Flows);
+
+        Assert.IsTrue(RankingCommand.IsTrained(text));
+        Assert.IsFalse(RankingCommand.IsTrained(CharacterFile.Write(RankedPool.Find("dongwook-park")!)));
+    }
+
+    /// <summary>技の欄 moves は技のファイルと同じ検査を通る: 同じ id が 2 つ・武器を握らない人の武器の型は断る。</summary>
+    [TestMethod]
+    public void InlineMovesAreCheckedLikeMoveFiles()
+    {
+        var node = CharacterFile.ToNode(RankedPool.Find("haruki-miyagi")!);
+        void Refused(Action<System.Text.Json.Nodes.JsonObject> change, string says)
+        {
+            var copy = node.DeepClone().AsObject();
+            change(copy);
+            var error = Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.FromFiles([("haruki-miyagi.json", copy.ToJsonString())]));
+            StringAssert.Contains(error.Message, says);
+        }
+
+        Refused(n => n["moves"]!.AsArray().Add(n["moves"]![0]!.DeepClone()), "duplicate move id");
+        Refused(n => { n["body"]!["weapon"] = null; n["education"]!["weaponBot"] = null; }, "武器の型の技");
     }
 
     /// <summary>団体の席は 100（IVF は 5 階級 × 20）で、どの席の選手も読める。</summary>
