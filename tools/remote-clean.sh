@@ -6,7 +6,7 @@
 #
 # Without --yes it only lists the folders with their size. A folder that is in use (a .lock, a running league, or a process whose command line
 # names it) is kept and reported. Only folders named by the scripts for exactly this tree are touched:
-# rt-<tree>-<1..4>, rt-arena-<tree>, rt-perf-<tree>, rt-hall-<tree>, rt-league-<tree>-<folder>.
+# rt-<tree>-<1..4>, rt-arena-<tree>, rt-perf-<tree>, rt-hall-<tree>, rt-report-<tree>, rt-same-<tree>, rt-league-<tree>-<folder>. The shared store rt-store.git stays.
 set -euo pipefail
 HOST=tower32; YES=0; TREE=$(basename "$(git rev-parse --show-toplevel)")
 while [ $# -gt 0 ]; do
@@ -24,7 +24,7 @@ cat > "$WORK/clean.ps1" <<PS
 \$tree='$TREE'; \$yes=$YES
 \$t=[regex]::Escape(\$tree)
 \$cmds=@(Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne \$PID -and \$_.CommandLine } | ForEach-Object { \$_.CommandLine })
-foreach(\$d in Get-ChildItem -LiteralPath '$ROOT' -Directory | Where-Object { \$_.Name -match "^rt-(\$t-[1-4]|(arena|perf|hall)-\$t|league-\$t-.+)\$" }){
+foreach(\$d in Get-ChildItem -LiteralPath '$ROOT' -Directory | Where-Object { \$_.Name -match "^rt-(\$t-[1-4]|(arena|perf|hall|report|same)-\$t|league-\$t-.+)\$" }){
   \$gb=[math]::Round((Get-ChildItem -LiteralPath \$d.FullName -Recurse -Force -File | Measure-Object Length -Sum).Sum/1GB,2)
   \$state=Join-Path \$d.FullName 'state.txt'
   \$busy=(Test-Path (Join-Path \$d.FullName '.lock')) -or ((Test-Path \$state) -and (Get-Content \$state -Raw) -match 'running') -or @(\$cmds | Where-Object { \$_ -like "*\\\$(\$d.Name)\\*" -or \$_ -like "*/\$(\$d.Name)/*" }).Count -gt 0

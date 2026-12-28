@@ -250,7 +250,7 @@ HEAD（b108e5c）では同じテストが全部通っていたので、未コミ
 局所欠損は初期の狙い点を部位に固定した球（頭15mm、腹30mm）の中で、接触が実際に削った/潰したセルを数える。
 へこみの `Shift` による組織の移動を欠損に数えない。材質別欠損は破片を含む残数の差から出す。局所欠損と急所内部の欠損は別の量である。
 
-実行と生値: [karate_vitals.md](arena/karate_vitals.md)。結果・正拳比・原因・限界: [作業報告](plans/CODEX_REPORT_KARATE_VITALS_2026-11-16.md)。
+実行と生値: [karate_vitals.md](arena/karate_vitals.md)。結果・正拳比・原因・限界: [作業報告](plans/done/CODEX_REPORT_KARATE_VITALS_2026-11-16.md)。
 3本 × 上限30秒 × 30条件で、貫手による目の欠損と視界低下を確認した。脳の欠損は0、腹部臓器は一本拳のみぞおち狙いで腸1セルのみ。腹部では臓器の欠損より打撲による働きの低下が多く、細い手形が常に正拳より有利ではない。材料・筋力・接触式・スタイルの値は調整していない。
 
 撮影: `dotnet run --project games/MiniRing.Arena -c Release --no-restore -- karatelab --only video --seconds 30 --seed 1 --video media_tmp/karate_vitals`。
@@ -258,7 +258,7 @@ HEAD（b108e5c）では同じテストが全部通っていたので、未コミ
 
 ## 指の関節で組む手形と、本物のセルを狙う（2026-11-16、PhysicsVersion 35・LogicVersion 32）
 
-指示書: [CLAUDE_BRIEF_KARATE_FINGERS_2026-11-16.md](plans/CLAUDE_BRIEF_KARATE_FINGERS_2026-11-16.md)。報告: [SONNET_REPORT_KARATE_FINGERS_2026-11-16.md](plans/SONNET_REPORT_KARATE_FINGERS_2026-11-16.md)。測定: [karate_vitals_fingers.md](arena/karate_vitals_fingers.md)（前: [karate_vitals.md](arena/karate_vitals.md)）。
+指示書: [CLAUDE_BRIEF_KARATE_FINGERS_2026-11-16.md](plans/done/CLAUDE_BRIEF_KARATE_FINGERS_2026-11-16.md)。報告: [SONNET_REPORT_KARATE_FINGERS_2026-11-16.md](plans/done/SONNET_REPORT_KARATE_FINGERS_2026-11-16.md)。測定: [karate_vitals_fingers.md](arena/karate_vitals_fingers.md)（前: [karate_vitals.md](arena/karate_vitals.md)）。
 
 ### 狙いの点（`BodyLandmarks`、`TargetMap`）
 

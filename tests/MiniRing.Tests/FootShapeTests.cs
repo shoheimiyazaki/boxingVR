@@ -114,19 +114,7 @@ public sealed class FootShapeTests
 
     }
 
-    private static string OutputDir()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "MiniRing.slnx")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var output = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(output);
-        return output;
-    }
+    private static string OutputDir() => TestPaths.VisualCheck();
 
     private static float ToeAngle(BoxingGame game, Fighter f, int foot)
     {

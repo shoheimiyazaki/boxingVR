@@ -31,16 +31,5 @@ public sealed class ArenaUsageTests
         Assert.IsNull(UsageText.Of("no-such-command"));
     }
 
-    private static string RepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")) && Directory.Exists(Path.Combine(dir.FullName, "games")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("リポジトリの根が見つからない。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 }

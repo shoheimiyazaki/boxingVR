@@ -250,16 +250,7 @@ public sealed class IvfTests
 
     private static Organization Load(string json) => Organizations.FromFiles([("ivf.json", json)])["ivf"];
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("リポジトリの根が見つかりません。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 }
 
 /// <summary>3 ノックダウン制（<see cref="MatchRules.KnockdownLimit"/>）: 1 ラウンドに 3 度のダウンで TKO。0 なら止めない（WVC の今の試合のまま）。</summary>

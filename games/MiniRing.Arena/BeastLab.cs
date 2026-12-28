@@ -114,10 +114,7 @@ internal static class BeastLab
 
         Console.OutputEncoding = Encoding.UTF8;
         Console.Write(text);
-        if (o.Get("out") is { } output)
-        {
-            File.WriteAllText(output, text.ToString(), new UTF8Encoding(false));
-        }
+        o.WriteOut(text.ToString());
 
         return 0;
     }

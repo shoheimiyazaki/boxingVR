@@ -4,6 +4,10 @@
        commented out) enabled. sandbox/ has its own props that turn these OFF. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- 2026-12-26: 構成を書かないコマンド（dotnet test・dotnet run）も Release で組む。run.cmd・遠隔の道具と同じビルドになり、
+         Debug の出力と 2 重に組まない（物理は Debug だと桁で遅い）。-c Debug と書けばそちら。解決ファイル（MiniRing.slnx）のビルドは
+         構成を自分で渡すので、-c Release と書く。 -->
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

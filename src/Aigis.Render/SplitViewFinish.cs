@@ -4,7 +4,7 @@ namespace Aigis.Render;
 
 /// <summary>
 /// The per-view arithmetic of the finishing pass over a split screen, shared by
-/// <see cref="WindowedRenderer"/> and <see cref="MultiViewHeadlessRenderer"/> so the two cannot drift
+/// <see cref="WindowedRenderer"/> and <c>MultiViewHeadlessRenderer</c> so the two cannot drift
 /// (hard rule 6). Each view's camera is re-expressed in whole-target clip space
 /// (<see cref="Camera.ViewportToTargetClip"/>); while every view is a slice of ONE camera the target is
 /// one picture and is sampled as one, and once the cameras differ each view's taps are confined to its

@@ -11,14 +11,8 @@ public sealed class RecordedKatanaProbe
     [TestMethod]
     public void MeasureRecordedInput()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(directory.FullName, "MiniRing.slnx")))
-        {
-            directory = directory.Parent ?? throw new DirectoryNotFoundException("MiniRing repository");
-        }
-
         var path = Environment.GetEnvironmentVariable("MINIRING_PROFILE_REPLAY")
-            ?? Path.Combine(directory.FullName, "replays", "miniring_desktop_20261114_204945.mrrep");
+            ?? Path.Combine(TestPaths.RepoRoot, "replays", "miniring_desktop_20261114_204945.mrrep");
         using var file = File.OpenRead(path);
         var data = ReplayFile.Read(file, comparisonPhysicsVersion: 27);
         using var player = new ReplayPlayer(data);

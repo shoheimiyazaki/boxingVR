@@ -54,7 +54,7 @@ public readonly record struct OverlayQuad(Vector2 CenterPixels, Vector2 SizePixe
 
 /// <summary>
 /// Builds screen-space overlay geometry for text — the resolution-/camera-independent HUD
-/// path TASK-041/TASK-051 add alongside the world-space <see cref="BitmapFont"/> stopgap.
+/// path TASK-041/TASK-051 add alongside the world-space <c>BitmapFont</c> stopgap.
 /// Reuses <see cref="GlyphRasterizer"/>'s scanline runs (solid rectangles, no font-atlas
 /// texture or GPU sampler) so the renderer side only needs one more untextured, unlit quad
 /// pipeline (see <c>HeadlessRenderer.Overlay.cs</c>/<c>WindowedRenderer.Overlay.cs</c>) — no

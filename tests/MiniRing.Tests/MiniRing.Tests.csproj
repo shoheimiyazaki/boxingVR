@@ -6,40 +6,11 @@
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuGame.cs" Link="MenuGame.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\GamepadIntent.cs" Link="GamepadIntent.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\ReplayCamera.cs" Link="ReplayCamera.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\RoomCamera.cs" Link="RoomCamera.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\FollowCameraRig.cs" Link="FollowCameraRig.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MatchMenu.cs" Link="MatchMenu.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\DesktopFighterControl.cs" Link="DesktopFighterControl.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MouseStance.cs" Link="MouseStance.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MatchSelection.cs" Link="MatchSelection.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.cs" Link="MenuState.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.cs" Link="MenuView.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Campaign.cs" Link="MenuView.Campaign.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Campaign.cs" Link="MenuState.Campaign.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Boxer.cs" Link="MenuState.Boxer.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Boxer.cs" Link="MenuView.Boxer.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\CampaignPlan.cs" Link="CampaignPlan.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuIcons.cs" Link="MenuIcons.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuSettings.cs" Link="MenuSettings.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\Competition.cs" Link="Competition.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\SelectGrid.cs" Link="SelectGrid.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuScript.cs" Link="MenuScript.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MatchFinish.cs" Link="MatchFinish.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Result.cs" Link="MenuState.Result.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Result.cs" Link="MenuView.Result.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Mouse.cs" Link="MenuState.Mouse.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Ladder.cs" Link="MenuState.Ladder.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Ladder.cs" Link="MenuView.Ladder.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\PreviewPortraits.cs" Link="PreviewPortraits.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\HeadPreviews.cs" Link="HeadPreviews.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Maker.cs" Link="MenuState.Maker.cs" />
-    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Maker.cs" Link="MenuView.Maker.cs" />
     <ProjectReference Include="..\..\games\MiniRing\MiniRing.csproj" />
     <ProjectReference Include="..\..\src\Aigis.Compute\Aigis.Compute.csproj" />
     <ProjectReference Include="..\..\games\MiniRing.Vr\MiniRing.Vr.csproj" />
+    <!-- デスクトップ（メニュー・操作）も InternalsVisibleTo で参照する（2026-12-26 までは 28 個のファイルを 1 つずつ取り込んでいた。Compile の行を足さない）。 -->
+    <ProjectReference Include="..\..\games\MiniRing.Desktop\MiniRing.Desktop.csproj" />
     <!-- Arena（対戦場・テレビ中継の道具）は InternalsVisibleTo で中まで参照する（以前はファイルを取り込んでいた）。 -->
     <ProjectReference Include="..\..\games\MiniRing.Arena\MiniRing.Arena.csproj" />
     <!-- ファイターキット（vgv-fighter）: 引数・JSON の答え・終わりの番号・スキーマ・zip を同じ入口（Kit.Run）で確かめる。 -->

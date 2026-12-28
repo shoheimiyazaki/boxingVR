@@ -54,6 +54,26 @@ public sealed class ArchitectureRulesTests
             "試合の計算に時計・種なしの乱数を入れない（CLAUDE.md §1.6）。試合の外の用途なら // " + DeterminismMarker + " 理由 を書く:\n" + string.Join("\n", violations));
     }
 
+    /// <summary>リポジトリの根の探し方は <see cref="TestPaths"/> の 1 か所。写しが増えると、目印のファイルを動かしたときに全部を直すことになる。</summary>
+    [TestMethod]
+    public void Tests_FindTheRepositoryRoot_InOnePlace()
+    {
+        var search = new Regex(@"File\.Exists\(.*""(CLAUDE\.md|MiniRing\.slnx)""");
+        var copies = Sources(Path.Combine(RepoRoot(), "tests"))
+            .Where(s => Path.GetFileName(s.Path) is not ("TestPaths.cs" or "ArchitectureRulesTests.cs") && s.Lines.Any(l => search.IsMatch(l)))
+            .Select(s => Path.GetFileName(s.Path)).ToList();
+        Assert.IsEmpty(copies, "TestPaths.RepoRoot を使う: " + string.Join(", ", copies));
+    }
+
+    /// <summary>Arena の Program.cs はコマンドの振り分けだけを持つ。コマンドの中身は Commands/ の題ごとのファイルか、専用のクラスへ。</summary>
+    [TestMethod]
+    public void TheArenaProgram_OnlyDispatches()
+    {
+        var functions = File.ReadLines(Path.Combine(RepoRoot(), "games", "MiniRing.Arena", "Program.cs"))
+            .Select(l => Regex.Match(l, @"^static \S+ (\w+)\(")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToList();
+        Assert.IsEmpty(functions.Where(f => f is not ("Print" or "Usage" or "Help")).ToList(), "Program.cs に足さず、games/MiniRing.Arena/Commands/ へ置く。");
+    }
+
     [TestMethod]
     public void OnlyAigisPhysics_ReferencesBepu()
     {
@@ -112,7 +132,7 @@ public sealed class ArchitectureRulesTests
         "games/MiniRing/Fighter.cs", "games/MiniRing/Fighter.ArmControl.cs", "games/MiniRing/Fighter.LegControl.cs", "games/MiniRing/Fighter.Support.cs", "games/MiniRing/Fighter.Balance.cs", "games/MiniRing/Fighter.Crouch.cs",
         "games/MiniRing/Locomotion/FootActuator.cs", "games/MiniRing/Locomotion/FootSole.cs", "games/MiniRing/Locomotion/LocomotionState.cs", "games/MiniRing/Locomotion/PairFootDrive.cs",
         // (b) 生成の外: ボットの判断・操作・武器の持ち方・分類（見える体の特徴を読む）
-        "games/MiniRing/Bots/BoxerBot.cs", "games/MiniRing/FrontLegStrike.cs", "games/MiniRing/BoxingGame.Weapons.cs", "games/MiniRing/Motion/VrPlayerMapper.cs",
+        "games/MiniRing/Bots/BoxerBot.cs", "games/MiniRing/Bots/BoxerBot.Attack.cs", "games/MiniRing/FrontLegStrike.cs", "games/MiniRing/BoxingGame.Weapons.cs", "games/MiniRing/Motion/VrPlayerMapper.cs",
         "games/MiniRing/Characters/FighterCategory.cs", "games/MiniRing.Desktop/DesktopFighterControl.cs", "games/MiniRing.Desktop/KeyboardControl.cs",
     ];
 
@@ -370,16 +390,5 @@ public sealed class ArchitectureRulesTests
         }
     }
 
-    private static string RepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")) && Directory.Exists(Path.Combine(dir.FullName, "games")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("リポジトリの根（CLAUDE.md と games/ がある所）が見つからない。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 }

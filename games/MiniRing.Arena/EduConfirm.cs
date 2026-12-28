@@ -22,8 +22,8 @@ internal static class EduConfirm
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
-        var a = Character(o.Get("a") ?? throw new ArgumentException("--a に案 A（名簿の id かキャラのファイル）を渡してください。"));
-        var b = Character(o.Get("b") ?? throw new ArgumentException("--b に案 B を渡してください。"));
+        var a = CharacterArg.Resolve(o.Get("a") ?? throw new ArgumentException("--a に案 A（名簿の id かキャラのファイル）を渡してください。"));
+        var b = CharacterArg.Resolve(o.Get("b") ?? throw new ArgumentException("--b に案 B を渡してください。"));
         var log = o.Get("log") ?? "yes";
         if (log is not ("yes" or "no"))
         {
@@ -48,7 +48,7 @@ internal static class EduConfirm
             throw new ArgumentException("--opponents に相手の名簿の id をカンマで区切って渡してください。");
         }
 
-        var seeds = o.List("seeds", ["101", "102", "103", "104"]).Select(s => int.Parse(s, Inv)).ToList();
+        var seeds = o.Seeds([101, 102, 103, 104]).ToList();
         var seconds = o.Float("seconds", 40f, min: 1f);
         var parallel = o.Int("parallel", 2, min: 1);
         var labelA = o.Get("label-a") ?? "A";
@@ -66,10 +66,7 @@ internal static class EduConfirm
         text.AppendLine(Inv, $"taken points (per bout, lower is better): A {taken.MeanA:0.00} B {taken.MeanB:0.00} -> {taken}");
         text.AppendLine(Inv, $"done in {watch.Elapsed.TotalSeconds:0.0}s");
         Console.WriteLine(text.ToString());
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, text.ToString());
-        }
+        o.WriteOut(text.ToString());
 
         if (log == "yes")
         {
@@ -86,9 +83,6 @@ internal static class EduConfirm
 
         return 0;
     }
-
-    private static FighterCharacter Character(string value)
-        => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value) ? CharacterRoster.LoadFile(value) : CharacterRoster.Get(value);
 
     /// <summary>種ごとに、相手の全員との試合（赤 = <paramref name="who"/>）の点の平均。</summary>
     private static Scores Score(FighterCharacter who, List<FighterCharacter> opponents, List<int> seeds, float seconds, int parallel)

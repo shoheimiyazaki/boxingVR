@@ -19,14 +19,7 @@ public sealed class MatchFlowVisualTests
     private const int Width = 960;
     private const int Height = 540;
 
-    private static string OutDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-        var path = Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, ".visualcheck");
-        Directory.CreateDirectory(path);
-        return path;
-    }
+    private static string OutDir() => TestPaths.VisualCheck();
 
     private static void RenderMenu(HeadlessRenderer renderer, MatchMenu menu, string name)
     {

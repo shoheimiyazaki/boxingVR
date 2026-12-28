@@ -24,7 +24,7 @@ internal static class SimplifyCommand
     {
         var variants = o.List("variants", ["base:"]).Select(Parse).ToList();
         var scenes = o.List("scenes", ["katana", "vfc2", "royale"]);
-        var seeds = o.List("seeds", ["1", "2", "3", "4"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
+        var seeds = o.Seeds([1, 2, 3, 4]).ToList();
         var seconds = o.Float("seconds", 40f, min: 1f);
         var parallel = o.Int("parallel", Math.Max(1, Environment.ProcessorCount / 2), min: 1);
         var jobs = (from v in variants from s in scenes from seed in seeds select (v, s, seed)).ToList();

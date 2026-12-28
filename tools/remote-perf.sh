@@ -20,6 +20,7 @@
 # --env: environment variables for the measured process (compare runtime settings such as DOTNET_TieredCompilation=0 on one build).
 # Remote layout: <remote-root.sh>\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/remote-lib.sh"
 
 OUT=${1:?usage: remote-perf.sh <out.md> [--host H] [--scenes list]}
 shift
@@ -45,10 +46,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
+REMOTE_ROOT=$(rt_root "$HOST")
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
-TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
+TREE=$(rt_tree)
 REMOTE="$REMOTE_ROOT\\rt-perf-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
@@ -56,18 +57,14 @@ trap 'rm -rf "$WORK"' EXIT
 LIMITS=
 if [ "$BUDGET" != no ] && git cat-file -e "$REV:docs/perf/budget.json" 2>/dev/null; then LIMITS=' --budget docs\perf\budget.json'; fi
 [ "$BUDGET" != no ] && [ -z "$LIMITS" ] && echo "remote-perf: warning: $REV has no docs/perf/budget.json: nothing is checked against a budget" >&2
-SEND=rt-send-$$; git branch -f "$SEND" "$REV" >/dev/null
-git bundle create -q "$WORK/rt.bundle" "$SEND"
-git branch -D "$SEND" >/dev/null
+SHA=$(rt_send "$HOST" "$REMOTE_ROOT" "$REV")
 {
   echo '@echo off'
   echo "set R=$REMOTE"
   echo 'set DOTNET_CLI_UI_LANGUAGE=en'
   echo 'if not exist %R%\src\.git git init -q %R%\src'
   echo 'cd /d %R%\src || exit /b 3'
-  echo "git fetch -q %R%\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
-  echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
-  echo 'git clean -fdq'
+  rt_checkout_lines "$REMOTE_ROOT" "$SHA"
   echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q -nodeReuse:false -p:UseSharedCompilation=false > %R%\build.log 2>&1 || exit /b 6'
   echo 'exit /b 0'
 } | sed 's/$/\r/' > "$WORK/build.cmd"
@@ -141,7 +138,7 @@ measure() {
 }
 
 ssh "$HOST" "if not exist $REMOTE mkdir $REMOTE" >/dev/null
-scp -q "$WORK/build.cmd" "$WORK/rt.bundle" "$WORK/others.ps1" "$HOST:$REMOTE_FWD/"
+scp -q "$WORK/build.cmd" "$WORK/others.ps1" "$HOST:$REMOTE_FWD/"
 echo "remote-perf: $(git rev-parse --short "$REV") on $HOST ($(date +%H:%M))" >&2
 ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\build.cmd" < /dev/null || { echo "remote-perf: build.cmd failed on $HOST with exit $? (6 = build)" >&2; exit 1; }
 

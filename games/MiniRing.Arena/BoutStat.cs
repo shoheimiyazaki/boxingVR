@@ -122,7 +122,7 @@ internal static partial class BoutStat
             }))];
         }
         var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
-        var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
+        var seeds = o.Seeds([1, 2, 3, 4, 5, 6]).ToList();
         var seconds = o.Float("seconds", 60f, min: 1f);
         var jobs = o.Int("jobs", 4, min: 1);
         _diagDir = o.Get("diag");

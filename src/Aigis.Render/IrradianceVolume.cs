@@ -21,7 +21,7 @@ namespace Aigis.Render;
 /// probe stores, per colour channel, four numbers: a constant term <c>L0</c> and a linear term
 /// <c>L1</c> (a 3-vector). The reconstruction for a surface with normal <c>n</c> is exactly
 /// <c>L0 + dot(L1, n)</c> — i.e. <c>dot(vec4(n, 1), vec4(L1, L0))</c>. Every scale factor is
-/// folded into the numbers at bake time by <see cref="IrradianceBaker"/>, so the GPU does no
+/// folded into the numbers at bake time by <c>IrradianceBaker</c>, so the GPU does no
 /// arithmetic beyond that dot. That is what makes the runtime cost lower than one shadowed point
 /// light.
 /// </para>
@@ -30,7 +30,7 @@ namespace Aigis.Render;
 /// <b>What the numbers mean: the incoming radiance field, read off in the normal direction.</b>
 /// They are the least-squares linear (L1 spherical-harmonic) fit of the light arriving at the
 /// probe, evaluated at <c>n</c> — <b>not</b> the cosine-convolved irradiance a physically-based
-/// renderer would store. That is deliberate, and <see cref="IrradianceBaker"/>'s <c>Integrate</c>
+/// renderer would store. That is deliberate, and <c>IrradianceBaker</c>'s <c>Integrate</c>
 /// documents the measurement behind it: the term this replaces reads the sky colour straight off
 /// the normal with no cosine lobe anywhere, so adopting the textbook convolution would have
 /// changed the brightness of every unoccluded surface in the engine the moment a volume was
@@ -82,7 +82,7 @@ public sealed class IrradianceVolume
     /// samples this volume. The classic light-leak fix: a wall's own texel and the texel on the
     /// far side of it are the same trilinear neighbourhood at probe resolution, so a wall between
     /// a lit room and a dark one reads a blend of both without this. Half a cell is the usual
-    /// choice; <see cref="IrradianceBaker"/> derives it from the spacing.</param>
+    /// choice; <c>IrradianceBaker</c> derives it from the spacing.</param>
     /// <param name="fadeMetres">Width of the band, measured inward from the volume's faces, over
     /// which the shader cross-fades from this volume back to <c>HemisphereAmbient</c>. A volume
     /// covers a level, not a world, and a surface just outside it must not fall off a cliff — see
@@ -224,7 +224,7 @@ public sealed class IrradianceVolume
     /// <summary>
     /// The CPU twin of the shader's sample: trilinearly interpolated, clamped at the edges,
     /// negatives clipped away. Exists for two callers that are not the GPU —
-    /// <see cref="IrradianceBaker"/>'s second bounce (which gathers from the first bounce's own
+    /// <c>IrradianceBaker</c>'s second bounce (which gathers from the first bounce's own
     /// field rather than re-tracing) and tests that need a number instead of a picture.
     /// </summary>
     /// <param name="worldPosition">Where to sample. Outside the volume clamps to the edge probes;

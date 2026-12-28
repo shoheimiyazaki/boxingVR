@@ -359,7 +359,7 @@ public readonly record struct SceneLighting(
     /// recorded session's own lighting without rebuilding it.
     /// </para>
     /// <para>
-    /// Bake one with <see cref="IrradianceBaker.Bake"/>. Pass the SAME instance every frame: the
+    /// Bake one with <c>IrradianceBaker.Bake</c>. Pass the SAME instance every frame: the
     /// renderers cache the uploaded 3D textures by reference identity, exactly as
     /// <see cref="TextureData"/> and <see cref="DynamicTexture"/> already require, so handing over
     /// an equal-but-new volume each frame would re-upload it each frame.

@@ -60,16 +60,5 @@ public sealed class ForecastAuditTests
         Assert.IsTrue(changed, "捨てた技の分、試合が変わる");
     }
 
-    private static string RepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")) && Directory.Exists(Path.Combine(dir.FullName, "games")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("リポジトリの根が見つからない。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 }

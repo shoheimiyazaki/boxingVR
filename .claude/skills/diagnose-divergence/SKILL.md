@@ -13,7 +13,7 @@ description: 試合の結果・チェックサムが思わぬ所で変わった�
 |---|---|---|
 | 結果を変えないはずの変更で `perf` が終了コード 1（計測の有無でチェックサムが違う） | 計測の枠の中で試合の値を変えている所（`StepProfile` の分岐）を探す | 同じ場面の `statedump` を計測の有無で… は取れないので、`--trace` の窓で読む |
 | 前の版と今の版でチェックサムが違う（最適化・整理） | 前の版のワークツリー（master など）と今の枝で `... statedump --scene katana --seed 1 --seconds 20 --out <枝>.tsv` | `py -3 tools/statediff.py master.tsv branch.tsv` → 最初の歩に `--full-from N-1 --full-to N` で撮り直して欄の値 |
-| マージ・調整で、どの組の試合が変わったか | `bash tools/remote-test.sh probe:CharacterSamenessProbe` を前後で（組ごとの half / end のチェックサム） | 変わった組を `statedump --scene bout --red … --blue …`（キャラの組なら試合を記録して `--replay`）で前後に撮って比べる |
+| マージ・調整で、どの組の試合が変わったか・結果を変えないはずの変更が本当に変えていないか | `bash tools/remote-same.sh`（2 つの版を tower32 で組み、名簿・武器・会場の 20 場面を比べて、違う場面の名前と最初にずれた行を出す） | 変わった組を `statedump --scene bout --red … --blue …`（キャラの組なら試合を記録して `--replay`）で前後に撮って比べる |
 | `ReplayTests` が落ちる・記録の再生で「DIVERGED at step N」 | `run.cmd verify x.mrrep`（60 歩ごとの照合で分かれた辺り） | 記録を撮った版と今の版で `statedump --replay x.mrrep` を撮って歩の単位で比べる |
 | `BotExecutionBaselineTests`（同じビルドで 2 回） が落ちる | 同じビルドで同じ引数の `statedump` を 2 回撮って比べる（ずれるなら試合の中に時計・スレッドの順・種なしの乱数がある） | ずれた体を触る処理の、静的な状態・辞書の列挙の順・並列を探す |
 

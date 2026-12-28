@@ -18,12 +18,12 @@ public enum AudioSampleFormat
 /// different clip constructs a new one), but <see cref="Pcm"/>'s element type — a raw
 /// <c>byte[]</c>, chosen so <see cref="OpenAlAudioBackend"/> can pin it directly for
 /// <c>AL.BufferData</c> with no extra copy — is itself mutable at the CLR level and
-/// <see cref="ClipResolver"/> caches the exact array instance across every <c>Resolve</c> of a
+/// <c>ClipResolver</c> caches the exact array instance across every <c>Resolve</c> of a
 /// slot. Treat it as read-only: writing through it corrupts every future caller's cached copy of
 /// the same clip.
 /// </summary>
 /// <param name="Name">The clip's logical name (slot name or file name), for diagnostics and for
-/// <see cref="AudioMixer"/>'s queryable playing-state (Hard rule 6).</param>
+/// <c>AudioMixer</c>'s queryable playing-state (Hard rule 6).</param>
 /// <param name="Format">Sample layout.</param>
 /// <param name="SampleRate">Samples per second per channel, e.g. 44100.</param>
 /// <param name="Pcm">Raw interleaved PCM bytes matching <see cref="Format"/>. See the class

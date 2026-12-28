@@ -25,18 +25,7 @@ public sealed class FlowFormsMeasureProbe
         ("men", "shomen", "flow-men"), ("kesa", "kesa", "flow-kesa"), ("do", "nuki-do", "flow-do"),
     ];
 
-    private static string RepoRoot()
-    {
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-        {
-            if (File.Exists(Path.Combine(d.FullName, "CLAUDE.md")))
-            {
-                return d.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException("CLAUDE.md");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 
     private static string F(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
 

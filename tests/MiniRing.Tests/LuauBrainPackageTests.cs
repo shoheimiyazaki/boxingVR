@@ -55,16 +55,7 @@ public sealed class LuauBrainPackageTests
         return CharacterRoster.LoadFile(to);
     }
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new DirectoryNotFoundException("リポジトリの根が見つからない。");
-    }
+    private static string RepoRoot() => TestPaths.RepoRoot;
 
     private static ulong Bout(FighterCharacter red, FighterCharacter blue, int seed)
     {

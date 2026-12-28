@@ -96,16 +96,7 @@ public sealed class MultiLegTraceProbe
         File.WriteAllText(Path.Combine(directory, name + ".json"), JsonSerializer.Serialize(doc));
     }
 
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CLAUDE.md")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new DirectoryNotFoundException("リポジトリの根（CLAUDE.md）が見つかりません。");
-    }
+    private static string RepositoryRoot() => TestPaths.RepoRoot;
 
     private static FighterCommand Guard(Fighter f) => new(Vector3.Zero, Vector3.UnitZ,
         new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),

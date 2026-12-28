@@ -87,10 +87,6 @@ internal static class HitLogCommand
     internal static List<HitLogEvent> Filter(HitLog log, Options o, string who)
         => HitLogReport.Filter(log.Events, o.Float("from", 0f), o.Float("to", float.MaxValue), o.List("kinds", HitLogReport.DefaultKinds), who);
 
-    private static MiniRing.Characters.FighterCharacter CharacterOf(string value)
-        => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value)
-            ? MiniRing.Characters.CharacterRoster.LoadFile(value)
-            : MiniRing.Characters.CharacterRoster.Get(value);
 
     private static (BoxingCorners Corners, string Label) Corners(Options o, string scene)
     {
@@ -102,8 +98,8 @@ internal static class HitLogCommand
                 return (corners.StartingAtCorners(), $"bout {red.Name} vs {o.Get("blue") ?? "swarmer"}");
             case "chars":
                 // キャラどうし（rosterleague の 1 試合と同じ組み方・レフェリーあり）。--red / --blue は名簿の id か、キャラのファイル / フォルダ（educonfirm の案）。
-                var redChar = CharacterOf(o.Get("red") ?? "jin");
-                var blueChar = CharacterOf(o.Get("blue") ?? "albert");
+                var redChar = CharacterArg.Resolve(o.Get("red") ?? "jin");
+                var blueChar = CharacterArg.Resolve(o.Get("blue") ?? "albert");
                 return (RosterLeague.CornersOf(redChar, blueChar, o.Int("seed", 1), referee: true).Corners, $"chars {redChar.Id} vs {blueChar.Id}");
             case "fist":
                 return (BoxingCorners.Default with { CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s) }, "fist champion vs swarmer");

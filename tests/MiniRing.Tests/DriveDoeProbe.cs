@@ -493,13 +493,7 @@ public sealed class DriveDoeProbe
     {
         get
         {
-            var dir = AppContext.BaseDirectory;
-            while (dir is not null && !File.Exists(Path.Combine(dir, "MiniRing.slnx")))
-            {
-                dir = Path.GetDirectoryName(dir);
-            }
-
-            var d = Path.Combine(dir ?? ".", "docs", "arena", "drive");
+            var d = Path.Combine(TestPaths.RepoRoot, "docs", "arena", "drive");
             Directory.CreateDirectory(d);
             return d;
         }

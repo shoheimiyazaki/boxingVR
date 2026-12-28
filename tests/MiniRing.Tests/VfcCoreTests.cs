@@ -310,14 +310,7 @@ public sealed class VfcCoreTests
     [TestCategory("visual")]
     public void Cage_RendersFromAboveAndThroughTheFence()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        var outDir = Path.Combine(dir!.FullName, ".visualcheck");
-        Directory.CreateDirectory(outDir);
+        var outDir = TestPaths.VisualCheck();
         foreach (var layout in new[] { RingLayout.Cage, RingLayout.WeaponsCage })
         {
             var still = BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f };

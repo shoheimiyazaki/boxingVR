@@ -9,9 +9,10 @@
 #   --             what follows goes to `boutstat` as is (no " % ^ & characters; they would be re-parsed by cmd.exe), e.g.
 #                  -- --bodies pair --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --seconds 60 --set StepSeconds=0.18
 #                  (--jobs and --out of boutstat are set here. Do not pass them after --.)
-# Same sending as tools/remote-test.sh (the commits of HEAD as a git bundle, the uncommitted diff, the untracked files), and the same remote slots.
+# Sends what tools/remote-test.sh sends (HEAD, the uncommitted diff, the untracked files) and uses the same remote slots (tools/remote-lib.sh).
 # Compare two runs on the same seeds with `py -3 tools/boutstat_paired.py a.md b.md` (paired difference per pair and seed).
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/remote-lib.sh"
 
 HOST=tower32
 JOBS=24
@@ -30,37 +31,15 @@ case "$JOBS" in *[!0-9]*) echo "--jobs takes a number" >&2; exit 2 ;; esac
 BOUTSTR="${BOUTARGS[*]:-}"
 case "$BOUTSTR" in *'"'*|*'%'*|*'^'*|*'&'*|*'|'*|*'<'*|*'>'*) echo "boutstat arguments must not contain \" % ^ & | < > (cmd.exe quoting)" >&2; exit 2 ;; esac
 
-# The remote user differs per machine (smiya on raytrek, Miyazaki on tower32): ask for the profile folder.
-REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
-case "$REMOTE_ROOT" in [A-Za-z]:\\*) ;; *) echo "could not read the remote folder on $HOST: '$REMOTE_ROOT'" >&2; exit 2 ;; esac
-# Remote folders are per local working tree and slot: rt-<tree>-<1..4>. A run takes the first slot whose lock
-# folder it can create (mkdir is atomic), so several sessions, even in one tree, can test at the same time.
-# A run killed hard leaves its lock behind: remove <remote-root.sh>\rt-<tree>-<n>\.lock when nothing runs there.
-ROOT=$(git rev-parse --show-toplevel)
-cd "$ROOT"
-TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
-REMOTE=
-for SLOT in 1 2 3 4; do
-  CANDIDATE="$REMOTE_ROOT\\rt-$TREE-$SLOT"
-  if ssh "$HOST" "mkdir $CANDIDATE\\.lock" >/dev/null 2>&1; then REMOTE="$CANDIDATE"; break; fi
-done
-[ -n "$REMOTE" ] || { echo "all 4 slots of rt-$TREE on $HOST are locked (runs going on, or stale .lock folders)" >&2; exit 2; }
+cd "$(git rev-parse --show-toplevel)"
+REMOTE_ROOT=$(rt_root "$HOST")
+# 1. The commit goes to the store of the remote PC (only what it lacks), the run into a free slot of this tree (tools/remote-lib.sh).
+SHA=$(rt_send "$HOST" "$REMOTE_ROOT" HEAD)
+REMOTE=$(rt_take_slot "$HOST" "$REMOTE_ROOT")
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"; ssh "$HOST" "rmdir $REMOTE\\.lock" >/dev/null 2>&1 || true' EXIT
-HEAD_SHA=$(git rev-parse HEAD)
-
-# 1. Bundle only what the remote lacks. The remote remembers the last sent commit in refs/rt/last.
-ssh "$HOST" "if not exist $REMOTE\\remote-test\\.git git init -q $REMOTE\\remote-test" >/dev/null
-LAST=$(ssh "$HOST" "git -C $REMOTE\\remote-test rev-parse -q --verify refs/rt/last" 2>/dev/null | tr -d '\r' || true)
-if [ -n "$LAST" ] && git cat-file -e "$LAST^{commit}" 2>/dev/null && git merge-base --is-ancestor "$LAST" HEAD 2>/dev/null; then
-  if [ "$LAST" = "$HEAD_SHA" ]; then BUNDLE=0; else git bundle create -q "$WORK/rt.bundle" HEAD "^$LAST"; BUNDLE=1; fi
-else
-  git bundle create -q "$WORK/rt.bundle" HEAD; BUNDLE=1
-fi
-git diff HEAD --binary > "$WORK/rt.patch"
-git ls-files --others --exclude-standard -z > "$WORK/untracked.lst"
-if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$WORK/rt-untracked.tar"; fi
+trap 'rm -rf "$WORK"; rt_free_slot "$HOST" "$REMOTE"' EXIT
+rt_pack_uncommitted "$WORK"
 
 # 2. The remote script (cmd.exe). Kept in a file so the filter's & and ! are not re-parsed by ssh.
 {
@@ -69,13 +48,10 @@ if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$
   echo 'set DOTNET_CLI_UI_LANGUAGE=en'
   echo 'if not exist %R%\remote-test-out mkdir %R%\remote-test-out'
   echo 'del /q %R%\remote-test-out\* 2>nul'
+  echo 'if not exist %R%\remote-test\.git git init -q %R%\remote-test'
   echo 'cd /d %R%\remote-test || exit /b 3'
-  if [ "$BUNDLE" = 1 ]; then echo 'git fetch -q %R%\remote-test-in\rt.bundle +HEAD:refs/rt/incoming || exit /b 4'; else echo 'git update-ref refs/rt/incoming refs/rt/last'; fi
-  echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
-  echo 'git update-ref refs/rt/last refs/rt/incoming'
-  echo 'git clean -fdq'
-  echo 'for %%F in (%R%\remote-test-in\rt.patch) do if %%~zF GTR 0 git apply --whitespace=nowarn %R%\remote-test-in\rt.patch || exit /b 6'
-  echo 'if exist %R%\remote-test-in\rt-untracked.tar tar -xf %R%\remote-test-in\rt-untracked.tar || exit /b 7'
+  rt_checkout_lines "$REMOTE_ROOT" "$SHA"
+  rt_uncommitted_lines '%R%\remote-test-in'
   echo "dotnet run --project games\\MiniRing.Arena -c Release -- boutstat $BOUTSTR --jobs $JOBS --out %R%\\remote-test-out\\bout.md > %R%\\remote-test-out\\test.log 2>&1"
   echo 'set RC=%errorlevel%'
   echo 'echo dotnet test exit %RC% >> %R%\remote-test-out\test.log'
@@ -84,7 +60,6 @@ if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$
 
 ssh "$HOST" "if exist $REMOTE\\remote-test-in rmdir /s /q $REMOTE\\remote-test-in & mkdir $REMOTE\\remote-test-in" >/dev/null
 FILES=("$WORK/run.cmd" "$WORK/rt.patch")
-[ "$BUNDLE" = 1 ] && FILES+=("$WORK/rt.bundle")
 [ -f "$WORK/rt-untracked.tar" ] && FILES+=("$WORK/rt-untracked.tar")
 scp -q "${FILES[@]}" "$HOST:$REMOTE_FWD/remote-test-in/"
 
@@ -107,8 +82,8 @@ DEST="media_tmp/remote-boutstat/$STAMP.md"
 [ -n "$OUT" ] && DEST="$OUT"
 mkdir -p "$(dirname "$DEST")"
 if ! scp -q "$HOST:$REMOTE_FWD/remote-test-out/bout.md" "$DEST"; then
-  echo "no table came back; the end of the log:" >&2
-  tail -n 40 "media_tmp/remote-boutstat/$STAMP.log" 2>/dev/null >&2 || true
+  echo "remote-boutstat: no table came back" >&2
+  rt_show_log "media_tmp/remote-boutstat/$STAMP.log"
   exit 1
 fi
 echo "remote-boutstat: table in $DEST (log media_tmp/remote-boutstat/$STAMP.log)" >&2
