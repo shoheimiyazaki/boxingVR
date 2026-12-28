@@ -121,7 +121,7 @@ def words(show, spec):
 def teasers(show, spec):
     """冒頭の見せ場: 試合ごとに、結果の出ない大きな当たりのスロー。"""
     out = []
-    for one in spec["fights"]:
+    for one in cup.waves(spec["fights"])[0]:  # 勝ち抜きの大会は 1 回戦だけ（後の試合の顔ぶれで、勝ち上がりが分かる）
         w = read(f"{root_of(show, one)}/words.json")
         first = next((t for k in sorted(w["tops"]) if k != "end" for t in w["tops"][k] if t["kind"] in ("blow", "guard", "ippon")), None) or next((t for t in w["tops"]["end"] if t["kind"] in ("blow", "ippon", "guard")), None)
         if first:
