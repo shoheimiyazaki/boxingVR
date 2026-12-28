@@ -72,6 +72,7 @@ internal static class TvShowRules
             RoundSeconds = org.Match.RoundSeconds ?? rules.RoundSeconds,
             Rounds = org.Match.Rounds ?? rules.Rounds,
             PointRules = org.Match.Points,
+            Official = org.Match.Official,
             CountsDowns = org.CountsDowns,
             JudgesDecision = org.Match.JudgesDecision,
             RegrowthSpeed = regrowth.Speed,

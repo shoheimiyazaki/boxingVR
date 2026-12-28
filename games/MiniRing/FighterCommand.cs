@@ -35,7 +35,9 @@ public static class HandExtensions
 /// <paramref name="Tuck"/> の代わり）うえ、上腕・前腕の骨のセルが拳・蹴りと同じ接触で相手に当たる。拳の目標（<paramref name="TargetLocal"/>）は
 /// 畳んだ手を置く所（耳・こめかみ）。肘の点を速く動かす経路（<c>Bots.ElbowSpec</c>）と胴のひねりで、肘が物理から速さと質量を得る。
 /// 威力・種類の倍率は持たない。</para>
-public readonly record struct HandCommand(Vector3 TargetLocal, bool Grip, float Spring = 0f, Quaternion? Orientation = null, bool LetGo = false, HandShape Shape = HandShape.Seiken, float Tuck = 0f, bool Slide = false, Vector3? ElbowTarget = null);
+/// <para><paramref name="Swivel"/>（2026-12-27）は肘の向きの目標: <paramref name="Tuck"/> の向きから、肩 → 拳の軸のまわりに肘を回す角 [rad]（正で肘が外・上へ張る）。
+/// 肘を出して打つ目標（<paramref name="ElbowTarget"/>）と違い、当たりには関わらない。腕が自分の胴を通らないように肘を逃がす（<see cref="Break.ArmClearance"/>）。</para>
+public readonly record struct HandCommand(Vector3 TargetLocal, bool Grip, float Spring = 0f, Quaternion? Orientation = null, bool LetGo = false, HandShape Shape = HandShape.Seiken, float Tuck = 0f, bool Slide = false, Vector3? ElbowTarget = null, float Swivel = 0f);
 
 /// <summary>
 /// 1 ステップ分の操作指令 — 入力元（VR / キーボード / AI）とラグドールの唯一の契約。

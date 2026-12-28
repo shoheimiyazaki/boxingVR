@@ -1602,9 +1602,9 @@ public sealed partial class BoxerBody
     /// <summary>前腕 <paramref name="forearmId"/> の横向きの慣性が、握る手の質量で何倍になったか（手が無ければ 1）。</summary>
     public float HandInertiaRatio(int forearmId)
     {
-        if (PartOf(forearmId) is not { } part)
+        if (PartOf(forearmId) is not { } part || part.Body.World.GetMass(forearmId) <= 0f)
         {
-            return 1f;
+            return 1f; // 前の試合で落ちて片付けた腕（動かない物: Fighter.Bear）にも手は無い
         }
 
         var added = part.Body.PointMassInertia();

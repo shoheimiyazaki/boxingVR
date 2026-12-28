@@ -276,6 +276,14 @@ public sealed partial class Fighter
     /// <summary>診断用の、生成時に解決された体の設定。</summary>
     public FighterTuning Tuning => _tuning;
 
+    /// <summary>腰を落とせる深さの上限（規則が無くなった試合では <see cref="FighterTuning.GroundCrouch"/>）。</summary>
+    private float MaxCrouch => _toGround ? _tuning.GroundCrouch : _tuning.MaxCrouch;
+
+    private bool _toGround;
+
+    /// <summary>倒れた相手を打ち下ろせる深さまで腰を落としてよいことにする（主審が倒れて規則が無くなったとき。レフェリーなしの試合の体と同じ）。</summary>
+    internal void CrouchToGround() => _toGround = true;
+
     /// <summary>体の剛体の現在の質量 [kg]。</summary>
     public float PartMass(int part) => _world.GetMass(part);
 
@@ -3708,6 +3716,9 @@ public sealed partial class Fighter
         /// <summary>肘打ちの間の、肘の点の目標（体フレーム。<see cref="HandCommand.ElbowTarget"/>）。null なら肘は出していない。</summary>
         public Vector3? ElbowAim { get; set; }
 
+        /// <summary>肘の向きの目標を、肩 → 拳の軸のまわりに回す角 [rad]（<see cref="HandCommand.Swivel"/>）。</summary>
+        public float Swivel { get; set; }
+
         /// <summary>目標の先走りの、拳の目標へ向かう向きの速さ [m/s]。</summary>
         public float LeadSpeedAlong(Vector3 direction) => Vector3.Dot(_leadVelocity, direction);
 
@@ -4606,6 +4617,12 @@ public sealed partial class Fighter
         /// 間はなめらかにつなぐ（場合分けしない）。柄を握った手は、武器の向きの目標（<see cref="GripWeapon"/>）を手首がいちばん楽に持てる肘の向きを選ぶ（<see cref="GripSwivel"/>）。
         /// </summary>
         private Vector3 Pole(Vector3 shoulder, BodyFrame frame, float reach, float tuck, Vector3? target = null, FighterTuning? tuning = null)
+        {
+            var pole = PoleBeforeSwivel(shoulder, frame, reach, tuck, target, tuning);
+            return Swivel == 0f || target is not { } hand ? pole : ArmIk.Swivel(shoulder, hand, pole, Swivel * Side);
+        }
+
+        private Vector3 PoleBeforeSwivel(Vector3 shoulder, BodyFrame frame, float reach, float tuck, Vector3? target, FighterTuning? tuning)
         {
             // 肘打ち: 肘の点の目標（体フレーム）がそのまま極になる（肘がその点の向きへ出る）。
             if (ElbowAim is { } elbowAim)

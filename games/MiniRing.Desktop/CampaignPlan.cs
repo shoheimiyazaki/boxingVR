@@ -23,7 +23,8 @@ internal static class CampaignPlan
 {
     /// <summary>キャンペーンに大会のある団体（表に出てくる順: IVF・WVC の 2 部門・VFC・VKF）。</summary>
     public static IReadOnlyList<Organization> Orgs { get; } =
-        [.. CampaignEvents.All.Select(e => e.Org).Distinct(StringComparer.Ordinal).SelectMany(id => Organizations.Get(id).Sections)];
+        [.. CampaignEvents.All.Select(e => e.Org).Distinct(StringComparer.Ordinal).SelectMany(id => Organizations.Get(id).Sections)
+            .Where(o => o.Section is null || CampaignEvents.All.Any(e => e.Org == o.Id && e.Division == o.Section))]; // 大会の無い部門（全撲連の真剣之部）は並べない
 
     /// <summary>全大会の見え方（表の順）。</summary>
     public static IReadOnlyList<CampaignStop> Stops(CampaignBoxer boxer, IReadOnlyList<FighterCharacter> roster) =>

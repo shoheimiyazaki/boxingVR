@@ -448,6 +448,7 @@ public sealed partial class Fighter
             }
 
             arm.ElbowAim = hand.ElbowTarget is { } elbowTarget && float.IsFinite(elbowTarget.X + elbowTarget.Y + elbowTarget.Z) ? elbowTarget : null;
+            arm.Swivel = float.IsFinite(hand.Swivel) ? Math.Clamp(hand.Swivel, -MathF.PI, MathF.PI) : 0f;
             var target = hand.TargetLocal;
             if (arm.Support is { } support)
             {

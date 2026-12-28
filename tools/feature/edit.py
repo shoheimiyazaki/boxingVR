@@ -25,6 +25,8 @@ def font(size, face=SERIF, weight=700):
         f = ImageFont.truetype(face, size)
         if "-VF" in face:  # 太さを変えられる字だけ
             f.set_variation_by_axes([weight])
+        elif "bahnschrift" in face.lower():  # 数字の字体: 太さと幅
+            f.set_variation_by_axes([min(700, weight), 100])
         _fonts[key] = f
     return _fonts[key]
 
@@ -59,7 +61,8 @@ def text(s, size, color=PAPER, face=SERIF, weight=700, stroke=0, stroke_color=IN
                     ImageDraw.Draw(g).text((size * .75, size * .75), c, font=f, fill=fill, anchor="mm")
                     im.alpha_composite(g.rotate(-90), (max(0, int(w / 2 - size * .75 + dx)), max(0, int(y + size * .92 - size * .75 + dy))))
                 else:
-                    d.text((w / 2 + dx, y + dy), c, font=f, fill=fill, anchor="ma", stroke_width=st, stroke_fill=sf)
+                    small = size * .1 if c in "ぁぃぅぇぉっゃゅょァィゥェォッャュョ" else 0  # 縦書きの小さい仮名は、右上へ寄る
+                    d.text((w / 2 + dx + small, y + dy - small), c, font=f, fill=fill, anchor="ma", stroke_width=st, stroke_fill=sf)
                 y += size * 1.08 + gap
         elif widths:
             x = m
@@ -235,6 +238,7 @@ class Show:
         self.missing, self.warnings = set(), []
         self.radio = set()  # 無線ごしの声にする行
         self.marks = []  # 章（名前, 始まり）
+        self.crowd_duck = None  # 長い音を試合の音と別に、語りの間だけこの dB 下げる（None なら試合の音と一緒）
         self.beds = []  # 試合の音と一緒に下げる長い音（ファイル, 始まり, 大きさ dB）: 客席など
 
     def chapter(self, name):
@@ -326,22 +330,32 @@ class Show:
         i = names.index(chapter)
         return self.marks[i][1], self.marks[i + 1][1] if i + 1 < len(self.marks) else self.t
 
+    size = (W, H)
+
+    def finished(self, f, now):
+        """書き出す直前のコマ（now は番組の秒）。縦長の動画は、ここで置き直す。大きさは size に合わせる。"""
+        return f
+
     def render(self, chapter, out, preview=False):
         a, b = self.range(chapter)
         subs = [c for c in self.captions() if c[0] < b and c[1] > a]
         size = ["-vf", "scale=960:-2"] if preview else []
-        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *size, "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                                "-crf", "18", "-preset", "veryfast", "-g", "120", "-video_track_timescale", "15360", out], stdin=subprocess.PIPE)
+        codec = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-b:v", "0", "-maxrate", "40M", "-bufsize", "80M"] if os.environ.get("FEATURE_ENC") == "nvenc" else ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast"]
+        enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "{}x{}".format(*self.size), "-r", str(FPS), "-i", "-", *size, *codec, "-pix_fmt", "yuv420p",
+                                "-g", "120", "-video_track_timescale", "15360", out], stdin=subprocess.PIPE)
         for it in self.items:
             if it.start + 1e-6 < a or it.start >= b - 1e-6:
                 continue
             n = int(round(it.dur * FPS))
             last, count = None, 0
             src = it.make(self, it)
+            ahead = next(src, None)
             for i in range(n):
-                f = next(src, None)
-                f = last.copy() if f is None else f
-                last = f.copy()  # 字を重ねる前の絵（素材が先に尽きたら、これを出し続ける）
+                f, ahead = ahead, next(src, None) if ahead is not None else None
+                if f is None:
+                    f = last.copy()
+                elif ahead is None:
+                    last = f.copy()  # 字を重ねる前の絵（素材が先に尽きたら、これを出し続ける）
                 t = i / FPS
                 for o in it.over:
                     o(f, t, it.dur)
@@ -349,7 +363,7 @@ class Show:
                 for s0, s1, s in subs:
                     if s0 <= now < s1:
                         subtitle(f, s, min(1, (now - s0) / .08, (s1 - now) / .08))
-                enc.stdin.write(f.tobytes())
+                enc.stdin.write(memoryview(self.finished(f, now)).cast("B"))
                 count += 1
             src.close()
         enc.stdin.close()
@@ -370,7 +384,7 @@ class Show:
 
     def mix(self, out):
         n = int((self.t + .1) * SR)
-        voice, fight, music, fx = (np.zeros((n, 2), np.float32) for _ in range(4))
+        voice, fight, music, fx, crowd = (np.zeros((n, 2), np.float32) for _ in range(5))
         cache = {}
         for line, start, _ in self.says:
             x = load(self.voices[line]["wav"])
@@ -390,7 +404,7 @@ class Show:
                     x[-k:] *= np.linspace(1, 0, k)[:, None]
                 add(fight, x, it.start, db(it.gain))
         for path, at, gain in self.beds:
-            add(fight, load(path), at, db(gain))
+            add(fight if self.crowd_duck is None else crowd, load(path), at, db(gain))
         for i, (track, a, b, skip, gain, fade_in, fade_out) in enumerate(self.songs):
             following = self.songs[i + 1][1] if i + 1 < len(self.songs) else self.t
             b = min(b if b is not None else following, self.t)
@@ -398,7 +412,7 @@ class Show:
             env = np.minimum(1, np.arange(len(x)) / max(1, fade_in * SR)) * np.clip(1 - (np.arange(len(x)) / SR - (b - a)) / fade_out, 0, 1)
             add(music, x * env[:, None].astype(np.float32), a, db(gain))
         for name, at, gain in self.sounds:
-            add(fx, sfx(name), at, db(gain))
+            add(fx, load(name) if name.endswith(".wav") else sfx(name), at, db(gain))
         # 語りの間は音楽と試合の音を下げる（0.12 s で下げ、0.5 s で戻す）
         speaking = np.zeros(n // 480 + 1, np.float32)
         for line, start, _ in self.says:
@@ -410,6 +424,8 @@ class Show:
         duck = np.repeat(duck, 480)[:n, None]
         fight, music, fx = limit(fight * db(2.5), .6), music * db(2.5), fx * db(2)
         bed = fight * (1 - duck * (1 - db(-9))) + music * (1 - duck * (1 - db(-6))) + fx
+        if self.crowd_duck is not None:
+            bed += limit(crowd * db(2.5), .5) * (1 - duck * (1 - db(-self.crowd_duck)))
         margins = []
         for line, start, _ in self.says:  # 語りが後ろの音よりどれだけ大きいか
             i, j = int(start * SR), int((start + self.seconds(line)) * SR)
@@ -463,16 +479,33 @@ def limit(x, ceiling):
     return np.clip(x * gain[:, None], -ceiling, ceiling)
 
 
+def settled(frames):
+    """先頭の 1 コマを、次のコマで置き換える。撮りの先頭のコマは、床の血の描き込み（1 コマに直すタイルに上限がある）がまだ追いついていないことがある。"""
+    first = next(frames, None)
+    if first is None:
+        return
+    second = next(frames, None)
+    yield first if second is None else second.copy()
+    if second is not None:
+        yield second
+        yield from frames
+
+
 def decode(path, a, dur, look=""):
     """動画の a 秒から dur 秒を 1 コマずつ。look は ffmpeg の絵の調整。"""
+    frames = decoded(path, a, dur, look)
+    return settled(frames) if a < 1 / FPS else frames
+
+
+def decoded(path, a, dur, look):
     vf = ",".join(v for v in [look, f"scale={W}:{H}:flags=bicubic", f"fps={FPS}"] if v)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-i", path, "-t", f"{dur + .1:.4f}", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, bufsize=W * H * 3)
     try:
         while True:
-            b = p.stdout.read(W * H * 3)
-            if len(b) < W * H * 3:
+            f = np.empty((H, W, 3), np.uint8)
+            if p.stdout.readinto(memoryview(f).cast("B")) < W * H * 3:
                 return
-            yield np.frombuffer(b, np.uint8).reshape(H, W, 3).copy()
+            yield f
     finally:
         p.stdout.close()
         p.kill()

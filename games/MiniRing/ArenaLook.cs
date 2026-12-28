@@ -76,8 +76,8 @@ public static class ArenaLook
     /// <summary>部屋の無い会場（足場だけの会場、<see cref="BoxingGame.HasRing"/> が偽）の背景の色: 霞んだ昼の空（高い所にいると分かるように、壁の色にしない）。</summary>
     public static Vector4 Sky { get; } = new(0.58f, 0.70f, 0.84f, 1f);
 
-    /// <summary>試合の背景の色: 部屋があれば壁の色、無ければ空。</summary>
-    public static Vector4 BackgroundOf(BoxingGame game) => game.HasRing ? Background : Sky;
+    /// <summary>試合の背景の色: 中継の会場（<see cref="BoxingGame.Hall"/>）ならその色、部屋があれば壁の色、無ければ空。</summary>
+    public static Vector4 BackgroundOf(BoxingGame game) => game.Hall?.Background ?? (game.HasRing ? Background : Sky);
 
     private const int Motes = 70;
 

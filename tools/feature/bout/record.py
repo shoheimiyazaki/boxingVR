@@ -27,6 +27,15 @@ STRONG = 6  # big() がこの値から「強い当たり」: 画面で金色に�
 COUNT = 1.678  # 数え 1 つの長さ [s]（10 で 16.78 s。試合の決まり）
 
 
+
+def punch(move, hand):
+    """拳の技の、出した手に合わせた名（hand は 0 が左）。MOVES は右利きの構えの名なので、サウスポーの選手は左右が入れ替わる。"""
+    name = MOVES.get(move)
+    if name and ("左" in name and hand == 1 or "右" in name and hand == 0):
+        return name.translate(str.maketrans("左右", "右左"))
+    return name
+
+
 def _num(x):
     try:
         return float(x)
@@ -90,7 +99,7 @@ class Bout:
         name = None
         if tool.startswith("fist"):
             near = [m for m in self.moves if m[1] == r["attacker"] and m[2] == hand and -.05 < t - m[0] < .7]
-            name = MOVES.get(near[-1][3]) if near else None
+            name = punch(near[-1][3], hand) if near else None
             name = name or ("盾を持つ手" if hand == 0 and r["attacker"] in self.shield else "左の拳" if hand == 0 else "右の拳")
         name = name or next((v for k, v in TOOLS.items() if k in tool.lower()), "足" if "kick" in tool.lower() or "foot" in tool.lower() else "武器")
         zone = r["zone"]

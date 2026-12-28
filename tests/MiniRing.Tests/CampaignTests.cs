@@ -317,7 +317,12 @@ public sealed class CampaignTests
         var expanded = CampaignEvents.FromJson("""{ "events": [ { "id": "x", "name": "X {division}", "org": "ivf", "tier": "rookie", "record": { "scope": "career", "maxBouts": 4 } } ] }""");
         Assert.AreEqual(Organizations.Get("ivf").Divisions.Count, expanded.Count);
         Assert.AreEqual("X ヘビー級", expanded[^1].Name);
-        Assert.AreEqual(Organizations.All.Values.Sum(o => 3 * o.Divisions.Count), CampaignEvents.All.Count);
+        foreach (var org in Organizations.All.Values)
+        {
+            var home = CampaignEvents.All.Where(e => e.Org == org.Id).GroupBy(e => e.Division.Id).ToList();
+            Assert.IsTrue(home.All(g => g.Count() == 3), $"{org.Id}: 新人戦・ランキング戦・タイトルがそろう");
+            Assert.IsTrue(home.Any(g => g.Key == org.Divisions[0].Id), org.Id);
+        }
     }
 
     /// <summary>既定の置き場は LocalApplicationData の下のゲームのフォルダー（作業フォルダーでない）。</summary>

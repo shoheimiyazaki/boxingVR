@@ -54,6 +54,7 @@ internal static class TvLocale
             case "リングの外へ": return "out of the ring";
             case "10 カウント": return "10-count";
             case "失神": return "knocked out cold";
+            case "体崩れ": return "unable to continue";
             case "失血": return "blood loss";
             case "酸欠": return "brain hypoxia";
         }

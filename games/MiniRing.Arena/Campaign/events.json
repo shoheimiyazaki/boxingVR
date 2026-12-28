@@ -1,6 +1,6 @@
 {
   // キャンペーンの大会（2026-11-26 作り直し、docs/plans/CAMPAIGN_PLAN.md）。コードに団体名・大会名の分岐を書かず、条件はこの表と団体のファイルの値だけ。
-  // 1 行は「大会の型」で、団体の階級ごとに 1 つずつ大会になる（IVF は 5 階級 × 3 = 15 大会、WVC は 2 部門 × 3 = 6 大会、無差別の VFC・VKF は 1 つずつ）。
+  // 1 行は「大会の型」で、団体の階級ごとに 1 つずつ大会になる（IVF は 5 階級 × 3 = 15 大会、WVC は 2 部門 × 3 = 6 大会、無差別の VFC は 1 つずつ。divisions を書けば、その階級・部門だけ: 全撲連の真剣之部は、まだランキングが無いので大会を置かない）。
   // 出られるかは、どの大会も同じ式で決まる（CampaignLadder.Check）:
   //   1. 団体の出場の条件（entry: はめる物・武器・教科書）
   //   2. 階級: 計量の体重で入る階級がこの大会の階級か。団体の entry.weighIn が true なら、上限を超えた選手は前日計量で失格（理由を見せる）
@@ -31,10 +31,10 @@
     { "id": "vfc-ranking", "name": "VFC ランキング戦", "org": "vfc", "tier": "ranking", "climb": 0.25, "record": { "scope": "org", "minWins": 1 },
       "note": "VFC で 1 勝した選手が、上の席の相手に挑む" },
     { "id": "vfc-title", "name": "VFC 王者戦", "org": "vfc", "tier": "title", "maxSeat": 1, "note": "ランキング 1 位が王者に挑む" },
-    { "id": "vkf-rookie", "name": "VKF 新人戦", "org": "vkf", "tier": "rookie", "education": "textbook",
-      "note": "防具なし・木刀の三本勝負。木刀は団体が渡すので、どの選手でも出られる" },
-    { "id": "vkf-ranking", "name": "VKF ランキング戦", "org": "vkf", "tier": "ranking", "climb": 0.25, "record": { "scope": "org", "minWins": 1 },
-      "note": "VKF で 1 勝した選手が、上の席の相手に挑む" },
-    { "id": "vkf-title", "name": "VKF 選手権", "org": "vkf", "tier": "title", "maxSeat": 1, "note": "ランキング 1 位が王者に挑む" }
+    { "id": "vkf-rookie", "name": "全撲連 新人戦", "org": "vkf", "divisions": ["open"], "tier": "rookie", "education": "textbook",
+      "note": "防具なし・木刀の三本勝負。木刀は連盟が渡すので、どの選手でも出られる" },
+    { "id": "vkf-ranking", "name": "全撲連 ランキング戦", "org": "vkf", "divisions": ["open"], "tier": "ranking", "climb": 0.25, "record": { "scope": "org", "minWins": 1 },
+      "note": "撲刀で 1 勝した選手が、上の席の相手に挑む" },
+    { "id": "vkf-title", "name": "世界撲刀選手権大会", "org": "vkf", "divisions": ["open"], "tier": "title", "maxSeat": 1, "note": "ランキング 1 位が王者に挑む" }
   ]
 }

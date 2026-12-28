@@ -89,6 +89,8 @@ LLM に全部書かせるときは、上の 2〜4 を手順の道具に任せる
 
 2 エージェントプロスペクティブ制（[styles/prospective.md](styles/prospective.md)）は、台本を後から書かず、実況と解説の 2 つの LLM が試合の進行に合わせて話す。参照用の文書は [kb/](kb/)（ルール・選手・武器・現実のボクシング・武術・これまでの中継。選手の文書は `node tools/tvshow/kb/build-characters.js` で名簿から作り直す）で、実況と解説には別の索引（`kb/index-announcer.md`・`kb/index-analyst.md`）を渡す。 1 試合を番組として組む道具（問い・撮り・見直し・画面の字まで）は [BOUT_SHOW.md](BOUT_SHOW.md)。
 
+大会まるごと（4〜6 試合）の番組で、休みと決着の後に「当たり → 体の中 → 結果」を測った記録から解説する語りは、別の道具と決まりで書く: [NIGHT_SHOW.md](NIGHT_SHOW.md)。
+
 ## 5. 書く形（bN.extras.json）
 
 ```json
