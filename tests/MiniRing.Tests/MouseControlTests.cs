@@ -9,7 +9,7 @@ namespace MiniRing.Tests;
 /// <summary>マウスの操作（2026-12-28、<c>run-mouse.cmd</c>）: 座標の積み方・上半身の補助・向きの振りと受け・真後ろの視点。</summary>
 [TestClass]
 [TestCategory("slow")]
-public partial class MouseControlTests
+public class MouseControlTests
 {
     private const float Dt = 1f / 240f;
 
@@ -233,7 +233,7 @@ public partial class MouseControlTests
         }
     }
 
-    private static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
+    internal static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
     {
         var match = new MatchSelection(MatchMode.Single, CharacterRoster.Get("jin"), CharacterRoster.Get("jin"), Competition: Competition.Practice(MiniRing.Arena.Organizations.Get("vkf")));
         using var game = new BoxingGame(corners: match.Corners with { Cpu = _ => new Cutter(aim, near), UseWeaponBots = false });

@@ -33,8 +33,20 @@ internal sealed class SwingBench
     private static readonly IReadOnlyList<MoveFile> Forms = MoveExport.KatanaFlows();
 
     private ImmutableStack<SwingDraft> _history = [];
+    private IReadOnlyList<(MoveFile Move, string Path)> _own = [];
+    private Func<string, float?> _ownStandoff = _ => null;
 
     public SwingBench(string form = "flow-men") => Start(Forms.First(f => f.Id == form));
+
+    /// <summary>
+    /// 見せているファイターの自分の型（パッケージの <c>moves/</c>）と、型ごとの間合いの差分（教育の <c>Forms.&lt;型&gt;.Reach</c>、無ければ null）を渡す。
+    /// 型を替えるキーは自分の型を先に回り、同じ名前の組み込みの型は隠す（試合でも差し替わる）。
+    /// </summary>
+    public void Use(IReadOnlyList<(MoveFile Move, string Path)> own, Func<string, float?> standoff) => (_own, _ownStandoff) = (own, standoff);
+
+    /// <summary>型を替えるキーで回る順: 自分の型、差し替えていない組み込みの型。</summary>
+    private IReadOnlyList<(MoveFile Move, string? Path)> Choices =>
+        [.. _own.Select(o => (o.Move, (string?)o.Path)), .. Forms.Where(f => _own.All(o => o.Move.Id != f.Id)).Select(f => (f, (string?)null))];
 
     public SwingDraft Draft { get; private set; } = null!;
 
@@ -69,14 +81,14 @@ internal sealed class SwingBench
     public (int Swings, int Points) Tally { get; private set; }
 
     /// <summary>試合と同じ間合いの直しを含む、試し切り 1 回。</summary>
-    public SwingTrial NewTrial(float armReach) => new(Weapon, Draft.Move, armReach, Opponent, SwingTrial.StandoffOf(Weapon, Base) + Standoff);
+    public SwingTrial NewTrial(float armReach) => new(Weapon, Draft.Move, armReach, Opponent, (_ownStandoff(Base) ?? SwingTrial.StandoffOf(Weapon, Base)) + Standoff);
 
     public SwordMotion Motion() => FormSwordsman.BuildFlow(Weapon, Draft.Move);
 
-    /// <summary>この型から始める。組み込みの型でなければ、読んだファイルと同じ名前へ書き戻す。</summary>
+    /// <summary>この型から始める。ファイルから読んだ型は同じ名前へ書き戻し、組み込みの型は新しい名前（<c>my-…</c>）にする。</summary>
     public void Open(MoveFile move, string? path = null)
     {
-        var builtIn = Forms.Any(f => f.Id == move.Id);
+        var builtIn = path is null && Forms.Any(f => f.Id == move.Id);
         if (builtIn) { Start(move); }
         else
         {
@@ -154,11 +166,12 @@ internal sealed class SwingBench
 
         if (keys.Form != 0)
         {
-            var now = Forms.Select((f, i) => (f.Id, i)).FirstOrDefault(f => f.Id == Base, (Id: "", i: keys.Form > 0 ? -1 : 0)).i;
-            Start(Forms[(now + keys.Form + Forms.Count) % Forms.Count]);
-            ClearResults();
+            var choices = Choices;
+            var now = choices.Select((f, i) => (f.Move.Id, i)).FirstOrDefault(f => f.Id == Base, (Id: "", i: keys.Form > 0 ? -1 : 0)).i;
+            var (next, path) = choices[(now + keys.Form + choices.Count) % choices.Count];
+            Open(next, path);
         }
-        else if (keys.Reset && Forms.FirstOrDefault(f => f.Id == Base) is { } form)
+        else if (keys.Reset && Choices.FirstOrDefault(f => f.Move.Id == Base).Move is { } form)
         {
             Edit(SwingDraft.From(form).Named(Draft.Move.Id));
         }

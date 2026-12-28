@@ -100,6 +100,7 @@ internal sealed partial class StudioGame
     {
         _swingRecorded = false;
         _swingPath = null;
+        _bench.Use(SwingStore.Own(_root, fighter), SwingStore.StandoffsOf(fighter));
         if (Interlocked.Exchange(ref _pendingSwing, null) is { } name) { OpenNamed(fighter.Id, name); }
         var body = CharacterBout.For(fighter, CharacterRoster.All.First(c => c.Id != fighter.Id), 1, referee: false);
         var weapon = _bench.Weapon;

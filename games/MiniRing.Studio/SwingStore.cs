@@ -32,6 +32,17 @@ internal static class SwingStore
         return free;
     }
 
+    /// <summary>このファイターのパッケージの型（<c>moves/</c>、名前の順）と、そのファイル。組み込みのファイターなら空。</summary>
+    public static IReadOnlyList<(MoveFile Move, string Path)> Own(string root, FighterCharacter fighter) =>
+        InPackage(root, fighter) ? [.. fighter.Moves.Flows.Keys.Order(StringComparer.Ordinal).Select(id => (Id: id, Path: PathOf(root, fighter, id))).Where(f => File.Exists(f.Path)).Select(f => (Find(root, fighter.Id, f.Id).Move, f.Path))] : [];
+
+    /// <summary>型の名前 → 教育が持つ間合いの差分 [m]（<c>education.weaponBot.Forms.&lt;型&gt;.Reach</c>）。書いていなければ null。</summary>
+    public static Func<string, float?> StandoffsOf(FighterCharacter fighter)
+    {
+        var forms = fighter.Education.WeaponBot?["Forms"]?.AsObject();
+        return name => (float?)forms?[name]?["Reach"];
+    }
+
     /// <summary>名前で読む: パッケージの技 → 下書き → 組み込みの型（<c>flow-</c> は省ける）。無ければ <see cref="InvalidDataException"/>。</summary>
     public static MoveFile Load(string root, string fighterId, string name) => Find(root, fighterId, name).Move;
 
