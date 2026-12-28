@@ -44,10 +44,41 @@ internal sealed partial class StudioGame
     /// <summary>名前の型を開く（<c>--move</c>・MCP の <c>show(scene: "swing", move: …)</c>）。主スレッドから呼ぶ。</summary>
     internal void OpenSwing(string name)
     {
-        if (FighterId is { } id) { _bench.Open(SwingStore.Load(_root, id, name)); }
+        if (FighterId is { } id) { OpenNamed(id, name); }
     }
 
     private string? _pendingSwing;
+    private bool _escapeHeld;
+    private bool _escapeTaken;
+    private SwingDraft? _escapeWarned;
+
+    /// <summary>
+    /// Escape: 手を動かしている間は取り消し（窓は閉じない）。技づくりに保存していない型があれば、1 度目は知らせるだけで、同じ型のままもう 1 度押すと閉じる。
+    /// 押した瞬間に決め、離すまで同じ扱いにする。
+    /// </summary>
+    public bool HandleSystemMenuKey(bool systemMenuKeyHeld)
+    {
+        if (systemMenuKeyHeld && !_escapeHeld)
+        {
+            var moving = (Current?.PoseScene?.Active ?? StudioPoseScene.Mode.None) != StudioPoseScene.Mode.None;
+            var unsaved = Scene == "swing" && _bench.Changed && !ReferenceEquals(_escapeWarned, _bench.Draft);
+            _escapeTaken = moving || unsaved;
+            if (!moving && unsaved)
+            {
+                _escapeWarned = _bench.Draft;
+                _log.Add("保存していない型があります。S で保存、もう一度 Escape で捨てて終了", _clock.Elapsed.TotalSeconds);
+            }
+        }
+
+        _escapeHeld = systemMenuKeyHeld;
+        return _escapeTaken && systemMenuKeyHeld;
+    }
+
+    private void OpenNamed(string fighterId, string name)
+    {
+        var (move, path) = SwingStore.Find(_root, fighterId, name);
+        _bench.Open(move, path);
+    }
     private Vector3? _stageShift;
 
     /// <summary>つなぎ（別のスレッド）から型を開く。名前が無ければここで <see cref="InvalidDataException"/>、開くのは次の <see cref="Step"/>。</summary>
@@ -69,7 +100,7 @@ internal sealed partial class StudioGame
     {
         _swingRecorded = false;
         _swingPath = null;
-        if (Interlocked.Exchange(ref _pendingSwing, null) is { } name) { _bench.Open(SwingStore.Load(_root, fighter.Id, name)); }
+        if (Interlocked.Exchange(ref _pendingSwing, null) is { } name) { OpenNamed(fighter.Id, name); }
         var body = CharacterBout.For(fighter, CharacterRoster.All.First(c => c.Id != fighter.Id), 1, referee: false);
         var weapon = _bench.Weapon;
         SwingTrial? trial = null;
@@ -247,9 +278,9 @@ internal sealed partial class StudioGame
     {
         try
         {
-            var name = _bench.Owned ? _bench.Draft.Move.Id : SwingStore.FreeName(_root, fighter, _bench.Draft.Move.Id);
+            var name = SwingStore.NameToSave(_root, fighter, _bench.Draft.Move.Id, _bench.OwnedPath);
             var path = SwingStore.Save(_root, fighter, _bench.Draft.Named(name).Move, MoveSaved);
-            _bench.Saved(name);
+            _bench.Saved(name, path);
             _log.Add($"{name} を保存しました: {path}", _clock.Elapsed.TotalSeconds);
             _log.Add(SwingStore.InPackage(_root, fighter)
                 ? $"試合で使うには fighter.json の education.weaponBot.TechniqueWeights に \"{name}\": 2 のように重みを書く"

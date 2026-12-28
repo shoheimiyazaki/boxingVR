@@ -1,5 +1,7 @@
 using System.Numerics;
+using MiniRing.Bots;
 using MiniRing.Motion;
+using MiniRing.Weapons;
 
 namespace MiniRing.Training;
 
@@ -117,7 +119,9 @@ public sealed record SwingDraft
         var before = Array.FindLastIndex(c.Hand, k => k.Time <= c.Strikes[0]);
         var from = Math.Max(0, before - 1);
         var to = Math.Min(c.Hand.Length - 1, before + 1);
-        if (from >= to || Vector3.Dot(Vector3.Normalize(c.Hand[from].Axis), Vector3.Normalize(c.Hand[to].Axis)) > MathF.Cos(float.DegreesToRadians(PlaneDegrees)))
+        // 軸がほぼ真反対でも面は決まらない（どの面を通っても半回転）。
+        if (from >= to || MathF.Abs(Vector3.Dot(Vector3.Normalize(c.Hand[from].Axis), Vector3.Normalize(c.Hand[to].Axis))) is var along && along > MathF.Cos(float.DegreesToRadians(PlaneDegrees))
+            && (along > 0.999f || Vector3.Dot(c.Hand[from].Axis, c.Hand[to].Axis) > 0f))
         {
             return this;
         }
@@ -170,7 +174,7 @@ public sealed record SwingDraft
         {
             var gaps = (float[])Move.Gaps!.Clone();
             gaps[cut - 1] = MathF.Max(MinStep, gaps[cut - 1] + time - now);
-            return From(Move with { Gaps = gaps });
+            return OrSame(Move with { Gaps = gaps });
         }
 
         var old = c.Hand[index].Time;
@@ -248,7 +252,25 @@ public sealed record SwingDraft
     {
         var cuts = (FlowForms.Cut[])Move.Cuts!.Clone();
         cuts[cut] = value;
-        return From(Move with { Cuts = cuts });
+        return OrSame(Move with { Cuts = cuts });
+    }
+
+    /// <summary>
+    /// 編集の結果が技として組み立てられれば、その値。組み立てられなければ（つないだ斬りの胴の鍵が前の斬りの鍵を追い越すなど）編集しなかったことにする。
+    /// 組み立ては試合と同じ <see cref="FormSwordsman.BuildFlow"/> に聞く（つなぎの決まりをここに書き写さない）。
+    /// </summary>
+    private SwingDraft OrSame(MoveFile move)
+    {
+        try
+        {
+            var next = From(move);
+            _ = FormSwordsman.BuildFlow(WeaponKind.Katana, move);
+            return next;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidDataException)
+        {
+            return this;
+        }
     }
 
     /// <summary>斬りごとの、型の始まりからの時刻のずれ（<see cref="FlowForms.Build"/> のつなぎと同じ式）。</summary>

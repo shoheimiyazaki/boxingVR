@@ -33,7 +33,10 @@ internal static class SwingStore
     }
 
     /// <summary>名前で読む: パッケージの技 → 下書き → 組み込みの型（<c>flow-</c> は省ける）。無ければ <see cref="InvalidDataException"/>。</summary>
-    public static MoveFile Load(string root, string fighterId, string name)
+    public static MoveFile Load(string root, string fighterId, string name) => Find(root, fighterId, name).Move;
+
+    /// <summary><see cref="Load"/> と、読んだファイル（組み込みの型なら null）。</summary>
+    public static (MoveFile Move, string? Path) Find(string root, string fighterId, string name)
     {
         if (!FighterPackage.IsValidId(name) || !FighterPackage.IsValidId(fighterId))
         {
@@ -45,13 +48,17 @@ internal static class SwingStore
             var path = Path.Combine(folder, name + Extension);
             if (File.Exists(path))
             {
-                return SwingDraft(MoveFile.Load(path));
+                return (SwingDraft(MoveFile.Load(path)), path);
             }
         }
 
-        return MoveExport.KatanaFlows().FirstOrDefault(m => m.Id == name || m.Id == "flow-" + name)
-            ?? throw new InvalidDataException($"型 {name} がありません（組み込み: {string.Join(", ", MoveExport.KatanaFlows().Select(m => m.Id))}）");
+        return (MoveExport.KatanaFlows().FirstOrDefault(m => m.Id == name || m.Id == "flow-" + name)
+            ?? throw new InvalidDataException($"型 {name} がありません（組み込み: {string.Join(", ", MoveExport.KatanaFlows().Select(m => m.Id))}）"), null);
     }
+
+    /// <summary>保存する名前: 保存先が <paramref name="owned"/>（机が読んだ / 書いたファイル）そのものなら同じ名前、違えば空いている名前。</summary>
+    public static string NameToSave(string root, FighterCharacter fighter, string name, string? owned) =>
+        owned is not null && string.Equals(Path.GetFullPath(PathOf(root, fighter, name)), Path.GetFullPath(owned), StringComparison.OrdinalIgnoreCase) ? name : FreeName(root, fighter, name);
 
     private static MoveFile SwingDraft(MoveFile move) => Training.SwingDraft.From(move).Move;
 

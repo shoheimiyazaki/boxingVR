@@ -47,6 +47,24 @@ public sealed class SwingDraftTests
         Assert.AreEqual(before.Right, draft.FrameOf(3, SwordForms.KatanaSpacing).Right, "元の下書きは変わらない");
     }
 
+    /// <summary>どの型のどの鍵を何回消しても、組み立てられない型にはならない（つないだ斬りの胴の鍵が前の斬りを追い越す編集は受け付けない）。</summary>
+    [TestMethod]
+    public void RemovingKeys_NeverLeavesAFormThatCannotBeBuilt()
+    {
+        foreach (var move in MoveExport.KatanaFlows())
+        {
+            for (var key = 0; key < SwingDraft.From(move).Keys.Count; key++)
+            {
+                var draft = SwingDraft.From(move);
+                for (var i = 0; i < 4 && key < draft.Keys.Count; i++)
+                {
+                    draft = draft.Remove(key);
+                    _ = MiniRing.Bots.FormSwordsman.BuildFlow(WeaponKind.Katana, draft.Move);
+                }
+            }
+        }
+    }
+
     [TestMethod]
     public void AlignEdge_KeepsTheTextbookEdges_AndCorrectsATurnedOne()
     {

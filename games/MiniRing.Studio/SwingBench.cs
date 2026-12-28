@@ -41,8 +41,8 @@ internal sealed class SwingBench
     /// <summary>始まりの型（組み込みの型の名前か、読んだファイルの名前）。</summary>
     public string Base { get; private set; } = "";
 
-    /// <summary>この名前のファイルを、この机が読むか書くかしたか（同じ名前で上書きしてよい）。</summary>
-    public bool Owned { get; private set; }
+    /// <summary>この机が読むか書くかしたファイル。保存先がこれと同じときだけ上書きしてよい（別のファイターの同じ名前の技は別の物）。</summary>
+    public string? OwnedPath { get; private set; }
 
     public bool Changed { get; private set; }
     public int Key { get; private set; }
@@ -74,14 +74,14 @@ internal sealed class SwingBench
     public SwordMotion Motion() => FormSwordsman.BuildFlow(Weapon, Draft.Move);
 
     /// <summary>この型から始める。組み込みの型でなければ、読んだファイルと同じ名前へ書き戻す。</summary>
-    public void Open(MoveFile move)
+    public void Open(MoveFile move, string? path = null)
     {
         var builtIn = Forms.Any(f => f.Id == move.Id);
         if (builtIn) { Start(move); }
         else
         {
             _history = [];
-            (Draft, Base, Owned, Changed, Cutting) = (SwingDraft.From(move), BaseOf(move.Id), true, false, false);
+            (Draft, Base, OwnedPath, Changed, Cutting) = (SwingDraft.From(move), BaseOf(move.Id), path, false, false);
             Key = StrikeKey();
         }
 
@@ -98,7 +98,7 @@ internal sealed class SwingBench
     {
         var name = ShortName(form.Id);
         _history = [];
-        (Draft, Base, Owned, Changed, Cutting) = (SwingDraft.From(form).Named("my-" + name), form.Id, false, false, false);
+        (Draft, Base, OwnedPath, Changed, Cutting) = (SwingDraft.From(form).Named("my-" + name), form.Id, null, false, false);
         Key = StrikeKey();
     }
 
@@ -185,5 +185,5 @@ internal sealed class SwingBench
     private void ClearResults() => (Previous, Last, Bamboo, Tally) = (null, null, null, (0, 0));
 
     /// <summary>書いた後に呼ぶ。</summary>
-    public void Saved(string name) => (Draft, Owned, Changed) = (Draft.Named(name), true, false);
+    public void Saved(string name, string path) => (Draft, OwnedPath, Changed) = (Draft.Named(name), path, false);
 }

@@ -105,6 +105,11 @@ public sealed class SwingBenchTests
             var (loaded, error) = FighterLoader.Load(root, "my-jin");
             Assert.IsNotNull(loaded, error);
             Assert.IsTrue(loaded.Moves.Flows.ContainsKey("my-kesa"));
+
+            // 同じファイルへは書き戻す。別のファイターに替えたら、同じ名前の技があっても上書きしない。
+            Assert.AreEqual("my-kesa", SwingStore.NameToSave(root, own, "my-kesa", saved));
+            Assert.AreEqual("my-kesa-2", SwingStore.NameToSave(root, own, "my-kesa", path));
+            Assert.AreEqual("my-kesa-2", SwingStore.NameToSave(root, own, "my-kesa", null));
         }
         finally { if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); } }
     }
@@ -146,9 +151,23 @@ public sealed class StudioSwingSceneTests
         using var studio = new StudioGame(root, new ActivityLog(), "jin", "swing");
         Until(studio, () => studio.PoseSceneNow is not null);
         var screen = new Vector2(960f, 1000f);
+
+        // Escape: 変えていなければ閉じる。手を動かしている間は取り消しだけ。保存していない型があれば 1 度目は止める。
+        Assert.IsFalse(studio.HandleSystemMenuKey(true));
+        studio.HandleSystemMenuKey(false);
+        studio.SwingInput(default, screen, false, false, false, default(PoseKeys) with { Grab = true }, default);
+        Assert.IsTrue(studio.HandleSystemMenuKey(true));
+        studio.SwingInput(default, screen, false, false, false, default(PoseKeys) with { Cancel = true }, default);
+        Assert.IsTrue(studio.HandleSystemMenuKey(true), "押し続けている間も閉じない");
+        studio.HandleSystemMenuKey(false);
+
         studio.SwingInput(default, screen, false, false, false, default, new SwingKeys(Step: 1));
         studio.SwingInput(default, screen, false, false, false, default, new SwingKeys(Time: 1));
         var move = studio.Bench.Draft.Move;
+        Assert.IsTrue(studio.HandleSystemMenuKey(true), "保存していない型を、1 度の Escape で捨てない");
+        studio.HandleSystemMenuKey(false);
+        Assert.IsFalse(studio.HandleSystemMenuKey(true), "同じ型のままもう 1 度押せば閉じる");
+        studio.HandleSystemMenuKey(false);
         studio.SwingInput(default, screen, false, false, false, default, new SwingKeys(Cut: true));
         Until(studio, () => studio.Bench.Tally.Swings == 1);
 
