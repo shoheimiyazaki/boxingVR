@@ -12,6 +12,8 @@ namespace MiniRing.Arena;
 /// 団体の決まり（一本・反則・主審・渡す武器）のまま、1 人の教育の案を同じ相手・同じ種・同じ赤白で回して比べる（<c>orgduel</c>）。順位の記録には残さない。
 /// 1 試合 1 行の JSON に、勝敗・一本と、剣士の技 1 回ごとの「始めた時に相手が何をしていたか」を書く。後の先（相手が先に振り、その打ちを外させて返す）を数えるため。読むだけで試合は変えない。
 /// <para>案は <c>--cands</c> のフォルダの JSON（<c>{"weaponBot":{…},"style":{…}}</c>。ファイル名が案の名前）。</para>
+/// <para>案の <c>flows</c>（型のファイルの中身の並び）は選手の技になる（同じ名前なら差し替え）。団体の一覧に無い名前の技は試合では使えない（重み 0）ので、
+/// 比べる間だけ案の重みで使わせる（<see cref="WithOwnMoves"/>）。試合に出すには団体の一覧（<c>entry.forms</c>）に名前が要る。</para>
 /// </summary>
 internal static class OrgDuel
 {
@@ -80,9 +82,28 @@ internal static class OrgDuel
         }
     }
 
+    /// <summary>団体の武器を持った <paramref name="entered"/> に、案（<paramref name="taught"/>）が新しい名前の技へ付けた重みを戻す。無ければそのまま。</summary>
+    internal static FighterCharacter WithOwnMoves(FighterCharacter entered, FighterCharacter taught)
+    {
+        const string key = nameof(WeaponStyle.TechniqueWeights);
+        var known = FormSwordsman.FormNames(entered.Weapon!.Value);
+        var own = taught.Education.WeaponBot?[key]?.AsObject().Where(p => entered.Moves.Flows.ContainsKey(p.Key) && !known.Contains(p.Key)).ToList() ?? [];
+        if (own.Count == 0)
+        {
+            return entered;
+        }
+
+        var bot = entered.Education.WeaponBot?.DeepClone().AsObject() ?? [];
+        var weights = bot[key]?.AsObject() ?? [];
+        own.ForEach(p => weights[p.Key] = p.Value?.DeepClone());
+        bot[key] = weights;
+        return entered with { Education = entered.Education with { WeaponBot = bot } };
+    }
+
     private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand)
     {
         var (red, blue, entered) = OrgBouts.Enter(org, whoRed ? who : opponent, whoRed ? opponent : who, division);
+        (red, blue) = whoRed ? (WithOwnMoves(red, who), blue) : (red, WithOwnMoves(blue, who));
         var techs = new List<Tech>();
         var result = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             MatchRules.Tv.Rounds, [seed], CircuitLeague.Speed, CircuitLeague.Fps, red, blue, referee: true, MatchRules.Tv.BreakSeconds, org.In(entered),
