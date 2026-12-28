@@ -6,7 +6,7 @@ namespace MiniRing.Motion;
 
 /// <summary>
 /// 向きで振る・受ける武器の操作（2026-12-28）: 攻めを押している間は <c>aim</c>（画面の右・上が正、長さ 1 まで）の側へ振りかぶり、離すと反対側へ斬り抜く。
-/// 守りを押している間は <c>aim</c> の側から来る打ちの道に、刃を置いておく（<see cref="Ward"/>。向きが無ければ、相手の刃の先がある側）。
+/// 守りを押している間は <c>aim</c> の側（向きが無ければ上）へ刃を出し、刃の交わる間合いでは相手の刃の先が外れた側へ追って道を塞ぐ（<see cref="Cover"/>・<see cref="Ward"/>）。
 /// 向きの種類（面・胴・袈裟…）では分けず、振りかぶり・斬り・受けとも向きの連続の式。出すのは目標だけで、体と武器は物理で追う。
 /// </summary>
 public sealed class BladeGesture(WeaponKind weapon)
@@ -28,6 +28,16 @@ public sealed class BladeGesture(WeaponKind weapon)
     /// <summary>振りかぶりの形が取れたとみなす、手の残り [腕の長さ]と刃の残り [rad]（取れるまで斬り始めない: 短く押しても振りかぶってから斬る）。</summary>
     private const float ReadyHand = 0.12f;
     private const float ReadyTurn = 0.3f;
+
+    /// <summary>
+    /// 刃の交わる間合いで、選んだ側へ先に寄せておく割合。1 = 選んだ側に置いたまま、0 = 相手の刃を追うだけ。
+    /// 大きいほど正面が空き、相手の刃が胸・前腕に触れる: 5 つの向きから斬られる 12 秒 × 6 つの間合いの当たりの合計は、
+    /// 0.7 で 135、0.5 で 110、0.3 で 90、0.2 で 82、0 で 81、立つだけ 105（2026-12-28、試験 <c>WardingProbe</c> と同じ相手）。
+    /// </summary>
+    private const float ChosenShare = 0.2f;
+
+    /// <summary>刃どうしが届き始めてから、相手の刃を追う受けへ移りきるまでの間合い [腕の長さ]。</summary>
+    private const float EngageDepth = 0.5f;
 
     private readonly MotionFrame _guard = FormSwordsman.Guard(weapon);
     private readonly float _spacing = FormSwordsman.Spacing(weapon);
@@ -71,7 +81,7 @@ public sealed class BladeGesture(WeaponKind weapon)
         if (guard)
         {
             Cancel();
-            Toward(Ward(InBody(limited.Length() >= ThrustBelow ? Vector2.Normalize(limited) : Watch(sense))), dt);
+            Toward(Ward(InBody(Cover(sense, limited.Length() >= ThrustBelow ? Vector2.Normalize(limited) : null))), dt);
         }
         else
         {
@@ -236,31 +246,43 @@ public sealed class BladeGesture(WeaponKind weapon)
     }
 
     /// <summary>
-    /// 向きを選んでいないときに見る側（画面の向き）: 相手の刃の先が、自分の頭の高さの前から見てどちら側にあるか（振りかぶった側から来る）。
-    /// 先が真ん中の近くにあるうちは、いちばん多い上。
+    /// 受ける側（画面の向き、長さ 1 まで。0 = 構えのまま正面を保つ）: 刃の届かない間合いでは選んだ側 <paramref name="chosen"/>（無ければ上）、
+    /// 届く間合いでは、相手の刃の先が「相手の握り → 自分の胸」の線から外れた向きと量に、選んだ側を（選んでいれば）<see cref="ChosenShare"/> だけ足したもの。
+    /// 振りかぶれば先が外れた側へ、斬りが体の前を横切れば反対の側へ、連続に移る。先が線の上にある（構えて向き合っている）間は、構えの刃が正面を塞ぐ。
+    /// 2026-12-28 までは選んだ側に置いたままだった。型の経路の斬りは振りかぶった側から反対の側へ速く抜けるので、置いた刃の外を通り、
+    /// 刃の触れた振りは 30 本中 21 本（立つだけで構えていれば 28 本）だった。
     /// </summary>
-    private static Vector2 Watch(in FighterSense sense)
+    private Vector2 Cover(in FighterSense sense, Vector2? chosen)
     {
-        var tip = sense.OpponentBlade.Present ? sense.OpponentBlade.Point ?? sense.OpponentBlade.Tip : sense.OpponentHead;
-        var local = sense.Self.WorldToLocal(tip) / sense.ArmReach;
-        var side = new Vector2(-local.X, MathF.Max(0f, local.Y) + 0.6f);
-        return Vector2.Normalize(side);
+        var ready = chosen ?? Vector2.UnitY; // 選んでいなければ、いちばん多い上に備える
+        if (!sense.OpponentBlade.Present) { return ready; }
+        var hilt = sense.Self.WorldToLocal(sense.OpponentBlade.Hilt) / sense.ArmReach;
+        var blade = (sense.Self.WorldToLocal(sense.OpponentBlade.Point ?? sense.OpponentBlade.Tip) / sense.ArmReach) - hilt;
+        var distance = hilt.Length();
+        if (distance < 1e-3f) { return ready; }
+        var line = hilt / distance;
+        var off = blade - (line * Vector3.Dot(blade, line));
+        var touch = _guard.Right.Z + (sense.SelfWeapon.Reach / sense.ArmReach) + blade.Length(); // 両方の刃が届き始める間合い
+        var engaged = Smooth((touch - distance) / EngageDepth);
+        var sum = (ready * float.Lerp(1f, chosen is null ? 0f : ChosenShare, engaged)) + (new Vector2(-off.X, off.Y) * engaged);
+        return sum.LengthSquared() > 1f ? Vector2.Normalize(sum) : sum;
     }
 
     /// <summary>
-    /// 置く受け: <paramref name="d"/>（体フレーム）の側から来る打ちの道を、刃で横切る。刃は来る向きに直角、手は狙われる線の外側の端。
-    /// 上なら握りを額の前へ上げて刃を横たえ、左右なら手をその側へ寄せて刃を立てる。
-    /// 相手の振りを読んでから置くボットの解（<see cref="WeaponDefense.Parry"/>）は、読み始めが当たる 0.07 s 前（docs/WEAPON_DEFENSE.md §23）で間に合わず、
-    /// 5 つの向きから斬る相手のドリルで被弾が減らなかった（立つだけ 33、解 42、置く受け 20）。だから押している間ずっと置いておく。
+    /// 受けの姿勢: <paramref name="side"/>（体フレーム、長さ 1 まで）の側から来る打ちの道を、刃で横切る。刃は来る向きに直角、手は狙われる線の外側の端。
+    /// 上なら握りを額の前へ上げて刃を横たえ、左右なら手をその側へ寄せて刃を立てる。短いほど構えに近い（0 = 構え）。
     /// </summary>
-    private MotionFrame Ward(Vector3 d)
+    private MotionFrame Ward(Vector3 side)
     {
+        var amount = side.Length();
+        if (amount < 1e-3f) { return _guard; }
+        var d = side / amount;
         var across = new Vector3(-d.Y, d.X, 0f);
         across *= Ease(across) >= Ease(-across) ? 1f : -1f;
         var blade = Vector3.Normalize(across + (Vector3.UnitZ * 0.35f));
         var center = new Vector3(d.X * 0.3f, 0.1f + (d.Y * 0.45f), 0.75f); // 刃の中ほどを置く所
         var hand = center - (blade * 0.4f);
-        return Posed(hand, blade, Vector3.Normalize(d + Vector3.UnitZ));
+        return Between(_guard, Posed(hand, blade, Vector3.Normalize(d + Vector3.UnitZ)), MathF.Min(1f, amount)) with { Velocity = Vector3.Zero };
 
         // 横切る刃の 2 つの向きのうち、体が支えやすい方: 切っ先が上（手より先が重いので、下げた側は腕が負ける）、真上の受けでは柄が左手の側（左手が柄の端）、同じくらいなら今の刃に近い方。
         float Ease(Vector3 v) => v.Y - (0.15f * v.X) + (0.3f * Vector3.Dot(v, _now.Blade));
