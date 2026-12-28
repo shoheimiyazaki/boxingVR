@@ -64,12 +64,15 @@ internal sealed record Competition(Organization? Org, bool Tournament)
 
     /// <summary>
     /// 試合の決まり: 団体があれば中継と同じ決まり（<see cref="TvShowRules.Rules(int, float, Organization)"/>。ラウンドの数・休みは中継の標準）、無ければ <paramref name="standard"/>。
-    /// 練習試合は始めの入場（エモート）を省いてすぐゴング、大会は中継と同じく入場から。
+    /// 練習試合は始めの入場（エモート）を省いてすぐゴング、大会は両者が構えて向き合うだけの短い間（<see cref="EventIntroSeconds"/>）。
     /// </summary>
     public MatchRules? Rules(MatchRules? standard)
         => Org is { } org
-            ? (Tournament ? OrgRules(org) : OrgRules(org) with { IntroSeconds = 0f })
+            ? OrgRules(org) with { IntroSeconds = Tournament ? EventIntroSeconds : 0f }
             : standard;
+
+    /// <summary>大会の始めの間 [s]。中継の入場の動作（約 12 秒）は遊ぶときには長いので、名乗りの間だけ残す（2026-12-28、ユーザーの指定: 約 2 秒）。</summary>
+    public const float EventIntroSeconds = 2f;
 
     private static MatchRules OrgRules(Organization org) => TvShowRules.Rules(MatchRules.Tv.Rounds, MatchRules.Tv.BreakSeconds, org);
 

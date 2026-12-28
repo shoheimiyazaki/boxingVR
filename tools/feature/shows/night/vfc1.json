@@ -1,0 +1,272 @@
+{
+ "open": [
+  {
+   "on": "teaser",
+   "who": "実況",
+   "say": "つるはし、消防斧、猪槍に片手剣！ メインは、刀とロングソードです！"
+  },
+  {
+   "on": "title",
+   "who": "実況",
+   "say": "VFCファイトナイト、全5試合を生中継でお送りします。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "実況の久世です。解説は鷹宮さんです。よろしくお願いします。"
+  },
+  {
+   "on": "list",
+   "who": "解説",
+   "say": "よろしくお願いします。第1試合から重い武器どうしですね。"
+  },
+  {
+   "on": "list",
+   "who": "実況",
+   "say": "いやあ、楽しみですね。では、第1試合です。"
+  }
+ ],
+ "org": "vfc",
+ "hall": "warehouse",
+ "cloth": "voxel",
+ "light": {
+  "ambient": 0.42,
+  "key": 0.4,
+  "lamp": 0.4,
+  "window": 0.12,
+  "cageSpotIntensity": 0.55,
+  "cageSpotColor": [
+   1,
+   0.95,
+   0.88
+  ],
+  "vignette": 0.5,
+  "exposure": 0.95
+ },
+ "file": "vfc_1_weight_or_edge",
+ "lead": "VFC ファイトナイト",
+ "title": "ジン × コンラート",
+ "note": "メインイベント　ほか全 5 試合",
+ "about": "VFC ファイトナイトの生中継。武器で戦う大会で、全 5 試合。メインイベントは刀のジンとロングソードのコンラート。",
+ "fights": [
+  {
+   "id": "rh",
+   "label": "第 1 試合",
+   "seed": 13,
+   "card": {
+    "fighters": [
+     "ruben-steinbach",
+     "heitor-araujo"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 13.9
+     },
+     {
+      "kind": "blow",
+      "t": 31.63
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 124.79
+     }
+    ]
+   }
+  },
+  {
+   "id": "se",
+   "label": "第 2 試合",
+   "seed": 26,
+   "card": {
+    "fighters": [
+     "sakda-rattanakul",
+     "edgar"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 12.46
+     },
+     {
+      "kind": "blow",
+      "t": 40.51
+     }
+    ]
+   }
+  },
+  {
+   "id": "sj",
+   "label": "第 3 試合",
+   "seed": 9,
+   "card": {
+    "fighters": [
+     "surasak-saelim",
+     "joao"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "gear": [
+    null,
+    "ナックル"
+   ],
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 17.35
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 113.91
+     },
+     {
+      "kind": "blow",
+      "t": 118.52
+     }
+    ]
+   }
+  },
+  {
+   "id": "ri",
+   "label": "第 4 試合",
+   "seed": 7,
+   "card": {
+    "fighters": [
+     "raudel-valdes",
+     "isaiah-mercer"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "blow",
+      "t": 26.38
+     },
+     {
+      "kind": "blow",
+      "t": 32.38
+     }
+    ]
+   }
+  },
+  {
+   "id": "jk",
+   "label": "メインイベント",
+   "seed": 7,
+   "card": {
+    "fighters": [
+     "jin",
+     "konrad"
+    ],
+    "org": "vfc",
+    "rounds": 5,
+    "break": 41.96,
+    "seconds": 700,
+    "mood": "vfc",
+    "routines": true,
+    "intro": 8,
+    "outro": 6
+   },
+   "topics": {
+    "rest1": [
+     {
+      "kind": "guard",
+      "t": 36.4
+     },
+     {
+      "kind": "blow",
+      "t": 52.73
+     }
+    ],
+    "rest2": [
+     {
+      "kind": "blow",
+      "t": 123.17
+     },
+     {
+      "kind": "blow",
+      "t": 138.06
+     }
+    ]
+   }
+  }
+ ],
+ "close": [
+  {
+   "on": "plot",
+   "who": "実況",
+   "say": "さて、主な当たりを並べてみました。右に行くほど速い、上に行くほど重い、ですね。"
+  },
+  {
+   "on": "plot",
+   "who": "解説",
+   "say": "いちばん速かったのは、鮪包丁なんですよ。でも傷がいちばん大きかったのは、ずっと遅いロングソード。速けりゃいい、ってもんじゃないんだなあ。"
+  },
+  {
+   "on": "table",
+   "who": "実況",
+   "say": "つるはしも、かなり深いですね。"
+  },
+  {
+   "on": "table",
+   "who": "解説",
+   "say": "重いうえに、先がとがってますからね。あれは痛い。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "全5試合、終わりました。すべてK.O.決着です。"
+  },
+  {
+   "on": "results",
+   "who": "解説",
+   "say": "いやあ、疲れました。見てるほうも。"
+  },
+  {
+   "on": "results",
+   "who": "実況",
+   "say": "VFCファイトナイト、この辺で失礼します。ありがとうございました。"
+  }
+ ],
+ "corners": true
+}

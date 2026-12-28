@@ -117,6 +117,7 @@ def serve(engine, out, port):
             pass
 
     print("ready", flush=True)
+    HTTPServer.request_queue_size = 64  # 何本もの試合が並んで頼む
     HTTPServer(("127.0.0.1", int(port)), Handler).serve_forever()
 
 

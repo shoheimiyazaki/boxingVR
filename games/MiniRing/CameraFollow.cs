@@ -27,11 +27,36 @@ public static class CameraFollow
         return world.LengthSquared() > 1f ? Vector2.Normalize(world) : world;
     }
 
+    /// <summary>
+    /// 注視点を相手の側へ寄せる割合: 近い間は <see cref="OpponentShare"/>、離れるほど真ん中へ寄せて、横に <paramref name="halfWidth"/> [m] ずつ見える画面に 2 人とも入れる。
+    /// 真ん中でも入らないほど寄った画面（ユーザーのズーム）では、プレイヤーが画面に残る側へ戻す。
+    /// </summary>
+    public static float ShareToSeeBoth(float gap, float halfWidth)
+    {
+        if (gap < 1e-4f) { return OpponentShare; }
+        var half = MathF.Max(0f, halfWidth) / gap;
+        return MathF.Min(half, MathF.Max(OpponentShare, 1f - half));
+    }
+
     /// <summary>プレイヤーの真後ろ（相手から見てプレイヤーの向こう側）にカメラを置く向き [rad]。二人が重なるときは <paramref name="fallback"/>。</summary>
     public static float BehindYaw(Vector3 player, Vector3 opponent, float fallback)
     {
         var away = new Vector2(player.X - opponent.X, player.Z - opponent.Z);
         return away.LengthSquared() < 1e-6f ? fallback : MathF.Atan2(away.X, away.Y);
+    }
+
+    /// <summary>真後ろの視点の、始めの見下ろす角 [rad]（頭越しに相手の全身が見える）。</summary>
+    public const float BehindPitch = 0.32f;
+
+    /// <summary>
+    /// 真後ろの視点（物理の空間）: 選手の胸の中心 <paramref name="player"/> の頭の高さの点を、<paramref name="yaw"/>（目のある向き、<see cref="BehindYaw"/>）と見下ろす角 <paramref name="pitch"/> から見る。
+    /// 横へはずらさない。<paramref name="zoom"/> は目までの距離の倍率。
+    /// </summary>
+    public static (Vector3 Eye, Vector3 Target) BehindView(Vector3 player, float yaw, float pitch, float zoom = 1f)
+    {
+        var target = player + new Vector3(0f, 0.35f, 0f);
+        var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        return (target + (back * (2.4f * zoom)), target);
     }
 
     /// <summary>
@@ -161,9 +186,9 @@ public static class CameraFollow
         => Vector3.Lerp(current, desired, Blend(rate, dt));
 
     /// <summary>注視点: プレイヤーから相手の側へ少し寄せた点（高さは固定）。</summary>
-    public static Vector3 Focus(Vector3 player, Vector3 opponent, float height)
+    public static Vector3 Focus(Vector3 player, Vector3 opponent, float height, float share = OpponentShare)
     {
-        var p = Vector3.Lerp(player, opponent, OpponentShare);
+        var p = Vector3.Lerp(player, opponent, share);
         return new Vector3(p.X, height, p.Z);
     }
 }

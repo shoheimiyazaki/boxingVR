@@ -64,6 +64,13 @@ public static class ArmIk
         return n.LengthSquared() > 1e-10f ? Vector3.Normalize(n) : Perpendicular(SafeNormalize(d, -Vector3.UnitY));
     }
 
+    /// <summary>肘を向ける点 <paramref name="pole"/> を、肩 → 拳の軸のまわりに <paramref name="angle"/> [rad] 回す（右手系。右腕は正で肘が外・上へ張る。左腕は符号を返して渡す）。</summary>
+    public static Vector3 Swivel(Vector3 shoulder, Vector3 hand, Vector3 pole, float angle)
+    {
+        var axis = SafeNormalize(hand - shoulder, -Vector3.UnitY);
+        return shoulder + Vector3.Transform(pole - shoulder, Quaternion.CreateFromAxisAngle(axis, angle));
+    }
+
     /// <summary>目標を肩から <paramref name="maxReach"/> 以内に収める。</summary>
     public static Vector3 ClampReach(Vector3 shoulder, Vector3 target, float maxReach)
     {

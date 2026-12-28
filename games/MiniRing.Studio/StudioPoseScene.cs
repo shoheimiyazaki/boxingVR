@@ -41,6 +41,26 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     /// <summary>今の姿勢を差し替える（編集する姿勢の切り替え）。</summary>
     public void SetPose(SwordPose pose) { Volatile.Write(ref _pose, pose); Selection = Target.None; Active = Mode.None; }
 
+    /// <summary>
+    /// 両手と刀のほかの目標（頭・胴のひねり）を持つフレーム。型の鍵を取らせるとき（技づくり）に渡す: 刀の回りは目標どおりに渡し、左手は右手に付いてくる（選べない）。
+    /// null（構えの編集）なら中立の体で、回りは <see cref="RollWeight"/> だけ寄せる。
+    /// </summary>
+    public MotionFrame? Carrier { get; init; }
+
+    /// <summary>型の鍵のフレームを取らせる（握りは選んだまま）。</summary>
+    public void Show(MotionFrame frame)
+    {
+        Volatile.Write(ref _shownBox, new ShownFrame(frame));
+        Volatile.Write(ref _pose, SwordPose.From(frame));
+        Active = Mode.None;
+    }
+
+    private sealed record ShownFrame(MotionFrame Frame);
+    private ShownFrame? _shownBox;
+
+    /// <summary>右手（握り）を選ぶ。</summary>
+    public void SelectGrip() => Selection = Target.Right;
+
     /// <summary>3 つの姿勢を順に再生する（構えから振りかぶり、止めて、<paramref name="strikeSeconds"/> で切りつけ、止めて、構えへ戻る）。目標の経路だけを渡し、体はバネで追う。</summary>
     public void Play(SwordPose guard, SwordPose windup, SwordPose strike, float strikeSeconds)
     {
@@ -114,7 +134,9 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
         else
         {
             frame = pose.Frame(_grip.Spacing);
-            frame = frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
+            frame = (Volatile.Read(ref _shownBox)?.Frame ?? Carrier) is { } carrier
+                ? carrier with { Right = frame.Right, Left = frame.Left, Blade = frame.Blade, Edge = frame.Edge }
+                : frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
             if (pose.Left is { } left) { frame = frame with { Left = left }; }
             if (attacker && toOpponent.LengthSquared() > 1e-6f)
             {
@@ -183,6 +205,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
         // 手の目標の十字（右 = 橙、左 = 水色。選んでいる方は大きく明るい）
         foreach (var (hand, point, hue) in new[] { (Target.Right, right, new Vector4(1f, .65f, .1f, 1f)), (Target.Left, left, new Vector4(.2f, .85f, 1f, 1f)) })
         {
+            if (hand == Target.Left && Carrier is not null) { continue; }
             var selected = Selection == hand;
             var color = selected ? hue : hue * new Vector4(.6f, .6f, .6f, 1f);
             var arm = .045f * (selected ? 1.5f : 1f);
@@ -214,7 +237,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     {
         if (Active != Mode.None) { Active = Mode.None; return true; }
         var hit = FeedbackPins.Pick(origin, direction, [("R", TargetWorld(game, Target.Right), 0f), ("L", TargetWorld(game, Target.Left), 0f)]);
-        Selection = hit?.Part switch { "R" => Target.Right, "L" => Target.Left, _ => Target.None };
+        Selection = hit?.Part switch { "R" => Target.Right, "L" when Carrier is null => Target.Left, _ => Target.None };
         return false;
     }
 

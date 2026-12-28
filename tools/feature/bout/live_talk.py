@@ -149,6 +149,8 @@ class Mind:
         return r["reply"]
 
     def _send(self, prompt):
+        if os.environ.get("NIGHT_WRITER") == "desk":
+            return director.by_hand(prompt, open(self.system_file, encoding="utf-8").read())
         if not self.proc:
             if self.done:  # 途中から聞き直す: 新しい会話に、ここまでのやりとりを先に見せる
                 prompt = "ここまでの問いと、あなたの答えです。\n\n" + "\n\n".join(f"[問い]\n{x['prompt']}\n[答え]\n{x['reply']}" for x in self.done) + "\n\n[いまの問い]\n" + prompt

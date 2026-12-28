@@ -249,7 +249,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         using var recording = recordingFile is null ? null : new MiniRing.Replay.ReplayRecorder(recordingFile, game, "intentvideo");
         if (tv)
         {
-            seconds = MathF.Max(seconds, _rules!.TotalSeconds + MathF.Max(AftermathSeconds, _rules.EndSeconds) + 1f); // テレビ中継は試合の終わりまで撮る（--seconds が短くても）
+            seconds = MathF.Max(seconds, _rules!.TotalSeconds + MathF.Max(AftermathSeconds, _rules!.EndSeconds) + 1f); // テレビ中継は試合の終わりまで撮る（--seconds が短くても）
         }
 
         var card = _rules is null ? null : new TvCard(tvEvent, tvBout,
@@ -675,23 +675,23 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (tv && endAt is null && game.MatchOver)
                         {
                             finishRound = game.MatchRound;
-                            finishRoundTime = _rules!.RoundSeconds - game.RoundLeft;
+                            finishRoundTime = game.RoundElapsed;
                             // テレビ中継: K.O. か最終ラウンドの判定で試合が終わる。少し余韻を撮って結果へ。
                             finish = game.Decision ?? game.Message;
                             koWinner = game.PlayerWins > game.CpuWins ? 1 : game.CpuWins > game.PlayerWins ? -1 : 0;
-                            endAt = time + (game.EmoteScene == MiniRing.Break.BreakScene.End ? _rules.EndSeconds : AftermathSeconds);
+                            endAt = time + (game.EmoteScene == MiniRing.Break.BreakScene.End ? _rules!.EndSeconds : AftermathSeconds);
                             if (game.EmoteScene == MiniRing.Break.BreakScene.End)
                             {
                                 // 決着の後（勝敗の画面の前）: 勝者のアップ → 敗者 → 引き。この間、立っている選手は終わりのエモートをする（倒れている敗者は倒れたまま）。
                                 var winnerRed = koWinner > 0 ? true : koWinner < 0 ? false : (bool?)null;
                                 var loser = koWinner > 0 ? game.Cpu : game.Player;
                                 breakStartAt = at;
-                                breakPlan = TvDirector.PlanEnd(_rules.EndSeconds / speed, winnerRed, loser.State != FighterState.Standing);
+                                breakPlan = TvDirector.PlanEnd(_rules!.EndSeconds / speed, winnerRed, loser.State != FighterState.Standing);
                                 var winnerName = winnerRed is null ? null : winnerRed.Value ? redRing : blueRing;
                                 var loserName = winnerRed is null ? null : winnerRed.Value ? blueRing : redRing;
                                 broadcast?.Note(at, "end_scene", "", winnerName is null
-                                    ? $"決着の後（約 {_rules.EndSeconds / speed:0} 秒）: 引き分け。{redRing}と{blueRing}がそれぞれエモートをする。カットは {redRing} → {blueRing} → 引き"
-                                    : $"決着の後（約 {_rules.EndSeconds / speed:0} 秒）: 勝者 {winnerName} のアップ → 敗者 {loserName}{(loser.State != FighterState.Standing ? "（倒れたまま）" : "")} → 引き。選手は終わりのエモートをする");
+                                    ? $"決着の後（約 {_rules!.EndSeconds / speed:0} 秒）: 引き分け。{redRing}と{blueRing}がそれぞれエモートをする。カットは {redRing} → {blueRing} → 引き"
+                                    : $"決着の後（約 {_rules!.EndSeconds / speed:0} 秒）: 勝者 {winnerName} のアップ → 敗者 {loserName}{(loser.State != FighterState.Standing ? "（倒れたまま）" : "")} → 引き。選手は終わりのエモートをする");
                                 NoteCuts(breakPlan, at);
                             }
                         }
@@ -699,6 +699,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (audioOn && BellSound.Synthesize(_org.Bell, game.RecentBell) is { } gong)
                         {
                             Mix(audio, gong, at, 1f);
+                        }
+
+                        foreach (var word in OfficialWhistle.Gather(game))
+                        {
+                            if (audioOn && OfficialWhistle.Synthesize(word) is { } whistle)
+                            {
+                                Mix(audio, whistle, at, 1f);
+                            }
+
+                            log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"official at {time:0.00} s (video {at:0.00} s): {word}"));
                         }
 
                         var listener = SoundListener.Of(game, earRight);
@@ -835,7 +845,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
                             if (hit.Damage >= BigHitDamage)
                             {
-                                flashes.Add(($"{HitZones.Label(hit.Zone)}  {hit.Damage:0}", redHit ? Red : Blue, time + 0.7f));
+                                flashes.Add(($"{HitZones.Label(hit.Zone)}  {hit.Damage:0}", redHit ? Red : game.SecondTint(Blue), time + 0.7f));
                             }
                         }
 
@@ -1725,13 +1735,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var list = new List<ScreenTextDraw>
         {
             new(red, new Vector2(28f, 22f), 30f, Red),
-            new(blue, new Vector2(w - 28f, 22f), 30f, Blue, TextAnchor.Right),
+            new(blue, new Vector2(w - 28f, 22f), 30f, game.SecondTint(Blue), TextAnchor.Right),
             new(string.Create(CultureInfo.InvariantCulture, $"DAMAGE {redDamage:0}"), new Vector2(28f, 60f), 22f, Red),
-            new(string.Create(CultureInfo.InvariantCulture, $"DAMAGE {blueDamage:0}"), new Vector2(w - 28f, 60f), 22f, Blue, TextAnchor.Right),
+            new(string.Create(CultureInfo.InvariantCulture, $"DAMAGE {blueDamage:0}"), new Vector2(w - 28f, 60f), 22f, game.SecondTint(Blue), TextAnchor.Right),
             new(seconds is { } limit ? string.Create(CultureInfo.InvariantCulture, $"{MathF.Max(0f, limit - time):0}") : string.Create(CultureInfo.InvariantCulture, $"{(int)time / 60}:{(int)time % 60:00}"), new Vector2(w * 0.5f, 22f), 34f, White, TextAnchor.Center),
         };
-        list.AddRange(DownCountHud.Text(game, viewProjection, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : Blue));
-        list.AddRange(PointCallHud.Text(game, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : Blue, _org.Text.PointWords));
+        list.AddRange(DownCountHud.Text(game, viewProjection, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : game.SecondTint(Blue)));
+        list.AddRange(PointCallHud.Text(game, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : game.SecondTint(Blue), _org.Text.PointWords));
         if (Plain)
         {
             list.RemoveRange(0, 5); // テストの動画: 上の名前・ダメージ・時計は TestVideoHud の札（撮った物の 1 行も呼ぶ側が下地と一緒に足す）

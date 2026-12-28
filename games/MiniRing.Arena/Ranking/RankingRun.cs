@@ -26,7 +26,8 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
     /// <summary>全階級の結果の席。<paramref name="entrants"/> は階級ごとの出場者（王者を含む）。</summary>
     public OrgStandings Run(IReadOnlyDictionary<string, IReadOnlyList<RankingEntrant>> entrants)
     {
-        var races = league.Org.Divisions.Select(d => new Race(d.Id, start.For(d), entrants[d.Id], league.Config.Seed, Update is { } u ? StrengthOrder.Fade(before!, u.OldWeight) : [])).ToList();
+        var races = league.Org.Divisions.Where(d => entrants.GetValueOrDefault(d.Id) is { Count: > 0 }) // 本籍の選手がいない部門（全撲連の真剣之部）は、始めの席のまま
+            .Select(d => new Race(d.Id, start.For(d), entrants[d.Id], league.Config.Seed, Update is { } u ? StrengthOrder.Fade(before!, u.OldWeight) : [])).ToList();
         var evt = 0;
         if (Update is null)
         {

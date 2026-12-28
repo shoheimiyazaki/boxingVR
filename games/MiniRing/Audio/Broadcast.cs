@@ -175,6 +175,13 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
         for (; _calls < game.PointCalls.Count; _calls++)
         {
             var call = game.PointCalls[_calls];
+            if (call.Name == "LAWLESS")
+            {
+                Log(at, "lawless", null, "主審が倒れた。この試合はここから規則が無い: 本数・反則・「やめ」・ダウンの数えは無くなり、死ぬか、意識を失って 10 カウント倒れたままの方が負け。倒れた相手も打てる", Announcer);
+                React(CrowdReaction.Eruption, 1f, at, step, force: true);
+                continue;
+            }
+
             var word = PointCallHud.Word(call, PointWords);
             Log(at, call.Point ? "point" : "foul", call.Fighter is { } caller ? NameOf(game, caller) : null, call.Fighter is { } by ? $"審判の宣告: {NameOf(game, by)}、{word}。{Tally(game)}" : $"審判の宣告: {word}。どちらも一本にならない", Announcer);
             React(CrowdReaction.Cheer, call.Point ? 0.8f : 0.3f, at, step, force: call.Point);

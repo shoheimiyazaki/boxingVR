@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 140; // 140（枝 claude/peaceful-dijkstra-757064、仮番号）: 添える手だけに残った武器は捨てて拳で戦う。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 141; // 141（枝 claude/peaceful-dijkstra-757064、枝の中では 140）: 添える手だけに残った武器は捨てて拳で戦う。140（枝 claude/tv-bokuto）: 動作の腕が自分の体を避け、武器を持つ選手は型の構えで立つ。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

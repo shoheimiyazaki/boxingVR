@@ -251,6 +251,70 @@ public sealed class EmoteTests
         Assert.AreEqual(IntroRules.RoundSeconds, settled.RoundLeft, 1e-4f);
     }
 
+    // ── 腕と体 ──
+
+    /// <summary>
+    /// 始めの動作の間、上腕・前腕が自分の胴・頭・反対の腕に埋まらず、自分の武器で体を斬らない（2026-12-27、ユーザーの指摘の再発防止）。
+    /// 直す前は、両手武器の添えた手の腕が 9 割、胸の前を通す素手の動作の上腕が 2 割埋まっていた。
+    /// </summary>
+    [TestMethod]
+    [DataRow("ramiro-escobedo", "marcus", "ivf", "crossself")]
+    [DataRow("jin", "konrad", "vfc", "raisearms")]
+    [DataRow("edgar", "sean", "vfc", "mouthguard")]
+    public void TheArmsStayOutOfTheBodyDuringTheStartEmotes(string red, string blue, string org, string emote)
+    {
+        var card = new FeatureCommand.Card([red, blue], Org: org, Rounds: 1, Intro: 6f, Routines: true);
+        using var game = FeatureCommand.Create(card, c => c with { EmoteSource = (seed, fighter, scene) => new BreakRoutine(seed, null, [emote], scene, busy: (fighter.Grips(Hand.Left), fighter.Grips(Hand.Right))) });
+        var worst = (Share: 0f, Depth: 0f, Where: "-");
+        for (var i = 0; game.InIntro; i++)
+        {
+            game.Step(default, Dt);
+            if (i < 30 || i % 6 != 0)
+            {
+                continue; // 頭の 0.5 秒は、生まれた形から構えへ落ち着く間
+            }
+
+            foreach (var fighter in Both(game))
+            {
+                var arms = EmoteLab.Arms(fighter);
+                worst = arms.Share > worst.Share ? arms : worst;
+            }
+        }
+
+        Assert.IsLessThan(0.12f, worst.Share, $"腕の部分のうち体に入ったセルの割合（{worst.Where}、深さ {100f * worst.Depth:F1} cm）");
+        foreach (var fighter in Both(game))
+        {
+            Assert.AreEqual(EmoteLab.Whole(fighter), EmoteLab.Flesh(fighter), "自分の武器で体を削らない");
+        }
+    }
+
+    [TestMethod]
+    public void AHandOnAWeaponStaysOnGuardAndTheFreeHandDoesTheEmote()
+    {
+        using var game = NewGame(3);
+        var rest = RestCommand();
+        FighterCommand At(bool left, bool right)
+        {
+            var routine = new BreakRoutine(1, null, [BreakEmotes.Wave], BreakScene.Start, busy: (left, right));
+            var command = rest;
+            for (var t = 0f; t < 3f; t += Dt)
+            {
+                command = routine.Read(game.PlayerSense, rest, 8f, Dt);
+            }
+
+            return command;
+        }
+
+        var free = At(false, false);
+        Assert.AreNotEqual(rest.Left.TargetLocal + rest.Right.TargetLocal, free.Left.TargetLocal + free.Right.TargetLocal, "空いていれば手を振る");
+        var rightBusy = At(false, true);
+        Assert.AreEqual(rest.Right, rightBusy.Right, "柄を握った手は構えのまま");
+        Assert.AreNotEqual(rest.Left.TargetLocal, rightBusy.Left.TargetLocal, "空いた手で振る");
+        var both = At(true, true);
+        Assert.AreEqual(rest.Left, both.Left);
+        Assert.AreEqual(rest.Right, both.Right);
+    }
+
     // ── 小物 ──
 
     [TestMethod]

@@ -75,8 +75,7 @@ public sealed class MatchFlowVisualTests
             menu.Handle(new MenuInput(X: 1));
             menu.Handle(new MenuInput(Confirm: true));
             menu.Handle(new MenuInput(Confirm: true));
-            menu.Handle(new MenuInput(Y: 3));
-            menu.Handle(new MenuInput(Confirm: true));
+            menu.Handle(new MenuInput(Pointer: MakerLayout.ButtonCenter((int)MakerButton.Save), Click: true)); // 決める
             var (match, _) = menu.Handle(new MenuInput(Confirm: true));
             Assert.IsNotNull(match?.Campaign);
             menu.Finish(new BoutSummary(match.Red.HudName, match.Blue.HudName, 0, "K.O. — OUT COLD", 2, "1:07", Campaign: true),

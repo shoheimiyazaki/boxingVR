@@ -38,6 +38,26 @@ public sealed partial class BoxingGame
         return _renderVoxels;
     }
 
+    /// <summary>中継の会場（描画だけ。null なら今までの居間）。リングのある試合で、会場（<see cref="Venue"/>）の無いときに使う。</summary>
+    public Presentation.BroadcastHall? Hall { get; set; }
+
+    /// <summary>中継の会場を、物理の空間で足す。解析の映像（<see cref="StageDim"/> を下げた撮り）では、客席を暗く沈めて体だけを読ませる。</summary>
+    internal void WriteHall(List<PrimitiveInstance> instances)
+    {
+        if (!HasRing || FlatBodies || Hall is null)
+        {
+            return;
+        }
+
+        var first = instances.Count;
+        Hall.Write(instances, _lookTime);
+        for (var i = first; StageDim < 1f && i < instances.Count; i++)
+        {
+            var c = instances[i].Color;
+            instances[i] = instances[i] with { Color = new System.Numerics.Vector4(c.X * StageDim, c.Y * StageDim, c.Z * StageDim, c.W) };
+        }
+    }
+
     /// <summary>当たった瞬間の光と会場の空気の粒（返すリストは使い回し）。</summary>
     public IReadOnlyList<ParticleInstance> BuildParticles()
     {
@@ -307,7 +327,7 @@ public sealed partial class BoxingGame
         var calling = PointWords is not null && SincePointCall <= PointCallHud.ShowSeconds;
         if (calling)
         {
-            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : new Vector4(0.5f, 0.65f, 1f, 1f), PointWords));
+            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : SecondTint(new Vector4(0.5f, 0.65f, 1f, 1f)), PointWords));
         }
 
         if (Message.Length > 0 && !calling)

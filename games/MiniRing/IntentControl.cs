@@ -12,7 +12,9 @@ namespace MiniRing;
 /// <see cref="FighterCommand.Step"/>）。方向を入れていなければ何もしない。続けて押しても、脚がバネを縮め直すまでは弱い（クールダウンは体から出る）。</para>
 /// <para><paramref name="Grab"/>（2026-12-12、掴みの段 G）は掴む: 押している間、手に取れる物か倒れた相手へ手を伸ばして握る。拾える物を握っていれば、押した瞬間に投げる
 /// （<see cref="Grab.GrabIntent"/>。デスクトップの操作が読む。<see cref="IntentControl"/> 自身は読まない）。</para>
-public readonly record struct FighterIntent(Vector2 Direction, bool Light = false, bool Heavy = false, bool Evade = false, Vector2? World = null, bool Step = false, bool Grab = false);
+/// <para><paramref name="Lean"/>（2026-12-28、マウスの操作）は上半身の座標（右・上が正、長さ 1 まで）。null ならマウスを使わない操作。素手・はめる物では頭の目標（<see cref="LeanAssist"/>）、
+/// 握った武器では振りかぶり・受けの向き（<see cref="Motion.BladeGesture"/>）になる。</para>
+public readonly record struct FighterIntent(Vector2 Direction, bool Light = false, bool Heavy = false, bool Evade = false, Vector2? World = null, bool Step = false, bool Grab = false, Vector2? Lean = null);
 
 /// <summary>操作の時間・間合いの設定。威力の倍率は持たない。</summary>
 public sealed record IntentTuning
@@ -114,6 +116,7 @@ public sealed class IntentControl : IFighterControl
     private readonly List<Technique> _chain = [];
     private Vector3 _stepDirection;
     private float _stepUntil = float.NegativeInfinity;
+    private bool _stepWaiting; // ステップを押したが、まだ方向が入っていない
     private float _lungeCountedAt = float.NegativeInfinity; // 飛び込みと数えた拳の打ち始めの時刻（1 つの拳を 2 回数えない）
 
     public IntentControl(IntentTuning? tuning = null, BotStyle? style = null)
@@ -128,7 +131,8 @@ public sealed class IntentControl : IFighterControl
         set
         {
             if (!float.IsFinite(value.Direction.X) || !float.IsFinite(value.Direction.Y)
-                || (value.World is { } w && (!float.IsFinite(w.X) || !float.IsFinite(w.Y))))
+                || (value.World is { } w && (!float.IsFinite(w.X) || !float.IsFinite(w.Y)))
+                || (value.Lean is { } l && (!float.IsFinite(l.X) || !float.IsFinite(l.Y))))
             {
                 throw new ArgumentOutOfRangeException(nameof(value), "方向は有限値で指定してください。");
             }
@@ -139,7 +143,7 @@ public sealed class IntentControl : IFighterControl
                 return clamped.LengthSquared() > 1f ? Vector2.Normalize(clamped) : clamped;
             }
 
-            _input = value with { Direction = Limit(value.Direction), World = value.World is { } world ? Limit(world) : null };
+            _input = value with { Direction = Limit(value.Direction), World = value.World is { } world ? Limit(world) : null, Lean = value.Lean is { } lean ? Limit(lean) : null };
         }
     }
 
@@ -188,9 +192,12 @@ public sealed class IntentControl : IFighterControl
             move = (facing.Right * Input.Direction.X) + (facing.Forward * Input.Direction.Y);
         }
 
-        // ステップ: 押した瞬間の方向へ、短い間だけ脚のバネを放つ指令を出す（方向を入れていなければ何もしない）。
-        if (Input.Step && !_previous.Step && move.LengthSquared() > 1e-4f)
+        // ステップ: 押した瞬間の方向へ、短い間だけ脚のバネを放つ指令を出す。方向より先に押したときは、押している間に方向が入った瞬間に出す
+        // （2 つのキーを押す順で出たり出なかったりしない。1 回の押しで 1 回だけ）。
+        _stepWaiting = Input.Step && (_stepWaiting || !_previous.Step);
+        if (_stepWaiting && move.LengthSquared() > 1e-4f)
         {
+            _stepWaiting = false;
             _stepDirection = Vector3.Normalize(move with { Y = 0f });
             _stepUntil = _clock + _tuning.StepPulseSeconds;
             if (_left.Active || _right.Active)
@@ -325,12 +332,26 @@ public sealed class IntentControl : IFighterControl
             coil = _left.Active || _right.Active ? 0f : Coil(); // 打ち出したら巻き込みは解ける（拳のひねりへ移る）
         }
 
+        var leanTwist = 0f;
+        if (Input.Lean is { } lean && (CurrentDefense is Defense.None or Defense.Block))
+        {
+            // マウスの座標: 頭の目標に足す（打ちながらでも動ける）。横へ寄せた分だけ、反対の手を引く向きへ胴を巻き、打つとその分が拳へ移る。
+            var retreat = MathF.Max(0f, -_local.Y);
+            var offset = LeanAssist.Guide(LeanAssist.Head(lean, retreat, _style.Defenses, _tuning), lean.Length(), sense);
+            head += offset * reach;
+            if (!_left.Active && !_right.Active)
+            {
+                var side = LeanAssist.Shares(lean, retreat).Side;
+                leanTwist = CoilTwist(side > 0f ? Hand.Left : Hand.Right) * MathF.Abs(side);
+            }
+        }
+
         _previous = Input;
         var guardingBody = CurrentDefense != Defense.None && _kind == PunchKind.Body;
         return new FighterCommand(move, face,
             new(left, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_left, TechniqueExecution.BodyLead(_left, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_left, _style.ElbowTuck, guardingBody)),
             new(right, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_right, TechniqueExecution.BodyLead(_right, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_right, _style.ElbowTuck, guardingBody)), head,
-            TechniqueExecution.Twist(_left, Hand.Left) + TechniqueExecution.Twist(_right, Hand.Right) + (CoilHand() is { } hand0 ? CoilTwist(hand0) * coil : 0f),
+            TechniqueExecution.Twist(_left, Hand.Left) + TechniqueExecution.Twist(_right, Hand.Right) + (CoilHand() is { } hand0 ? CoilTwist(hand0) * coil : 0f) + leanTwist,
             Step: step + TechniqueExecution.GroundDrive(_left, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive)
                 + TechniqueExecution.GroundDrive(_right, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive));
     }
@@ -400,6 +421,18 @@ public sealed class IntentControl : IFighterControl
         }
 
         var close = Vector3.Distance(sense.OpponentChest, sense.Self.Origin) < sense.ArmReach * _tuning.CloseRange;
+        if (Input.Lean is { } lean)
+        {
+            // 傾けた姿勢から打てる技: 沈んでいればボディ、横へ寄せていればフック（いちばん大きい量で選ぶ）。立っていれば足の向きから。
+            var (side, down, _) = LeanAssist.Shares(lean, MathF.Max(0f, -_local.Y));
+            if (MathF.Max(MathF.Abs(side), down) > LeanAssist.PostureShare)
+            {
+                return down >= MathF.Abs(side)
+                    ? heavy ? Technique.RearBodyHook : Technique.LeadBodyHook
+                    : heavy ? Technique.RearHook : Technique.LeadHook;
+            }
+        }
+
         if (MathF.Abs(_local.X) > MathF.Abs(_local.Y))
         {
             return (heavy, close) switch

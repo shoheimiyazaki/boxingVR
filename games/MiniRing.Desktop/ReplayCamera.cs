@@ -68,7 +68,18 @@ internal sealed class ReplayCamera : IGameCamera
     /// <summary>FPS の目の位置（表示の空間）。</summary>
     public Vector3 Position { get; private set; }
 
-    public Vector3 Eye => Mode == ReplayCameraMode.Orbit ? Pivot + (Distance * OrbitDirection(Yaw, Pitch)) : Position;
+    /// <summary>部屋のある場か（会場の記録には部屋が無いので、目を部屋の中へ寄せない）。</summary>
+    public bool InRoom { get; init; } = true;
+
+    public Vector3 Eye
+    {
+        get
+        {
+            if (Mode != ReplayCameraMode.Orbit) { return Position; }
+            var eye = Pivot + (Distance * OrbitDirection(Yaw, Pitch));
+            return InRoom ? LivingRoom.PullInside(eye, Pivot, RoomCamera.Margin) : eye; // 真上・引きで天井の裏を映さない
+        }
+    }
 
     /// <summary>視線の向き（単位）。</summary>
     public Vector3 Forward => Mode == ReplayCameraMode.Orbit ? Vector3.Normalize(Pivot - Eye) : LookDirection(Yaw, Pitch);

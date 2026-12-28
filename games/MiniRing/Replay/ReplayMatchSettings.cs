@@ -28,7 +28,9 @@ public sealed record ReplayMatchSettings(
     /// <summary>記録できるバトルロイヤルの追加の席の上限（壊れた記録で何百人も作らない）。</summary>
     public const int MaxOthers = 14;
 
-    public static ReplayMatchSettings From(BoxingCorners corners, MatchRules? rules) => new(
+    public static ReplayMatchSettings From(BoxingCorners corners, MatchRules? rules) => corners.PlayerWounds is not null || corners.CpuWounds is not null
+        ? throw new NotSupportedException("前の試合の欠損を持ち越した試合は、まだ記録できません（docs/DEBT.md「持ち越す欠損」）。")
+        : new(
         corners.CpuWeapon, corners.PlayerWeapon, corners.CpuTwoHanded, corners.PlayerTwoHanded,
         corners.VoxelGloves, corners.PlayerWear, corners.CpuWear, corners.PlayerName, corners.Ring,
         corners.PlayerBody, corners.CpuBody, corners.PlayerFace, corners.CpuFace, rules, corners.ExternalBlue, corners.RedBotStyle?.ToJson(), corners.UseWeaponBots,
@@ -94,6 +96,7 @@ public sealed record ReplayMatchSettings(
         _ = Ring?.Validated();
         _ = Venue?.Validated();
         Rules?.PointRules?.Validate();
+        _ = Rules?.Official?.Validate();
         if (!Enum.IsDefined(Armor))
         {
             throw new ArgumentException("Invalid armor in replay settings.");

@@ -9,7 +9,9 @@ using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Crowd;
 using MiniRing.Highlights;
+using MiniRing.Presentation;
 using MiniRing.Venues;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing.Arena;
@@ -24,18 +26,18 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class FeatureCommand
 {
-    public static readonly string[] OptionNames = ["card", "seeds", "out", "film", "only", "width", "height", "fps", "supersample", "clinic"];
+    public static readonly string[] OptionNames = ["card", "seeds", "out", "film", "only", "width", "height", "fps", "supersample", "clinic", "treat"];
 
     /// <summary>試合の 1 歩 [s]。撮る速さを変えても歩は同じ（スローでも同じ試合）。</summary>
     internal const float Dt = 1f / 240f;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
-    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
+    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、2 人の服をコーナーの色に染める Corners（描画だけ）、前の試合から持ち越す欠損のファイル Wounds（席ごと。--treat が書いた物。Org の 2 人の試合だけ）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, string? Overlay = null);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false, string? Overlay = null, string?[]? Wounds = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -46,10 +48,13 @@ internal static class FeatureCommand
     /// Az は水平の向きで、pair は 2 人の横（赤が左）から、1 人なら正面（相手の側）から測る。Zoom は Dist が無いときの、2 人が収まる距離への倍率。
     /// redCam / blueCam / seat2Cam は頭に付けたカメラ（頭の向きのまま。Gaze だけ相手へ目を向ける。倒れれば一緒に倒れる。Steady は揺れの収まりの速さ。Lift は頭の上へ持ち上げる高さ [m]。Tilt・Pan は下・左へ目を向ける角 [度]、To があればそこまで動かす）。Dim は会場の明るさの倍率、Lamp は手持ちの灯りの明るさ。
     /// Peel 1 は皮膚と服、2 は筋肉も外して描く（PeelSeat の席だけ、Ghost は外した物の薄さ）。Cut（redHead・blueLegs…）はその所を通る縦の面で切った断面（CutAz は面の向き、CutOff は面のずれ [m]）。
+    /// Faces なら、両選手の顔に付けたカメラ（左が赤、右が青。<see cref="FaceCam"/>）を <c>&lt;名前&gt;.face.mp4</c> にも撮る。
+    /// Hide（red・blue）はその選手の体を描かない（武器は残る。傷を隠す相手を外す）。
+    /// Spot（物理の座標 [m]。--clinic の記録の当たった点）があれば、向きは On のまま、その点を中心に写す。
     /// </summary>
     internal sealed record Take(string Name, float From, float To, float Speed = 1f, string On = "pair", float Az = 0f, float? AzTo = null, float El = 18f, float? ElTo = null,
         float? Dist = null, float? DistTo = null, float Zoom = 1f, float? ZoomTo = null, float Fov = 40f, float Rise = 0f, float Follow = 3f, float Shake = 1f, bool Fixed = false, float[]? Eye = null, float[]? Look = null, float[]? EyeTo = null, float[]? LookTo = null,
-        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f);
+        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f, float[]? Spot = null, string? Hide = null, bool Faces = false);
 
     public static int Run(Options o)
     {
@@ -73,16 +78,23 @@ internal static class FeatureCommand
         using var writer = new StreamWriter(o.Get("out") ?? throw new ArgumentException("--out <x.jsonl> が要ります。"));
         for (var seed = range[0]; seed <= range[^1]; seed++)
         {
-            writer.WriteLine(Scout(card with { Seed = seed }));
+            writer.WriteLine(Scout(card with { Seed = seed }, o.Get("treat")));
             writer.Flush();
         }
 
         return 0;
     }
 
-    private static BoxingGame Create(Card card)
+    /// <summary>団体（部門を指定すれば、その部門の決まりを重ねた団体: WVC の mma はダウンを数えない）。</summary>
+    private static Organization OrgOf(string id, string? division)
     {
-        var org = card.Org is { } id ? Organizations.Get(id) : null;
+        var org = Organizations.Get(id);
+        return division is null ? org : org.In(org.Division(division));
+    }
+
+    internal static BoxingGame Create(Card card, Func<BoxingCorners, BoxingCorners>? adjust = null)
+    {
+        var org = card.Org is { } id ? OrgOf(id, card.Division) : null;
         var fighters = card.Fighters.Select(f => f.Contains('@', StringComparison.Ordinal) ? WeaponExcitementLab.Named(f) : RankedPool.Find(f) ?? throw new ArgumentException($"選手 {f} がいません。"))
             .Select(f => WeaponExcitementLab.WithOverlay(f, card.Overlay)).Select(f => org is null ? f : OrgBouts.Equip(org, f)).ToArray(); // 候補の経路・教育を重ねて比べる（weaponexcitement の --overlay と同じファイル）
         var rules = MatchRules.Vfc with { Rounds = 1, RoundSeconds = card.Seconds, UnconsciousCountSeconds = card.OutCount, IntroSeconds = 0f, EndSeconds = 0f };
@@ -93,12 +105,17 @@ internal static class FeatureCommand
             return new BoxingGame(FighterTuning.Default, card.Seed, RoyaleCorners.From(seats) with { SettleSeconds = 0.5f, BreakActions = false, Packages = FighterPackageRef.Seats(fighters) }, rules, mood);
         }
 
+        if (card.Wounds is not null && org is null)
+        {
+            throw new ArgumentException("wounds は団体（org）の試合でだけ使えます。");
+        }
+
         var (red, blue) = (fighters[0], fighters[1]);
         var corners = CharacterBout.For(red, blue, card.Seed, referee: card.Referee) with { SettleSeconds = TvShowRules.SettleSeconds, BreakActions = false };
         if (org is not null)
         {
             var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, card.Break, org) with { IntroSeconds = card.Intro, EndSeconds = card.Outro };
-            return new BoxingGame(seed: card.Seed, corners: TvShowRules.Stage(corners, org) with { BreakActions = false }, rules: orgRules, mood: card.Light ?? org.ArenaMood);
+            return new BoxingGame(seed: card.Seed, corners: (adjust ?? (c => c))(TvShowRules.Stage(corners, org) with { BreakActions = card.Routines, PlayerWounds = WoundsAt(card, 0), CpuWounds = WoundsAt(card, 1) }), rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
         if (WeaponAt(card, 0) is { } redWeapon)
@@ -141,6 +158,10 @@ internal static class FeatureCommand
                 .Where(c => card.Without?.Contains(c.Index) != true).Select(c => c.Person)],
         };
     }
+
+    private static BodyWounds? WoundsAt(Card card, int seat) => card.Wounds is { } w && seat < w.Length && w[seat] is { } path
+        ? JsonSerializer.Deserialize<BodyWounds>(File.ReadAllText(path), Json) ?? throw new ArgumentException($"欠損のファイル {path} が空です。")
+        : null;
 
     private static WeaponKind? WeaponAt(Card card, int seat) => card.Weapons is { } w && seat < w.Length && w[seat] is { } name ? Enum.Parse<WeaponKind>(name, ignoreCase: true) : null;
 
@@ -395,8 +416,11 @@ internal static class FeatureCommand
     {
         using var game = Create(card);
         var log = new Diagnostics.HitLog(game);
+        using var record = new FeatureRecord(game, path, [.. card.Fighters.Select(f => RankedPool.Find(f)!)]);
         using var body = new StreamWriter(path + ".body.csv");
         body.WriteLine("t,seat,heart,pressure,blood_lost,brain_perfusion,concussion,consciousness,tone,stamina,core,head_x,head_y,head_z,head_spin,tip_speed,hip_y,state");
+        using var official = new StreamWriter(path + ".official.csv"); // 主審の合図（いない試合では見出しだけ）
+        official.WriteLine("t,word,lawless");
         var last = new Dictionary<int, (Vector3 Tip, Quaternion Head)>();
         var t = 0f;
         for (var i = 1; !game.MatchOver && t < card.Seconds + 3f; i++)
@@ -404,6 +428,12 @@ internal static class FeatureCommand
             game.Step(default, Dt);
             t = i * Dt;
             log.Record(t);
+            record.Record(i, t);
+            foreach (var word in OfficialWhistle.Gather(game))
+            {
+                official.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.000},{word},{game.Lawless}"));
+            }
+
             if (i % 4 != 0)
             {
                 continue;
@@ -440,7 +470,28 @@ internal static class FeatureCommand
         return Vector3.Distance(a, hand) > Vector3.Distance(b, hand) ? a : b;
     }
 
-    private static string Scout(Card card)
+    /// <summary>
+    /// 勝ち抜きの試合の間の治療（止血・輸血・新しい武器。失ったセルと折れた骨は戻らない）: 終わった試合の体から欠損を <paramref name="prefix"/>.&lt;種&gt;.&lt;席&gt;.json に書き、
+    /// その欠損を負って始める体が次の試合に出られるか（立てる・武器を持てる）を、始めの体を作って見る。死んだ選手は null。
+    /// </summary>
+    private static object?[] Treat(BoxingGame game, Card card, string prefix)
+    {
+        var wounds = game.AllFighters.Select(f => f.IsDead ? null : game.WoundsOf(f)).ToArray();
+        using var next = Create(card with { Wounds = null }, c => c with { PlayerWounds = wounds[0], CpuWounds = wounds[1] });
+        return [.. wounds.Select((w, seat) =>
+        {
+            if (w is null)
+            {
+                return null;
+            }
+
+            File.WriteAllText(string.Create(CultureInfo.InvariantCulture, $"{prefix}.{card.Seed}.{seat}.json"), JsonSerializer.Serialize(w, Json));
+            var (stands, holds) = next.Fitness(seat == 0 ? next.Player : next.Cpu);
+            return (object)new { stands, holds, lost = w.LostCells, cuts = w.Cuts.Count };
+        })];
+    }
+
+    private static string Scout(Card card, string? treat)
     {
         using var game = Create(card);
         var ledger = new Ledger(game, card.Seconds);
@@ -466,6 +517,7 @@ internal static class FeatureCommand
             left = game.AllFighters.Select(f => MathF.Round(f.Consciousness, 2)).ToArray(),
             checksum = game.StateChecksum().ToString("x16", CultureInfo.InvariantCulture),
             events = ledger.Finish(),
+            fit = treat is null ? null : Treat(game, card, treat),
         }, Json);
     }
 
@@ -484,7 +536,9 @@ internal static class FeatureCommand
         private readonly string _silent;
         private readonly string _path;
         private readonly Process _ffmpeg;
+        private readonly Process? _faces;
         private readonly StreamWriter _track;
+        private readonly StreamWriter _camera;
         private readonly float[] _audio;
         private readonly SiteStem _site;
         private readonly int _fps;
@@ -502,7 +556,11 @@ internal static class FeatureCommand
             _silent = Path.Combine(directory, take.Name + ".silent.mp4");
             _ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {width}x{height} -r {fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 15 -preset veryfast \"{_silent}\"")
             { RedirectStandardInput = true, UseShellExecute = false }) ?? throw new IOException("ffmpeg を起動できません。");
+            _faces = !take.Faces ? null : Process.Start(new ProcessStartInfo("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {FacePixels}x{2 * FacePixels} -r {fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 15 -preset veryfast \"{Path.Combine(directory, take.Name + ".face.mp4")}\"")
+            { RedirectStandardInput = true, UseShellExecute = false }) ?? throw new IOException("ffmpeg を起動できません。");
             _track = new StreamWriter(Path.Combine(directory, take.Name + ".track.csv"));
+            _camera = new StreamWriter(Path.Combine(directory, take.Name + ".cam.csv"));
+            _camera.WriteLine(FeatureRecord.CameraHeader);
             _audio = new float[(int)((((take.To - take.From) / take.Speed) + 3f) * HitSound.SampleRate)];
             _site = new SiteStem(_audio, live: false);
         }
@@ -538,7 +596,10 @@ internal static class FeatureCommand
 
         public bool Wants(float t) => _frames / (float)_fps <= At(t) + 1e-4f && t < Take.To;
 
-        public void Write(BoxingGame game, float t, HeadlessRenderer renderer, float aspect, int width, int height)
+        /// <summary>顔のカメラの 1 枚の一辺 [px]（赤が上、青が下の 2 枚を縦に並べて 1 本にする）。</summary>
+        internal const int FacePixels = 360;
+
+        public void Write(BoxingGame game, float t, HeadlessRenderer renderer, HeadlessRenderer? faces, float aspect, int width, int height)
         {
             var (vp, eye) = Camera(game, aspect);
             EarRight = SceneAcoustics.RightOf(vp);
@@ -548,6 +609,16 @@ internal static class FeatureCommand
             BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
             _ffmpeg.StandardInput.BaseStream.Write(renderer.RenderPrimitiveScene(ArenaLook.BackgroundOf(game), vp, instances, lines, [], particles: game.BuildParticles(), decals: game.BuildDecals(),
                 lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes()));
+            if (_faces is { } film)
+            {
+                foreach (var fighter in new[] { game.Player, game.Cpu })
+                {
+                    var (faceVp, faceEye) = FaceCam.Default.Camera(game, fighter, 1f);
+                    film.StandardInput.BaseStream.Write((faces ?? throw new InvalidOperationException("顔のカメラの描き手がありません。")).RenderPrimitiveScene(ArenaLook.BackgroundOf(game), faceVp, instances, lines, [], particles: game.BuildParticles(), decals: game.BuildDecals(),
+                        lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: faceEye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes()));
+                }
+            }
+
             _track.Write(string.Create(CultureInfo.InvariantCulture, $"{_frames},{t:0.000}"));
             foreach (var f in game.AllFighters)
             {
@@ -557,6 +628,7 @@ internal static class FeatureCommand
             }
 
             _track.WriteLine();
+            _camera.WriteLine(FeatureRecord.CameraLine(_frames, t, vp));
             _frames++;
         }
 
@@ -569,6 +641,7 @@ internal static class FeatureCommand
         {
             var cam = Take.On.EndsWith("Cam", StringComparison.Ordinal);
             game.EyesOf = cam ? Subject(game, Take.On).Self : null;
+            game.Unseen = Take.Hide is { } hidden ? Subject(game, hidden).Self : null;
             game.StageDim = Take.Dim;
             game.ViewLamp = Take.Lamp > 0f ? (cam ? _head + (_forward * 0.4f) + new Vector3(0f, 0.12f, 0f) : DisplaySpace.Standard.ToPhysics(eye), cam ? _forward : Vector3.Normalize(_mid - DisplaySpace.Standard.ToPhysics(eye)), Take.Lamp, Take.LampAngle) : null;
             (Vector3, Vector3)? cut = null;
@@ -697,6 +770,7 @@ internal static class FeatureCommand
                 reach = Lerp(Take.Dist ?? 2.6f, Take.DistTo);
             }
 
+            mid = Take.Spot is { } spot ? new Vector3(spot[0], spot[1], spot[2]) : mid;
             if (first)
             {
                 (_mid, _reach, _yaw) = (mid, reach, yaw);
@@ -741,7 +815,11 @@ internal static class FeatureCommand
             _ffmpeg.StandardInput.Close();
             _ffmpeg.WaitForExit();
             _ffmpeg.Dispose();
+            _faces?.StandardInput.Close();
+            _faces?.WaitForExit();
+            _faces?.Dispose();
             _track.Dispose();
+            _camera.Dispose();
             _site.Finish();
             var wav = Path.ChangeExtension(_path, ".wav");
             VideoMaker.WriteWav(wav, _audio, _frames / (float)_fps, _site.Side);
@@ -760,9 +838,12 @@ internal static class FeatureCommand
         var end = waiting.Count == 0 ? card.Seconds + 6f : waiting.Max(t => t.To);
         var watch = Stopwatch.StartNew();
         using var game = Create(card);
+        game.CornerColors = card.Corners;
         game.StageSupersample = o.Float("supersample", 1f, min: 0.25f);
         VideoMaker.Dress(game, card.Attire, card.Org is { } host ? Organizations.Get(host) : Organization.Default, VideoMaker.PbdCloth(card.Cloth));
+        game.Hall = HallOf(card, game.Layout);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
+        using var faces = waiting.Any(t => t.Faces) ? new HeadlessRenderer(Reel.FacePixels, Reel.FacePixels) : null;
         var ledger = new Ledger(game, card.Seconds);
         var reels = new List<Reel>();
         var impacts = new ImpactAudio();
@@ -788,6 +869,7 @@ internal static class FeatureCommand
                     Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"over at {t:0.00}: {WinnerOf(game)} {game.Decision ?? game.Message} {checksum:x16}"));
                 }
 
+                Cheer(game);
                 Sounds(game, t, i, impacts, plasma, site, earRight, reels);
                 foreach (var hit in game.RecentHits)
                 {
@@ -803,7 +885,7 @@ internal static class FeatureCommand
                 {
                     while (reel.Wants(t))
                     {
-                        reel.Write(game, t, renderer, (float)width / height, width, height);
+                        reel.Write(game, t, renderer, faces, (float)width / height, width, height);
                         earRight = reel.EarRight;
                     }
 
@@ -823,6 +905,39 @@ internal static class FeatureCommand
         }
 
         Console.WriteLine($"filmed in {watch.Elapsed.TotalSeconds:0} s");
+    }
+
+    /// <summary>札の会場（描画だけ）。電光の字と色は団体の物。</summary>
+    internal static BroadcastHall? HallOf(Card card, RingLayout layout)
+    {
+        if (card.Hall is not { } kind)
+        {
+            return null;
+        }
+
+        var org = Organizations.Get(card.Org ?? throw new ArgumentException("hall は org のある試合だけに使えます。"));
+        return new BroadcastHall(kind, layout, org.LogoText, org.Colors.Accent, new Vector4(org.Colors.VoxelTop, 1f));
+    }
+
+    /// <summary>1 歩ぶん: 当たりの大きさ・ダウン・決着で客席が沸き、時間で静まる。</summary>
+    private static void Cheer(BoxingGame game)
+    {
+        if (game.Hall is not { } hall)
+        {
+            return;
+        }
+
+        const float FullCheerDamage = 30f; // この得点の 1 発で、客席がいちばん沸く
+        hall.Advance(Dt);
+        foreach (var damage in game.RecentHits.Select(h => h.Damage).Concat(game.WeaponHits.Select(h => h.Damage)))
+        {
+            hall.Cheer(damage / FullCheerDamage);
+        }
+
+        if (game.MatchOver || game.BrokenBones.Count > 0 || game.RecentSevers.Count > 0 || game.PointCalls.Count > 0 && game.InReset)
+        {
+            hall.Cheer(game.MatchOver ? 0.9f : 0.75f);
+        }
     }
 
     /// <summary>この歩の音を、開いている撮りの全部へ入れる（<see cref="VideoMaker"/> と同じ音の組み立て）。</summary>
@@ -855,6 +970,14 @@ internal static class FeatureCommand
         foreach (var sever in game.RecentSevers)
         {
             All(SeverSound.Synthesize(sever.Strength, step));
+        }
+
+        foreach (var word in OfficialWhistle.Gather(game))
+        {
+            if (OfficialWhistle.Synthesize(word) is { } whistle)
+            {
+                reels.Where(r => r.Take.Speed >= 1f).ToList().ForEach(r => r.Sound(t, whistle)); // スローの撮りは後から見直す画なので、笛は入れない
+            }
         }
 
         foreach (var pcm in plasma.Step(game, Dt, step))

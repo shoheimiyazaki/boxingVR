@@ -15,6 +15,9 @@ internal enum MakerRowKind { Text, Choice, Slider }
 /// <summary>作成画面の行 1 つ（<see cref="Key"/> は値の持ち主を指す名前）。</summary>
 internal sealed record MakerRow(string Key, string Label, MakerRowKind Kind);
 
+/// <summary>作成画面で作っている人の行き先: 名簿（ユーザーのフォルダ）・キャンペーンの新しい選手・キャンペーンの選手の作り変え。</summary>
+internal enum MakerTarget { Roster, NewBoxer, Remake }
+
 /// <summary>作成画面の右下のボタン（行の並び）。</summary>
 internal enum MakerButton { RandomAll, RandomFace, RandomName, RandomBody, Save, Back }
 
@@ -134,14 +137,48 @@ internal sealed partial class MenuState
 
     private IReadOnlyCollection<string> TakenIds => [.. Roster.Select(c => c.Id)];
 
-    private void EnterMaker()
+    /// <summary>作っている人の行き先。</summary>
+    public MakerTarget MakerFor { get; private set; }
+
+    private (CharacterDraft? Draft, string IdBase, string? Root) _rosterMaker = (null, "fighter", null); // キャンペーンの人を作る間、名簿用の作りかけを取っておく
+
+    private (string Reading, string HudName) _givenAliases; // 名前と一緒に決まった読みと画面の名前（手で書いた物と見分ける）
+
+    /// <summary>作成画面を開く。名簿用は作りかけの続きから、キャンペーンの新しい選手は毎回ランダムの人から、作り変えは今の選手から。</summary>
+    private void EnterMaker(MakerTarget target = MakerTarget.Roster)
     {
         Page = MenuPage.Maker;
         MakerEditing = false;
+        SetTab(MakerTab.Basic);
+        if (MakerFor == MakerTarget.Roster) { _rosterMaker = (MakerDraft, _makerIdBase, MakerRootId); }
+        MakerFor = target;
+        (MakerDraft, _makerIdBase, MakerRootId) = target == MakerTarget.Roster ? _rosterMaker : (null, "fighter", null);
+        MakerRevision++; // 人が替わった（頭の絵を作り直す）
+        if (target == MakerTarget.Remake && Boxer is { } boxer)
+        {
+            SetMakerDraft(CharacterMaker.FromCharacter(boxer.Character));
+            _givenAliases = (boxer.Character.Reading, boxer.Character.HudName);
+        }
+
         if (MakerDraft is null)
         {
             Roll(GenerateScope.All);
         }
+    }
+
+    /// <summary>作成画面から戻る先。</summary>
+    private MenuPage MakerHome => MakerFor switch { MakerTarget.NewBoxer => MenuPage.Campaign, MakerTarget.Remake => MenuPage.Boxer, _ => MenuPage.Top };
+
+    /// <summary>決めた人を、行き先へ渡す頼みにする（名前が空なら <see cref="InvalidDataException"/>）。</summary>
+    private MenuOutcome SubmitMaker()
+    {
+        var draft = MakerSaveDraft();
+        return MakerFor switch
+        {
+            MakerTarget.NewBoxer => new(MenuAction.Campaign, Cue: MenuCue.Confirm, Request: new CampaignRequest.Create(draft with { Id = "" })), // id は置き場が振る
+            MakerTarget.Remake => new(MenuAction.Campaign, Cue: MenuCue.Confirm, Request: new CampaignRequest.Remake(Boxer!.Id, draft with { Id = Boxer.Id })),
+            _ => new(MenuAction.SaveFighter, Cue: MenuCue.Confirm, Draft: draft),
+        };
     }
 
     /// <summary>種を進めて、範囲 <paramref name="scope"/> をランダムで作り直す。</summary>
@@ -152,6 +189,7 @@ internal sealed partial class MenuState
         if (scope.HasFlag(GenerateScope.Name))
         {
             _makerIdBase = draft.Id;
+            _givenAliases = (draft.Reading, draft.HudName);
         }
 
         SetMakerDraft(draft with { Id = "" });
@@ -479,7 +517,8 @@ internal sealed partial class MenuState
         var d = Draft0;
         SetMakerDraft(key switch
         {
-            "name" => d with { Name = value },
+            // 名前を書き換えたら、前の名前と一緒に決まった読み・画面の名前は残さない（空なら、決めるときに新しい名前で補う）。
+            "name" => d with { Name = value, Reading = d.Reading == _givenAliases.Reading ? "" : d.Reading, HudName = d.HudName == _givenAliases.HudName ? "" : d.HudName },
             "reading" => d with { Reading = value },
             _ => d with { HudName = value },
         });
@@ -497,7 +536,7 @@ internal sealed partial class MenuState
         if (MakerEditing) { return ApplyMakerText(input); }
         if (input.Cancel)
         {
-            Page = MenuPage.Top;
+            Page = MakerHome;
             return new(Cue: MenuCue.Confirm);
         }
 
@@ -619,7 +658,7 @@ internal sealed partial class MenuState
             case MakerButton.Save:
                 try
                 {
-                    return new(MenuAction.SaveFighter, Cue: MenuCue.Confirm, Draft: MakerSaveDraft());
+                    return SubmitMaker();
                 }
                 catch (InvalidDataException ex)
                 {
@@ -627,7 +666,7 @@ internal sealed partial class MenuState
                 }
 
             default:
-                Page = MenuPage.Top;
+                Page = MakerHome;
                 return new(Cue: MenuCue.Confirm);
         }
     }

@@ -33,6 +33,13 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
     private bool _light, _heavy;
     private readonly GroundTrigger _trigger = new();
     private readonly FirearmIntent _gun = new();
+    private bool _kickHeld;
+
+    // 向きで振る・受ける（マウスの操作）と、Space の受け（どの操作でも）。型のある武器だけ。
+    private readonly BladeGesture? _blade = FormSwordsman.HasForms(weapon) ? new BladeGesture(weapon!.Value) : null;
+
+    /// <summary>向きの操作の今の姿勢（調べもの・試験用）。</summary>
+    internal BladeGesture? Blade => _blade;
 
     // 武器を握っていれば、その長さ（握っている間は sense の今の長さに置き換わる）と握りで。
     private readonly GroundStrike _ground = new(style ?? (karate ? BotCatalog.Karate : BotCatalog.Boxer),
@@ -125,7 +132,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         if (sense.SelfFirearm is { } gun)
         {
             // 銃を握っている間: 強 = 撃つ、弱 = 狙う、掴む = 込める（両手がふさがっているので拾わない）。
-            _intent.Input = input with { Light = false, Heavy = false, Grab = false };
+            _intent.Input = input with { Light = false, Heavy = false, Grab = false, Lean = null };
             (_light, _heavy) = (input.Light, input.Heavy);
             return _gun.Read(input, sense, gun, _intent.Read(sense, dt), dt);
         }
@@ -140,7 +147,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
 
         if (sense.SelfBuild?.FourLegged == true)
         {
-            _intent.Input = input with { Light = false, Heavy = false };
+            _intent.Input = input with { Light = false, Heavy = false, Lean = null };
             var motion = _intent.Read(sense, dt) with
             {
                 Left = ReadClaw(Hand.Left, input.Light, _light, sweep, sense, dt),
@@ -153,9 +160,12 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         var light = input.Light && !_light;
         var heavy = input.Heavy && !_heavy;
         (_light, _heavy) = (input.Light, input.Heavy);
+        // 空手の蹴りは強。マウスの操作では左右のボタンが左右の手なので、蹴りは専用のキー（F）。
+        var kickNow = karate && (input.Lean is null ? heavy : kickPressed && !_kickHeld);
+        _kickHeld = kickPressed;
         // 倒れた相手を攻める場面では、意図操作へ弱・強を渡さない（普通の技を始めて、立ち上がった時に突然続きが出ないように）。
         var ground = GroundStrike.Applies(sense);
-        _intent.Input = GroundTrigger.ForIntent(input with { Light = input.Light && !sense.SelfWeapon.Held, Heavy = input.Heavy && !sense.SelfWeapon.Held && !karate }, ground);
+        _intent.Input = GroundTrigger.ForIntent(input with { Light = input.Light && !sense.SelfWeapon.Held, Heavy = input.Heavy && !sense.SelfWeapon.Held && !(karate && input.Lean is null), Lean = sense.SelfWeapon.Held ? null : input.Lean }, ground);
         var command = _intent.Read(sense, dt);
 
         // レフェリーなしで相手が倒れている間は、弱で振り下ろし、強で素手なら踏み下ろし、武器を握っていれば突き下ろす。
@@ -168,6 +178,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
             _kick = null;
             _bladeCuts[(int)Hand.Left].Cancel();
             _bladeCuts[(int)Hand.Right].Cancel();
+            _blade?.Adopt(FormSwordsman.Guard(weapon!.Value));
             var basis = GuardedBasis(command, sense);
             return _ground.Read(sense, basis, dt, call, load, steer: false);
         }
@@ -179,6 +190,14 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
             return planned;
         }
 
+        if (_blade is { } blade && sense.SelfWeapon.Held && (input.Lean is not null || input.Evade))
+        {
+            // 向きの操作（強のボタン = 振る、弱 = 受ける）と、Space の受け。Space は出しかけの技を捨てて受け、方向を足せば頭と足でも外す。
+            _form = null;
+            _swing = null;
+            return blade.Read(sense, command, input.Heavy && !input.Evade, input.Light || input.Evade, input.Evade ? Vector2.Zero : input.Lean ?? Vector2.Zero, dt);
+        }
+
         if (FormSwordsman.Handles(weapon) && sense.SelfWeapon.Held)
         {
             // 刀・ロングソード: 弱・強は、その武器の型（FormSwordsman。ボットと同じ型・同じ ToCommand）。両手の構えから型を目標の経路として出す。
@@ -188,22 +207,21 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
                 _form = null;
             }
 
-            if (_form is null && !input.Evade && (light || heavy))
+            if (_form is null && (light || heavy))
             {
                 var (lightForm, heavyForm) = FormSwordsman.PlayerForms(kind);
                 _form = heavy ? heavyForm : lightForm;
                 _formTime = 0f;
             }
 
-            var held = _form is { } form
-                ? FormSwordsman.Command(form, _formTime, sense, command.FaceDirection, Body.WalkSpeed, Body.MaxTorsoTwistRadians, command.MoveWorld)
-                : FormSwordsman.GuardCommand(kind, sense, command.FaceDirection, Body.WalkSpeed, Body.MaxTorsoTwistRadians);
-            if (_form is null)
+            if (_form is not { } form)
             {
-                // 構え: 手の目標と胴のひねりだけ構えにして、歩き・回避の頭の動きは意図操作のまま。
-                return command with { Left = held.Left, Right = held.Right, TwistBias = held.TwistBias };
+                // 構え（受けの後は、受けた姿勢から構えへ戻る）: 手の目標と胴のひねりだけで、歩き・頭の動きは意図操作のまま。
+                return _blade!.Read(sense, command, attack: false, guard: false, Vector2.Zero, dt);
             }
 
+            var held = FormSwordsman.Command(form, _formTime, sense, command.FaceDirection, Body.WalkSpeed, Body.MaxTorsoTwistRadians, command.MoveWorld);
+            _blade!.Adopt(form.Sample(_formTime));
             _formTime += dt * SwordStance.Rate;
             return command with
             {
@@ -218,6 +236,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         _form = null;
         if (weapon.HasValue && sense.SelfWeapon.Held)
         {
+            _blade?.Adopt(FormSwordsman.Guard(weapon.Value));
             var club = Weapon.HandlingOf(weapon) == WeaponKind.WoodenClub;
             var shieldGuard = bladePlan && weapon == WeaponKind.IronSword;
             if (shieldGuard)
@@ -229,7 +248,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
             {
                 _swing = null;
             }
-            if (_swing is null && !input.Evade && (light || heavy))
+            if (_swing is null && (light || heavy))
             {
                 _swing = club ? (heavy ? ClubHeavy : ClubLight) : (heavy ? SwordHeavy : SwordLight);
                 _time = 0f;
@@ -259,7 +278,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         {
             _kick = null;
         }
-        if (heavy && !input.Evade && _kick is null)
+        if (kickNow && !input.Evade && _kick is null)
         {
             _kick = KickSpec.Of(KickTechnique.Front);
             _kickAim = sense.Self.WorldToLocal(_kick.Value.AimWorld(sense));

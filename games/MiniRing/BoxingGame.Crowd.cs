@@ -79,7 +79,7 @@ public sealed partial class BoxingGame
     private Fighter[] Fighters => _bodies;
 
     /// <summary>NPC の皮膚。</summary>
-    public BoxerSkin CrowdSkinOf(Fighter npc) =>
+    public BoxerSkin CrowdSkinOf(Fighter npc) => ReferenceEquals(npc, _official) && _officialSkin is { } skin ? skin :
         Array.IndexOf(_crowd, npc) is var k and >= 0 ? _crowdSkins[k] : throw new ArgumentException($"この試合の NPC ではありません: {npc?.Name}", nameof(npc));
 
     /// <summary>NPC を生む（選手を生んだ後。並びの順）。体の調整値を返す。</summary>
@@ -388,7 +388,7 @@ public sealed partial class BoxingGame
     /// </summary>
     private void NoteCrowdHit(Fighter attacker, Fighter victim, HitZone zone, float damage)
     {
-        if (_crowd.Length == 0)
+        if (_crowd.Length == 0 && _official is null)
         {
             return;
         }
@@ -401,7 +401,7 @@ public sealed partial class BoxingGame
                 _crowdHurt[k] = (_crowdHurt[k].Sum + MathF.Max(0f, damage), by);
             }
         }
-        else if (by < 0)
+        else if (by < 0 && SeatOf(victim) >= 0)
         {
             var (sum, clean) = _crowdDamage.GetValueOrDefault(victim);
             _crowdDamage[victim] = (sum + MathF.Max(0f, damage), clean + (zone != HitZone.Guard ? 1 : 0));
@@ -421,8 +421,8 @@ public sealed partial class BoxingGame
     /// <summary>
     /// 手を握ったとき、その物を取ってよいか。選手はいつも真。NPC は、皿・コップを取りに行っている間の片手の物だけ（人を掴む手・トレイを放した手が、そばの椅子や皿を拾わない）。
     /// </summary>
-    private bool MayPickUp(Fighter self, WeaponKind kind) =>
-        Array.IndexOf(_crowd, self) is var k && (k < 0 || (_crowdMinds[k].WantsProp && Weapon.IsProp(kind) && !Weapon.CanTwoHand(kind)));
+    private bool MayPickUp(Fighter self, WeaponKind kind) => !ReferenceEquals(self, _official) &&
+        (Array.IndexOf(_crowd, self) is var k && (k < 0 || (_crowdMinds[k].WantsProp && Weapon.IsProp(kind) && !Weapon.CanTwoHand(kind))));
 
     /// <summary>
     /// 会場の人が持つ物の当たりに、持つ人の腕と体の運動量を乗せる割合: 近づく速さのうち、持つ側が動いて出した分。止まって持つトレイに選手が肘をぶつけても、持つ人は何も打っていない
@@ -430,7 +430,7 @@ public sealed partial class BoxingGame
     /// （docs/DEBT.md「会場の NPC と店の物」）。
     /// </summary>
     private float HeldShare(Fighter holder, Vector3 held, Vector3 struck, Vector3 direction) =>
-        Array.IndexOf(_crowd, holder) < 0 ? 1f : OwnShare(held, struck, direction);
+        !IsBystander(holder) ? 1f : OwnShare(held, struck, direction);
 
     /// <summary>近づく速さのうち、持つ物の側が動いて出した割合（0 = 止まった物へ相手がぶつかった、1 = 止まった相手へ物が動いた）。<paramref name="direction"/> は物から相手へ。</summary>
     internal static float OwnShare(Vector3 held, Vector3 struck, Vector3 direction)

@@ -403,6 +403,18 @@ MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `st
 
 `fighter_edit` は、`body.build` を編集して `profile.heightCm`・`profile.weightKg` を同じ編集で指定していなければ、体から決まる値へ**自動で合わせる**（`fit-profile` と同じ式）。体格 1 項目の編集で厳しい読み込みを通る。
 
+### 技づくりと試し切り（場面 `swing`、2026-12-28）
+
+木刀・真剣の打ちを、組み込みの型を手本にして作り、その場で相手に試す。`vgv-studio --scene swing [--fighter <id>] [--move flow-kesa]`、MCP は `show(id, scene: "swing", move?)`。
+
+- **型は目標の経路のまま**（CLAUDE.md §1.2）: 鍵（時刻ごとの握りの位置・刀の向き・体の前傾 / ひねり / 腰 / 沈み / 踏み込み）を直す。体は試合と同じサーボで追うので、軌跡の線（切っ先の目標。赤いほど速い）と実際の姿は少しずれる。
+- **編集**: `←→` 鍵を選ぶ・`G` / `R` + `X/Y/Z` 握りを動かす / 刀を回す（左ドラッグ）・`[ ]` 時刻・`I` / `Del` 鍵を足す / 消す・`H` ここで打つ・`D` 刃筋を通り道に合わせる・`Shift+←→` 通り道ごと左右へ回す・左の 5 本のつまみで体・下の帯で時刻・`Ctrl+Z` 戻す・`Q/E` 手本の型を替える・`Backspace` 作り直し。
+- **試し切り**: `B` で 1 回、`V` で続けて。`O` で相手（構える人・素手で立つ人・受ける剣士・竹 1 本）、`W` で木刀 / 真剣、`-` / `=` で打つ間合い、`Enter` で編集へ戻る。打つのは試合と同じ `SwordsmanBot`（技を 1 つだけ持つ）で、少し離れた所から試合の足で間合いへ入る。
+- **結果**: 切っ先の最大の速さと、当たった所・刃筋・一本になったか。ならなければ足りない条件を言う。判定は撲刀と同じ `PointRules.Bokuto`（`Orgs/vkf.json` と一致することをテストが見る）。
+- **保存** `S`: 自分のフォルダの武器を持つファイターなら `<id>/moves/<名前>.move.json`（試合でも使える。厳しい読み込みを通らなければ元へ戻す）、組み込みのファイターなら `_waza/`（下書き）。
+- 手本の「面」はそのままだと頭の横を抜けて体に当たる。`Shift+←` で 4〜5 回（約 0.2〜0.25 rad）左へ回すと面に入る。
+- 中身: `games/MiniRing/Training/Swing*.cs`（下書き・試し切り・判定。窓に依らない）、`games/MiniRing.Studio/Swing*.cs`（窓）。
+
 ## スタジオの測定（S2 作業途中）
 
 MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` を指定する。窓がなくても、ファイターを試合と同じ経路で生成し、生成直後の体を読む。項目名の `Meters`・`Kg`・`Watts`・`Joules`・`Bpm` は単位、`Fraction`・`Ratio` は無次元の割合。心拍数は見た目の換算である。例えば `{"id":"<id>","kind":"circulation"}` は JSON 封筒の `result.measurement` に `heartCapacityWatts`・`bloodOxygenFraction`・`regions` などを返す。

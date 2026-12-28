@@ -9,9 +9,10 @@ using MiniRing.Presentation;
 using Silk.NET.Input;
 
 var classic = Option("--control") == "classic";
-if (args.Contains("--control") && Option("--control") is not ("classic" or "intent"))
+var mouseControl = Option("--control") == "mouse"; // マウスの動きで振る向き・上半身を決める（真後ろの視点、run-mouse.cmd）
+if (args.Contains("--control") && Option("--control") is not ("classic" or "intent" or "mouse"))
 {
-    Console.Error.WriteLine("--control は intent / classic のどちらかです。");
+    Console.Error.WriteLine("--control は intent / classic / mouse のどれかです。");
     return 1;
 }
 
@@ -93,14 +94,17 @@ else { GameWarmup.Start(); } // 背景のスレッドで別の試合を数秒回
 // 自分のファイターの真後ろ・少し上（リング手前に立って見下ろす大人の目線）から見る。
 var camera = new OrbitCamera(initialDistance: 0.9f) { Target = DisplaySpace.Standard.Point(BoxingGame.RingCenter with { Y = BoxingGame.RingSurfaceHeight + 0.563f }) }; // カメラは表示の空間（部屋）にある
 camera.ApplyDrag(new Vector2(-MathF.PI / 0.005f, -60f));
+var roomCamera = new RoomCamera(camera); // 目は部屋の中に保つ
 // リプレイは自分のカメラ（回転中心 / FPS）を持つ。その間だけホストのカメラをそれへ切り替える。
 MatchSession? directSession = null;
 MenuGame? menuGameRef = null;
-var hostCamera = new CameraSwitch(camera, () => directSession?.Camera ?? menuGameRef?.Camera);
+var hostCamera = new CameraSwitch(roomCamera, () => directSession?.Camera ?? menuGameRef?.Camera);
 var options = new GameHost.Options(
     "Mini Ring Boxing",
     classic
         ? "WASD: move, LMB/RMB: right/left hand (Ctrl: hook, Shift: uppercut, Alt: body), arrows: head, Q/E: grab, R: reset, 1/2/3: speed, middle-drag: orbit, Escape: quit."
+        : mouseControl
+        ? "WASD: move, Shift: step, Space: evade/guard. Weapon: hold LMB + move mouse = wind up, release = cut; hold RMB + move = parry that side. Fists: LMB right hand, RMB left hand (hold, release), mouse = upper body. R: reset, Escape: quit."
         : "Arrows/WASD or left stick: move; J/RMB or X: light; K/LMB or Y: heavy; Space or A: evade/guard; R or Start/Back: reset; middle-drag or right stick: orbit; 1/2/3: speed; Escape: quit.",
     hostCamera,
     "miniring",
@@ -261,7 +265,7 @@ MatchSession OpenReplay(ReplayData data)
     var viewer = new ReplayViewerGame(data, HitSoundPlayer.CreateDefault(breakStyle, hitSounds), faceCam);
     try
     {
-        var replayCamera = new ReplayCamera();
+        var replayCamera = new ReplayCamera { InRoom = data.Header.MatchSettings?.Venue?.Ring != false };
         viewer.EarRight = () => SceneAcoustics.RightOf(replayCamera.ViewProjection(1f));
         var controls = new ReplayControls(viewer, replayCamera);
         return new MatchSession(viewer, controls.Read, viewer, viewer, replayCamera);
@@ -293,15 +297,13 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
     ReplayRecorder? recorder = null;
     try
     {
-        var (eye, target) = CameraFollow.MatchOpeningView(game.Player.ChestPosition, game.Cpu.ChestPosition,
-            game.Layout.Size / BoxingGame.RingSize);
         var placeCamera = true;
         var keyboard = new KeyboardControl();
         var intentKeyboard = new IntentKeyboardControl(corners.PlayerWeapon,
             LocalVersusControl.IsKarate(corners.PlayerName, corners.PlayerWear),
-            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"));
+            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"), mouse: mouseControl);
         var local = new LocalVersusControl(corners);
-        var followCamera = new FollowCameraRig(camera, BoxingGame.RingSurfaceHeight + 0.563f);
+        var followCamera = new FollowCameraRig(roomCamera);
         if (record)
         {
             recorder = ReplayRecorder.TryStartFile(replayDirectory, game, "desktop", out var message);
@@ -315,35 +317,40 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
             () => game.RecentShatters, () => game.RecentLandings, () => game.RecentSwings, () => game.RecentBell,
             () => game.RecentGrazes, () => game.RecentSevers, null,
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
-            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game),
+            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game), CaptureOfficial = () => OfficialWhistle.Gather(game),
                 CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
-        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile);
+        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile) { CapturesPointer = mouseControl && mode == MatchMode.Single };
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>
         {
-            if (placeCamera) { camera.SetView(game.Display.Point(eye), game.Display.Point(target)); placeCamera = false; } // 物理の空間 → 表示の空間
+            if (placeCamera) { roomCamera.Open(game); placeCamera = false; }
             ReadSpeed(input);
             var scene = presentation.Latest;
             var dt = Math.Min(ReplayFile.MaxDt, Math.Max(0, scene.Step - previousStep) / 240f);
             previousStep = scene.Step;
             if (mode == MatchMode.Spectate)
             {
+                followCamera.UpdateBoth(scene.Player);
                 return new BoxingInput(default, input.WasKeyPressed(Key.R));
             }
             if (mode == MatchMode.Versus)
             {
+                followCamera.UpdateBoth(scene.Player);
                 return local.Read(input, scene.Player, scene.Cpu, scene.Round, dt, camera.YawRadians);
             }
             if (classic && corners.PlayerWeapon is null && !LocalVersusControl.IsKarate(corners.PlayerName, corners.PlayerWear))
             {
+                followCamera.UpdateBoth(scene.Player);
                 return keyboard.Read(input, camera.YawRadians, scene.Player, dt);
             }
-            followCamera.Update(input, scene.Player);
+            if (mouseControl) { followCamera.UpdateBehind(input, scene.Player, IntentKeyboardControl.Look(input, scene.Player), scene.Round); }
+            else { followCamera.Update(input, scene.Player); }
             return intentKeyboard.Read(input, scene.Player, dt, scene.Round, camera.YawRadians);
         }, new SessionResources(game, recorded == game ? null : recorded, sound), presentation,
             Outcome: () => MiniRing.Arena.Campaign.BoutOutcome.Of(game.MatchOver, game.PlayerWins, game.CpuWins, game.Decision),
             Settled: () => MatchFinish.Settled(game),
-            Summarize: campaign => MatchFinish.Summary(game, campaign));
+            Summarize: campaign => MatchFinish.Summary(game, campaign),
+            CapturesPointer: mouseControl && mode == MatchMode.Single);
     }
     catch
     {

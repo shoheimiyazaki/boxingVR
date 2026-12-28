@@ -9,7 +9,7 @@ using MiniRing.Characters;
 namespace MiniRing.Desktop;
 
 /// <summary>
-/// キャンペーンのボクサーの画面の描画（2026-11-26 UI の作り直し）: 本拠地・団体を選ぶ・団体の道・減量・増量と、試合の後の札（解放・席・王座・勝敗）。
+/// キャンペーンのボクサーの画面の描画（2026-11-26 UI の作り直し）: 試合を選ぶ表・減量・増量と、試合の後の札（解放・席・王座・勝敗）。
 /// 文字は DotGothic16 の 1 倍（16 px）以上。札の動きは描画の時計だけで、試合の計算に入らない。
 /// </summary>
 internal sealed partial class MenuView
@@ -53,65 +53,56 @@ internal sealed partial class MenuView
 
     private static string Seat(int? seat) => seat == 0 ? "王者" : CampaignLadder.SeatName(seat);
 
-    // ── 本拠地
-    private void DrawHome(PlateFn plate, FrameFn frame, LabelFn label)
+    // ── 試合を選ぶ（団体 × 段の表）
+    private void DrawHome(MenuCanvas canvas, PlateFn plate, FrameFn frame, LabelFn label)
     {
         if (state.Boxer is not { } boxer) { return; }
-        var c = boxer.Character;
-
-        // 左: 名前・体・戦績。
-        plate(170, 160, 284, 120, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 6);
-        frame(170, 160, 284, 120, Edge, 1.5f, 6);
-        label(c.HudName, 40, 106, 21, Gold, maxWidth: 260);
-        label(string.Create(CultureInfo.InvariantCulture, $"{boxer.WeightKg} kg・身長 {CharacterProfile.HeightOf(c.Build)} cm・{c.StyleName}"), 40, 136, 14, Pale, maxWidth: 260);
         var career = boxer.Career;
-        label(string.Create(CultureInfo.InvariantCulture, $"{career.Wins}勝 {career.Losses}敗 {career.Draws}分"), 40, 160, 21, Pale);
-        var recent = string.Concat(career.Bouts.TakeLast(8).Select(b => b.Result switch { BoutResult.Win => "○", BoutResult.Loss => "●", _ => "△" }));
-        label(recent.Length > 0 ? $"直近 {recent}" : "まだ試合をしていません", 40, 192, 14, Dim);
 
-        // 右: 団体ごとの今の席（IVF は自分の階級）。
-        plate(462, 160, 300, 120, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 6);
-        frame(462, 160, 300, 120, Edge, 1.5f, 6);
-        label("団体の席", 326, 106, 14, Dim);
-        var y = 126f;
-        foreach (var org in CampaignPlan.Orgs)
+        // 上の 1 行: 名前・体重・戦績。
+        plate(320, 111, 584, 30, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 5);
+        frame(320, 111, 584, 30, Edge, 1.2f, 5);
+        label(boxer.Character.HudName, 40, 103, 14, Gold, maxWidth: 190);
+        label(Invariant($"{boxer.WeightKg} kg   {career.Wins}勝 {career.Losses}敗 {career.Draws}分"), 236, 103, 14, Pale);
+        var recent = string.Concat(career.Bouts.TakeLast(8).Select(b => b.Result switch { BoutResult.Win => "○", BoutResult.Loss => "●", _ => "△" }));
+        label(recent.Length > 0 ? $"直近 {recent}" : "まだ試合をしていません", 600, 103, 14, Dim, TextAnchor.Right);
+
+        // 列の見出し。
+        for (var tier = 0; tier < MenuState.Tiers; tier++)
         {
+            var x = CampaignLayout.CellCenter(0, tier).X;
+            label(CampaignPlan.TierName((CampaignTier)tier), x, CampaignLayout.ColumnHeadY, 14, Pale, TextAnchor.Center);
+            if (tier > 0) { label("▶", x - 59.5f, CampaignLayout.ColumnHeadY, 14, Dim, TextAnchor.Center); }
+        }
+
+        var suggested = CampaignPlan.AutoNext(state.Stops)?.Event.Id;
+        for (var row = 0; row < CampaignPlan.Orgs.Count; row++)
+        {
+            var org = CampaignPlan.Orgs[row];
             var division = CampaignPlan.DivisionFor(org, boxer);
             var seat = career.SeatIn(org.Id, division.Id);
-            label(org.LogoText, 326, y, 14, org.Colors.Accent with { W = 1f });
-            label(division.Name, 376, y, 14, Pale, maxWidth: 130);
-            label(Seat(seat), 600, y, 14, seat is null ? Dim : Gold, TextAnchor.Right);
-            y += 17f;
-        }
-
-        // 次の試合（大きく）。
-        var selectedNext = state.HomeIndex == MenuState.HomeNext;
-        Box(plate, frame, CampaignLayout.NextCenter, CampaignLayout.NextSize, selectedNext);
-        var top = CampaignLayout.NextCenter.Y - (CampaignLayout.NextSize.Y / 2);
-        if (state.Next is { Entry: { } entry } next)
-        {
-            label("次の試合", 44, top + 8, 14, Cyan);
-            label(next.Event.Name, 44, top + 30, 21, selectedNext ? Gold : Pale, maxWidth: 340);
-            var opponent = entry.Opponent;
-            label(string.Create(CultureInfo.InvariantCulture, $"相手 {opponent.HudName}（{OrgBouts.WeightOf(opponent)} kg）"), 600, top + 8, 14, Pale, TextAnchor.Right, maxWidth: 220);
-            var weapon = state.WeaponFor(entry) is { } w ? FighterCharacter.WeaponLabel(w) : "素手";
-            if (state.WeaponChoosable)
+            var y = CampaignLayout.CellCenter(row, 0).Y;
+            var active = state.HomeIndex == MenuState.HomeBoard && state.BoardRow == row;
+            label(org.LogoText, 32, y - 8, 14, org.Colors.Accent with { W = 1f }, maxWidth: 50);
+            label(division.Name, 84, y - 8, 14, active ? Gold : Pale, maxWidth: 106);
+            label(seat is null ? "圏外" : Seat(seat), 249, y - 8, 14, seat is null ? Dim : Gold, TextAnchor.Right, maxWidth: 58);
+            for (var tier = 0; tier < MenuState.Tiers; tier++)
             {
-                var (left, right) = (MouseLayout.WeaponArrow(-1).X, MouseLayout.WeaponArrow(1).X);
-                label(weapon, (left + right) / 2, MouseLayout.WeaponArrow(1).Y - 8, 14, selectedNext ? Gold : Pale, TextAnchor.Center, maxWidth: right - left - MouseLayout.ArrowSize.X - 4);
-                ArrowButtons(plate, frame, label, MouseLayout.WeaponArrow, selectedNext);
-            }
-            else
-            {
-                label(weapon, 600, top + 34, 14, selectedNext ? Gold : Dim, TextAnchor.Right);
+                if (state.StopAt(row, tier) is not { } stop) { continue; }
+                var c = CampaignLayout.CellCenter(row, tier);
+                var size = CampaignLayout.CellSize;
+                var chosen = state.BoardRow == row && state.BoardTier == tier;
+                var top = stop.Open ? new Vector4(0.16f, 0.48f, 0.27f, 1) : new(0.09f, 0.15f, 0.21f, 1);
+                plate(c.X, c.Y, size.X, size.Y, chosen ? top * new Vector4(1.35f, 1.35f, 1.35f, 1f) : top, stop.Open ? new(0.06f, 0.26f, 0.13f, 1) : new(0.05f, 0.09f, 0.14f, 1), 4);
+                var lit = chosen ? (active ? Gold : Pale) : state.IsHovered(c, size) ? Cyan : stop.Open ? Green : Locked;
+                frame(c.X, c.Y, size.X, size.Y, lit, chosen ? 2.5f : 1.2f, 4);
+                label(CellText(stop, suggested), c.X, c.Y - 8, 14, chosen ? Gold : stop.Open ? Pale : Dim, TextAnchor.Center, maxWidth: size.X - 8);
             }
         }
-        else
-        {
-            label("出られる大会がありません", 44, top + 22, 21, Dim);
-        }
 
-        string[] names = ["団体と大会", "体重を変える", state.ConfirmingDelete ? "もう一度で消す" : "消す", "戻る"];
+        DrawSelected(canvas, plate, frame, label);
+
+        string[] names = ["作り変える", "体重を変える", state.ConfirmingDelete ? "もう一度で消す" : "消す", "戻る"];
         for (var i = 0; i < names.Length; i++)
         {
             var bc = CampaignLayout.HomeButtonCenter(i);
@@ -121,129 +112,49 @@ internal sealed partial class MenuView
         }
     }
 
-    // ── 団体を選ぶ
-    private void DrawOrgs(PlateFn plate, FrameFn frame, LabelFn label)
+    /// <summary>マスの言葉: 出られる（おすすめには ★）か、あと何で開くか。</summary>
+    private static string CellText(CampaignStop stop, string? suggested) => stop.Gate.Kind switch
     {
-        if (state.Boxer is not { } boxer) { return; }
-        var orgs = CampaignPlan.Orgs;
-        for (var i = 0; i < orgs.Count; i++)
-        {
-            var org = orgs[i];
-            var c = CampaignLayout.OrgCenter(i);
-            var selected = state.OrgIndex == i;
-            var accent = org.Colors.Accent with { W = 1f };
-            Box(plate, frame, c, CampaignLayout.OrgSize, selected, accent with { W = 0.6f });
-            label(org.LogoText, 44, c.Y - 16, 28, selected ? Gold : accent);
-            var division = CampaignPlan.DivisionFor(org, boxer);
-            label(org.Name, 140, c.Y - 18, 13, Dim, maxWidth: 290);
-            label($"{division.Name}・{Seat(boxer.Career.SeatIn(org.Id, division.Id))}", 140, c.Y + 1, 14, selected ? Gold : Pale, maxWidth: 290);
-            // 3 段の開き具合（緑 = 出られる）。
-            var path = CampaignPlan.Path(state.Stops, org, boxer);
-            string[] pips = ["新人", "順位", "王座"];
-            for (var k = 0; k < path.Count && k < pips.Length; k++)
-            {
-                var x = 466f + (k * 52f);
-                var open = path[k].Open;
-                plate(x, c.Y, 46, 26, open ? new(0.20f, 0.55f, 0.30f, 1) : new(0.10f, 0.16f, 0.22f, 1), open ? new(0.08f, 0.30f, 0.14f, 1) : new(0.05f, 0.09f, 0.14f, 1), 4);
-                frame(x, c.Y, 46, 26, open ? Green : Locked, 1.2f, 4);
-                label(pips[k], x, c.Y - 8, 14, open ? Pale : Locked, TextAnchor.Center, shadow: open);
-            }
-        }
+        CampaignGateKind.Open => stop.Event.Id == suggested ? "★ 出られる" : "出られる",
+        CampaignGateKind.Wins => Invariant($"あと {stop.Gate.Need - stop.Gate.Have} 勝"),
+        CampaignGateKind.Seat => Invariant($"{stop.Gate.Need} 位で挑戦"),
+        CampaignGateKind.Graduated => "卒業",
+        _ => "出られない",
+    };
 
-        var back = state.OrgIndex == orgs.Count;
-        Box(plate, frame, CampaignLayout.OrgBackCenter, CampaignLayout.BackSize, back);
-        label("戻る", CampaignLayout.OrgBackCenter.X + 3, CampaignLayout.OrgBackCenter.Y - 8, 14, back ? Gold : Pale, TextAnchor.Center);
-    }
-
-    // ── 団体の道
-    private void DrawPath(MenuCanvas canvas, PlateFn plate, FrameFn frame, LabelFn label)
+    /// <summary>選んでいる試合の板: 大会・相手・武器と「試合を始める」、出られなければ理由。</summary>
+    private void DrawSelected(MenuCanvas canvas, PlateFn plate, FrameFn frame, LabelFn label)
     {
-        if (state.Boxer is not { } boxer) { return; }
-        var org = state.PathOrg;
-        var division = CampaignPlan.DivisionFor(org, boxer);
-        var path = state.PathStops;
-        var seat = boxer.Career.SeatIn(org.Id, division.Id);
-        label($"{division.Name}（{(org.Entry.WeighIn ? "計量" : "体重")} {boxer.WeightKg.ToString(CultureInfo.InvariantCulture)} kg）", 30, 94, 14, Pale, maxWidth: 380);
-        label($"今の席  {Seat(seat)}", 610, 94, 14, seat is null ? Dim : Gold, TextAnchor.Right);
-
-        // いまここ = 出られる一番先の段、次の目標 = その先で数で近づける段。
-        var here = path.Select((s, i) => (s, i)).Where(p => p.s.Open).Select(p => p.i).DefaultIfEmpty(-1).Max();
-        var goal = path.Select((s, i) => (s, i)).FirstOrDefault(p => p.i > here && p.s.Gate.Kind is CampaignGateKind.Wins or CampaignGateKind.Seat).i;
-        if (goal <= here) { goal = -1; }
-        for (var i = 0; i < path.Count; i++)
+        var (center, size) = (CampaignLayout.DetailCenter, CampaignLayout.DetailSize);
+        plate(center.X, center.Y, size.X, size.Y, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 6);
+        frame(center.X, center.Y, size.X, size.Y, Edge, 1.5f, 6);
+        if (state.Selected is not { } stop) { return; }
+        var top = center.Y - (size.Y / 2);
+        if (stop.Entry is not { } entry)
         {
-            var stop = path[i];
-            var c = CampaignLayout.NodeCenter(i);
-            var selected = state.PathIndex == i;
-            var open = stop.Open;
-            var title = stop.Event.Tier == CampaignTier.Title;
-            Box(plate, frame, c, CampaignLayout.NodeSize, selected, open ? (title ? Gold : Green) : Locked, dim: !open);
-            if (i < path.Count - 1)
+            var y = top + 7;
+            foreach (var line in MenuText.Wrap($"{stop.Event.Name}: {stop.Gate.Reason ?? CampaignPlan.GateText(stop)}", 560 * canvas.Scale, 14 * canvas.Scale).Take(2))
             {
-                label("▶", c.X + (CampaignLayout.NodeSize.X / 2) + 16, c.Y - 12, 21, path[i + 1].Open ? Green : Locked, TextAnchor.Center);
+                label(line, 40, y, 14, Pale);
+                y += 21f;
             }
 
-            var top = c.Y - (CampaignLayout.NodeSize.Y / 2);
-            if (i == here || i == goal)
-            {
-                var badge = i == here ? "いまここ" : "次の目標";
-                var ink = i == here ? Green : Cyan;
-                plate(c.X, top, 82, 20, ink with { W = 1f }, ink * new Vector4(0.6f, 0.6f, 0.6f, 1f), 4);
-                label(badge, c.X, top - 8, 14, Shadow, TextAnchor.Center, shadow: false);
-            }
-
-            label(CampaignPlan.TierName(stop.Event.Tier), c.X, top + 20, 21, open ? (selected ? Gold : Pale) : Locked, TextAnchor.Center);
-            label(CampaignPlan.GateText(stop), c.X, top + 52, 14, open ? Green : Pale, TextAnchor.Center, maxWidth: CampaignLayout.NodeSize.X - 16);
-            if (CampaignPlan.WinProgress(stop) is { } progress)
-            {
-                const float BarW = 132f;
-                plate(c.X, top + 82, BarW, 8, new(0.03f, 0.08f, 0.14f, 1), new(0.03f, 0.08f, 0.14f, 1), 3);
-                if (progress > 0f)
-                {
-                    var w = BarW * progress;
-                    plate(c.X - (BarW / 2) + (w / 2), top + 82, w, 8, open ? Green : Cyan, open ? Green : Cyan, 3);
-                }
-
-                label(string.Create(CultureInfo.InvariantCulture, $"{Math.Min(stop.Gate.Have, stop.Event.Record.MinWins)} / {stop.Event.Record.MinWins} 勝"), c.X, top + 90, 14, Dim, TextAnchor.Center);
-            }
-            else if (stop.Gate.Kind == CampaignGateKind.Seat || (title && open))
-            {
-                label($"席 {Seat(stop.Seat)}", c.X, top + 84, 14, Dim, TextAnchor.Center);
-            }
+            return;
         }
 
-        // 下: 選んでいる段の中身。
-        plate(240, 300, 424, 96, new(0.08f, 0.22f, 0.32f, 1), new(0.03f, 0.10f, 0.20f, 1), 6);
-        frame(240, 300, 424, 96, Edge, 1.5f, 6);
-        if (state.PathIndex < path.Count)
-        {
-            var stop = path[state.PathIndex];
-            label(stop.Event.Name, 40, 258, 14, Gold, maxWidth: 400);
-            if (stop.Entry is { } entry)
-            {
-                var o = entry.Opponent;
-                label(string.Create(CultureInfo.InvariantCulture, $"相手 {o.HudName}（{OrgBouts.WeightOf(o)} kg・{o.StyleName}）"), 40, 280, 14, Pale, maxWidth: 400);
-                label(stop.Event.Note, 40, 302, 14, Dim, maxWidth: 400);
-                label(state.Next?.Event.Id == stop.Event.Id ? "これが次の試合です" : "Enter で次の試合にする", 40, 324, 14, Cyan);
-            }
-            else
-            {
-                var ny = 280f;
-                foreach (var line in MenuText.Wrap(stop.Gate.Reason ?? "", 400 * canvas.Scale, 14 * canvas.Scale).Take(3))
-                {
-                    label(line, 40, ny, 14, Pale);
-                    ny += 22f;
-                }
-            }
-        }
-        else
-        {
-            label("団体を選び直します", 40, 258, 14, Pale);
-        }
+        var opponent = entry.Opponent;
+        label(stop.Event.Name, 40, top + 7, 14, Gold, maxWidth: 436);
+        label(Invariant($"相手 {opponent.HudName}（{OrgBouts.WeightOf(opponent)} kg）"), 40, top + 29, 14, Pale, maxWidth: 262);
+        var weapon = state.WeaponFor(entry) is { } w ? FighterCharacter.WeaponLabel(w) : "素手";
+        var (left, right) = (MouseLayout.WeaponArrow(-1).X, MouseLayout.WeaponArrow(1).X);
+        label(weapon, (left + right) / 2, MouseLayout.WeaponArrow(1).Y - 8, 14, Pale, TextAnchor.Center, maxWidth: right - left - MouseLayout.ArrowSize.X - 4);
+        if (state.WeaponChoosable) { ArrowButtons(plate, frame, label, MouseLayout.WeaponArrow, false); }
 
-        var back = state.PathIndex == MenuState.PathBack;
-        Box(plate, frame, CampaignLayout.PathBackCenter, CampaignLayout.BackSize, back);
-        label("戻る", CampaignLayout.PathBackCenter.X + 3, CampaignLayout.PathBackCenter.Y - 8, 14, back ? Gold : Pale, TextAnchor.Center);
+        var (sc, ss) = (CampaignLayout.StartCenter, CampaignLayout.StartSize);
+        var ready = state.HomeIndex == MenuState.HomeBoard || state.IsHovered(sc, ss);
+        plate(sc.X, sc.Y, ss.X, ss.Y, ready ? new(0.95f, 0.62f, 0.16f, 1) : CardBlue, ready ? new(0.70f, 0.32f, 0.05f, 1) : CardDeep, 6);
+        frame(sc.X, sc.Y, ss.X, ss.Y, state.IsHovered(sc, ss) ? Cyan : ready ? Gold : Edge, 2f, 6);
+        label("試合開始", sc.X, sc.Y - 8, 14, Pale, TextAnchor.Center);
     }
 
     // ── 減量・増量（2026-11-26 マウス向け: 全身の絵 2 枚・スライダー・±kg・階級の表のボタン）

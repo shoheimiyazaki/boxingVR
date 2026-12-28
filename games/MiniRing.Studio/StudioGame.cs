@@ -18,13 +18,16 @@ namespace MiniRing.Studio;
 /// 切り替えはホストの主スレッド（<see cref="Step"/>）で行う（描画と同じスレッドなので途中の絵が混ざらない）。他のスレッド（見張り・つなぎ）は要求を置くだけ。
 /// 変わった部位は <see cref="HighlightSeconds"/> だけ枠で光る（描画だけ）。壊れたファイルは前の体のまま、画面に赤で理由を出す。
 /// </summary>
-internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
+internal sealed partial class StudioGame : IGame<BoxingInput>, IMatchPresentation
 {
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
     private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene, StudioPoseScene? PoseScene = null, IStrikeAttacker? Attacker = null) : IDisposable
     {
+        /// <summary>試し切り 1 回（場面 swing で打っている世界）。</summary>
+        public SwingTrial? Trial { get; init; }
+
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
 
@@ -76,7 +79,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     internal BoxingGame? SceneGame => Current?.Game;
     public static void ValidateScene(string scene)
     {
-        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move / pose です", nameof(scene)); }
+        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move" or "pose" or "swing")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move / pose / swing です", nameof(scene)); }
     }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
@@ -233,6 +236,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             ApplyPending();
         }
         ApplyGhost();
+        StepSwing();
         Current?.Presentation.Step(input, dt);
         Ghost?.Presentation.Step(input, dt); // ゴーストは別の世界で同じ入力を受ける（互いに当たらない）
     }
@@ -338,6 +342,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         CheckPlayback? checkScene;
         int guardTrial;
         lock (_gate) { (scene, dummyMode, play, checkScene, guardTrial) = (_scene, _dummy, _play, _checkPlayback, _guardTrial); }
+        if (scene == "swing" && !ghost) { return BuildSwing(fighter, conditionName); }
         var opponent = checkScene is { Type: "spar", Blue: { } blue }
             ? blue == "dummy" && checkScene.Dummy is not null
                 ? CharacterRoster.All.First(c => c.Weapon is null)
@@ -408,6 +413,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         extra.AddRange(Ruler(current, display));
         if (Scene == "move" && current.PunchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
         if (Scene == "pose" && current.PoseScene is not null) { extra.AddRange(current.PoseScene!.Lines(current.Game)); }
+        if (Scene == "swing") { extra.AddRange(SwingLines(current)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -511,6 +517,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             }
         }
         if (Scene == "pose") { LayoutBottomText(list, poseFrom, screenSizePixels); }
+        if (Scene == "swing") { list.AddRange(SwingOverlay(screenSizePixels).Texts); }
         if (Paused || Speed < 1f)
         {
             list.Add(new ScreenTextDraw((Paused ? "停止中（. で 1 ステップ・, で 8 ステップ・Space で再開）" : "") + (Speed < 1f ? $"  速さ 1/{(int)MathF.Round(1f / Speed)}（↑↓）" : ""), new Vector2(20, screenSizePixels.Y - 100), 16, new Vector4(.6f, .9f, 1f, 1)));
@@ -535,6 +542,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         _lastViewProjection = viewProjection;
         var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
         if (Scene == "checks") { shapes.AddRange(CheckShapes(screenSizePixels)); }
+        if (Scene == "swing") { shapes.AddRange(SwingOverlay(screenSizePixels).Shapes); }
         if (Scene == "move" && Current?.PunchScene is { } punch)
         {
             var range = MiniRing.Bots.PunchRanges.Duration;

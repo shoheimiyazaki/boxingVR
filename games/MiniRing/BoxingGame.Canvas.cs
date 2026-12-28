@@ -194,7 +194,7 @@ public sealed partial class BoxingGame
         // force: 相手（床・電車）が体を押す向き。床は上（既定）、電車は走る向き。頭のねじりの力積はこの向き、削る向きは床なら体が床へ向かう下、それ以外は押す向き。
         var push = force ?? Vector3.UnitY;
         var fighter = episode.Fighter;
-        if (SeatOf(fighter) < 0 && Array.IndexOf(_crowd, fighter) < 0)
+        if (SeatOf(fighter) < 0 && !IsBystander(fighter))
         {
             return null; // ラウンドが替わって作り直された前の体（会場の NPC は席を持たないが、床の衝撃は選手と同じに受ける）
         }

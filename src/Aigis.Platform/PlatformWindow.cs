@@ -178,6 +178,27 @@ public sealed class PlatformWindow : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether the pointer is captured: hidden and held by this window, with unbounded motion (GLFW's
+    /// "disabled" mode). Wins over <see cref="PointerVisible"/>. A no-op when unchanged, so a host may
+    /// assert it every tick.
+    /// </summary>
+    public bool PointerCaptured
+    {
+        get => _pointerCaptured;
+        set
+        {
+            if (_pointerCaptured == value)
+            {
+                return;
+            }
+
+            _pointerCaptured = value;
+            ApplyPointerVisibility();
+        }
+    }
+
+    private bool _pointerCaptured;
     private bool _pointerVisible = true;
     private CursorImage? _cursorImage;
     private IInputContext? _inputContext;
@@ -250,7 +271,7 @@ public sealed class PlatformWindow : IDisposable
             return;
         }
 
-        var mode = _pointerVisible ? CursorMode.Normal : CursorMode.Hidden;
+        var mode = _pointerCaptured ? CursorMode.Disabled : _pointerVisible ? CursorMode.Normal : CursorMode.Hidden;
         foreach (var mouse in _inputContext.Mice)
         {
             if (mouse.Cursor.IsSupported(mode))

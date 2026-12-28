@@ -205,6 +205,15 @@ public interface IGame<in TInput> : IDisposable
     public bool PrefersFullscreen => false;
 
     /// <summary>
+    /// Whether the game wants the mouse captured right now: pointer hidden and held by the window, so
+    /// <c>InputSnapshot.MouseDelta</c> keeps reporting motion past the window's edge (mouse-look, or a
+    /// game that reads mouse GESTURES). A continuous preference exactly like <see cref="PrefersFullscreen"/>:
+    /// the host reads it every tick. The game must release it whenever a menu needs the pointer.
+    /// Default <see langword="false"/>.
+    /// </summary>
+    public bool CapturesPointer => false;
+
+    /// <summary>
     /// TASK-149: this frame's whole-scene lighting (directional/ambient/point lights), passed to
     /// both hosts' render call. Defaults to <see cref="SceneLighting.Default"/> — reproduces every
     /// existing <c>games/Game.*</c> title's original (implicit) lighting exactly, since neither

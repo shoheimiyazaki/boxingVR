@@ -246,6 +246,10 @@ internal static partial class TvDraft
                     drafts.Add(new Draft(e.T, e.Text[(e.Text.IndexOf(": ", StringComparison.Ordinal) + 2)..].Split('。')[0] + "！", e.Type == "point", true));
                     break;
 
+                case "lawless":
+                    drafts.Add(new Draft(e.T + 0.2f, "主審が倒れた！ここから、規則がありません！", true, true));
+                    break;
+
                 case "decision":
                     drafts.Add(new Draft(e.T + 0.2f, phrases.DrawLine.Length > 0 && Winner(e.Text, red, blue) is null ? phrases.DrawLine : $"試合終了の{phrases.BellWord}。{e.Text}。", true, true));
                     break;

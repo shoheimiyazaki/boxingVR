@@ -97,7 +97,7 @@ public static class TvHud
         var width = NameWidth + BarWidth + 24f;
         var height = RowHeight * 2f;
         yield return UiShapeDraw.Rounded(new Vector2(Left + (width * 0.5f), Top + (height * 0.5f)), new Vector2(width, height), 6f, Panel);
-        foreach (var (fighter, row, color) in new[] { (game.Player, 0, Red), (game.Cpu, 1, Blue) })
+        foreach (var (fighter, row, color) in new[] { (game.Player, 0, Red), (game.Cpu, 1, game.SecondTint(Blue)) })
         {
             var y = Top + (RowHeight * (row + 0.5f));
             yield return UiShapeDraw.Rounded(new Vector2(Left + 4f, y), new Vector2(8f, RowHeight - 6f), 2f, color);
