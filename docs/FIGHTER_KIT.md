@@ -61,6 +61,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `mind.scripts` | | 脳のスクリプト（Luau）の入口 1 本 `["mind/brain.luau"]`（§3.1）。パッケージ（フォルダ）でだけ読める |
 | `extends` | | 予約（段 P1）。書くと断る |
 | `profile` | | 紹介と実況の資料。`age` 16〜70、`heightCm`・`weightKg` は **体から決まる値と同じ**（違えば断る。`fit-profile` で直る）、`fightRecord`（wins・losses・draws・kos、kos ≤ wins）、文字の欄と文字の並び（career・strengths・weaknesses・hobbies・episodes・commentaryNotes、どれも空でない） |
+| `moves` | | 自分の技の並び（中身は `moves/*.move.json` と同じ）。1 つのファイルのキャラ用。パッケージでは `moves/` のフォルダを使う（両方には書けない） |
 | `record` | | 育ちの記録（`train` が 1 件ずつ足す: §5.5） |
 | `locales` | | 言語ごとの上書き（`en` など）。`new` は外す（雛形の名前が残るため） |
 
