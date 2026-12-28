@@ -11,6 +11,16 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
     private MouseStance _stance = new();
     private DesktopFighterControl _control = new(weapon, karate, style, bladePlan);
     private int? _round;
+
+    /// <summary>
+    /// マウスの動きのうち、カメラを回す分 [px]: ボタン（素手では Space も）を押している間は体・武器の向きに使うので 0（視点は止まる）。
+    /// </summary>
+    public static Vector2 Look(InputSnapshot input, FighterSense sense)
+        => ForBody(input, sense.SelfWeapon.Held) ? Vector2.Zero : MouseStance.Clean(input.MouseDelta);
+
+    private static bool ForBody(InputSnapshot input, bool armed)
+        => input.IsMouseButtonDown(MouseButton.Left) || input.IsMouseButtonDown(MouseButton.Right) || (!armed && input.IsKeyDown(Key.Space));
+
     // cameraYaw はカメラの向き（OrbitCamera.YawRadians）。矢印・WASD はカメラ基準で、入力の段階でワールドの方向へ直す。
     public BoxingInput Read(InputSnapshot input, FighterSense sense, float dt, int round, float cameraYaw)
     {
@@ -37,7 +47,7 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
         }
         var light = input.IsKeyDown(Key.J) || input.IsMouseButtonDown(MouseButton.Right) || pad.Light;
         var heavy = input.IsKeyDown(Key.K) || input.IsMouseButtonDown(MouseButton.Left) || pad.Heavy;
-        Vector2? lean = mouse ? _stance.Update(input.MouseDelta, sense.SelfWeapon.Held, heavy, light, dt) : null;
+        Vector2? lean = mouse ? _stance.Update(ForBody(input, sense.SelfWeapon.Held) ? input.MouseDelta : Vector2.Zero, sense.SelfWeapon.Held, heavy, light, dt) : null;
         var intent = new FighterIntent(Vector2.Zero, light, heavy,
             input.IsKeyDown(Key.Space) || pad.Evade, movement,
             Step: input.IsKeyDown(Key.L) || input.IsKeyDown(Key.ShiftLeft) || input.IsKeyDown(Key.ShiftRight) || input.IsGamepadButtonDown(GamepadButton.East),

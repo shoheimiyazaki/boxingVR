@@ -6,7 +6,7 @@ using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
-/// <summary>マウスの操作（2026-12-28、<c>run-mouse.cmd</c>）: 座標の積み方・上半身の補助・向きの振りと受け・肩越しの視点。</summary>
+/// <summary>マウスの操作（2026-12-28、<c>run-mouse.cmd</c>）: 座標の積み方・上半身の補助・向きの振りと受け・真後ろの視点。</summary>
 [TestClass]
 [TestCategory("slow")]
 public class MouseControlTests

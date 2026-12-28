@@ -28,31 +28,40 @@ internal sealed class FollowCameraRig(RoomCamera room)
     public void UpdateBoth(FighterSense sense) => FollowBoth(sense, Elapsed());
 
     /// <summary>
-    /// 自分の選手の肩越し（TPS）: いつも選手の背中側の右肩の上から、相手を画面の中ほどに見る。「画面の右・上」が選手の右・上になるので、マウスの向きがそのまま刃の向きになる。
-    /// 中ボタンで回した分は、離すと背中へ戻る（向きの意味を崩さない）。ホイールの寄り引きは残る。
+    /// 自分の選手の真後ろからの視点（TPS、<c>--control mouse</c>）: 始めは相手を正面に見る真後ろ。向きと高さはマウス <paramref name="look"/> [px] だけで動き、相手が動いても勝手には回らない。
+    /// 中ボタンで真後ろへ戻る。ホイールで寄り引き。
     /// </summary>
-    public void UpdateShoulder(InputSnapshot input, FighterSense sense)
-        => FollowShoulder(sense, Elapsed(), orbiting: input.IsMouseButtonDown(MouseButton.Middle), zoom: input.ScrollDelta);
+    public void UpdateBehind(InputSnapshot input, FighterSense sense, Vector2 look, int round)
+        => FollowBehind(sense, Elapsed(), look, input.ScrollDelta, recenter: input.WasMouseButtonPressed(MouseButton.Middle) || round != _round, round);
 
-    internal void FollowShoulder(FighterSense sense, float dt, bool orbiting = false, float zoom = 0f)
+    internal void FollowBehind(FighterSense sense, float dt, Vector2 look = default, float zoom = 0f, bool recenter = false, int round = 0)
     {
         var player = sense.Self.Origin;
-        _shoulderZoom = Math.Clamp(_shoulderZoom * MathF.Pow(0.9f, zoom), 0.6f, 2f);
-        room.Clear(player, sense.OpponentChest, dt);
-        var behind = CameraFollow.BehindYaw(player, sense.OpponentChest, camera.YawRadians);
-        var yaw = !_placed ? behind : orbiting ? camera.YawRadians : CameraFollow.DampYaw(camera.YawRadians, behind, ShoulderYawRate, dt);
-        var (eye, target) = CameraFollow.ShoulderView(player, yaw, Gap(sense), _shoulderZoom);
-        _shoulderTarget = _placed ? CameraFollow.DampTarget(_shoulderTarget, target, ShoulderMoveRate, dt) : target;
+        _round = round;
+        if (!_placed || recenter)
+        {
+            _yaw = CameraFollow.BehindYaw(player, sense.OpponentChest, _placed ? _yaw : camera.YawRadians);
+            _pitch = CameraFollow.BehindPitch;
+        }
+
+        // 向きはこのクラスが持つ（カメラから読み戻すと、置いた時のずれが毎コマ積もって震える）。
+        _yaw = MathF.IEEERemainder(_yaw - (look.X * LookRadiansPerPixel), 2f * MathF.PI);
+        _pitch = Math.Clamp(_pitch + (look.Y * LookRadiansPerPixel), MinPitch, MaxPitch);
+        _zoom = Math.Clamp(_zoom * MathF.Pow(0.9f, zoom), 0.6f, 2f);
+        _pivot = _placed ? CameraFollow.DampTarget(_pivot, player, PivotRate, dt) : player;
         _placed = true;
-        var offset = eye - target;
-        camera.SetView(DisplaySpace.Standard.Point(_shoulderTarget + offset), DisplaySpace.Standard.Point(_shoulderTarget));
+        room.Clear(player, player, dt);
+        var (eye, target) = CameraFollow.BehindView(_pivot, _yaw, _pitch, _zoom);
+        camera.SetView(DisplaySpace.Standard.Point(eye), DisplaySpace.Standard.Point(target));
     }
 
-    // 肩越しは狙う視点なので、追うだけの視点（CameraFollow.DefaultRate）より速く、体の揺れは拾わない速さ [1/s]。
-    private const float ShoulderYawRate = 6f;
-    private const float ShoulderMoveRate = 9f;
-    private float _shoulderZoom = 1f;
-    private Vector3 _shoulderTarget;
+    private const float LookRadiansPerPixel = 0.003f; // マウス 100 px で 17°
+    private const float MinPitch = -0.15f, MaxPitch = 1.1f; // 床すれすれ〜見下ろし
+    private const float PivotRate = 8f; // 体を追う速さ [1/s]。歩きには 0.13 s で追い、踏み込み・打ちの揺れは拾わない
+    private float _yaw, _pitch;
+    private float _zoom = 1f;
+    private int _round;
+    private Vector3 _pivot;
 
     internal void FollowBoth(FighterSense sense, float dt)
     {

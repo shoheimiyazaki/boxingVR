@@ -5,7 +5,7 @@ namespace MiniRing.Desktop;
 /// <summary>
 /// マウスの動き（画面の px）を、操作の座標（右・上が正、長さ 1 まで: <see cref="FighterIntent.Lean"/>）へ積む（2026-12-28、<c>--control mouse</c>）。
 /// 武器を握っていれば、どちらかのボタンを押した瞬間を中心に、押している間の動きが振りかぶり・受けの向きになる。
-/// 握っていなければ、いつでも上半身の座標で、動かさなければ構えへ戻る（<see cref="LeanAssist.Advance"/>）。
+/// 握っていなければ、ボタンか Space を押している間の動きが上半身の座標で、動かさなければ構えへ戻る（<see cref="LeanAssist.Advance"/>）。
 /// </summary>
 internal sealed class MouseStance
 {
@@ -16,13 +16,16 @@ internal sealed class MouseStance
     /// <summary>1 コマの動きの上限 [px]（ポインターを窓に預けた瞬間などの跳びを捨てる）。</summary>
     private const float MaxPixels = 400f;
 
+    /// <summary>跳びを捨てた動き [px]。</summary>
+    internal static Vector2 Clean(Vector2 pixels) => pixels.Length() > MaxPixels ? Vector2.Zero : pixels;
+
     private Vector2 _at;
     private bool _attack, _guard;
     private bool _wasArmed;
 
     public Vector2 Update(Vector2 pixels, bool armed, bool attack, bool guard, float dt)
     {
-        var move = pixels.Length() > MaxPixels ? Vector2.Zero : new Vector2(pixels.X, -pixels.Y); // 画面の Y は下が正
+        var move = Clean(pixels) * new Vector2(1f, -1f); // 画面の Y は下が正
         if (armed != _wasArmed) { _at = Vector2.Zero; }
         _wasArmed = armed;
         if (armed)

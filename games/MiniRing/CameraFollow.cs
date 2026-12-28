@@ -45,17 +45,18 @@ public static class CameraFollow
         return away.LengthSquared() < 1e-6f ? fallback : MathF.Atan2(away.X, away.Y);
     }
 
+    /// <summary>真後ろの視点の、始めの見下ろす角 [rad]（頭越しに相手の全身が見える）。</summary>
+    public const float BehindPitch = 0.32f;
+
     /// <summary>
-    /// 肩越しの視点（物理の空間）: 選手の胸の中心 <paramref name="player"/> の後ろ（<paramref name="yaw"/> は目のある向き、<see cref="BehindYaw"/>）の右肩の上。
-    /// 注視点は選手の少し前・肩の右。相手が遠いほど先を見る。<paramref name="zoom"/> は目までの距離の倍率。
+    /// 真後ろの視点（物理の空間）: 選手の胸の中心 <paramref name="player"/> の頭の高さの点を、<paramref name="yaw"/>（目のある向き、<see cref="BehindYaw"/>）と見下ろす角 <paramref name="pitch"/> から見る。
+    /// 横へはずらさない。<paramref name="zoom"/> は目までの距離の倍率。
     /// </summary>
-    public static (Vector3 Eye, Vector3 Target) ShoulderView(Vector3 player, float yaw, float gap, float zoom = 1f)
+    public static (Vector3 Eye, Vector3 Target) BehindView(Vector3 player, float yaw, float pitch, float zoom = 1f)
     {
-        var back = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
-        var right = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
-        var target = player + (right * 0.32f) - (back * Math.Clamp(gap * 0.5f, 0.4f, 1.2f)) + new Vector3(0f, 0.1f, 0f);
-        var eye = player + (((back * 1.9f) + (right * 0.2f) + new Vector3(0f, 0.6f, 0f)) * zoom) + (right * 0.32f);
-        return (eye, target);
+        var target = player + new Vector3(0f, 0.35f, 0f);
+        var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        return (target + (back * (2.4f * zoom)), target);
     }
 
     /// <summary>

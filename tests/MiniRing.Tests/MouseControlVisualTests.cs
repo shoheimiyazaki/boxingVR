@@ -8,7 +8,7 @@ using MiniRing.Desktop;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// マウスの操作（<c>run-mouse.cmd</c>）を、試合と同じ肩越しの視点で連番の PNG に描く: 武器の振りかぶり・斬り・受けと、素手の上半身・左右の拳。
+/// マウスの操作（<c>run-mouse.cmd</c>）を、試合と同じ真後ろの視点で連番の PNG に描く: 武器の振りかぶり・斬り・受けと、素手の上半身・左右の拳。
 /// 出力: <c>.visualcheck/mouse_&lt;場面&gt;/NNN.png</c>（15 fps）。中身を見て確かめる。
 /// </summary>
 [TestClass]
@@ -89,7 +89,7 @@ public sealed class MouseControlVisualTests
         void Step(FighterIntent intent)
         {
             game.Step(new BoxingInput(control.Read(intent, game.PlayerSense, 1f / 60f), false), 1f / 60f);
-            rig.FollowShoulder(game.PlayerSense, 1f / 60f);
+            rig.FollowBehind(game.PlayerSense, 1f / 60f);
         }
     }
 

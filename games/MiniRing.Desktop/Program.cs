@@ -9,7 +9,7 @@ using MiniRing.Presentation;
 using Silk.NET.Input;
 
 var classic = Option("--control") == "classic";
-var mouseControl = Option("--control") == "mouse"; // マウスの動きで振る向き・上半身を決める（肩越しの視点、run-mouse.cmd）
+var mouseControl = Option("--control") == "mouse"; // マウスの動きで振る向き・上半身を決める（真後ろの視点、run-mouse.cmd）
 if (args.Contains("--control") && Option("--control") is not ("classic" or "intent" or "mouse"))
 {
     Console.Error.WriteLine("--control は intent / classic / mouse のどれかです。");
@@ -343,7 +343,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
                 followCamera.UpdateBoth(scene.Player);
                 return keyboard.Read(input, camera.YawRadians, scene.Player, dt);
             }
-            if (mouseControl) { followCamera.UpdateShoulder(input, scene.Player); }
+            if (mouseControl) { followCamera.UpdateBehind(input, scene.Player, IntentKeyboardControl.Look(input, scene.Player), scene.Round); }
             else { followCamera.Update(input, scene.Player); }
             return intentKeyboard.Read(input, scene.Player, dt, scene.Round, camera.YawRadians);
         }, new SessionResources(game, recorded == game ? null : recorded, sound), presentation,

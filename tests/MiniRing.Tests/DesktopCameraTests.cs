@@ -88,7 +88,7 @@ public class DesktopCameraTests
         }
     }
 
-    /// <summary>肩越しの視点（<c>run-mouse.cmd</c>）: 目は部屋の中・選手の背中側にあり、選手が手前、相手が奥で、どちらも画面に入る。</summary>
+    /// <summary>真後ろの視点（<c>run-mouse.cmd</c>）: 目は部屋の中・選手の背中側にあり、選手が手前、相手が奥で、どちらも画面に入る。</summary>
     [TestMethod]
     public void OverTheShoulder_SeesTheOpponentPastThePlayer_InEveryScene()
     {
@@ -102,7 +102,7 @@ public class DesktopCameraTests
             for (var i = 0; i < 300; i++)
             {
                 game.Step(default, Dt);
-                rig.FollowShoulder(game.PlayerSense, Dt);
+                rig.FollowBehind(game.PlayerSense, Dt);
                 AssertInside(camera, $"{name} の {i / 60f:0.0} 秒");
                 if (i < 60) { continue; }
                 var view = camera.ViewProjection(Aspect);

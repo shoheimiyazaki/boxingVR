@@ -18,10 +18,11 @@ public sealed class BladeGesture(WeaponKind weapon)
     /// <summary>これより短い向きで離すと、振らずに突く（向きを選んでいない）。</summary>
     public const float ThrustBelow = 0.3f;
 
-    /// <summary>斬りの時間 [s]（型の時計。実際は <see cref="SwordStance.Rate"/> 倍で進む）: 振りかぶり → 振り抜き → 止め → 構え。袈裟の型（0.25 + 0.2 s）と同じ長さ。</summary>
-    private const float CutSeconds = 0.45f;
-    private const float HoldSeconds = 0.25f; // 体は目標より 0.1 s ほど遅れて抜けるので、抜ききるまで待つ
-    private const float ReturnSeconds = 0.5f;
+    /// <summary>混ぜる型（面・袈裟・胴・逆袈裟）に共通の時刻 [s]: 振りかぶって刃が立ってきた所 <see cref="Raised"/> から斬り（いちばん後ろへ倒れた 0.31 秒で止めると、保持の間に刃が自分の背中を削った。速さは同じ）、<see cref="Passed"/> には体が抜けきっていて次の振りかぶりへ移れる。</summary>
+    private const float Raised = 0.36f;
+    private const float Passed = 0.64f;
+    private const float ReturnSeconds = 0.45f; // 抜けた所から構えへ戻る間
+    private const float JoinSeconds = 0.06f; // 今の姿勢から型の経路へ移る間
     private const float FrameTime = 1f / 60f;
 
     /// <summary>振りかぶりの形が取れたとみなす、手の残り [腕の長さ]と刃の残り [rad]（取れるまで斬り始めない: 短く押しても振りかぶってから斬る）。</summary>
@@ -30,6 +31,9 @@ public sealed class BladeGesture(WeaponKind weapon)
 
     private readonly MotionFrame _guard = FormSwordsman.Guard(weapon);
     private readonly float _spacing = FormSwordsman.Spacing(weapon);
+    private readonly SwordMotion[] _paths = Paths(weapon);
+    /// <summary>この武器の型の長さ ÷ 刀の型の長さ（重い武器の型はゆっくり進む）。</summary>
+    private readonly float _pace = Paths(weapon)[0].Duration / Paths(WeaponKind.Katana)[0].Duration;
     private MotionFrame _now = FormSwordsman.Guard(weapon);
     private SwordMotion? _strike;
     private float _time;
@@ -81,7 +85,7 @@ public sealed class BladeGesture(WeaponKind weapon)
             Left = held.Left,
             Right = held.Right,
             TwistBias = held.TwistBias,
-            HeadOffset = _strike is null ? basis.HeadOffset : held.HeadOffset + basis.HeadOffset,
+            HeadOffset = held.HeadOffset + basis.HeadOffset,
             MoveWorld = held.MoveWorld.LengthSquared() > 1f ? Vector3.Normalize(held.MoveWorld) : held.MoveWorld,
         };
     }
@@ -89,7 +93,7 @@ public sealed class BladeGesture(WeaponKind weapon)
     private void Attack(bool attack, Vector2 aim, float dt)
     {
         // 振り抜いた後（構えへ戻る間）は、次の振りかぶりへ移れる。
-        var free = _strike is null || _time >= CutSeconds;
+        var free = _strike is null || _time >= (Passed - Raised) * _pace;
         if (attack && (free || _attackHeld))
         {
             _strike = null;
@@ -144,70 +148,91 @@ public sealed class BladeGesture(WeaponKind weapon)
     /// <summary>画面の向き（右・上）→ 体フレームの向き（+X は左）。</summary>
     private static Vector3 InBody(Vector2 aim) => new(-aim.X, aim.Y, 0f);
 
-    /// <summary>
-    /// 振りかぶり: 刃の先を <paramref name="aim"/> の側の後ろへ、手もその側へ。真下の側では後ろへ倒さず前下へ（真下に向けると先が床を突く）、斜め上は袈裟の型と同じだけ立て、真上ではほぼ立てる（面の型の仰角 1.45 rad。倒しすぎると腕が支えきれず背中へ落ち、振り出しが遅れた）。向きが短いほど構えに近い。
-    /// 係数は、面・袈裟・逆袈裟・斬り上げの型（<see cref="SwordForms"/>）の振りかぶりの手と刃の向きを 1 つの式で通るように決めた。
-    /// </summary>
+    /// <summary>振りかぶり: <paramref name="aim"/> の側の経路（<see cref="Path"/>）の、振りかぶりきった姿勢。向きが短いほど構えに近い。</summary>
     public MotionFrame Windup(Vector2 aim)
     {
         var length = MathF.Min(1f, aim.Length());
-        if (length < 1e-3f) { return _guard; }
-        var d = InBody(aim / aim.Length());
-        var (up, down) = (MathF.Max(0f, d.Y), MathF.Max(0f, -d.Y));
-        var blade = Vector3.Normalize(new Vector3(d.X * (1f - (0.85f * up)), d.Y, (-0.3f * (1f - (0.6f * up * up) - (down * down))) + (0.9f * down * down)));
-        var hand = new Vector3(-0.1f + (d.X * 0.25f), -0.1f + (d.Y * 0.5f), 0.35f + (0.1f * MathF.Max(0f, -d.Y)));
-        var raised = Posed(hand, blade, -d) with { Twist = 0.3f * d.X };
-        return Between(_guard, raised, Smooth(length));
+        return length < 1e-3f ? _guard : Between(_guard, Path(aim, Raised), Smooth(length)) with { Velocity = Vector3.Zero };
     }
 
-    /// <summary>斬り: 今の姿勢から、<paramref name="aim"/> の反対側へ、刃の先が正面を通って抜ける。手は途中で前へ伸びる。</summary>
+    /// <summary>斬り: 今の姿勢から、<paramref name="aim"/> の側の経路（<see cref="Path"/>）へ移って振り抜き、構えへ戻る。</summary>
     private SwordMotion Cut(MotionFrame start, Vector2 aim)
     {
-        var d = InBody(Vector2.Normalize(aim));
-        var end = Posed(new Vector3(-0.08f - (d.X * 0.25f), -0.2f - (d.Y * 0.3f), 0.7f), Vector3.Normalize(Vector3.UnitZ - (d * 0.75f)), -d) with { Twist = -0.3f * d.X };
-        var (cut, hold, back) = ((int)MathF.Round(CutSeconds / FrameTime), (int)MathF.Round(HoldSeconds / FrameTime), (int)MathF.Round(ReturnSeconds / FrameTime));
-        var frames = new MotionFrame[cut + hold + back + 1];
+        var end = Path(aim, Passed);
+        var frames = new MotionFrame[(int)((((Passed - Raised) * _pace) + ReturnSeconds) / FrameTime) + 2];
         for (var i = 0; i < frames.Length; i++)
         {
-            if (i <= cut)
-            {
-                var s = MathF.Pow(i / (float)cut, 1.5f); // 振り抜きまで加速し続ける（止めは構えへ戻る間が受け持つ）
-                var bulge = MathF.Sin(MathF.PI * s);
-                var hand = Vector3.Lerp(start.Right, end.Right, s) + new Vector3(0f, 0f, 0.35f * bulge);
-                frames[i] = Posed(hand, SwordForms.Slerp(start.Blade, end.Blade, s), end.Edge) with
-                {
-                    Twist = float.Lerp(start.Twist, end.Twist, s),
-                    Head = new Vector3(0f, 0f, 0.12f * s),
-                    Velocity = new Vector3(0f, 0f, 1.6f * bulge),
-                };
-            }
-            else
-            {
-                var s = Smooth((i - cut - hold) / (float)back);
-                var frame = Between(end, _guard, s);
-                frames[i] = frame with { Head = new Vector3(0f, 0f, 0.12f * (1f - s)) };
-            }
+            var t = Raised + (i * FrameTime / _pace);
+            frames[i] = t < Passed ? Between(start, Path(aim, t), Smooth((t - Raised) / JoinSeconds)) : Between(end, _guard, Smooth((t - Passed) * _pace / ReturnSeconds));
         }
 
-        AlignEdges(frames, start.Edge, cut);
         return new SwordMotion("gesture-cut", FrameTime, frames);
     }
 
-    /// <summary>斬る間の刃筋を、刃の先の動きの面へ合わせる（型と同じ <see cref="SwordMotion.FollowCut"/>）。</summary>
-    private static void AlignEdges(MotionFrame[] frames, Vector3 edge, int cut)
+    /// <summary>
+    /// 向き <paramref name="aim"/> の側から斬る経路の、時刻 <paramref name="time"/> の姿勢: 上 = 面、斜め上 = 袈裟、横 = 胴、斜め下 = 逆袈裟（左右は鏡、真下は左右の逆袈裟の真ん中）を、角度で連続に混ぜる。
+    /// 2026-12-28 に、角度の式で書いた経路から替えた: 刃を後ろへ倒さず手と胴の動きも小さかったので、刃先は 8 m/s しか出ず、時間を半分にしても 13 m/s で頭打ちだった。
+    /// 型は振りかぶりで止めてから振っても 14〜27 m/s 出る（docs/INTENT_CONTROL.md の「振りの速さ」）。
+    /// </summary>
+    private MotionFrame Path(Vector2 aim, float time)
     {
-        var blades = frames.Take(cut + 1).Select(f => f.Blade).ToArray();
-        var tips = new Vector3[blades.Length];
-        for (var i = 0; i < tips.Length; i++)
+        time *= _pace;
+        var turn = MathF.Atan2(MathF.Abs(aim.X), aim.Y) / (MathF.PI / 4f); // 0 = 上、2 = 横、4 = 下
+        var at = Math.Min(3, (int)turn);
+        var frame = Between(Key(at, aim.X >= 0f), Key(at + 1, aim.X >= 0f), Math.Clamp(turn - at, 0f, 1f));
+        return SelfClearance.Adopted.Keep(WithLead(frame), 1.7f);
+
+        MotionFrame Key(int index, bool right)
         {
-            var (p, q) = (Math.Max(0, i - 1), Math.Min(tips.Length - 1, i + 1));
-            tips[i] = (frames[q].Right + (blades[q] * 1.7f) - frames[p].Right - (blades[p] * 1.7f)) / ((q - p) * FrameTime);
+            if (index is 0) { return Middle(_paths[0].Sample(time)); }
+            if (index is 4) { return Middle(_paths[3].Sample(time)); }
+            var sample = _paths[index].Sample(time);
+            // 面 0・袈裟 1・胴 2 は右から、逆袈裟 3 は左から斬る型。反対の側は鏡。
+            return (index == 3) == right ? Mirror(sample) : sample;
         }
 
-        var edges = new Vector3[blades.Length];
-        edges[0] = edge;
-        SwordMotion.FollowCut(blades, tips, edges, moving: 2f, follow: 0.3f);
-        for (var i = 0; i < edges.Length; i++) { frames[i] = frames[i] with { Edge = edges[i] }; }
+        // 左右の真ん中: 横の成分だけを消す（左右の刃がほぼ逆を向く間に向きどうしを回して混ぜると、回る側が入れ替わって目標が跳ぶ）。
+        MotionFrame Middle(MotionFrame frame)
+        {
+            var blade = Vector3.Normalize(frame.Blade with { X = 0f });
+            var right = frame.Right with { X = Center };
+            return frame with
+            {
+                Right = right,
+                Left = right - (blade * _spacing),
+                Blade = blade,
+                Edge = SwordMotion.Perpendicular(frame.Edge with { X = 0f }, blade),
+                Head = frame.Head with { X = 0f },
+                Velocity = frame.Velocity with { X = 0f },
+                Twist = 0f,
+            };
+        }
+    }
+
+    /// <summary>左右の鏡（右手が左手の前にある分 <see cref="Center"/> だけ、手の真ん中は右へ寄る）。</summary>
+    private static MotionFrame Mirror(MotionFrame frame) => frame with
+    {
+        Right = Flip(frame.Right) + new Vector3(2f * Center, 0f, 0f),
+        Left = Flip(frame.Left) + new Vector3(2f * Center, 0f, 0f),
+        Blade = Flip(frame.Blade),
+        Edge = Flip(frame.Edge),
+        Head = Flip(frame.Head),
+        Velocity = Flip(frame.Velocity),
+        Twist = -frame.Twist,
+    };
+
+    private static Vector3 Flip(Vector3 v) => v with { X = -v.X };
+
+    private const float Center = -0.05f; // 刀の構えの右手の横の位置 [腕の長さ]
+
+    private static readonly string[] PathNames = ["flow-men", "flow-kesa", "flow-do", "flow-gyaku-kesa"];
+
+    /// <summary>その武器の 4 つの型。持たない武器（棒・バットなど）は刀の型。</summary>
+    private static SwordMotion[] Paths(WeaponKind weapon)
+    {
+        var own = FormSwordsman.Forms(weapon);
+        var forms = PathNames.All(n => own.Any(f => f.Name == n)) ? own : SwordForms.KatanaFlow();
+        return [.. PathNames.Select(n => forms.First(f => f.Name == n))];
     }
 
     /// <summary>
@@ -261,7 +286,7 @@ public sealed class BladeGesture(WeaponKind weapon)
         var blade = SwordForms.Slerp(a.Blade, b.Blade, s);
         var right = Vector3.Lerp(a.Right, b.Right, s);
         return new MotionFrame(right, _spacing == 0f ? Vector3.Lerp(a.Left, b.Left, s) : right - (blade * _spacing), blade,
-            SwordMotion.Perpendicular(Vector3.Lerp(a.Edge, b.Edge, s), blade), Vector3.Lerp(a.Head, b.Head, s), float.Lerp(a.Twist, b.Twist, s), Vector3.Zero,
+            SwordMotion.Perpendicular(Vector3.Lerp(a.Edge, b.Edge, s), blade), Vector3.Lerp(a.Head, b.Head, s), float.Lerp(a.Twist, b.Twist, s), Vector3.Lerp(a.Velocity, b.Velocity, s),
             _guard.LeftFacing);
     }
 

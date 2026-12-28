@@ -333,7 +333,7 @@ public sealed class IntentControl : IFighterControl
         }
 
         var leanTwist = 0f;
-        if (Input.Lean is { } lean && CurrentDefense == Defense.None)
+        if (Input.Lean is { } lean && (CurrentDefense is Defense.None or Defense.Block))
         {
             // マウスの座標: 頭の目標に足す（打ちながらでも動ける）。横へ寄せた分だけ、反対の手を引く向きへ胴を巻き、打つとその分が拳へ移る。
             var retreat = MathF.Max(0f, -_local.Y);
