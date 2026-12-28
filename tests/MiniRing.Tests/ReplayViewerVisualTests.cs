@@ -97,7 +97,7 @@ public sealed class ReplayViewerVisualTests
             Shot($"layer_{row.Layer}");
         }
 
-        viewer.Layers = ReplayLayers.Default | ReplayLayers.Trails | ReplayLayers.Speeds | ReplayLayers.Hits | ReplayLayers.Actions | ReplayLayers.Condition;
+        viewer.Layers = ReplayLayers.Default | ReplayLayers.Trails | ReplayLayers.Speeds | ReplayLayers.Hits | ReplayLayers.Actions | ReplayLayers.Injuries;
         camera.SetMode(ReplayCameraMode.Auto);
         Shot("analysis");
         foreach (var mode in new[] { ReplayCameraMode.Behind, ReplayCameraMode.FirstPerson })
@@ -174,7 +174,7 @@ public sealed class ReplayViewerVisualTests
         foreach (var (shot, layers, seat) in new (string, ReplayLayers, int?)[]
         {
             ("strikes", ReplayLayers.Default | ReplayLayers.Trails | ReplayLayers.Speeds | ReplayLayers.Hits | ReplayLayers.Actions, null),
-            ("body", ReplayLayers.Default | ReplayLayers.Skeleton | ReplayLayers.Range | ReplayLayers.Condition, viewer.Labels.Count - 1),
+            ("body", ReplayLayers.Default | ReplayLayers.Skeleton | ReplayLayers.Range | ReplayLayers.Injuries, viewer.Labels.Count - 1),
         })
         {
             viewer.Layers = layers;

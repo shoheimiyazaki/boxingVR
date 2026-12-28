@@ -72,7 +72,7 @@ internal sealed class ReplayControls(ReplayViewerGame viewer, ReplayCamera camer
         (ReplayLayers.Range, "間合いと届く距離", Key.Number8, "Shift+8"),
         (ReplayLayers.Footpath, "歩いた跡", Key.Number9, "Shift+9"),
         (ReplayLayers.Look, "顔の向き", Key.Number0, "Shift+0"),
-        (ReplayLayers.Condition, "体の傷み・出血・脈", Key.Minus, "Shift+-"),
+        (ReplayLayers.Injuries, "体の傷み・出血・脈", Key.Minus, "Shift+-"),
     ];
 
     private static readonly Key[] BookmarkKeys = [Key.F10, Key.F11, Key.F12];

@@ -37,7 +37,7 @@ public enum ReplayLayers
     Look = 1 << 9,
 
     /// <summary>部位ごとの残った力の図・出血・脈。</summary>
-    Condition = 1 << 10,
+    Injuries = 1 << 10,
 
     /// <summary>試合の HUD。</summary>
     GameHud = 1 << 16,
@@ -52,7 +52,7 @@ public enum ReplayLayers
     Bar = 1 << 19,
 
     /// <summary>試合に重ねる分析の全部。</summary>
-    Analysis = Trails | Speeds | Hits | Actions | Skeleton | Targets | Balance | Range | Footpath | Look | Condition,
+    Analysis = Trails | Speeds | Hits | Actions | Skeleton | Targets | Balance | Range | Footpath | Look | Injuries,
 
     /// <summary>最初の表示: 試合をそのまま見せ、分析は自分で足す。</summary>
     Default = GameHud | Faces | Bar,

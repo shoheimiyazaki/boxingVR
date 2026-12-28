@@ -72,7 +72,7 @@ public static class ReplayAnalysis
         if ((layers & (ReplayLayers.Trails | ReplayLayers.Speeds)) != 0) { Strikes(pen, track, time, poses.Count, layers); }
         if (layers.HasFlag(ReplayLayers.Hits)) { Hits(pen, track.Hits(time - HitSeconds, time), time); }
         if (layers.HasFlag(ReplayLayers.Actions)) { for (var i = 0; i < poses.Count; i++) { Action(pen, poses[i], SeatColor(i)); } }
-        if (layers.HasFlag(ReplayLayers.Condition)) { Conditions(shapes, text, poses, names, screen); }
+        if (layers.HasFlag(ReplayLayers.Injuries)) { Conditions(shapes, text, poses, names, screen); }
     }
 
     /// <summary>手（武器を握っていれば切っ先）の、時刻 <paramref name="time"/> までの <paramref name="window"/> 秒の最高の速さ [m/s] と、その場所。</summary>
