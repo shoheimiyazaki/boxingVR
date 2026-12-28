@@ -172,3 +172,4 @@
 - 選抜: 前と同じ 6 人 × 10 試合、種 80001〜。順位は「`base` との一本差の差 ÷ 標準誤差」。
 - 確かめ: 1 位の 1 案だけを、選抜にも前の確かめにも使っていない 12 人 × 24 試合、種 90001〜で 1 回だけ。`base` と、1 位が `od-*` なら `od` とも比べる。
 - 採る基準: 一本差の差の 95 % 区間が 0 より上、かつ（勝ち − 負け）の差の点推定が 0 以上。後の先の一本も並べて書く（基準にはしない）。
+- 確かめの相手: 順位表で選抜にも前の確かめにも出ていない上から 12 人（王者を除く）: emiliano-villegas・marlon-whitfield・ivan-salcedo・hyunwoo-han・somchai-thongdee・phichai-inthasorn・oisin-brennock・seojin-jung・jarrah-cobden・shinji-ishiguro・romeo-bautista・tomas-ferreyra。
