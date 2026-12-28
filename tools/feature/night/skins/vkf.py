@@ -118,7 +118,7 @@ def bug(org, label, digits, warn=None, right=False):
         a, b = label(t), digits(t)
         if right:
             sheet_of(f, W - 364, 28, W - 64, 92)
-            ink(f, "試合時計　停止中" if not b else f"{a}　{b}", 30, W - 214, 60, "mm", NAVY, face=SANS, weight=600, spacing=0)
+            ink(f, "試合時計　停止中" if a == "時計ストップ" else f"{a}　{b}".strip(), 30, W - 214, 60, "mm", NAVY, face=SANS, weight=600, spacing=0)
             return
         box(f, 44, 40, 398, 98, NAVY, .88)
         blend(f, crest(44, WHITE), 74, 69, 1, "mm")
