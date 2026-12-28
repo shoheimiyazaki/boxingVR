@@ -169,6 +169,7 @@ FaceSpec（部品の重み + FaceParts の値 + 色）
     "vs": { "akira": { "RangePress": 3 } },                 // その相手 id との試合だけ（style の上にさらに重ねる）
     "weaponBot": { "Rest": 0.4, "Defense": { "BlockShare": 0.5 } }   // 握る武器（刀・ロングソード・こんぼう）のボットの値。書いた鍵だけ武器の教科書を上書き（下）。武器が無いキャラは null か {}
   },
+  "moves": [ { "id": "flow-men", "kind": "flow", ... } ],   // 任意: 自分の技（中身は moves/*.move.json と同じ）。1 つのファイルのキャラが技を持つ口。フォルダの moves/ と両方には書けない
   "record": []                            // 育ちの記録（教育を変えた履歴。E2 以降が書き足す。読み込みは中身を解釈しない）
 }
 ```
