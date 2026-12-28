@@ -39,6 +39,14 @@ public sealed class BladeGesture(WeaponKind weapon)
     /// <summary>刃どうしが届き始めてから、相手の刃を追う受けへ移りきるまでの間合い [腕の長さ]。</summary>
     private const float EngageDepth = 0.5f;
 
+    /// <summary>
+    /// 向きを選んでいない受け（Space）が、相手の切っ先の少し前までの側へ寄せておく割合と、その側を覚えている時定数 [s]（振りかぶって斬り出すまでの長さ）。
+    /// 今の切っ先だけを追うと、斬りが前を横切った瞬間に刃も反対へ移って道を空け、袈裟が胸へ通った。
+    /// 選ぶのに使っていない 26 の間合い × 5 つの向き（各 12 秒）で、立つだけに対する当たりは 0.84 → 0.74 倍、5 m/s を超える打ちは 0.58 → 0.47 倍（2026-12-28）。
+    /// </summary>
+    private const float MemoryShare = 0.5f;
+    private const float MemorySeconds = 0.5f;
+
     private readonly MotionFrame _guard = FormSwordsman.Guard(weapon);
     private readonly float _spacing = FormSwordsman.Spacing(weapon);
     private readonly SwordMotion[] _paths = Paths(weapon);
@@ -51,6 +59,8 @@ public sealed class BladeGesture(WeaponKind weapon)
     private Vector2? _queued;
     private bool _attackHeld;
     private Vector2 _aim;
+    private Vector2 _seen; // 相手の切っ先が線から外れた側と量（画面の向き、腕の長さ）
+    private Vector2 _recent; // その少し前までの平均
 
     /// <summary>今出している斬り・突き（無ければ null）。</summary>
     public SwordMotion? Strike => _strike;
@@ -77,6 +87,7 @@ public sealed class BladeGesture(WeaponKind weapon)
     /// <summary>1 歩ぶん進めた指令。移動・頭・ステップは <paramref name="basis"/> のまま、武器の手（と斬りの間の踏み込み・前傾）を重ねる。</summary>
     public FighterCommand Read(in FighterSense sense, in FighterCommand basis, bool attack, bool guard, Vector2 aim, float dt)
     {
+        Watch(sense, dt);
         var limited = aim.LengthSquared() > 1f ? Vector2.Normalize(aim) : aim;
         if (guard)
         {
@@ -247,7 +258,8 @@ public sealed class BladeGesture(WeaponKind weapon)
 
     /// <summary>
     /// 受ける側（画面の向き、長さ 1 まで。0 = 構えのまま正面を保つ）: 刃の届かない間合いでは選んだ側 <paramref name="chosen"/>（無ければ上）、
-    /// 届く間合いでは、相手の刃の先が「相手の握り → 自分の胸」の線から外れた向きと量に、選んだ側を（選んでいれば）<see cref="ChosenShare"/> だけ足したもの。
+    /// 届く間合いでは、相手の刃の先が「相手の握り → 自分の胸」の線から外れた向きと量に、選んだ側を <see cref="ChosenShare"/> だけ
+    /// （選んでいなければ、少し前まで切っ先がいた側を <see cref="MemoryShare"/> だけ）足したもの。
     /// 振りかぶれば先が外れた側へ、斬りが体の前を横切れば反対の側へ、連続に移る。先が線の上にある（構えて向き合っている）間は、構えの刃が正面を塞ぐ。
     /// 2026-12-28 までは選んだ側に置いたままだった。型の経路の斬りは振りかぶった側から反対の側へ速く抜けるので、置いた刃の外を通り、
     /// 刃の触れた振りは 30 本中 21 本（立つだけで構えていれば 28 本）だった。
@@ -257,15 +269,27 @@ public sealed class BladeGesture(WeaponKind weapon)
         var ready = chosen ?? Vector2.UnitY; // 選んでいなければ、いちばん多い上に備える
         if (!sense.OpponentBlade.Present) { return ready; }
         var hilt = sense.Self.WorldToLocal(sense.OpponentBlade.Hilt) / sense.ArmReach;
-        var blade = (sense.Self.WorldToLocal(sense.OpponentBlade.Point ?? sense.OpponentBlade.Tip) / sense.ArmReach) - hilt;
-        var distance = hilt.Length();
-        if (distance < 1e-3f) { return ready; }
-        var line = hilt / distance;
-        var off = blade - (line * Vector3.Dot(blade, line));
-        var touch = _guard.Right.Z + (sense.SelfWeapon.Reach / sense.ArmReach) + blade.Length(); // 両方の刃が届き始める間合い
-        var engaged = Smooth((touch - distance) / EngageDepth);
-        var sum = (ready * float.Lerp(1f, chosen is null ? 0f : ChosenShare, engaged)) + (new Vector2(-off.X, off.Y) * engaged);
+        var blade = Vector3.Distance(sense.OpponentBlade.Point ?? sense.OpponentBlade.Tip, sense.OpponentBlade.Hilt) / sense.ArmReach;
+        var touch = _guard.Right.Z + (sense.SelfWeapon.Reach / sense.ArmReach) + blade; // 両方の刃が届き始める間合い
+        var engaged = Smooth((touch - hilt.Length()) / EngageDepth);
+        var early = chosen is { } side ? side * ChosenShare : _recent * MemoryShare;
+        var sum = Vector2.Lerp(ready, early + _seen, engaged);
         return sum.LengthSquared() > 1f ? Vector2.Normalize(sum) : sum;
+    }
+
+    /// <summary>相手の切っ先が「相手の握り → 自分の胸」の線から外れた側と量を見て、少し前までの平均も進める（受けを押していない間も見ている）。</summary>
+    private void Watch(in FighterSense sense, float dt)
+    {
+        _seen = Vector2.Zero;
+        if (sense.OpponentBlade.Present)
+        {
+            var hilt = sense.Self.WorldToLocal(sense.OpponentBlade.Hilt) / sense.ArmReach;
+            var blade = (sense.Self.WorldToLocal(sense.OpponentBlade.Point ?? sense.OpponentBlade.Tip) / sense.ArmReach) - hilt;
+            var off = hilt.LengthSquared() > 1e-6f ? blade - (hilt * (Vector3.Dot(blade, hilt) / hilt.LengthSquared())) : Vector3.Zero;
+            _seen = new Vector2(-off.X, off.Y);
+        }
+
+        _recent = Vector2.Lerp(_recent, _seen, 1f - MathF.Exp(-dt / MemorySeconds));
     }
 
     /// <summary>
