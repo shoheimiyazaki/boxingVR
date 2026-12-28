@@ -8,7 +8,7 @@ internal sealed partial class MenuView
 {
     private string ChoiceLabel(ResultChoice choice) => choice switch
     {
-        ResultChoice.Home => state.ResultOfClimb ? "順位表へ" : "本拠地へ",
+        ResultChoice.Home => state.ResultOfClimb ? "順位表へ" : "試合選びへ",
         ResultChoice.Again => "もう一度",
         ResultChoice.Select => "キャラ選択へ",
         _ => "メニューへ",

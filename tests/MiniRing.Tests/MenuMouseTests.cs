@@ -185,18 +185,22 @@ public sealed class MenuMouseTests
             Assert.AreEqual(MenuPage.Boxer, state.Page);
             Assert.AreEqual(1, state.Boxers.Count);
 
-            // 団体と大会 → IVF の道 → 段を押す（出られれば次の試合になって本拠地へ）→ 戻るのボタン。
-            Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeOrgs));
-            Assert.AreEqual(MenuPage.Orgs, state.Page);
-            Tap(menu, CampaignLayout.OrgCenter(0));
-            Assert.AreEqual(MenuPage.Path, state.Page);
-            Tap(menu, CampaignLayout.PathBackCenter);
-            Assert.AreEqual(MenuPage.Orgs, state.Page);
-            Tap(menu, CampaignLayout.OrgBackCenter);
-            Assert.AreEqual(MenuPage.Boxer, state.Page);
+            // 表: 指しただけでは選びは変わらず、押すと選び、「試合開始」か、もう一度押すと始まる。
+            var first = (state.BoardRow, state.BoardTier);
+            var open = Enumerable.Range(0, CampaignPlan.Orgs.Count).First(r => r != first.BoardRow && state.StopAt(r, 0) is { Open: true });
+            menu.Handle(Hover(CampaignLayout.CellCenter(open, 0)));
+            Assert.AreEqual(first, (state.BoardRow, state.BoardTier), "hovering a cell on the way to the button keeps the pick");
+            Tap(menu, CampaignLayout.CellCenter(open, 0));
+            Assert.AreEqual((open, 0), (state.BoardRow, state.BoardTier));
+            Assert.AreEqual(state.Selected!.Event.Id, menu.Handle(Click(CampaignLayout.StartCenter)).Match?.Campaign?.Entry.Event.Id);
+            menu.Handle(Up);
+            menu.Return();
+            Assert.IsNotNull(menu.Handle(Click(CampaignLayout.CellCenter(open, 0))).Match, "clicking the picked cell again starts it");
+            menu.Handle(Up);
+            menu.Return();
 
             // 減量・増量。
-            Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeWeight));
+            Tap(menu, CampaignLayout.HomeButtonCenter(MenuState.HomeWeight - 1));
             Assert.AreEqual(MenuPage.Weight, state.Page);
             var boxer = state.Boxer!;
             var (lo, hi) = boxer.WeightRange;
@@ -240,7 +244,7 @@ public sealed class MenuMouseTests
             Assert.AreEqual(target, new CampaignStore(Path.Combine(dir, "campaign")).LoadAll().Single().WeightKg, "saved to the file");
 
             // 戻るのボタン（変えずに戻る）・右クリックで一覧へ。
-            Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeWeight));
+            Tap(menu, CampaignLayout.HomeButtonCenter(MenuState.HomeWeight - 1));
             Tap(menu, CampaignLayout.WeightRowCenter(2));
             Assert.AreEqual(MenuPage.Boxer, state.Page);
             Assert.AreEqual(target, state.Boxer!.WeightKg);
@@ -265,26 +269,19 @@ public sealed class MenuMouseTests
             Tap(menu, MenuLayout.CampaignRowCenter(3));
             Assert.AreEqual(MenuPage.Boxer, state.Page);
 
-            // 武器を選べる大会（VFC など）を次の試合にして、札の ◀ ▶ で武器を回す。
-            var org = CampaignPlan.Orgs.ToList().FindIndex(o => state.Stops.Any(s => s.Open && s.Event.Org == o.Id && s.Entry is { Weapons.Count: > 1 }));
-            if (org >= 0)
-            {
-                Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeOrgs));
-                Tap(menu, CampaignLayout.OrgCenter(org));
-                var node = state.PathStops.ToList().FindIndex(s => s.Open && s.Entry is { Weapons.Count: > 1 });
-                Tap(menu, CampaignLayout.NodeCenter(node));
-                Assert.AreEqual(MenuPage.Boxer, state.Page);
-                Assert.IsTrue(state.WeaponChoosable);
-                var entry = state.Next!.Entry!;
-                var before = state.WeaponFor(entry);
-                Tap(menu, MouseLayout.WeaponArrow(1));
-                Assert.AreEqual(MenuPage.Boxer, state.Page, "the weapon arrow does not start the bout");
-                Assert.AreNotEqual(before, state.WeaponFor(entry));
-            }
+            // 武器を選べる大会（VFC など）を押して、板の ◀ ▶ で武器を回す。
+            var row = Enumerable.Range(0, CampaignPlan.Orgs.Count).First(r => state.StopAt(r, 0)?.Entry is { Weapons.Count: > 1 });
+            if (state.BoardRow != row || state.BoardTier != 0) { Tap(menu, CampaignLayout.CellCenter(row, 0)); }
+            Assert.IsTrue(state.WeaponChoosable);
+            var entry = state.Selected!.Entry!;
+            var before = state.WeaponFor(entry);
+            Tap(menu, MouseLayout.WeaponArrow(1));
+            Assert.AreEqual(MenuPage.Boxer, state.Page, "the weapon arrow does not start the bout");
+            Assert.AreNotEqual(before, state.WeaponFor(entry));
 
-            Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeDelete));
+            Tap(menu, CampaignLayout.HomeButtonCenter(MenuState.HomeDelete - 1));
             Assert.AreEqual(1, state.Boxers.Count, "the first click only asks");
-            Tap(menu, CampaignLayout.HomeCenter(MenuState.HomeDelete));
+            Tap(menu, CampaignLayout.HomeButtonCenter(MenuState.HomeDelete - 1));
             Assert.AreEqual(0, state.Boxers.Count);
             Assert.AreEqual(MenuPage.Campaign, state.Page);
         }

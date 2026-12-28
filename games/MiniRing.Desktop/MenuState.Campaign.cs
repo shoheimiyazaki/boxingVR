@@ -21,7 +21,7 @@ internal abstract record CampaignRequest
 internal sealed record CampaignTicket(string BoxerId, CampaignEntry Entry, WeaponKind? Weapon, bool Climb = false);
 
 /// <summary>
-/// キャンペーン（2026-11-26、docs/plans/CAMPAIGN_PLAN.md）のページ: ボクサーの一覧（何人でも）→ 作る（体型・身長・教科書）/ ボクサー（大会の並び・武器・目標体重・消す）。
+/// キャンペーン（2026-11-26、docs/plans/CAMPAIGN_PLAN.md）のページ: ボクサーの一覧（何人でも）→ 作る（体型・身長・教科書）/ ボクサー（団体 × 段の表から試合を選ぶ・目標体重・消す）。
 /// 出られる大会・理由・相手は <see cref="CampaignLadder.Check"/>（体と団体のファイルと戦績から）。状態は純粋で、ファイルは殻が扱う。
 /// </summary>
 internal sealed partial class MenuState
@@ -90,7 +90,7 @@ internal sealed partial class MenuState
             Page = MenuPage.Campaign;
         }
 
-        if (Page is MenuPage.Orgs or MenuPage.Path or MenuPage.Weight && Boxer is null)
+        if (Page is MenuPage.Weight && Boxer is null)
         {
             Page = MenuPage.Campaign;
         }

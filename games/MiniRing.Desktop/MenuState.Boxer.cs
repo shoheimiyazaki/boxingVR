@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using MiniRing.Arena;
 using MiniRing.Arena.Campaign;
 using MiniRing.Characters;
 using MiniRing.Weapons;
@@ -13,28 +12,26 @@ namespace MiniRing.Desktop;
 /// </summary>
 internal static class CampaignLayout
 {
-    /// <summary>本拠地: 「次の試合」の大きな札。</summary>
-    public static readonly Vector2 NextCenter = new(320f, 268f);
-    public static readonly Vector2 NextSize = new(584f, 64f);
+    /// <summary>試合を選ぶ表: 行 = 団体（部門）、列 = 段（新人戦 → ランキング戦 → タイトル）。</summary>
+    public static readonly Vector2 CellSize = new(114f, 27f);
+    public static Vector2 CellCenter(int row, int tier) => new(311f + (tier * 119f), 163f + (row * 30f));
 
-    /// <summary>本拠地: 下の小さな札（団体と大会・体重・消す・戻る）。</summary>
-    public static readonly Vector2 HomeButtonSize = new(138f, 32f);
-    public static Vector2 HomeButtonCenter(int index) => new(98f + (index * 148f), 330f);
+    /// <summary>表の列の見出しの高さ（文字の上）。</summary>
+    public const float ColumnHeadY = 130f;
 
-    /// <summary>本拠地の札の中心（0 = 次の試合、1.. = 下の札）。</summary>
-    public static Vector2 HomeCenter(int index) => index == 0 ? NextCenter : HomeButtonCenter(index - 1);
-    public static Vector2 HomeSize(int index) => index == 0 ? NextSize : HomeButtonSize;
+    /// <summary>選んでいる試合の中身の板と、その中の「試合を始める」。</summary>
+    public static readonly Vector2 DetailCenter = new(320f, 328f);
+    public static readonly Vector2 DetailSize = new(584f, 50f);
+    public static readonly Vector2 StartCenter = new(546f, 328f);
+    public static readonly Vector2 StartSize = new(120f, 38f);
 
-    /// <summary>団体を選ぶ: 団体の大きな札（団体 × 部門で 5 つ）と戻る。</summary>
+    /// <summary>下の小さな札（体重を変える・消す・戻る）。</summary>
+    public static readonly Vector2 HomeButtonSize = new(138f, 24f);
+    public static Vector2 HomeButtonCenter(int index) => new(172f + (index * 148f), 371f);
+
+    /// <summary>ランキング挑戦の団体の札（団体 × 部門で 5 つ）。</summary>
     public static readonly Vector2 OrgSize = new(584f, 40f);
     public static Vector2 OrgCenter(int index) => new(320f, 122f + (index * 45f));
-    public static readonly Vector2 BackSize = new(138f, 30f);
-    public static readonly Vector2 OrgBackCenter = new(320f, 356f);
-
-    /// <summary>団体の道: 3 つの段（左から右）と戻る。</summary>
-    public static readonly Vector2 NodeSize = new(172f, 112f);
-    public static Vector2 NodeCenter(int index) => new(116f + (index * 204f), 176f);
-    public static readonly Vector2 PathBackCenter = new(542f, 356f);
 
     /// <summary>
     /// 減量・増量（2026-11-26 マウス向け）: 左上に今の体と目標の体の全身の絵、その下に目標体重のスライダー（行 0）、−5 / −1 / +1 / +5 kg、
@@ -72,34 +69,32 @@ internal static class CampaignLayout
 }
 
 /// <summary>
-/// キャンペーンのボクサーの画面（2026-11-26 UI の作り直し）。段に分ける:
+/// キャンペーンのボクサーの画面:
 /// <list type="number">
-/// <item>本拠地（<see cref="MenuPage.Boxer"/>）: 名前・体重と階級・戦績・団体ごとの席を大きく、「次の試合」を 1 つ大きく推す（← → で武器）。下に 団体と大会・体重・消す・戻る。</item>
-/// <item>団体を選ぶ（<see cref="MenuPage.Orgs"/>）: IVF・WVC・VFC と戻る。</item>
-/// <item>団体の道（<see cref="MenuPage.Path"/>）: 自分の階級の 新人戦 → ランキング戦 → タイトル を左から右へ。開いた所・閉じた所（あと何で開くか）が一目で分かる。決定で「次の試合」にして本拠地へ戻る。</item>
+/// <item>試合を選ぶ（<see cref="MenuPage.Boxer"/>、2026-12-28 作り直し）: 団体 × 段の表が 1 枚。上下左右で選び、決定でその場で試合へ。下の板に相手・武器・出られない理由、
+/// その下に 体重・消す・戻る。前は 団体と大会 → 団体の道 → 本拠地へ戻って決定、と行き来していた。</item>
 /// <item>減量・増量（<see cref="MenuPage.Weight"/>）: 目標体重と、その体重で入る階級。</item>
 /// </list>
-/// 試合の後は、前後の差から作った札（<see cref="CampaignCard"/>）を本拠地の上に 1 枚ずつ見せ、Enter で次へ・最後で消える。
+/// 試合の後は、前後の差から作った札（<see cref="CampaignCard"/>）を 1 枚ずつ見せ、Enter で次へ・最後で消える。
 /// </summary>
 internal sealed partial class MenuState
 {
-    // 本拠地の札の番号。
-    public const int HomeNext = 0;
-    public const int HomeOrgs = 1;
-    public const int HomeWeight = 2;
-    public const int HomeDelete = 3;
-    public const int HomeBack = 4;
-    public const int HomeRows = 5;
+    // 試合を選ぶ画面のカーソル（表か、下の札）。
+    public const int HomeBoard = 0;
+    public const int HomeWeight = 1;
+    public const int HomeDelete = 2;
+    public const int HomeBack = 3;
+    public const int HomeRows = 4;
 
-    /// <summary>本拠地のカーソル（0 = 次の試合、1 = 団体と大会、2 = 体重、3 = 消す、4 = 戻る）。</summary>
+    /// <summary>段の数（表の列）。</summary>
+    public const int Tiers = 3;
+
+    /// <summary>カーソル（0 = 表、1 = 体重、2 = 消す、3 = 戻る）。</summary>
     public int HomeIndex { get; private set; }
 
-    /// <summary>団体を選ぶのカーソル（0..団体の数−1、最後 = 戻る）。</summary>
-    public int OrgIndex { get; private set; }
-
-    /// <summary>団体の道のカーソル（0..2 = 段、3 = 戻る）。</summary>
-    public int PathIndex { get; private set; }
-    public const int PathBack = 3;
+    /// <summary>表で選んでいる団体の行と段の列（下の札へ移っても残る）。</summary>
+    public int BoardRow { get; private set; }
+    public int BoardTier { get; private set; }
 
     /// <summary>減量・増量のカーソル（0 = 目標体重、1 = 決める、2 = 戻る）。</summary>
     public int WeightIndex { get; private set; }
@@ -119,31 +114,36 @@ internal sealed partial class MenuState
     /// <summary>全大会の見え方（出られるか・あと何で開くか）。</summary>
     public IReadOnlyList<CampaignStop> Stops { get; private set; } = [];
 
-    /// <summary>道で選んだ「次の試合」（null = 自動: <see cref="CampaignPlan.AutoNext"/>）。出られなくなれば自動へ戻る。</summary>
-    private string? _chosenNext;
+    /// <summary>選んでいる試合の武器を選び直せるか（武器が 2 つ以上: 板に ◀ ▶ が出る）。</summary>
+    public bool WeaponChoosable => Selected?.Entry is { Weapons.Count: > 1 };
 
-    /// <summary>次の試合の武器を選び直せるか（武器が 2 つ以上: 札に ◀ ▶ が出る）。</summary>
-    public bool WeaponChoosable => Next?.Entry is { Weapons.Count: > 1 };
+    /// <summary>表の 1 マス（自分の階級の、その団体・その段の大会。無ければ null）。</summary>
+    public CampaignStop? StopAt(int row, int tier) =>
+        Boxer is { } boxer ? CampaignPlan.Path(Stops, CampaignPlan.Orgs[row], boxer).FirstOrDefault(s => (int)s.Event.Tier == tier) : null;
 
-    /// <summary>本拠地で推す「次の試合」。</summary>
-    public CampaignStop? Next =>Stops.FirstOrDefault(s => s.Open && s.Event.Id == _chosenNext) ?? CampaignPlan.AutoNext(Stops);
+    /// <summary>表で選んでいる大会。</summary>
+    public CampaignStop? Selected => StopAt(BoardRow, BoardTier);
 
-    /// <summary>道を見ている団体。</summary>
-    public Organization PathOrg => CampaignPlan.Orgs[Math.Clamp(OrgIndex, 0, CampaignPlan.Orgs.Count - 1)];
-
-    /// <summary>道の 3 段（自分の階級の 新人戦 → ランキング戦 → タイトル）。</summary>
-    public IReadOnlyList<CampaignStop> PathStops => Boxer is { } boxer ? CampaignPlan.Path(Stops, PathOrg, boxer) : [];
+    /// <summary>表のカーソルを、おすすめの試合（<see cref="CampaignPlan.AutoNext"/>。無ければ左上）へ置く。</summary>
+    private void SelectSuggested()
+    {
+        (HomeIndex, BoardRow, BoardTier) = (HomeBoard, 0, 0);
+        if (CampaignPlan.AutoNext(Stops) is not { } next) { return; }
+        for (var row = 0; row < CampaignPlan.Orgs.Count; row++)
+        {
+            if (StopAt(row, (int)next.Event.Tier)?.Event.Id == next.Event.Id) { (BoardRow, BoardTier) = (row, (int)next.Event.Tier); }
+        }
+    }
 
     /// <summary>試合の後に見せる札（先頭が今の札。Enter で次へ）。</summary>
     public IReadOnlyList<CampaignCard> Cards { get; private set; } = [];
 
-    /// <summary>試合の後の札を並べる（本拠地の上に出る）。「次の試合」は自動へ戻す（新しく開いた大会へ移る）。</summary>
+    /// <summary>試合の後の札を並べる。カーソルはおすすめの試合へ（新しく開いた大会へ移る）。</summary>
     public void Celebrate(IReadOnlyList<CampaignCard> cards)
     {
         ArgumentNullException.ThrowIfNull(cards);
         Cards = Boxer is null ? [] : cards;
-        _chosenNext = null;
-        HomeIndex = HomeNext;
+        SelectSuggested();
         if (Boxer is not null) { Page = MenuPage.Boxer; }
     }
 
@@ -154,11 +154,10 @@ internal sealed partial class MenuState
         CampaignIndex = Math.Max(0, Boxers.ToList().FindIndex(b => b.Id == id));
         Page = MenuPage.Boxer;
         ConfirmingDelete = false;
-        _chosenNext = null;
         _weaponChoice.Clear(); // 武器の選びはボクサーごと
         Cards = [];
-        HomeIndex = HomeNext;
         RefreshStops();
+        SelectSuggested();
     }
 
     private void RefreshStops()
@@ -204,44 +203,65 @@ internal sealed partial class MenuState
             return new(Cue: MenuCue.Confirm);
         }
 
-        if (WeaponChoosable) { input = Arrows(input, MouseLayout.WeaponArrow, "weapon"); }
+        var weaponArrow = WeaponChoosable && input.Pointer is { } at && (MouseLayout.Inside(at, MouseLayout.WeaponArrow(-1), MouseLayout.ArrowSize) || MouseLayout.Inside(at, MouseLayout.WeaponArrow(1), MouseLayout.ArrowSize));
+        if (weaponArrow) { input = Arrows(input, MouseLayout.WeaponArrow, "weapon"); }
         var oldIndex = HomeIndex;
         var oldWeapons = _weaponChoice.ToDictionary(p => p.Key, p => p.Value);
+        var oldCell = (BoardRow, BoardTier);
         var confirm = input.Confirm;
-        if (Hit(input, HomeRows, CampaignLayout.HomeCenter, CampaignLayout.HomeSize) is { } hit)
+        var rows = CampaignPlan.Orgs.Count;
+        if (Hit(input, HomeRows - 1, CampaignLayout.HomeButtonCenter, _ => CampaignLayout.HomeButtonSize) is { } button)
         {
-            HomeIndex = hit;
+            HomeIndex = button + 1;
             confirm |= input.Click;
         }
 
-        // 上下: 次の試合 ⇔ 下の札の列。左右: 次の試合では武器、下の列では札を送る。
-        var y = input.Scroll != 0 ? Math.Sign(input.Scroll) : input.Y;
-        if (y != 0) { HomeIndex = HomeIndex == HomeNext ? HomeOrgs : HomeNext; }
+        // マウスは、押したマスを選ぶ（指しただけでは選ばない: 下の「試合を始める」へ動かす途中で選びが変わるため）。もう一度押すか、ボタンで始める。
+        if (input.Click && Hit(input, rows * Tiers, i => CampaignLayout.CellCenter(i / Tiers, i % Tiers), _ => CampaignLayout.CellSize) is { } cell)
+        {
+            confirm |= HomeIndex == HomeBoard && oldCell == (cell / Tiers, cell % Tiers);
+            (HomeIndex, BoardRow, BoardTier) = (HomeBoard, cell / Tiers, cell % Tiers);
+        }
+
+        if (input.Click && Hit(input, 1, _ => CampaignLayout.StartCenter, _ => CampaignLayout.StartSize) is not null)
+        {
+            HomeIndex = HomeBoard;
+            confirm = true;
+        }
+
+        // 上下: 団体の行を送り、いちばん下の次は下の札。左右: 段（表の端で止まる）か、下の札を送る。武器は Q・E / 肩ボタン・ホイール・板の ◀ ▶。
+        if (input.Y != 0)
+        {
+            var line = Wrap((HomeIndex == HomeBoard ? BoardRow : rows) + input.Y, rows + 1);
+            HomeIndex = line == rows ? (HomeIndex == HomeBoard ? HomeWeight : HomeIndex) : HomeBoard;
+            if (line < rows) { BoardRow = line; }
+        }
+
         if (input.X != 0)
         {
-            if (HomeIndex == HomeNext && Next?.Entry is { } entry)
-            {
-                _weaponChoice[entry.Event.Id] = Wrap(_weaponChoice.GetValueOrDefault(entry.Event.Id) + input.X, entry.Weapons.Count);
-            }
-            else if (HomeIndex != HomeNext)
-            {
-                HomeIndex = 1 + Wrap(HomeIndex - 1 + input.X, HomeRows - 1);
-            }
+            if (HomeIndex == HomeBoard && !weaponArrow) { BoardTier = Math.Clamp(BoardTier + input.X, 0, Tiers - 1); }
+            else if (HomeIndex != HomeBoard && !weaponArrow) { HomeIndex = 1 + Wrap(HomeIndex - 1 + input.X, HomeRows - 1); }
+        }
+
+        var weaponStep = (weaponArrow ? input.X : 0) + input.Tab + Math.Sign(input.Scroll);
+        if (weaponStep != 0 && Selected?.Entry is { } entry)
+        {
+            _weaponChoice[entry.Event.Id] = Wrap(_weaponChoice.GetValueOrDefault(entry.Event.Id) + weaponStep, entry.Weapons.Count);
         }
 
         if (HomeIndex != oldIndex) { ConfirmingDelete = false; }
         if (!confirm)
         {
-            var moved = HomeIndex != oldIndex || !oldWeapons.SequenceEqual(_weaponChoice);
+            var moved = HomeIndex != oldIndex || (BoardRow, BoardTier) != oldCell || !oldWeapons.SequenceEqual(_weaponChoice);
             return new(Cue: moved ? MenuCue.Move : MenuCue.None);
         }
 
         switch (HomeIndex)
         {
-            case HomeNext:
-                if (Next?.Entry is not { } next)
+            case HomeBoard:
+                if (Selected?.Entry is not { } next)
                 {
-                    return new(Cue: MenuCue.Move, Notice: "出られる大会がありません。体重を変えるか、団体と大会で条件を見てください。");
+                    return new(Cue: MenuCue.Move, Notice: "この大会にはまだ出られません。緑のマスを選んでください。");
                 }
 
                 var weapon = WeaponFor(next);
@@ -251,10 +271,6 @@ internal sealed partial class MenuState
                     Campaign = new CampaignTicket(boxer.Id, next, weapon),
                 };
                 return new(MenuAction.StartMatch, match, Cue: MenuCue.Confirm);
-            case HomeOrgs:
-                Page = MenuPage.Orgs;
-                OrgIndex = Next is { } n ? Math.Max(0, CampaignPlan.Orgs.ToList().FindIndex(o => o.Id == n.Event.Org && (o.Section is null || o.Section == n.Event.Division))) : 0;
-                return new(Cue: MenuCue.Confirm);
             case HomeWeight:
                 Page = MenuPage.Weight;
                 WeightIndex = 0;
@@ -275,82 +291,6 @@ internal sealed partial class MenuState
                 Page = MenuPage.Campaign;
                 return new(Cue: MenuCue.Confirm);
         }
-    }
-
-    // ── 団体を選ぶ
-    public static int OrgRows => CampaignPlan.Orgs.Count + 1;
-
-    private MenuOutcome ApplyOrgs(MenuInput input)
-    {
-        if (input.Cancel || Boxer is null)
-        {
-            Page = Boxer is null ? MenuPage.Campaign : MenuPage.Boxer;
-            return new(Cue: MenuCue.Confirm);
-        }
-
-        var old = OrgIndex;
-        var confirm = input.Confirm;
-        var orgs = CampaignPlan.Orgs.Count;
-        if (Hit(input, OrgRows, i => i < orgs ? CampaignLayout.OrgCenter(i) : CampaignLayout.OrgBackCenter, i => i < orgs ? CampaignLayout.OrgSize : CampaignLayout.BackSize) is { } hit)
-        {
-            OrgIndex = hit;
-            confirm |= input.Click;
-        }
-
-        OrgIndex = Wrap(OrgIndex + (input.Scroll != 0 ? Math.Sign(input.Scroll) : input.Y), OrgRows);
-        if (!confirm) { return new(Cue: OrgIndex != old ? MenuCue.Move : MenuCue.None); }
-        if (OrgIndex == orgs)
-        {
-            Page = MenuPage.Boxer;
-            return new(Cue: MenuCue.Confirm);
-        }
-
-        Page = MenuPage.Path;
-        // 道のカーソルは、出られる一番先の段（無ければ新人戦）。
-        var path = PathStops;
-        PathIndex = Math.Max(0, path.Select((s, i) => (s, i)).Where(p => p.s.Open).Select(p => p.i).DefaultIfEmpty(0).Max());
-        return new(Cue: MenuCue.Confirm);
-    }
-
-    // ── 団体の道
-    private MenuOutcome ApplyPath(MenuInput input)
-    {
-        if (input.Cancel || Boxer is null)
-        {
-            Page = Boxer is null ? MenuPage.Campaign : MenuPage.Orgs;
-            return new(Cue: MenuCue.Confirm);
-        }
-
-        var path = PathStops;
-        var old = PathIndex;
-        var confirm = input.Confirm;
-        if (Hit(input, path.Count + 1, i => i < path.Count ? CampaignLayout.NodeCenter(i) : CampaignLayout.PathBackCenter,
-            i => i < path.Count ? CampaignLayout.NodeSize : CampaignLayout.BackSize) is { } hit)
-        {
-            PathIndex = hit < path.Count ? hit : PathBack;
-            confirm |= input.Click;
-        }
-
-        if (input.X != 0 && PathIndex != PathBack && path.Count > 0) { PathIndex = Wrap(PathIndex + input.X, path.Count); }
-        if (input.Y > 0 || input.Scroll > 0) { PathIndex = PathBack; }
-        if ((input.Y < 0 || input.Scroll < 0) && PathIndex == PathBack) { PathIndex = Math.Max(0, path.Count - 1); }
-        if (!confirm) { return new(Cue: PathIndex != old ? MenuCue.Move : MenuCue.None); }
-        if (PathIndex == PathBack || PathIndex >= path.Count)
-        {
-            Page = MenuPage.Orgs;
-            return new(Cue: MenuCue.Confirm);
-        }
-
-        var stop = path[PathIndex];
-        if (!stop.Open)
-        {
-            return new(Cue: MenuCue.Move, Notice: stop.Gate.Reason ?? $"{stop.Event.Name} には出られません。");
-        }
-
-        _chosenNext = stop.Event.Id;
-        Page = MenuPage.Boxer;
-        HomeIndex = HomeNext;
-        return new(Cue: MenuCue.Confirm, Notice: $"次の試合を {stop.Event.Name} にしました。");
     }
 
     // ── 減量・増量
@@ -416,7 +356,6 @@ internal sealed partial class MenuState
         }
 
         Page = MenuPage.Boxer;
-        _chosenNext = null;
         return new(MenuAction.Campaign, Cue: MenuCue.Confirm, Request: new CampaignRequest.ChangeWeight(boxer.Id, TargetKg));
     }
 

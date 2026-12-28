@@ -5,7 +5,7 @@ using MiniRing.Characters;
 namespace MiniRing.Desktop;
 
 /// <summary>メニューの画面（ページ）。</summary>
-internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Orgs, Path, Weight, Result, Maker, Challenger, LadderOrg, Ladder }
+internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Weight, Result, Maker, Challenger, LadderOrg, Ladder }
 
 /// <summary>
 /// 最初の画面のボタン（表示の並び: 2 列 × 4 行、最後の行は「終了」だけ）: フリーバトル・キャンペーン、リプレイ・設定、ファイター作成・ランキング挑戦、終了。
@@ -205,8 +205,6 @@ internal sealed partial class MenuState
         MenuPage.Create => ApplyCreate(input),
         MenuPage.Maker => ApplyMaker(input),
         MenuPage.Boxer => Cards.Count > 0 ? ApplyCard(input) : ApplyBoxer(input),
-        MenuPage.Orgs => ApplyOrgs(input),
-        MenuPage.Path => ApplyPath(input),
         MenuPage.Weight => ApplyWeight(input),
         MenuPage.Result => ApplyResult(input),
         MenuPage.Challenger => ApplyChallenger(input),

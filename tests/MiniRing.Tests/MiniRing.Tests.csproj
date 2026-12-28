@@ -9,6 +9,8 @@
     <Compile Include="..\..\games\MiniRing.Desktop\MenuGame.cs" Link="MenuGame.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\GamepadIntent.cs" Link="GamepadIntent.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\ReplayCamera.cs" Link="ReplayCamera.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\RoomCamera.cs" Link="RoomCamera.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\FollowCameraRig.cs" Link="FollowCameraRig.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MatchMenu.cs" Link="MatchMenu.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\DesktopFighterControl.cs" Link="DesktopFighterControl.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MatchSelection.cs" Link="MatchSelection.cs" />

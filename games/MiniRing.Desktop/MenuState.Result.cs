@@ -25,7 +25,7 @@ internal enum ResultChoice
 /// <param name="Method">決まり手（"K.O. — OUT COLD"・"判定" など）。</param>
 /// <param name="Round">決まったラウンド（ラウンドの無い試合は 0）。</param>
 /// <param name="Clock">決まったときのラウンドの時刻（"1:23"。分からなければ空）。</param>
-/// <param name="Campaign">キャンペーンの試合か（ボタンが「本拠地へ」だけになる）。</param>
+/// <param name="Campaign">キャンペーンの試合か（ボタンが「試合選びへ」だけになる）。</param>
 internal sealed record BoutSummary(string Red, string Blue, int? Winner, string Method, int Round, string Clock, bool Campaign)
 {
     /// <summary>この結果の画面のボタン（並びのまま）。</summary>

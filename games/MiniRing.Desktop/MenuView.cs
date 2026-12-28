@@ -174,9 +174,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             MenuPage.Free => "フリーバトル",
             MenuPage.Campaign => "キャンペーン",
             MenuPage.Create => "ボクサーを作る",
-            MenuPage.Boxer => "本拠地",
-            MenuPage.Orgs => "団体と大会",
-            MenuPage.Path => $"{state.PathOrg.Title} の道",
+            MenuPage.Boxer => "試合を選ぶ",
             MenuPage.Weight => "減量・増量",
             MenuPage.Result => "試合の結果",
             MenuPage.Maker => "ファイター作成",
@@ -204,9 +202,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             case MenuPage.Free: DrawFree(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Campaign: DrawCampaign(Plate, Frame, Label); break;
             case MenuPage.Create: DrawCreate(shapes, canvas, Plate, Frame, Label); break;
-            case MenuPage.Boxer: DrawHome(Plate, Frame, Label); break;
-            case MenuPage.Orgs: DrawOrgs(Plate, Frame, Label); break;
-            case MenuPage.Path: DrawPath(canvas, Plate, Frame, Label); break;
+            case MenuPage.Boxer: DrawHome(canvas, Plate, Frame, Label); break;
             case MenuPage.Weight: DrawWeight(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Result: DrawResult(Plate, Frame, Label); break;
             case MenuPage.Maker: DrawMaker(shapes, canvas, Plate, Frame, Label); break;
@@ -238,17 +234,14 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
         MenuPage.Free or MenuPage.Campaign => "クリック / Enter / A: 決定   ホイール / ↑ ↓: 選ぶ   右クリック: 戻る",
         MenuPage.Create => "◀ ▶ / ← →: 変える   クリック / Enter: 決定   右クリック: 戻る",
         MenuPage.Boxer when state.Cards.Count > 0 => "クリック / Enter / A: 次へ",
-        MenuPage.Boxer => state.HomeIndex == MenuState.HomeNext
-            ? "◀ ▶ / ← →: 武器   クリック / Enter: 試合へ   右クリック: 戻る"
-            : "クリック / Enter / A: 決定   右クリック / Esc / B: 戻る",
-        MenuPage.Orgs => "クリック / Enter: 道を見る   右クリック / Esc / B: 戻る",
-        MenuPage.Path => "クリック / Enter: 次の試合にする   右クリック / Esc: 戻る",
+        MenuPage.Boxer => state.HomeIndex != MenuState.HomeBoard ? "クリック / Enter / A: 決定   右クリック / Esc / B: 戻る"
+            : state.WeaponChoosable ? "矢印: 選ぶ   Enter: 試合開始   Q / E: 武器   Esc: 戻る" : "矢印 / クリック: 選ぶ   Enter: 試合開始   Esc: 戻る",
         MenuPage.Weight => "ドラッグ・ボタン（押し続けて連続）/ ← →: 体重   右クリック: 戻る",
         MenuPage.Maker => MakerHint(),
         MenuPage.Challenger or MenuPage.LadderOrg => "クリック / Enter / A: 決定   ホイール / ↑ ↓: 選ぶ   右クリック: 戻る",
         MenuPage.Ladder => "クリック / Enter: 挑戦   ↑ ↓: 選ぶ   ← →: 10 人送る   右クリック: 戻る",
         MenuPage.Result => state.Result?.Campaign == true
-            ? (state.ResultOfClimb ? "クリック / Enter / A: 順位表へ" : "クリック / Enter / A: 本拠地へ")
+            ? (state.ResultOfClimb ? "クリック / Enter / A: 順位表へ" : "クリック / Enter / A: 試合選びへ")
             : "クリック / Enter / A: 決定   ← →: 選ぶ   右クリック: メニューへ",
         MenuPage.Select => state.Mode == MatchMode.Versus
             ? "赤: WASD / 青: 矢印・2P パッド   クリック / Enter: 決定   Esc: 戻る"

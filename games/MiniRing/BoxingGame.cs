@@ -102,7 +102,7 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// 同じ試合を、両者のコーナーから始める形（2026-11-18、ユーザーの指定「試合の開始はコーナーから」）。試合のホスト（デスクトップ・VR・動画・テレビ中継）が使う。
     /// リングを <see cref="Ring"/> に書くので、記録（<see cref="Replay.ReplayMatchSettings"/>）にも残り、再生は同じ所から始まる。
     /// </summary>
-    public BoxingCorners StartingAtCorners() => this with { Ring = (Ring ?? (BothArmed ? RingLayout.Weapons : RingLayout.Boxing)).AtCorners() };
+    public BoxingCorners StartingAtCorners() => Ring is { Court: not null } ? this /* 白線の試合場はコーナーが無く、開始線から */ : this with { Ring = (Ring ?? (BothArmed ? RingLayout.Weapons : RingLayout.Boxing)).AtCorners() };
 
     private bool BothArmed => CpuWeapon is not null && PlayerWeapon is not null;
 

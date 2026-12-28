@@ -18,6 +18,12 @@ public sealed class CampaignMenuTests
         return (menu, dir);
     }
 
+    private static void Select(MatchMenu menu, string org, int tier)
+    {
+        while (CampaignPlan.Orgs[menu.State.BoardRow].Id != org) { menu.Handle(Dir(y: 1)); }
+        while (menu.State.BoardTier != tier) { menu.Handle(Dir(x: Math.Sign(tier - menu.State.BoardTier))); }
+    }
+
     private static void Create(MatchMenu menu)
     {
         while (menu.State.CampaignIndex != menu.State.Boxers.Count) { menu.Handle(Dir(y: 1)); }
@@ -43,9 +49,9 @@ public sealed class CampaignMenuTests
             Create(menu);
             Assert.AreEqual(2, menu.State.Boxers.Count);
 
-            // 本拠地は「次の試合」に合っている（標準の体: 何かの新人戦には出られる）。
-            Assert.AreEqual(MenuState.HomeNext, menu.State.HomeIndex);
-            Assert.IsNotNull(menu.State.Next?.Entry);
+            // カーソルはおすすめの試合に合っている（標準の体: 何かの新人戦には出られる）。
+            Assert.AreEqual(MenuState.HomeBoard, menu.State.HomeIndex);
+            Assert.IsNotNull(menu.State.Selected?.Entry);
             var (match, _) = menu.Handle(Confirm);
             Assert.IsNotNull(match);
             Assert.IsNotNull(match.Campaign);
@@ -93,40 +99,26 @@ public sealed class CampaignMenuTests
             menu.Handle(Dir(x: 1));
             menu.Handle(Confirm);
             Create(menu);
-            // 本拠地 → 団体と大会 → VFC → 道の新人戦 → 次の試合にする → 武器を選んで出る。
-            menu.Handle(Dir(y: 1));
-            Assert.AreEqual(MenuState.HomeOrgs, menu.State.HomeIndex);
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Orgs, menu.State.Page);
-            while (menu.State.PathOrg.Id != "vfc") { menu.Handle(Dir(y: 1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Path, menu.State.Page);
-            Assert.AreEqual(3, menu.State.PathStops.Count, "rookie, ranking, title");
-            while (menu.State.PathIndex != 0) { menu.Handle(Dir(x: -1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
-            Assert.AreEqual("vfc-rookie", menu.State.Next!.Event.Id, "the path's pick becomes the next match");
-            menu.Handle(Dir(x: 1));
+            // 同じ画面の表で VFC の新人戦を選び、Q / E で武器を選んで、そのまま出る。
+            Select(menu, "vfc", 0);
+            Assert.AreEqual("vfc-rookie", menu.State.Selected!.Event.Id);
+            menu.Handle(new MenuInput(Tab: 1));
+            Assert.AreEqual(0, menu.State.BoardTier, "changing the weapon keeps the cell");
             var (match, _) = menu.Handle(Confirm);
-            Assert.IsNotNull(match!.Red.Weapon, "the picked weapon goes to this event's bout");
-            Assert.IsNotNull(match.Campaign!.Weapon);
+            Assert.AreEqual("vfc-rookie", match!.Campaign!.Entry.Event.Id, "one Enter starts the selected bout");
+            Assert.IsNotNull(match.Red.Weapon, "the picked weapon goes to this event's bout");
+            Assert.IsNotNull(match.Campaign.Weapon);
             menu.Return();
+            Assert.AreEqual("vfc-rookie", menu.State.Selected!.Event.Id, "an unfinished bout comes back to the same cell");
 
-            // 閉じた段を選ぶと理由を知らせ、ページは変わらない。戻るで 1 段ずつ。
-            menu.Handle(Dir(y: 1));
-            menu.Handle(Confirm);
-            menu.Handle(Confirm);
-            while (menu.State.PathIndex != 2) { menu.Handle(Dir(x: 1)); }
-            menu.Handle(Confirm);
-            Assert.AreEqual(MenuPage.Path, menu.State.Page, "a closed step does not start anything");
-            menu.Handle(Cancel);
-            Assert.AreEqual(MenuPage.Orgs, menu.State.Page);
-            menu.Handle(Cancel);
+            // 閉じた段を選んでも始まらない。端で止まる。
+            Select(menu, "vfc", 2);
+            menu.Handle(Dir(x: 1));
+            Assert.AreEqual(2, menu.State.BoardTier, "the columns stop at the end");
+            Assert.IsNull(menu.Handle(Confirm).Match, "a closed event does not start anything");
             Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
 
-            Assert.AreEqual(MenuState.HomeOrgs, menu.State.HomeIndex, "back on the button that opened the orgs");
-            menu.Handle(Dir(x: 1));
-            Assert.AreEqual(MenuState.HomeWeight, menu.State.HomeIndex);
+            while (menu.State.HomeIndex != MenuState.HomeWeight) { menu.Handle(Dir(y: 1)); }
             menu.Handle(Confirm);
             Assert.AreEqual(MenuPage.Weight, menu.State.Page);
             var before = menu.State.Boxer!.WeightKg;

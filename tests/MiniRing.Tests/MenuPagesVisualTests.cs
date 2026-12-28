@@ -306,23 +306,13 @@ public sealed class MenuPagesVisualTests
         menu.Clock = () => now; // 札の動きは決めた時刻で撮る（見せ始めから 5 秒: 動き終わった絵）
         Render(renderer, menu, "menu_17_campaign_home.png");
 
-        // マウスだけで: 団体と大会 → VFC → 武器を選べる段を次の試合に → 札の ▶ を指す（武器の ◀ ▶）。
-        menu.Handle(new MenuInput(Pointer: CampaignLayout.HomeCenter(MenuState.HomeOrgs), Click: true));
-        menu.Handle(new MenuInput(Pointer: CampaignLayout.OrgCenter(CampaignPlan.Orgs.ToList().FindIndex(o => o.Id == "vfc")), Click: true));
-        Assert.AreEqual(MenuPage.Path, menu.State.Page);
-        var armed = menu.State.PathStops.ToList().FindIndex(s => s.Open && s.Entry is { Weapons.Count: > 1 });
-        Assert.IsGreaterThanOrEqualTo(0, armed, "VFC lets a new boxer choose a weapon");
-        menu.Handle(new MenuInput(Pointer: CampaignLayout.NodeCenter(armed), Click: true));
-        Assert.IsTrue(menu.State.WeaponChoosable);
+        // マウスだけで: 表の VFC の新人戦を押す → 武器の ▶。
+        menu.Handle(new MenuInput(Pointer: CampaignLayout.CellCenter(CampaignPlan.Orgs.ToList().FindIndex(o => o.Id == "vfc"), 0), Click: true));
+        Assert.IsTrue(menu.State.WeaponChoosable, "VFC lets a new boxer choose a weapon");
         menu.Handle(new MenuInput(Pointer: MouseLayout.WeaponArrow(1), Click: true));
         Render(renderer, menu, "menu_17b_campaign_home_weapon_mouse.png");
-        menu.State.OpenBoxer(menu.State.Boxer!.Id); // 次の試合を自動へ戻す（後の手順はキーボードで同じ位置から）
-        menu.Handle(Move(y: 1));
-        menu.Handle(new MenuInput(Confirm: true));
-        Assert.AreEqual(MenuPage.Orgs, menu.State.Page);
-        Render(renderer, menu, "menu_18_campaign_orgs.png");
-        menu.Handle(new MenuInput(Cancel: true));
-        menu.Handle(Move(x: 1)); // 体重を変える
+        while (menu.State.HomeIndex != MenuState.HomeWeight) { menu.Handle(Move(y: 1)); }
+        Render(renderer, menu, "menu_18_campaign_home_buttons.png");
         menu.Handle(new MenuInput(Confirm: true));
         Assert.AreEqual(MenuPage.Weight, menu.State.Page);
         menu.Handle(Move(x: -9));
@@ -347,17 +337,10 @@ public sealed class MenuPagesVisualTests
         menu.State.SetBoxers(store.LoadAll());
         menu.State.OpenBoxer(seasoned.Id);
         Render(renderer, menu, "menu_20_campaign_home_seasoned.png");
-        menu.Handle(Move(y: 1));
-        menu.Handle(new MenuInput(Confirm: true));
-        while (menu.State.PathOrg.Id != "ivf") { menu.Handle(Move(y: -1)); }
-        menu.Handle(new MenuInput(Confirm: true)); // IVF の道
-        Assert.AreEqual(MenuPage.Path, menu.State.Page);
-        Assert.IsTrue(menu.State.PathStops.Any(s => s.Open) && menu.State.PathStops.Any(s => !s.Open), "the path mixes open and closed steps");
-        Render(renderer, menu, "menu_21_campaign_path_ivf.png");
-        menu.Handle(Move(x: 1));
-        Render(renderer, menu, "menu_21b_campaign_path_ivf_title_closed.png");
-        menu.Handle(new MenuInput(Cancel: true));
-        menu.Handle(new MenuInput(Cancel: true));
+        while (CampaignPlan.Orgs[menu.State.BoardRow].Id != "ivf") { menu.Handle(Move(y: 1)); }
+        while (menu.State.BoardTier != 2) { menu.Handle(Move(x: 1)); }
+        Assert.IsNull(menu.State.Selected!.Entry, "the title is still closed");
+        Render(renderer, menu, "menu_21_campaign_home_title_closed.png");
 
         // 試合の後の札（前後の差から作る物を、決めた中身で撮る）。
         var rookie = MiniRing.Arena.Campaign.CampaignEvents.Get($"ivf-ranking-{division}");

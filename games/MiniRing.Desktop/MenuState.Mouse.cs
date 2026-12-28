@@ -23,8 +23,8 @@ internal static class MouseLayout
     /// <summary>作る: 体型・身長・教科書の行の ◀ ▶（行の右の部分。左は項目の名前）。</summary>
     public static Vector2 CreateArrow(int row, int side) => new(side < 0 ? 104f : 288f, MenuLayout.CampaignRowCenter(row).Y);
 
-    /// <summary>本拠地: 次の試合の札の武器の ◀ ▶（札の右下。右上は相手の名前）。</summary>
-    public static Vector2 WeaponArrow(int side) => new(side < 0 ? 470f : 598f, CampaignLayout.NextCenter.Y + 10f);
+    /// <summary>試合を選ぶ: 選んでいる試合の板の武器の ◀ ▶（板の 2 行目、始めるボタンの左）。</summary>
+    public static Vector2 WeaponArrow(int side) => new(side < 0 ? 324f : 464f, CampaignLayout.DetailCenter.Y + 11f);
 
     /// <summary>設定: レフェリーの「あり」（0）・「なし」（1）。</summary>
     public static readonly Vector2 OptionSize = new(56f, 28f);
