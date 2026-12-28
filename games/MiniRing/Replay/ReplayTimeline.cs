@@ -89,6 +89,64 @@ public sealed class ReplayTimeline
         }
     }
 
+    /// <summary>盛り上がりの山の横の細かさ（試合全体をこの数に分ける）。</summary>
+    public const int HeatBins = 240;
+
+    /// <summary>山をならす幅（<see cref="HeatBins"/> の升の数、ガウスの σ）。出来事 1 つの鋭い立ち上がりを、なだらかな山に見せる。</summary>
+    private const float HeatSmoothing = 1.6f;
+
+    /// <summary>山の高さの強め方（1 で興奮の曲線そのまま）。曲線は半減期 5 秒でゆっくり下がるので、短い試合では平らに見えた。</summary>
+    private const float HeatContrast = 1.6f;
+
+    private float[] _heat = [];
+    private (int Highlights, int Seconds, float Duration) _heatKey = (-1, -1, 0f);
+
+    /// <summary>
+    /// 盛り上がりの山（0..1、試合の始めから終わりまでを <see cref="HeatBins"/> に等分）。慣れのある興奮の曲線（<see cref="Arousal"/>、docs/EXCITEMENT.md §B: 見どころと
+    /// 見込みの揺れ）をならし、いちばん高い所を 1 にする。山 1 つ分（<see cref="ExcitementTuning.PeakProminence"/>）に届かない静かな試合は、低いままにする。
+    /// 走査の途中は、済んだ所までの山を返す。
+    /// </summary>
+    public IReadOnlyList<float> Heat(float duration)
+    {
+        var (samples, marks, _) = Snapshot();
+        var events = marks.Where(m => m.Kind == ReplayMarkKind.Highlight).ToList();
+        var key = (events.Count, samples.Count > 0 ? (int)samples[^1].Time : 0, duration);
+        if (key == _heatKey) { return _heat; }
+        _heatKey = key;
+        if (samples.Count == 0 || !(duration > 0f)) { return _heat = new float[HeatBins]; }
+        var tuning = ExcitementTuning.Default;
+        var seconds = MathF.Max(tuning.ArousalSample, samples[^1].Time);
+        var curve = Arousal.From([.. events.Select(m => new Highlight(m.Highlight, m.Time, m.Red, m.Strength, m.Note))],
+            [.. samples.Select(s => (s.Time, s.RedWinChance))], 0f, seconds, tuning).Curve;
+        var raw = new float[HeatBins];
+        for (var i = 0; i < curve.Length; i++)
+        {
+            var from = (int)(i * tuning.ArousalSample / duration * HeatBins);
+            var to = (int)((i + 1) * tuning.ArousalSample / duration * HeatBins);
+            for (var bin = from; bin <= to && bin < HeatBins; bin++) { raw[bin] = MathF.Max(raw[bin], curve[i]); }
+        }
+
+        var smooth = new float[HeatBins];
+        var reach = (int)MathF.Ceiling(3f * HeatSmoothing);
+        for (var i = 0; i < HeatBins; i++)
+        {
+            var (sum, weights) = (0f, 0f);
+            for (var k = -reach; k <= reach; k++)
+            {
+                if (i + k < 0 || i + k >= HeatBins) { continue; }
+                var w = MathF.Exp(-0.5f * k * k / (HeatSmoothing * HeatSmoothing));
+                sum += w * raw[i + k];
+                weights += w;
+            }
+
+            smooth[i] = sum / weights;
+        }
+
+        var top = MathF.Max(smooth.Max(), tuning.PeakProminence);
+        // 山と谷の差を目で読めるよう、高さを少し強める（順番は変わらない）。
+        return _heat = [.. smooth.Select(v => MathF.Pow(v / top, HeatContrast))];
+    }
+
     /// <summary><paramref name="time"/> より後の最初の見どころ（無ければ null）。打撃とラウンドの印は飛ばす。</summary>
     public ReplayMark? NextHighlight(float time, float minimumStrength = 0f) =>
         Snapshot().Marks.Where(m => m.Kind == ReplayMarkKind.Highlight && m.Time > time + 1e-3f && Weighted(m) >= minimumStrength)

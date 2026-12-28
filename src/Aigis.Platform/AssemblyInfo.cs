@@ -5,3 +5,6 @@ using System.Runtime.CompilerServices;
 // tested without a real OS window/input backend — same pattern already used by Aigis.Render
 // (see its own AssemblyInfo.cs).
 [assembly: InternalsVisibleTo("Aigis.Tests")]
+
+// リプレイの操作（マウス・キー → カメラ・表示）を、窓を開かずに偽の入力で確かめる（ReplayControlsTests）。
+[assembly: InternalsVisibleTo("MiniRing.Tests")]

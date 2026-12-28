@@ -19,6 +19,9 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     /// <summary>この速さまでは音を鳴らす（それより速い早送り・巻き戻し・シークでは鳴らさない）。</summary>
     public const float MaxSoundRate = 2.01f;
 
+    /// <summary>山が開く・閉じるのにかける時間 [s]。</summary>
+    private const float HeatOpenSeconds = 0.14f;
+
     private readonly ReplayScanner _scanner;
     private readonly VoxelSnapshotConsumer _voxels = new();
     private readonly PhysicsWorld _debugWorld = new(Vector3.Zero);
@@ -30,10 +33,12 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     private readonly FaceCam? _faceCam;
     private readonly object _canvasGate = new();
     private Vector2 _canvas = new(1920f, 1080f);
+    private Vector2 _screen = new(1920f, 1080f);
     private Pinned _pinned;
     private string _toast = "";
     private float _toastUntil;
     private float _clock;
+    private float _heatUntil;
     private int _disposed;
 
     private readonly record struct Pinned(ReplayFrame From, ReplayFrame To, float Blend, IReadOnlyList<PrimitiveInstance> Instances, VoxelSnapshot Voxels)
@@ -77,13 +82,39 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
 
     public ReplayTimeline Timeline => _scanner.Timeline;
 
-    public bool ShowPanel { get; set; } = true;
+    /// <summary>今出している表示（分析の種類と画面の部品）。</summary>
+    public ReplayLayers Layers { get; set; } = ReplayLayers.Default;
 
-    public bool ShowGameHud { get; set; } = true;
+    /// <summary>表示を 1 つ出し入れする。今出したなら true。</summary>
+    public bool Toggle(ReplayLayers layer)
+    {
+        Layers ^= layer;
+        return Layers.HasFlag(layer);
+    }
+
+    public bool ShowPanel => Layers.HasFlag(ReplayLayers.Bar);
+
+    public bool ShowGraphs => Layers.HasFlag(ReplayLayers.Graphs);
+
+    public bool ShowGameHud => Layers.HasFlag(ReplayLayers.GameHud);
+
+    public bool ShowFaces => Layers.HasFlag(ReplayLayers.Faces);
 
     public bool ShowHelp { get; set; }
 
-    public bool ShowFaces { get; set; } = true;
+    /// <summary>バーのボタン（先頭が再生 / 停止）と、開いている一覧の行（無ければ空）。</summary>
+    public IReadOnlyList<ReplayMenuItem> Buttons { get; set; } = [];
+
+    public IReadOnlyList<ReplayMenuItem> Menu { get; set; } = [];
+
+    /// <summary>シーク中か（盛り上がりの山を広げる）。</summary>
+    public bool Seeking { get; set; }
+
+    /// <summary>盛り上がりの山の今の広がり（0..1）。</summary>
+    public float Expand { get; private set; }
+
+    /// <summary>キーで飛んだ後も、しばらく山を広げておく。</summary>
+    public void ShowHeat(float seconds = 1.2f) => _heatUntil = MathF.Max(_heatUntil, _clock + seconds);
 
     /// <summary>マウスの位置（シークのバーの上なら時刻と印の説明を出す）。</summary>
     public Vector2? Hover { get; set; }
@@ -115,6 +146,11 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
+    /// <summary>今描いている時刻の全員の姿（物理の空間。カメラの追従が読む）。</summary>
+    public IReadOnlyList<ReplayPose> Poses => _scanner.Motion.At(_pinned.From.Time + (_pinned.Blend * (_pinned.To.Time - _pinned.From.Time)));
+
+    public IReadOnlyList<string> Labels => _scanner.Labels;
+
     public string RedLabel => _scanner.RedLabel;
 
     public string BlueLabel => _scanner.BlueLabel;
@@ -143,6 +179,8 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     {
         if (!(realSeconds > 0f)) { realSeconds = 0f; }
         _clock += realSeconds;
+        var wide = Seeking || _clock < _heatUntil || (ShowPanel && Hover is { } mouse && ReplayHud.TimeAt(mouse, _screen, Transport.Duration, ShowGraphs, Expand) is not null);
+        Expand = Math.Clamp(Expand + ((wide ? 1f : -1f) * realSeconds / HeatOpenSeconds), 0f, 1f);
         var before = Transport.Time;
         Transport.Advance(MathF.Min(realSeconds, 0.1f), _scanner.ScannedTime);
         var after = Transport.Time;
@@ -210,10 +248,13 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
         UpdateCanvas(screenSizePixels);
         var frame = _pinned.Nearer;
         var list = new List<ScreenTextDraw>();
+        Analyse(new List<UiShapeDraw>(), list, viewProjection, screenSizePixels);
         if (ShowGameHud)
         {
             var (scale, size) = HudScale(frame);
-            list.AddRange(frame.Text.Select(t => t with { ScreenPosPixels = t.ScreenPosPixels * scale, PixelHeight = t.PixelHeight * size }));
+            // 山が広がっている間は、その場所に重なる試合の HUD の下の行を引っ込める。
+            var lowest = ShowPanel && Expand > 0.05f ? HudCanvas.Y - ReplayHud.HeatExpanded - 40f : float.MaxValue;
+            list.AddRange(frame.Text.Where(t => t.ScreenPosPixels.Y * scale.Y < lowest).Select(t => t with { ScreenPosPixels = t.ScreenPosPixels * scale, PixelHeight = t.PixelHeight * size }));
             DownTags(list, viewProjection, screenSizePixels);
         }
 
@@ -222,6 +263,8 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
             list.AddRange(Panel(screenSizePixels).Text);
         }
 
+        ReplayHud.DrawMenu([], list, screenSizePixels, ShowGraphs, Menu, Hover);
+
         if (ShowHelp)
         {
             list.AddRange(ReplayHud.Help(screenSizePixels, HelpRows).Text);
@@ -229,7 +272,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
 
         if (_toast.Length > 0 && _clock < _toastUntil)
         {
-            var y = (ShowPanel ? screenSizePixels.Y - ReplayHud.PanelHeight : screenSizePixels.Y) - 74f;
+            var y = (ShowPanel ? screenSizePixels.Y - ReplayHud.Height(ShowGraphs) : screenSizePixels.Y) - 150f;
             list.Add(new ScreenTextDraw(_toast, new Vector2(screenSizePixels.X * 0.5f, y), 24f, new Vector4(1f, 0.9f, 0.5f, 1f), TextAnchor.Center));
         }
 
@@ -241,6 +284,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
         UpdateCanvas(screenSizePixels);
         var frame = _pinned.Nearer;
         var list = new List<UiShapeDraw>();
+        Analyse(list, [], viewProjection, screenSizePixels);
         if (ShowGameHud)
         {
             var (scale, size) = HudScale(frame);
@@ -253,6 +297,8 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
         {
             list.AddRange(Panel(screenSizePixels).Shapes);
         }
+
+        ReplayHud.DrawMenu(list, [], screenSizePixels, ShowGraphs, Menu, Hover);
 
         if (ShowHelp)
         {
@@ -297,8 +343,16 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     {
         var (samples, marks, _) = Timeline.Snapshot();
         var state = new ReplayHudState(Transport.Time, Transport.Duration, _scanner.Completed ? Transport.Duration : _scanner.ScannedTime,
-            Transport.Rate, Transport.Speed, Transport.LoopStart, Transport.LoopEnd, CameraLabel, Verdict, Hover, RedLabel, BlueLabel);
-        return ReplayHud.Draw(screen, state, samples, marks);
+            Transport.Rate, Transport.Speed, Transport.LoopStart, Transport.LoopEnd, CameraLabel, Verdict, Hover, RedLabel, BlueLabel, ShowGraphs, Expand);
+        var (shapes, text) = ReplayHud.Draw(screen, state, samples, marks, Timeline.Heat(Transport.Duration));
+        ReplayHud.DrawButtons(shapes, text, screen, Buttons, Hover);
+        return (shapes, text);
+    }
+
+    private void Analyse(List<UiShapeDraw> shapes, List<ScreenTextDraw> text, Matrix4x4 viewProjection, Vector2 screen)
+    {
+        var time = _pinned.From.Time + (_pinned.Blend * (_pinned.To.Time - _pinned.From.Time));
+        ReplayAnalysis.Draw(shapes, text, Layers, _scanner.Motion, time, Labels, viewProjection, screen);
     }
 
     /// <summary>倒れた選手の上の「名前 DOWN」と数（世界の点に付くので、今のカメラで描き直す）。</summary>
@@ -341,8 +395,9 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     private void UpdateCanvas(Vector2 screen)
     {
         var canvas = CanvasFor(screen);
+        _screen = screen;
         lock (_canvasGate) { _canvas = canvas; }
     }
 
-    private Vector2 CanvasFor(Vector2 screen) => ShowPanel ? new Vector2(screen.X, MathF.Max(1f, screen.Y - ReplayHud.PanelHeight)) : screen;
+    private Vector2 CanvasFor(Vector2 screen) => ShowPanel ? new Vector2(screen.X, MathF.Max(1f, screen.Y - ReplayHud.Height(ShowGraphs))) : screen;
 }

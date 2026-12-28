@@ -263,7 +263,10 @@ MatchSession OpenReplay(ReplayData data)
     {
         var replayCamera = new ReplayCamera();
         viewer.EarRight = () => SceneAcoustics.RightOf(replayCamera.ViewProjection(1f));
-        var controls = new ReplayControls(viewer, replayCamera);
+        var viewPath = Path.Combine(Environment.CurrentDirectory, "replay_view.json");
+        var view = ReplayViewSettings.Load(viewPath, Console.Error.WriteLine);
+        (viewer.Layers, replayCamera.InvertY) = (view.Layers | ReplayLayers.Bar, view.InvertY); // バーを消したまま閉じても、次は出して開く
+        var controls = new ReplayControls(viewer, replayCamera, () => new ReplayViewSettings(viewer.Layers, replayCamera.InvertY).Save(viewPath, Console.Error.WriteLine));
         return new MatchSession(viewer, controls.Read, viewer, viewer, replayCamera);
     }
     catch
@@ -352,7 +355,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
         throw;
     }
 }
-static string ReplayHelpText() => "Replay: H/F1 shows every shortcut. Space play/pause, J/L rewind/forward, arrows seek/speed, Tab orbit/FPS camera, Escape quit.";
+static string ReplayHelpText() => "Replay: H/F1 shows every shortcut. Space play/pause, J/L rewind/forward, arrows seek/speed, M cameras, B overlays, Escape quit.";
 
 string? Option(string name)
 {

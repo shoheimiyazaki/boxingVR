@@ -31,3 +31,4 @@ media_tmp/
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 __pycache__/
+/replay_view.json

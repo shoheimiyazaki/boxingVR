@@ -56,9 +56,41 @@ public sealed class ReplayScanTests
         {
             while (fresh.Position < frame.Step) { fresh.StepOnce(); }
             Assert.AreEqual(fresh.Game.StateChecksum(), frame.Checksum, $"歩 {frame.Step} の状態");
-            var (instances, _) = fresh.Game.BuildRenderables();
+            var instances = new List<Aigis.Render.PrimitiveInstance>();
+            BoxingRenderer.Fill(fresh.Game, showTargetGhosts: false, instances, []);
             CollectionAssert.AreEqual(instances.ToArray(), frame.Instances.ToArray(), $"歩 {frame.Step} の描画");
         }
+    }
+
+    /// <summary>カメラと可視化が読む姿は、先頭から再生した試合のその時刻の体と同じ位置（写しても試合は変わらない: 上のチェックサムの一致）。</summary>
+    [TestMethod]
+    public void MotionTrack_HoldsTheBodiesOfTheMatch()
+    {
+        var data = Bout();
+        using var scanner = new ReplayScanner(data);
+        scanner.ScanAll();
+        Assert.IsNull(scanner.FirstDivergence);
+        var samples = scanner.Motion.Between(0f, scanner.Duration);
+        Assert.IsTrue(samples.Count > 8 * ReplayMotionTrack.Rate * 0.7f, $"細かく写す（{samples.Count} 枚）");
+        using var fresh = new ReplayPlayer(data);
+        var next = 0;
+        while (!fresh.Finished && next < samples.Count)
+        {
+            if (MathF.Abs(samples[next].Time - fresh.Time) < 1e-5f)
+            {
+                for (var seat = 0; seat < 2; seat++)
+                {
+                    Assert.AreEqual(fresh.Game.AllFighters[seat].HeadPosition, samples[next].Poses[seat][ReplayPoint.Head]);
+                    Assert.AreEqual(fresh.Game.AllFighters[seat].GloveCenter(Hand.Right), samples[next].Poses[seat][ReplayPoint.RightHand]);
+                }
+
+                next++;
+            }
+
+            fresh.StepOnce();
+        }
+
+        Assert.IsTrue(next >= samples.Count - 1, $"全部の写しを比べた（{next}/{samples.Count}）");
     }
 
     [TestMethod]

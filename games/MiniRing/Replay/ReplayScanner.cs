@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Render;
 using Aigis.Render.Voxels;
 using MiniRing.Audio;
 using MiniRing.Highlights;
@@ -58,6 +59,7 @@ public sealed class ReplayScanner : IDisposable
         // 長い記録は最初から間隔を広げる（全部を写したときに上限へ収まる間隔）。それでも越えたら間引く。
         var fits = Duration * ReplayScanOptions.ExpectedFrameBytes / _options.BudgetBytes;
         Frames = new ReplayFrameCache(MathF.Max(1f / _options.FrameRate, fits), _options.BudgetBytes);
+        Motion = new ReplayMotionTrack(Duration);
         Header = data.Header;
     }
 
@@ -69,6 +71,15 @@ public sealed class ReplayScanner : IDisposable
     public ReplayFrameCache Frames { get; }
 
     public ReplayTimeline Timeline { get; } = new();
+
+    /// <summary>全員の姿の推移（カメラの追従と可視化が読む）。</summary>
+    public ReplayMotionTrack Motion { get; }
+
+    private readonly List<PrimitiveInstance> _instances = [];
+    private readonly List<DebugLine> _lines = [];
+
+    /// <summary>席の順の名前（赤・青・追加）。</summary>
+    public IReadOnlyList<string> Labels { get; private set; } = ["RED", "BLUE"];
 
     /// <summary>走査し終えた試合の時刻 [s]。再生とシークはここまで。</summary>
     public float ScannedTime => _scannedTime;
@@ -131,6 +142,8 @@ public sealed class ReplayScanner : IDisposable
         game.FaceCam = _options.FaceCam;
         RedLabel = game.RedLabel;
         BlueLabel = game.BlueLabel;
+        Labels = [.. game.AllFighters.Select(game.LabelOf)];
+        Motion.Observe(game, 0f);
         var producer = new VoxelSnapshotProducer();
         var highlights = new MatchHighlights(matchSeconds: MathF.Max(1f, Duration));
         var sound = new SoundAccumulator();
@@ -165,8 +178,10 @@ public sealed class ReplayScanner : IDisposable
             player.StepOnce();
             sound.Add(game, dt);
             highlights.Observe(game, player.Time, dt);
+            Motion.Observe(game, player.Time);
             foreach (var hit in HighlightSource.Hits(game))
             {
+                Motion.Add(new ReplayHit(player.Time, hit.Point, game.SeatOf(hit.Attacker), game.SeatOf(hit.Victim), hit.Zone, hit.Energy));
                 Timeline.AddMark(new ReplayMark(player.Time, ReplayMarkKind.Hit, default, ReferenceEquals(hit.Attacker, game.Player),
                     hit.Energy, $"{HitZones.Label(hit.Zone)} {hit.Energy:0.0} J"));
             }
@@ -219,7 +234,11 @@ public sealed class ReplayScanner : IDisposable
         var game = player.Game;
         var hud = _options.HudSize?.Invoke() ?? new Vector2(1920f, 1080f);
         if (!(hud.X >= 1f && hud.Y >= 1f)) { hud = new Vector2(1920f, 1080f); }
-        var (instances, lines) = game.BuildRenderables();
+        // 手の目標の玉（遊ぶときの手がかり）は焼き込まない。見たいときは画面の「手の狙い」で重ねる。
+        _instances.Clear();
+        _lines.Clear();
+        BoxingRenderer.Fill(game, showTargetGhosts: false, _instances, _lines);
+        var (instances, lines) = (_instances, _lines);
         var volumes = game.BuildVoxelVolumes();
         var particles = game.BuildParticles().ToArray();
         var parts = _parts.Capture(instances);
@@ -231,7 +250,7 @@ public sealed class ReplayScanner : IDisposable
         var counts = game.CountsDowns && !game.RoundOver;
         var focus = new ReplayFocus(display.Point(game.Player.ChestPosition), display.Point(game.Cpu.ChestPosition), ringCenter,
             counts && game.Player.IsKnockedDown ? DownCountHud.Count(game.Player) : 0,
-            counts && game.Cpu.IsKnockedDown ? DownCountHud.Count(game.Cpu) : 0);
+            counts && game.Cpu.IsKnockedDown ? DownCountHud.Count(game.Cpu) : 0, game.Venue is null && game.Staging is null);
         var text = game.BuildOverlayText(hidden, hud).ToArray();
         var shapes = game.BuildOverlayShapes(hidden, hud).ToArray();
         bytes += (text.Length * 96L) + (shapes.Length * 112L);
