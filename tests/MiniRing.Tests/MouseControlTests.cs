@@ -9,7 +9,7 @@ namespace MiniRing.Tests;
 /// <summary>マウスの操作（2026-12-28、<c>run-mouse.cmd</c>）: 座標の積み方・上半身の補助・向きの振りと受け・真後ろの視点。</summary>
 [TestClass]
 [TestCategory("slow")]
-public partial class MouseControlTests
+public class MouseControlTests
 {
     private const float Dt = 1f / 240f;
 
@@ -219,7 +219,7 @@ public partial class MouseControlTests
     }
 
     /// <summary>決まった向きから繰り返し斬る相手（操作の部品は自分と同じ）。</summary>
-    private sealed class Cutter(Vector2 aim, float near = 1.9f) : IFighterControl
+    internal sealed class Cutter(Vector2 aim, float near = 1.9f) : IFighterControl
     {
         private readonly DesktopFighterControl _hand = new(WeaponKind.Katana);
         private float _t;
@@ -233,34 +233,42 @@ public partial class MouseControlTests
         }
     }
 
-    internal static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
+    internal static (int Hits, int Head, float Damage) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
     {
         var match = new MatchSelection(MatchMode.Single, CharacterRoster.Get("jin"), CharacterRoster.Get("jin"), Competition: Competition.Practice(MiniRing.Arena.Organizations.Get("vkf")));
         using var game = new BoxingGame(corners: match.Corners with { Cpu = _ => new Cutter(aim, near), UseWeaponBots = false });
         var control = new DesktopFighterControl(WeaponKind.Katana);
-        var (hits, head) = (0, 0);
+        var (hits, head, damage) = (0, 0, 0f);
         for (var i = 0; i < 240 * 12; i++)
         {
             game.Step(new BoxingInput(control.Read(intent, game.PlayerSense, Dt), false), Dt);
-            foreach (var hit in game.WeaponHits.Where(h => h.Victim == game.Player)) { hits++; head += hit.Part == BodyPartKind.Head ? 1 : 0; }
+            foreach (var hit in game.WeaponHits.Where(h => h.Victim == game.Player)) { hits++; head += hit.Part == BodyPartKind.Head ? 1 : 0; damage += hit.Damage; }
         }
 
-        return (hits, head);
+        return (hits, head, damage);
     }
 
     /// <summary>木刀で 5 つの向きから斬られ続けて、受けていれば（右ボタン + 向き、または Space）立っているだけより当たりが減る。</summary>
+    /// <remarks>
+    /// 当たりの多い 3 つの間合いの合計で見る（2026-12-28）。前は間合い 1.9 だけで、立つだけの当たりが 8 しか無く、1 打で割合が 12 % 動いた
+    /// （しかも 6 打は 5 m/s 以下の、相手が刃を戻す・上げるときの触れ合い）。触れ合いに埋もれないよう、得点（速い打ちだけが取る）も別に見る。
+    /// </remarks>
     [TestMethod]
     public void Warding_TakesFewerHitsThanStanding()
     {
         Vector2[] aims = [new(0f, 1f), new(0.7f, 0.7f), new(-0.7f, 0.7f), new(1f, 0f), new(-1f, 0f)];
-        var runs = aims.AsParallel().AsOrdered().Select(a => (
-            Idle: UnderCuts(a, default),
-            Aimed: UnderCuts(a, new FighterIntent(Vector2.Zero, Light: true, Lean: new Vector2(-a.X, a.Y))), // 相手の右 = 自分の左
-            Space: UnderCuts(a, new FighterIntent(Vector2.Zero, Evade: true)))).ToList();
+        float[] nears = [1.7f, 1.8f, 1.9f];
+        var runs = (from n in nears from a in aims select (n, a)).ToArray().AsParallel().AsOrdered().Select(j => (
+            Idle: UnderCuts(j.a, default, j.n),
+            Aimed: UnderCuts(j.a, new FighterIntent(Vector2.Zero, Light: true, Lean: new Vector2(-j.a.X, j.a.Y)), j.n), // 相手の右 = 自分の左
+            Space: UnderCuts(j.a, new FighterIntent(Vector2.Zero, Evade: true), j.n))).ToList();
+        var (struck, struckAimed, struckSpace) = (runs.Sum(r => r.Idle.Damage), runs.Sum(r => r.Aimed.Damage), runs.Sum(r => r.Space.Damage));
         var (idle, aimed, space) = (runs.Sum(r => r.Idle.Hits), runs.Sum(r => r.Aimed.Hits), runs.Sum(r => r.Space.Hits));
-        Console.WriteLine($"guard test 当たり: 立つだけ {idle}（頭 {runs.Sum(r => r.Idle.Head)}） 向きの受け {aimed}（{runs.Sum(r => r.Aimed.Head)}） Space {space}（{runs.Sum(r => r.Space.Head)}）");
+        Console.WriteLine($"guard test 当たり: 立つだけ {idle}（頭 {runs.Sum(r => r.Idle.Head)}） 向きの受け {aimed}（{runs.Sum(r => r.Aimed.Head)}） Space {space}（{runs.Sum(r => r.Space.Head)}） 得点 {struck:0.0} / {struckAimed:0.0} / {struckSpace:0.0}");
         Assert.IsLessThan(0.8f * idle, aimed);
         Assert.IsLessThan(0.8f * idle, space);
+        Assert.IsLessThan(0.5f * struck, struckAimed, "the blows that count");
+        Assert.IsLessThan(0.5f * struck, struckSpace, "the blows that count");
     }
 
     /// <summary>Shift を方向より先に押しても、方向が入った瞬間に 1 回だけステップが出る（「ステップによる回避ができません」、2026-12-28）。</summary>
