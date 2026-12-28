@@ -37,9 +37,13 @@ def record_remote(pairs, o, out):
     tree = os.path.basename(ROOT); root = subprocess.check_output(['bash', 'tools/remote-root.sh', o.host], cwd=ROOT, text=True).strip()
     base, sub = f'{root}\\rt-arena-{tree}', 'strikes-' + os.path.basename(out)
     subprocess.run(['ssh', o.host, f'if exist {base}\\{sub} rmdir /s /q {base}\\{sub}'])   # この道具が前に作った同じ題の記録だけ
+    overlay = f'{base}\\{sub}.overlay.json'
+    if o.overlay:   # 重ねる値のファイルは手元にしか無いので送る
+        subprocess.run(['ssh', o.host, f'if not exist {base} mkdir {base}'], check=True)
+        subprocess.run(['scp', '-q', os.path.basename(o.overlay), '{}:{}'.format(o.host, overlay.replace('\\', '/'))], cwd=os.path.dirname(os.path.abspath(o.overlay)), check=True)
     for p in pairs:
         run(['bash', 'tools/remote-arena.sh', os.path.join(out, p.replace(':', '-') + '.wex.md').replace('\\', '/'), '--host', o.host, '--', 'weaponexcitement', '--only', p, '--bouts', str(o.bouts),
-             '--seed', str(o.seed), '--seconds', str(o.seconds), '--parallel', '12', '--ledger', f'{base}\\{sub}', '--geom', f'{base}\\{sub}'] + (['--overlay', o.overlay] if o.overlay else []), stdout=subprocess.DEVNULL)
+             '--seed', str(o.seed), '--seconds', str(o.seconds), '--parallel', '12', '--ledger', f'{base}\\{sub}', '--geom', f'{base}\\{sub}'] + (['--overlay', overlay] if o.overlay else []), stdout=subprocess.DEVNULL)
     run(['ssh', o.host, f'cd /d {base} && tar -czf {sub}.tgz {sub}'])
     subprocess.run(['scp', '-q', '{}:{}/{}.tgz'.format(o.host, base.replace('\\', '/'), sub), 'records.tgz'], cwd=out, check=True)
     subprocess.run(['tar', '-xzf', 'records.tgz', '--strip-components', '1'], cwd=out, check=True)
