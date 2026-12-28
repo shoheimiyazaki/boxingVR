@@ -92,6 +92,7 @@ public sealed class IntentControl : IFighterControl
     private readonly OpponentRead _read = new();
     private readonly List<Pending> _queue = [];
     private readonly List<Technique> _started = [];
+    private readonly List<Defense> _defended = [];
     private FighterIntent _input;
     private FighterIntent _previous;
     private Vector2 _local;
@@ -112,6 +113,8 @@ public sealed class IntentControl : IFighterControl
     private float _lastStartClock = float.NegativeInfinity;
     private float _lastStartDuration;
     private readonly List<Technique> _chain = [];
+    private readonly List<Technique> _planned = []; // 押した順に選んだ連打（待っている先行入力も含む。次に押した拳のつながりを読む）
+    private float _plannedAt = float.NegativeInfinity;
     private Vector3 _stepDirection;
     private float _stepUntil = float.NegativeInfinity;
     private float _lungeCountedAt = float.NegativeInfinity; // 飛び込みと数えた拳の打ち始めの時刻（1 つの拳を 2 回数えない）
@@ -151,6 +154,17 @@ public sealed class IntentControl : IFighterControl
     /// <summary>打ち出した技を、打ち出した順に。</summary>
     public IReadOnlyList<Technique> StartedTechniques => _started;
 
+    /// <summary>始めた守りを、始めた順に。</summary>
+    public IReadOnlyList<Defense> StartedDefenses => _defended;
+
+    /// <summary>最近出した技の覚え。蹴り・肘・武器の型（デスクトップの操作）も同じ覚えを使う。</summary>
+    internal ChoiceMemory Memory { get; } = new();
+
+    /// <summary>拳が出ている（まだ戻り始めていない）・待っている間か。戻り始めた拳には、蹴り・肘を重ねられる。</summary>
+    internal bool Striking => _queue.Count > 0 || Outbound(_left) || Outbound(_right);
+
+    private static bool Outbound(in PunchAction action) => action.Active && action.Time < action.Duration * PunchSpec.OutboundShare;
+
     /// <summary>先行入力に今並んでいる数。</summary>
     public int QueuedCount => _queue.Count;
 
@@ -167,6 +181,7 @@ public sealed class IntentControl : IFighterControl
         }
 
         _clock += dt;
+        Memory.Advance(dt);
         _rhythmPhase = TechniqueExecution.RhythmAdvance(_rhythmPhase, _style.RhythmHz, 1f, dt);
         var reach = sense.ArmReach;
         var self = sense.Self;
@@ -175,18 +190,9 @@ public sealed class IntentControl : IFighterControl
         if (dt > 0f) { _read.Observe(sense, dt); }
         var face = sense.OpponentChest - self.Origin;
         var facing = new BodyFrame(self.Origin, BodyFrame.YawOf(face, self.YawRadians));
-        Vector3 move;
-        if (Input.World is { } world)
-        {
-            // カメラ基準: 移動はワールドの向きのまま。技の選択は相手へ向いた体の座標（前後・左右）へ直して読む。
-            move = new Vector3(world.X, 0f, world.Y);
-            _local = new Vector2(Vector3.Dot(move, facing.Right), Vector3.Dot(move, facing.Forward));
-        }
-        else
-        {
-            _local = Input.Direction;
-            move = (facing.Right * Input.Direction.X) + (facing.Forward * Input.Direction.Y);
-        }
+        // カメラ基準: 移動はワールドの向きのまま。技の選択は相手へ向いた体の座標（前後・左右）へ直して読む。
+        _local = WayOf(Input, sense);
+        var move = Input.World is { } world ? new Vector3(world.X, 0f, world.Y) : (facing.Right * Input.Direction.X) + (facing.Forward * Input.Direction.Y);
 
         // ステップ: 押した瞬間の方向へ、短い間だけ脚のバネを放つ指令を出す（方向を入れていなければ何もしない）。
         if (Input.Step && !_previous.Step && move.LengthSquared() > 1e-4f)
@@ -372,51 +378,98 @@ public sealed class IntentControl : IFighterControl
     /// <summary>手を後ろへ引く向きのひねり（打つとき解いて前へ回る）。</summary>
     private float CoilTwist(Hand hand) => (hand == Hand.Right ? -1f : 1f) * _tuning.CoilRadians;
 
+    /// <summary>入力の方向を、相手へ向いた体の座標（X = 右、Y = 前）で読む。</summary>
+    internal static Vector2 WayOf(in FighterIntent input, in FighterSense sense)
+    {
+        if (input.World is not { } world) { return input.Direction; }
+        var facing = new BodyFrame(sense.Self.Origin, BodyFrame.YawOf(sense.OpponentChest - sense.Self.Origin, sense.Self.YawRadians));
+        var move = new Vector3(world.X, 0f, world.Y);
+        return new Vector2(Vector3.Dot(move, facing.Right), Vector3.Dot(move, facing.Forward));
+    }
+
+    /// <summary>次の弱・強を選ぶときの方向（蹴りの間に待たせた押下の、押した時の方向）。null なら今の方向。</summary>
+    internal Vector2? LightWay { get; set; }
+
+    internal Vector2? HeavyWay { get; set; }
+
+    /// <summary>回避の直後の、返しを打つ間か。</summary>
+    internal bool Countering => _clock <= _counterUntil && _lastDefense != Defense.None;
+
     private Technique Select(in FighterSense sense, bool heavy)
     {
-        if (_clock <= _counterUntil && _lastDefense != Defense.None)
+        if (_clock - _plannedAt > _tuning.BufferSeconds)
         {
-            if (_lastDefense == Defense.Duck)
+            _planned.Clear(); // 間が空いたら別の連打
+        }
+
+        var technique = Weigh(sense, (heavy ? HeavyWay : LightWay) ?? _local, heavy).Technique;
+        if (heavy) { HeavyWay = null; } else { LightWay = null; }
+        Memory.Note(technique.ToString());
+        _planned.Add(technique);
+        _plannedAt = _clock;
+        return technique;
+    }
+
+    /// <summary>
+    /// 押した方向・間合い・直前の守り・連打のつながり・新しさから、いちばん合う拳とその点（覚えには書かない）。弱は前の手、強は後ろの手。
+    /// 守りの直後は、その守りの返し（スタイルの表）を狙う形にして選ぶ。スリップの後だけは、外した側で手が決まる。
+    /// </summary>
+    internal (Technique Technique, float Score) Weigh(in FighterSense sense, Vector2 way, bool heavy)
+    {
+        var gap = Vector3.Distance(sense.OpponentChest, sense.Self.Origin) / MathF.Max(1e-4f, sense.ArmReach);
+        var wanted = IntentChoice.WantedPunch(way, gap, _tuning.CloseRange);
+        var lead = !heavy;
+        if (Counter(heavy) is { } counter)
+        {
+            var spec = _style.Punches.Of(counter);
+            wanted = IntentChoice.ShapeOf(spec);
+            lead = spec.Lead;
+        }
+
+        var best = (Technique: lead ? Technique.Jab : Technique.Cross, Score: 0f);
+        foreach (var technique in Enum.GetValues<Technique>())
+        {
+            var spec = _style.Punches.Of(technique);
+            if (technique == Technique.Feint || spec.Lead != lead)
             {
-                // 沈んだ姿勢からはボディ（膝のバネを乗せる）。
-                return heavy ? Technique.RearBodyHook : Technique.LeadBodyHook;
+                continue; // フェイントは打たない技なので、打つボタンからは出さない
             }
 
-            if (_lastDefense is Defense.Slip or Defense.SlipIn)
+            var score = IntentChoice.Near(IntentChoice.ShapeOf(spec), wanted) * IntentChoice.Linked(_planned, technique) * Memory.Fresh(technique.ToString());
+            if (score > best.Score)
             {
-                // 頭を寄せた側と反対の手のフック（外した拳の外から、巻き込んだ胴を解いて打つ）。
-                var hand = _defenseSide > 0f ? Hand.Right : Hand.Left;
-                return hand == _style.Lead ? Technique.LeadHook : Technique.RearHook;
-            }
-
-            var counter = _style.Defenses.Of(_lastDefense).CounterFor(_kind);
-            var combo = counter is { } selected ? _style.ComboNamed(selected.Combo)
-                : CounterResponse.CounterFor(_lastDefense, _defenseSide, _style.Lead, 0f);
-            var response = combo.Steps.Cast<Technique?>().FirstOrDefault(t => _style.Punches.Of(t!.Value).Lead != heavy);
-            if (response is { } technique)
-            {
-                return technique;
+                best = (technique, score);
             }
         }
 
-        var close = Vector3.Distance(sense.OpponentChest, sense.Self.Origin) < sense.ArmReach * _tuning.CloseRange;
-        if (MathF.Abs(_local.X) > MathF.Abs(_local.Y))
+        return best;
+    }
+
+    /// <summary>守りの直後の返しの拳（守りの直後でなければ null）。</summary>
+    private Technique? Counter(bool heavy)
+    {
+        if (_clock > _counterUntil || _lastDefense == Defense.None)
         {
-            return (heavy, close) switch
-            {
-                (false, false) => Technique.LeadHook,
-                (true, false) => Technique.RearHook,
-                (false, true) => Technique.LeadBodyHook,
-                _ => Technique.RearBodyHook,
-            };
+            return null;
         }
 
-        if (_local.Y < 0f)
+        if (_lastDefense == Defense.Duck)
         {
-            return heavy ? Technique.RearUppercut : Technique.LeadUppercut;
+            // 沈んだ姿勢からはボディ（膝のバネを乗せる）。
+            return heavy ? Technique.RearBodyHook : Technique.LeadBodyHook;
         }
 
-        return heavy ? close ? Technique.BodyCross : Technique.Cross : close ? Technique.BodyJab : Technique.Jab;
+        if (_lastDefense is Defense.Slip or Defense.SlipIn)
+        {
+            // 頭を寄せた側と反対の手のフック（外した拳の外から、巻き込んだ胴を解いて打つ）。
+            var hand = _defenseSide > 0f ? Hand.Right : Hand.Left;
+            return hand == _style.Lead ? Technique.LeadHook : Technique.RearHook;
+        }
+
+        var counter = _style.Defenses.Of(_lastDefense).CounterFor(_kind);
+        var combo = counter is { } selected ? _style.ComboNamed(selected.Combo)
+            : CounterResponse.CounterFor(_lastDefense, _defenseSide, _style.Lead, 0f);
+        return combo.Steps.Cast<Technique?>().FirstOrDefault(t => _style.Punches.Of(t!.Value).Lead != heavy);
     }
 
     /// <summary>押された技を、空いていればすぐ、そうでなければ押した順に並べて待たせる。</summary>
@@ -585,28 +638,18 @@ public sealed class IntentControl : IFighterControl
             ? BoxerBot.Classify(sense.Self.InverseRotate(glove.Velocity), glove.Position.Y < sense.OpponentChest.Y)
             : forecast.Kind;
         _defenseSide = sense.Self.WorldToLocal(glove.Position).X >= 0f ? -1f : 1f;
-        if (_local == Vector2.Zero)
+        var way = _local;
+        CurrentDefense = DefenseBook.Techniques.MaxBy(d => IntentChoice.DefenseFit(d, way)
+            * MathF.Max(IntentChoice.LeastEffect, _style.Defenses.Of(d).Against(_kind)) * Memory.Fresh(d.ToString()));
+        Memory.Note(CurrentDefense.ToString());
+        if (MathF.Abs(way.X) > MathF.Abs(way.Y))
         {
-            CurrentDefense = Defense.Block;
-        }
-        else if (MathF.Abs(_local.X) > MathF.Abs(_local.Y))
-        {
-            // 横＋回避: 押した側へ素早く足を運ぶ（足の運びの目標。体のローカル +X は左なので、右へ押したら側は −1）。
-            CurrentDefense = Defense.SideStep;
-            _defenseSide = _local.X > 0f ? -1f : 1f;
-        }
-        else if (_local.Y < 0f)
-        {
-            CurrentDefense = Defense.Sway;
-        }
-        else
-        {
-            CurrentDefense = DefenseBook.Evasions.Where(d => d is Defense.Slip or Defense.Duck or Defense.Weave)
-                .OrderByDescending(d => _style.Defenses.Of(d).Against(_kind))
-                .ThenBy(d => _kind == PunchKind.Hook && d == Defense.Weave ? 0 : 1).First();
+            // 横＋回避: 押した側へ足・頭を運ぶ（体のローカル +X は左なので、右へ押したら側は −1）。
+            _defenseSide = way.X > 0f ? -1f : 1f;
         }
 
         _lastDefense = CurrentDefense;
+        _defended.Add(CurrentDefense);
         _defenseClock = 0f;
     }
 
@@ -617,6 +660,7 @@ public sealed class IntentControl : IFighterControl
         _charging = null;
         _queue.Clear();
         _chain.Clear();
+        _planned.Clear();
         CurrentTechnique = null;
     }
 
