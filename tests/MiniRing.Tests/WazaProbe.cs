@@ -20,7 +20,7 @@ public sealed class WazaProbe
 {
     private static readonly string Root = Environment.GetEnvironmentVariable("WAZA_ROOT") ?? "";
     private static readonly string Out = Environment.GetEnvironmentVariable("WAZA_OUT") ?? Path.GetTempPath();
-    private static readonly WeaponKind Bokken = WeaponLibrary.Get("bokken").Kind;
+    private static readonly WeaponKind Bokken = Environment.GetEnvironmentVariable("WAZA_WEAPON") == "katana" ? WeaponKind.Katana : WeaponLibrary.Get("bokken").Kind;
 
     private static IEnumerable<(string Name, float Yaw)> Moves() => (Environment.GetEnvironmentVariable("WAZA_MOVES") ?? "flow-men").Split(',')
         .Select(s => s.Split('@')).Select(p => (p[0], p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 0f));
@@ -99,7 +99,7 @@ public sealed class WazaProbe
         var opponents = (Environment.GetEnvironmentVariable("WAZA_OPPS") ?? "Bare,Guard").Split(',').Select(Enum.Parse<SwingOpponent>).ToArray();
         var files = Directory.GetFiles(Environment.GetEnvironmentVariable("WAZA_DIR")!, "*.move.json").Order(StringComparer.Ordinal).ToArray();
         var jobs = files.SelectMany(f => opponents.SelectMany(o => stands.Select(st => (File: f, Opponent: o, Stand: st)))).ToArray();
-        var results = new (bool Point, bool Touch, float Momentum, float Twist, float Concussion, float Speed, float Peak, float Low, float At, float Taken, string First)[jobs.Length];
+        var results = new (bool Point, bool Touch, float Momentum, float Twist, float Concussion, float Speed, float Peak, float Low, float At, float Taken, string First, bool Severed, bool Broken)[jobs.Length];
         Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
         {
             var (file, opponent, stand) = jobs[i];
@@ -119,7 +119,8 @@ public sealed class WazaProbe
                 {
                     if (first == "-" && game.WeaponOf(game.Player) is { } held)
                     {
-                        first = string.Create(CultureInfo.InvariantCulture, $"{h.Zone} v{h.Speed:F0} {BoxingGame.ReadStrike(h, held).AxisDegrees:F0}°");
+                        var read = BoxingGame.ReadStrike(h, held);
+                        first = string.Create(CultureInfo.InvariantCulture, $"{h.Zone} v{h.Speed:F0} {read.AxisDegrees:F0}° e{read.EdgeDegrees:F0} t{read.FromTip:F2}");
                     }
 
                     if (h.Momentum > momentum) { (momentum, speed) = (h.Momentum, h.Speed); }
@@ -134,16 +135,16 @@ public sealed class WazaProbe
             }
 
             var last = trial.Meter!.Last;
-            results[i] = (last?.Point?.Name == target, last?.Hit is not null, momentum, twist, game.Cpu.Concussion, speed, peak, low, last?.HitAt ?? 0f, taken, first);
+            results[i] = (last?.Point?.Name == target, last?.Hit is not null, momentum, twist, game.Cpu.Concussion, speed, peak, low, last?.HitAt ?? 0f, taken, first, game.Cpu.ArmSevered(Hand.Left) || game.Cpu.ArmSevered(Hand.Right), game.Cpu.Fractures > 0);
         });
         var each = stands.Length * opponents.Length;
-        Console.WriteLine("P\tmove\tpoints\ttouch\tmomentum\ttwist\tconcussion\tspeed\thitAt\tpeakLean\tlowPelvis\ttaken\tfirst");
+        Console.WriteLine("P\tmove\tpoints\ttouch\tmomentum\ttwist\tconcussion\tspeed\thitAt\tpeakLean\tlowPelvis\ttaken\tfirst\tsevered\tbroken");
         for (var f = 0; f < files.Length; f++)
         {
             var r = results.AsSpan(f * each, each).ToArray();
             var hit = r.Where(x => x.Touch).DefaultIfEmpty().ToArray();
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"P\t{Path.GetFileName(files[f]).Replace(".move.json", "", StringComparison.Ordinal)}\t{r.Count(x => x.Point)}/{each}\t{r.Count(x => x.Touch)}\t{r.Average(x => x.Momentum):F1}\t{r.Average(x => x.Twist):F1}\t{r.Average(x => x.Concussion):F3}\t{hit.Average(x => x.Speed):F1}\t{hit.Average(x => x.At):F2}\t{r.Max(x => x.Peak):F0}\t{r.Min(x => x.Low):F2}\t{r.Average(x => x.Taken):F1}\t{string.Join(" | ", r.Select(x => x.First))}"));
+                $"P\t{Path.GetFileName(files[f]).Replace(".move.json", "", StringComparison.Ordinal)}\t{r.Count(x => x.Point)}/{each}\t{r.Count(x => x.Touch)}\t{r.Average(x => x.Momentum):F1}\t{r.Average(x => x.Twist):F1}\t{r.Average(x => x.Concussion):F3}\t{hit.Average(x => x.Speed):F1}\t{hit.Average(x => x.At):F2}\t{r.Max(x => x.Peak):F0}\t{r.Min(x => x.Low):F2}\t{r.Average(x => x.Taken):F1}\t{string.Join(" | ", r.Select(x => x.First))}\t{r.Count(x => x.Severed)}\t{r.Count(x => x.Broken)}"));
         }
     }
 
@@ -199,13 +200,14 @@ public sealed class WazaProbe
             void Press(SwingKeys keys) => studio.SwingInput(new Vector2(-1f), new Vector2(size), false, false, false, default, keys);
             for (var i = 0; i < (int)MathF.Round(MathF.Abs(yaw) / 0.05f); i++) { Press(new SwingKeys(Turn: MathF.Sign(yaw))); }
             if (Enum.TryParse<SwingOpponent>(Environment.GetEnvironmentVariable("WAZA_OPP"), true, out var wanted)) { while (studio.Bench.Opponent != wanted) { Press(new SwingKeys(Opponent: true)); } }
+            if (Environment.GetEnvironmentVariable("WAZA_WEAPON") == "katana") { while (studio.Bench.Weapon != WeaponKind.Katana) { Press(new SwingKeys(Weapon: true)); } }
             var strike = studio.Bench.Draft.Strikes[0];
             Press(new SwingKeys(Cut: true));
             StudioSwingSceneTests.Until(studio, () => studio.TrialNow?.Striking == true);
             var sheet = new byte[size * columns * size * 2 * 4];
             var started = studio.TrialNow!.Trail.Count;
             // 振り上げ 3 枚・打つ前後 3 枚・振り抜きと戻り 3 枚
-            float[] times = [0.10f, 0.25f, 0.40f, 0.50f, 0.60f, 0.70f, 0.80f, 0.95f, 1.20f];
+            var times = (Environment.GetEnvironmentVariable("WAZA_TIMES") ?? "0.10,0.25,0.40,0.50,0.60,0.70,0.80,0.95,1.20").Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
             for (var column = 0; column < columns; column++)
             {
                 StudioSwingSceneTests.Until(studio, () => studio.TrialNow is not { } t || t.Trail.Count / 240f >= times[column] || t.Done);
