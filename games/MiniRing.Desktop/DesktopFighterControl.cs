@@ -5,13 +5,30 @@ using MiniRing.Weapons;
 
 namespace MiniRing.Desktop;
 
-/// <summary>既存の意図操作に、装備と空手に応じた攻撃の経路を重ねる。</summary>
-internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool karate = false, BotStyle? style = null, bool bladePlan = false)
+/// <summary>既存の意図操作に、武器の型と、流派の蹴り・肘を重ねる。技はどれも意図（弱・強・方向）と状況から選ぶ（docs/INTENT_CONTROL.md「技の選び方」）。</summary>
+internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool karate = false, BotStyle? style = null, bool bladePlan = false,
+    WeaponStyle? weaponStyle = null)
 {
     /// <summary>この操作に渡された、人が操る側のスタイル（名簿のキャラクターなら教育を重ねた解決済みのもの。倒れた相手への攻めの好みに使う）。</summary>
     internal BotStyle? Style { get; } = style;
 
     private readonly IntentControl _intent = new();
+    private readonly List<string> _moves = [];
+    private int _punchesNoted;
+
+    /// <summary>出し始めた攻めの技の名前（拳・蹴り・武器の型とも）を、出した順に。倒れた相手への攻め・銃・拾った物の技は入れない。</summary>
+    internal IReadOnlyList<string> StartedMoves => _moves;
+
+    /// <summary>始めた守りを、始めた順に。</summary>
+    internal IReadOnlyList<Defense> StartedDefenses => _intent.StartedDefenses;
+
+    private void NotePunches()
+    {
+        for (; _punchesNoted < _intent.StartedTechniques.Count; _punchesNoted++)
+        {
+            _moves.Add(_intent.StartedTechniques[_punchesNoted].ToString());
+        }
+    }
     private readonly MiniRing.Grab.GrabIntent _grab = new(FighterTuning.Default);
 
     /// <summary>今出している拾った物の技（画面の隅に名前を出す。無ければ null）。</summary>
@@ -21,14 +38,15 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
     private readonly BladeCutPlayback[] _bladeCuts = [new(), new()];
     private static readonly WeaponSwing SwordLight = SwordTechnique.Basics.First(t => t.Name == "kote").Swing;
     private static readonly WeaponSwing SwordHeavy = SwordTechnique.Basics.First(t => t.Name == "men").Swing;
-    private static readonly WeaponSwing ClubLight = WeaponSwing.Default(SwingFamily.Thrust);
-    private static readonly WeaponSwing ClubHeavy = WeaponSwing.Default(SwingFamily.Chop);
     private WeaponSwing? _swing;
     private SwordMotion? _form;
     private float _formTime;
     private static readonly FighterTuning Body = FighterTuning.Default;
-    private KickSpec? _kick;
-    private Vector3 _kickAim;
+    private readonly bool _forms = FormSwordsman.HasForms(weapon);
+    private FormChoice? _choice;
+    private readonly LimbStrikes _limbs = new(style ?? (karate ? BotCatalog.Karate : BotCatalog.Boxer));
+    private readonly List<Press> _waiting = []; // 押した順。弱・強それぞれ 1 つまで
+    private bool _fistLight, _fistHeavy; // 押しているボタンのうち、拳にした物（蹴り・肘にした押下は入れない）
     private float _time;
     private bool _light, _heavy;
     private readonly GroundTrigger _trigger = new();
@@ -61,6 +79,13 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         }
 
         return command with { Right = WeaponSwing.GuardCommand(sense.ArmReach, Weapon.HandlingOf(kind) == WeaponKind.WoodenClub ? SwingFamily.Chop : SwingFamily.Sword) };
+    }
+
+    /// <summary>出している蹴り・肘と待っている押下を捨てる（掴む・銃の間に凍って、後で勝手に続きが出ないように）。</summary>
+    private void DropMoves()
+    {
+        _limbs.Cancel();
+        _waiting.Clear();
     }
 
     private static BladeCutRequest CutAtOpponent(Hand hand, bool sweep, in FighterSense sense)
@@ -127,11 +152,52 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         return command with { Left = held.Left, Right = held.Right, TwistBias = held.TwistBias };
     }
 
+    /// <summary>
+    /// 素手の弱・強: 蹴り・肘の方が合えばそれを出し（<see cref="LimbStrikes"/>。拳の最中なら、拳が終わるのを待つ）、そうでなければ拳として意図操作へ渡す。
+    /// 返すのは意図操作へ渡す弱・強の押し具合（蹴り・肘にした押下は、離すまで拳にしない）。回避の間の打ち返しと、マウスの操作はいつも拳。
+    /// </summary>
+    private (bool Light, bool Heavy) Fists(in FighterIntent input, in FighterSense sense, bool light, bool heavy)
+    {
+        _fistLight &= input.Light;
+        _fistHeavy &= input.Heavy;
+        if (input.Evade || input.Lean is not null || !sense.OpponentAlive || _intent.Countering)
+        {
+            // 回避の間と直後の返しは、いつも拳（回避の表の返し）。マウスの操作の左右のボタンも、いつも左右の拳。
+            _fistLight |= light;
+            _fistHeavy |= heavy;
+            _waiting.Clear();
+        }
+
+        while (!_limbs.Busy && _waiting.Count > 0)
+        {
+            var press = _waiting[0];
+            var fist = _intent.Weigh(sense, press.Way, press.Heavy).Score;
+            if (_limbs.Choose(sense, press.Way, press.Heavy, fist, _intent.Memory) is not { } strike)
+            {
+                // もう離していれば、この歩だけ押した短押しになる。待っている間に方向が変わっても、押した時の方向で打つ。
+                if (press.Heavy) { (_fistHeavy, _intent.HeavyWay) = (true, press.Way); } else { (_fistLight, _intent.LightWay) = (true, press.Way); }
+            }
+            else if (_intent.Striking || _fistLight || _fistHeavy)
+            {
+                break; // 出ていく途中の拳（この歩で始める拳も）が終わるのを待つ
+            }
+            else
+            {
+                _moves.Add(_limbs.Start(strike, sense, _intent.Memory));
+            }
+
+            _waiting.RemoveAt(0);
+        }
+
+        return (_fistLight, _fistHeavy);
+    }
+
     public FighterCommand Read(FighterIntent input, in FighterSense sense, float dt, bool kickPressed = false, bool sweep = false)
     {
         if (sense.SelfFirearm is { } gun)
         {
             // 銃を握っている間: 強 = 撃つ、弱 = 狙う、掴む = 込める（両手がふさがっているので拾わない）。
+            DropMoves();
             _intent.Input = input with { Light = false, Heavy = false, Grab = false, Lean = null };
             (_light, _heavy) = (input.Light, input.Heavy);
             return _gun.Read(input, sense, gun, _intent.Read(sense, dt), dt);
@@ -141,6 +207,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         var walk = input.World is { } w ? new Vector3(w.X, 0f, w.Y) : Vector3.Zero;
         if (_grab.Read(input, sense, walk, dt) is { } grabbed)
         {
+            DropMoves();
             (_light, _heavy) = (input.Light, input.Heavy);
             return grabbed;
         }
@@ -160,13 +227,19 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         var light = input.Light && !_light;
         var heavy = input.Heavy && !_heavy;
         (_light, _heavy) = (input.Light, input.Heavy);
-        // 空手の蹴りは強。マウスの操作では左右のボタンが左右の手なので、蹴りは専用のキー（F）。
-        var kickNow = karate && (input.Lean is null ? heavy : kickPressed && !_kickHeld);
+        // マウスの操作では左右のボタンが左右の手なので、空手の蹴りは専用のキー（F）。
+        var kickNow = karate && input.Lean is not null && kickPressed && !_kickHeld;
         _kickHeld = kickPressed;
         // 倒れた相手を攻める場面では、意図操作へ弱・強を渡さない（普通の技を始めて、立ち上がった時に突然続きが出ないように）。
         var ground = GroundStrike.Applies(sense);
-        _intent.Input = GroundTrigger.ForIntent(input with { Light = input.Light && !sense.SelfWeapon.Held, Heavy = input.Heavy && !sense.SelfWeapon.Held && !(karate && input.Lean is null), Lean = sense.SelfWeapon.Held ? null : input.Lean }, ground);
+        Remember(input, sense, light, heavy, dt);
+        var fists = !sense.SelfWeapon.Held && !ground;
+        if (input.Evade || !fists) { _limbs.Cancel(); }
+        var (lightDown, heavyDown) = fists ? Fists(input, sense, light, heavy) : (false, false);
+        if (kickNow && fists && !input.Evade && !_limbs.Busy) { _moves.Add(_limbs.Start(_limbs.FrontKick, sense, _intent.Memory)); }
+        _intent.Input = GroundTrigger.ForIntent(input with { Light = lightDown, Heavy = heavyDown, Lean = sense.SelfWeapon.Held ? null : input.Lean }, ground);
         var command = _intent.Read(sense, dt);
+        NotePunches();
 
         // レフェリーなしで相手が倒れている間は、弱で振り下ろし、強で素手なら踏み下ろし、武器を握っていれば突き下ろす。
         // 押している間は溜め、離して打つ。移動は今のまま（相手の横へ回るのはプレイヤーの操作）。
@@ -175,7 +248,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         {
             _form = null;
             _swing = null;
-            _kick = null;
+            _waiting.Clear();
             _bladeCuts[(int)Hand.Left].Cancel();
             _bladeCuts[(int)Hand.Right].Cancel();
             _blade?.Adopt(FormSwordsman.Guard(weapon!.Value));
@@ -187,6 +260,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
 
         if (bladePlan && TryReadSwordPlan(heavy && !input.Evade, sweep, sense, command, dt, out var planned))
         {
+            _waiting.Clear(); // 計画の斬りに使った押下から、続けて型を出さない
             return planned;
         }
 
@@ -195,23 +269,34 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
             // 向きの操作（強のボタン = 振る、弱 = 受ける）と、Space の受け。Space は出しかけの技を捨てて受け、方向を足せば頭と足でも外す。
             _form = null;
             _swing = null;
+            _waiting.Clear();
             return blade.Read(sense, command, input.Heavy && !input.Evade, input.Light || input.Evade, input.Evade ? Vector2.Zero : input.Lean ?? Vector2.Zero, dt);
         }
 
-        if (FormSwordsman.Handles(weapon) && sense.SelfWeapon.Held)
+        if (_forms && sense.SelfWeapon.Held)
         {
-            // 刀・ロングソード: 弱・強は、その武器の型（FormSwordsman。ボットと同じ型・同じ ToCommand）。両手の構えから型を目標の経路として出す。
+            // 型のある武器: 弱・強・方向・間合いから、その武器の型を選ぶ（FormChoice。ボットと同じ型・同じ ToCommand）。両手の構えから型を目標の経路として出す。
             var kind = weapon!.Value;
             if (_form is { } running && _formTime >= running.Duration)
             {
                 _form = null;
             }
 
-            if (_form is null && (light || heavy))
+            // 次の型は、構えへ戻りきってから。戻りの途中からつなぐと手数だけ増え、当たる割合が下がった（docs/INTENT_CONTROL.md「技の種類の測定」）。
+            _choice ??= new FormChoice(kind, sense.ArmReach, weaponStyle ?? WeaponCatalog.Textbook(kind)); // 初めの歩で作る（押した瞬間に待たせない）
+            if (_form is null && _waiting.Count > 0)
             {
-                var (lightForm, heavyForm) = FormSwordsman.PlayerForms(kind);
-                _form = heavy ? heavyForm : lightForm;
-                _formTime = 0f;
+                var press = _waiting[^1]; // 型は長いので、最後に押した物だけ
+                var gap = Vector3.Distance(sense.OpponentChest with { Y = 0f }, sense.Self.Origin with { Y = 0f });
+                if (_choice.Pick(gap, press.Way, press.Heavy, _intent.Memory) is { } picked)
+                {
+                    _intent.Memory.Note(picked.Name);
+                    _form = picked.Motion;
+                    _formTime = 0f;
+                    _moves.Add(picked.Name);
+                }
+
+                _waiting.Clear();
             }
 
             if (_form is not { } form)
@@ -230,28 +315,23 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
                 HeadOffset = held.HeadOffset,
                 TwistBias = held.TwistBias,
                 MoveWorld = held.MoveWorld.LengthSquared() > 1f ? Vector3.Normalize(held.MoveWorld) : held.MoveWorld,
+                RightLeg = held.RightLeg,
             };
         }
 
         _form = null;
         if (weapon.HasValue && sense.SelfWeapon.Held)
         {
-            _blade?.Adopt(FormSwordsman.Guard(weapon.Value));
-            var club = Weapon.HandlingOf(weapon) == WeaponKind.WoodenClub;
-            var shieldGuard = bladePlan && weapon == WeaponKind.IronSword;
-            if (shieldGuard)
-            {
-                command = BladeGuard(WeaponKind.IronSword, sense, command);
-            }
-
+            // 型の無い武器（拾った物の握りなど）は、1 本の振り。
             if (_swing is { } previous && _time >= previous.Duration)
             {
                 _swing = null;
             }
             if (_swing is null && (light || heavy))
             {
-                _swing = club ? (heavy ? ClubHeavy : ClubLight) : (heavy ? SwordHeavy : SwordLight);
+                _swing = heavy ? SwordHeavy : SwordLight;
                 _time = 0f;
+                _moves.Add(heavy ? "men" : "kote");
             }
 
             if (_swing is { } swing)
@@ -266,32 +346,41 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
                     MoveWorld = move.LengthSquared() > 1f ? Vector3.Normalize(move) : move,
                 };
             }
-            return shieldGuard ? command : command with { Right = WeaponSwing.GuardCommand(sense.ArmReach, club ? SwingFamily.Chop : SwingFamily.Sword) };
+            return command with { Right = WeaponSwing.GuardCommand(sense.ArmReach, SwingFamily.Sword) };
         }
 
         _swing = null;
-        if (!karate)
+        return _limbs.Active ? _limbs.Read(command, sense, dt) : command;
+    }
+
+    /// <summary>
+    /// 技の最中に押された弱・強を 1 つずつ覚えておき、終わったら出す（武器の型と蹴り・肘。拳どうしは <see cref="IntentControl"/> の先行入力）。
+    /// 古くなった押下と、回避を押したときに待っていた物は捨てる。
+    /// </summary>
+    private void Remember(in FighterIntent input, in FighterSense sense, bool light, bool heavy, float dt)
+    {
+        for (var i = _waiting.Count - 1; i >= 0; i--)
         {
-            return command;
-        }
-        if (_kick is { } previousKick && _time >= (previousKick.Seconds ?? previousKick.Duration))
-        {
-            _kick = null;
-        }
-        if (kickNow && !input.Evade && _kick is null)
-        {
-            _kick = KickSpec.Of(KickTechnique.Front);
-            _kickAim = sense.Self.WorldToLocal(_kick.Value.AimWorld(sense));
-            _time = 0f;
-        }
-        if (_kick is not { } kick)
-        {
-            return command;
+            var old = _waiting[i];
+            if (input.Evade || old.Age > Timing.BufferSeconds) { _waiting.RemoveAt(i); }
+            else { _waiting[i] = old with { Age = old.Age + dt }; }
         }
 
-        var rest = new Vector3(0.2f, -1.4f, 0f) * sense.ArmReach;
-        var leg = kick.Evaluate(Hand.Right, _time, kick.Seconds ?? kick.Duration, rest, _kickAim, sense.ArmReach);
-        _time += dt;
-        return command with { RightLeg = leg };
+        if (input.Evade) { return; }
+        var way = IntentControl.WayOf(input, sense);
+        if (light) { Wait(new Press(false, way, 0f)); }
+        if (heavy) { Wait(new Press(true, way, 0f)); }
     }
+
+    /// <summary>弱・強それぞれ新しい 1 つだけを、押した順に待たせる。</summary>
+    private void Wait(in Press press)
+    {
+        var heavy = press.Heavy;
+        _waiting.RemoveAll(p => p.Heavy == heavy);
+        _waiting.Add(press);
+    }
+
+    private static readonly IntentTuning Timing = new();
+
+    private readonly record struct Press(bool Heavy, Vector2 Way, float Age);
 }

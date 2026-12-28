@@ -101,10 +101,10 @@ internal sealed class LocalVersusControl(BoxingCorners corners)
     }
 
     internal static DesktopFighterControl RedControl(BoxingCorners corners) =>
-        new(corners.PlayerWeapon, IsKarate(corners.PlayerName, corners.PlayerWear), corners.PlayerStyle);
+        new(corners.PlayerWeapon, IsKarate(corners.PlayerName, corners.PlayerWear), corners.PlayerStyle, weaponStyle: corners.PlayerWeaponStyle);
 
     internal static DesktopFighterControl BlueControl(BoxingCorners corners) =>
-        new(corners.CpuWeapon, IsKarate(corners.CpuName, corners.CpuWear), corners.CpuStyle);
+        new(corners.CpuWeapon, IsKarate(corners.CpuName, corners.CpuWear), corners.CpuStyle, weaponStyle: corners.CpuWeaponStyle);
 
     /// <summary>空手の構えか。<paramref name="styleName"/> はボットのスタイルの名前（キャラクターの <see cref="FighterCharacter.StyleName"/>。表示名ではない）。</summary>
     internal static bool IsKarate(string? styleName, HandWear wear) => styleName == BotCatalog.Karate.Name && wear == HandWear.None;

@@ -2,6 +2,7 @@
   <!-- ゲーム本体（ホスト非依存）。デスクトップ（GameHost）と VR（OpenXR）の両ホストから使う。 -->
   <ItemGroup>
     <EmbeddedResource Include="Motion/SwordFormSkills.json" LogicalName="MiniRing.Motion.SwordFormSkills.json" />
+    <EmbeddedResource Include="Motion/SwordFormLanding.json" LogicalName="MiniRing.Motion.SwordFormLanding.json" />
     <!-- VR の稽古の記録から選んだ振り（docs/vrmotion/ の写し）。キャラの教育（weaponBot.VrForms）が型の目標の経路として使う（VrMotionForms）。 -->
     <EmbeddedResource Include="Motion/VrForms/*.vrmotion" LogicalName="MiniRing.Motion.VrForms.%(Filename)%(Extension)" />
     <ProjectReference Include="..\..\src\Aigis.Foundation\Aigis.Foundation.csproj" />
@@ -14,6 +15,8 @@
     <InternalsVisibleTo Include="MiniRing.Tests" />
     <!-- 対戦場の台本つきの場面（breakdemo: 骨を断つ・折る・武器を折る）が、試合の内側の手（BoxingGame.BreakBone など）を使う。 -->
     <InternalsVisibleTo Include="miniring-arena" />
+    <!-- デスクトップの操作（DesktopFighterControl）が、意図から技を選ぶ段（FormChoice・LimbStrikes）を使う。 -->
+    <InternalsVisibleTo Include="miniring-desktop" />
     <!-- ファイターキット（vgv-fighter、リリースに同梱する AI エージェント向けの道具）が、判断の記録・打撃の年表の内側（BotTraceReport・HitLogReport）を使う。 -->
     <InternalsVisibleTo Include="vgv-fighter" />
   </ItemGroup>

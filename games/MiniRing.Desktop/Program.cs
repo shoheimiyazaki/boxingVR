@@ -304,7 +304,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
         var keyboard = new KeyboardControl();
         var intentKeyboard = new IntentKeyboardControl(corners.PlayerWeapon,
             LocalVersusControl.IsKarate(corners.PlayerName, corners.PlayerWear),
-            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"), mouse: mouseControl);
+            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"), mouse: mouseControl, weaponStyle: corners.PlayerWeaponStyle);
         var local = new LocalVersusControl(corners);
         var followCamera = new FollowCameraRig(roomCamera);
         if (record)

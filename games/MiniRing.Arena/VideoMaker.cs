@@ -10,6 +10,12 @@ using MiniRing.Gimmicks;
 namespace MiniRing.Arena;
 
 /// <summary>
+/// 意図操作の動画で赤を動かす物。<c>Read</c> は台本の意図・見えている物・時間の刻みを受け取り、実際に使った意図（画面に出すキー）と指令を返す。
+/// <c>Caption</c> は今出している技の名前。
+/// </summary>
+public sealed record IntentPlayer(Func<FighterIntent, FighterSense, float, (FighterIntent Used, FighterCommand Command)> Read, Func<string> Caption);
+
+/// <summary>
 /// ボット同士の試合を mp4 にする（GPU のヘッドレス描画 → ffmpeg）。
 /// 構成: タイトル → 試合（技・守り・クリーンヒットの字幕、打撃音つき）→ 結果。
 /// 試合は種で決まるので、同じ引数なら同じ動画になる。
@@ -209,6 +215,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <param name="redWear">赤コーナーが手にはめる物（既定 グローブ）。</param>
     /// <param name="blueWear">青コーナーが手にはめる物（既定 グローブ）。</param>
     /// <param name="intentScript">赤の操作台本。指定時は指令を記録し、ボットの代わりに意図操作を使う。</param>
+    /// <param name="intentControl">台本の意図を指令へ解釈する物を、ラウンドごとに作る（武器・蹴りも出すデスクトップの操作など）。null なら素の <see cref="IntentControl"/>。</param>
     /// <param name="setup">試合を作った直後に呼ぶ（目を潰しておくなど）。</param>
     /// <param name="redWeapon">赤コーナーが握る武器（刀・ロングソードはゲームと同じ武器の型のボット）。</param>
     /// <param name="blueWeapon">青コーナーが握る武器。</param>
@@ -220,7 +227,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.HandWear redWear = MiniRing.Weapons.HandWear.Glove, MiniRing.Weapons.HandWear blueWear = MiniRing.Weapons.HandWear.Glove,
         IntentScript? intentScript = null, Action<BoxingGame>? setup = null, MiniRing.Weapons.WeaponKind? redWeapon = null, MiniRing.Weapons.WeaponKind? blueWeapon = null,
         MiniRing.Characters.FighterCharacter? redCharacter = null, MiniRing.Characters.FighterCharacter? blueCharacter = null, bool referee = true,
-        Func<BoxingCorners, BoxingCorners>? editCorners = null)
+        Func<BoxingCorners, BoxingCorners>? editCorners = null, Func<IntentPlayer>? intentControl = null)
     {
         _shot = ShotLabel.Text(seed);
         var redBots = new List<IFighterControl>();
@@ -243,7 +250,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var testHud = Plain ? new TestVideoHud(width, height) : null;
         var testLedger = new TestHudLedger(BigHitDamage, redRing, blueRing);
         var testInfo = Plain ? BoutInfo(red, blue, redCharacter, blueCharacter, redWear, blueWear, redWeapon, blueWeapon, game.Rules, seed, seconds, untilKo, referee) : null;
-        var intent = intentScript is null ? null : new IntentControl();
+        intentControl ??= () =>
+        {
+            var plain = new IntentControl();
+            return new IntentPlayer((wanted, sense, dt) =>
+            {
+                plain.Input = wanted;
+                return (wanted, plain.Read(sense, dt));
+            }, () => $"{plain.CurrentDefense} {plain.CurrentTechnique}");
+        };
+        var intent = intentScript is null ? null : intentControl();
+        var intentKeys = default(FighterIntent);
         var intentRound = game.Round;
         using var recordingFile = intentScript is null ? null : File.Create(Path.ChangeExtension(outPath, ".mrrep"));
         using var recording = recordingFile is null ? null : new MiniRing.Replay.ReplayRecorder(recordingFile, game, "intentvideo");
@@ -571,12 +588,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         {
                             if (intentRound != game.Round)
                             {
-                                intent = new IntentControl();
+                                intent = intentControl();
                                 intentRound = game.Round;
                             }
 
-                            intent!.Input = intentScript.At(time);
-                            var input = new BoxingInput(intent.Read(game.PlayerSense, stepDt));
+                            (intentKeys, var command) = intent!.Read(intentScript.At(time), game.PlayerSense, stepDt);
+                            var input = new BoxingInput(command);
                             recording!.Step(game, input, stepDt);
                         }
                         else
@@ -959,8 +976,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
                         if (intent is not null)
                         {
-                            var keys = intent.Input;
-                            redCaption.Defense = $"KEYS ({keys.Direction.X:0.#},{keys.Direction.Y:0.#}) {(keys.Light ? "J" : "")} {(keys.Heavy ? "K" : "")} {(keys.Evade ? "SPACE" : "")}  {intent.CurrentDefense} {intent.CurrentTechnique}";
+                            var keys = intentKeys;
+                            redCaption.Defense = $"KEYS ({keys.Direction.X:0.#},{keys.Direction.Y:0.#}) {(keys.Light ? "J" : "")} {(keys.Heavy ? "K" : "")} {(keys.Evade ? "SPACE" : "")}  {intent.Caption()}";
                             redCaption.DefenseTime = time;
                         }
 

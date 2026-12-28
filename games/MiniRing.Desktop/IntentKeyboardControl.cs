@@ -6,10 +6,11 @@ using MiniRing.Weapons;
 namespace MiniRing.Desktop;
 
 /// <summary>キーを意図へ写すだけのホスト側。経路の生成はゲーム本体へ委ねる。<paramref name="mouse"/> ならマウスの動きも読む（<see cref="MouseStance"/>）。</summary>
-internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool karate = false, MiniRing.Bots.BotStyle? style = null, bool bladePlan = false, bool mouse = false)
+internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool karate = false, MiniRing.Bots.BotStyle? style = null, bool bladePlan = false, bool mouse = false,
+    MiniRing.Bots.WeaponStyle? weaponStyle = null)
 {
     private MouseStance _stance = new();
-    private DesktopFighterControl _control = new(weapon, karate, style, bladePlan);
+    private DesktopFighterControl _control = new(weapon, karate, style, bladePlan, weaponStyle);
     private int? _round;
 
     /// <summary>
@@ -28,7 +29,7 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
         var reset = input.WasKeyPressed(Key.R);
         if (reset || _round != round)
         {
-            _control = new DesktopFighterControl(weapon, karate, style, bladePlan);
+            _control = new DesktopFighterControl(weapon, karate, style, bladePlan, weaponStyle);
             _stance = new MouseStance();
             _round = round;
         }
