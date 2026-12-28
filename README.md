@@ -90,12 +90,14 @@ dotnet run --project games/MiniRing.Desktop -c Release
 ## 検証
 
 ```bash
-dotnet build MiniRing.slnx
+dotnet build MiniRing.slnx -c Release
 ```
 
-```bash
-dotnet test tests/MiniRing.Tests --filter "TestCategory!=visual"
+```powershell
+.\run.cmd test
 ```
+
+（速い段だけ。全部は `.\run.cmd test all`、別の PC で並べて回すなら `bash tools/remote-test.sh`。調査用の Probe はどちらにも入りません）
 
 ```bash
 dotnet run --project games/MiniRing.Vr -- --selftest

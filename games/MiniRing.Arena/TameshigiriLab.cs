@@ -29,36 +29,6 @@ internal static class TameshigiriLab
     public static readonly string[] OptionNames =
         ["probe", "speeds", "tilts", "char", "form", "forms", "tune", "tune-set", "jobs", "parallel", "count", "spacing", "diameter", "height", "base", "node", "angle", "distance", "weld", "seed", "seeds", "out", "label", "video", "slow", "width", "height-px", "fps"];
 
-    /// <summary>
-    /// 相手の見え方を、本物の相手の位置から <paramref name="shift"/> だけ手前へずらして渡す操作元（本物の相手は遠く、ボットには間合いの所に見える）。
-    /// ボットが相手として読む位置（頭・胸・両拳・両肩と腰）だけを動かす。相手の形（<see cref="FighterSense.OpponentTargets"/>）は渡さない（狙いを付けない）。
-    /// </summary>
-    internal sealed class OpponentShifted(IFighterControl inner, Func<FighterSense, Vector3> shift) : IFighterControl
-    {
-        public FighterCommand Read(in FighterSense sense, float dt)
-        {
-            var d = shift(sense);
-            static GloveSense Moved(GloveSense g, Vector3 d) => g with { Position = g.Position + d };
-            var body = sense.OpponentBody;
-            var moved = sense with
-            {
-                OpponentHead = sense.OpponentHead + d,
-                OpponentChest = sense.OpponentChest + d,
-                OpponentLeft = Moved(sense.OpponentLeft, d),
-                OpponentRight = Moved(sense.OpponentRight, d),
-                OpponentBody = new BodySense(body.LeftShoulder + d, body.RightShoulder + d, body.Pelvis + d),
-                OpponentTargets = null,
-            };
-            return inner.Read(moved, dt);
-        }
-
-        public void OnPunchLanded(Hand hand, float damage) => inner.OnPunchLanded(hand, damage);
-
-        public void OnPunchTaken(in HitEvent hit) => inner.OnPunchTaken(hit);
-
-        public void CarryOver(IFighterControl previous) => inner.CarryOver(previous);
-    }
-
     /// <summary>竹 <paramref name="Index"/> に刃が初めて触れた瞬間（セルが削れた歩）の、触れた所の刃の速さ [m/s] と刃筋のずれ [deg]（その点の速さが刃の面から外れた角）と、その点の高さ [m]（リングの面から）・握りから刃に沿った距離 [m]（Along）・竹の軸からの水平の距離 [m]（Gap）・速さの水平の成分 [m/s]（Across: 竹の軸を横切る速さ。縦の成分は竹の軸に沿って滑る）。</summary>
     internal sealed record Contact(int Index, float Time, float Speed, float EdgeDegrees, bool Swinging = false, float Height = float.NaN, float Along = float.NaN, float Gap = float.NaN, float Across = float.NaN);
 

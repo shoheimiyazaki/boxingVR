@@ -391,6 +391,12 @@ internal static class RosterLeague
 
     public static string Run(IReadOnlyList<FighterCharacter> roster, int bouts, float seconds, int seed, bool referee, int parallel, TextWriter progress, IReadOnlyDictionary<string, float>? set = null, bool ab = false, string? onlyLayered = null, string? onlyPlain = null, string? matrixPath = null, GamePlanUse gamePlan = GamePlanUse.On, string? who = null, string? techsPath = null)
     {
+        // 合計は id ごとに持つ。同じ id の案を 2 つ並べると、全試合を回し終えた後で落ちる。
+        if (roster.GroupBy(c => c.Id).FirstOrDefault(g => g.Count() > 1) is { } same)
+        {
+            throw new ArgumentException($"id '{same.Key}' のキャラが 2 人います。同じ人の案どうしは educonfirm --a --b で比べてください。");
+        }
+
         var jobs = new List<(FighterCharacter Red, FighterCharacter Blue, int Seed, bool RedLayered, bool BlueLayered)>();
         for (var a = 0; a < roster.Count; a++)
         {

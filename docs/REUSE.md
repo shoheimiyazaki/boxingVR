@@ -72,3 +72,7 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 ## 前回の Unity 版について
 
 最初の試作では、参照先を `Nathon-rtgo/iTVision`（旧 Unity 版）と `Game4/Triage`（Unity 版の旧プロトタイプ）と取り違えていました。このとき作った Unity プロジェクトは削除済みです。ただし、制御の考え方（バネ・ダンパでの駆動、体フレームでの写像、ダメージ式）と、その時に受けたレビューの指摘は、このバージョンに引き継いでいます。具体的には、重力補償を常に満額にする、捻りの基準を曲げ平面の法線にする、衝突直前の速度でダメージを判定する、目標速度に上限を設ける、の 4 点です。
+
+## 消したエンジンのファイル（2026-12-26）
+
+どのゲーム・テスト・道具からも使われていなかったので消した: `AudioMixer`・`CachingClipSource`・`ClipResolver`・`ClipSlot`・`FileClipSource`・`IClipSource`・`RecordingAudioBackend`・`EventPayload`・`RejectionCooldownTracker`・`SessionEventLog`・`Aabb`・`CatmullRomSpline`・`MarchingCubes`・`MarchingCubesTables`・`MeshVoxelizer`・`StlMeshReader`・`Language`・`Localizer`・`StringCatalog`・`Mathf`・`StageFitCamera`・`StageFitGameCamera`・`BitmapFont`・`IrradianceBaker`・`MultiViewHeadlessRenderer`・`ParticleEffects`・`ParticleSystem`・`PrimitiveTessellator`・`HumanoidRagdoll.Pose`（と `ReplayGame`・NVorbis / NLayer への依存）。要るときは git の履歴（消したコミットの親）か、元のエンジンのリポジトリから取り戻す。

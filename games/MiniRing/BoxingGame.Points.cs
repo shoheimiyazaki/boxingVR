@@ -321,7 +321,7 @@ public sealed partial class BoxingGame
         {
             if (WeaponOf(fighter) is { } held && _freshWeapon.TryGetValue(fighter, out var fresh) && held.Body.Grid.FilledCount < fresh * SpentWeaponShare)
             {
-                LetGo(fighter, WeaponHand, otherLetsGoToo: true); // 折れた武器は取り替える
+                LetGo(fighter, HandOf(held), otherLetsGoToo: true); // 折れた武器は取り替える
             }
 
             if (!fighter.Wields(WeaponHand))

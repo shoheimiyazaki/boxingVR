@@ -19,9 +19,9 @@ internal static class SelfBurnLab
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
-        var whos = o.List("chars", ["hikaru"]).Select(Character).ToList();
+        var whos = o.List("chars", ["hikaru"]).Select(CharacterArg.Resolve).ToList();
         var opponents = o.List("opponents", ["konrad", "jin"]).Select(CharacterRoster.Get).ToList();
-        var seeds = o.List("seeds", ["301", "302", "303", "304"]).Select(s => int.Parse(s, Inv)).ToList();
+        var seeds = o.Seeds([301, 302, 303, 304]).ToList();
         var seconds = o.Float("seconds", 40f, min: 1f);
         var parallel = o.Int("parallel", 2, min: 1);
         var jobs = whos.SelectMany(w => opponents.SelectMany(opp => seeds.Select(seed => (Who: w, Opp: opp, Seed: seed)))).ToList();
@@ -94,14 +94,8 @@ internal static class SelfBurnLab
         }
 
         Console.WriteLine(text.ToString());
-        if (o.Get("out") is { } path)
-        {
-            File.WriteAllText(path, text.ToString());
-        }
+        o.WriteOut(text.ToString());
 
         return 0;
     }
-
-    private static FighterCharacter Character(string value)
-        => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value) ? CharacterRoster.LoadFile(value) : CharacterRoster.Get(value);
 }

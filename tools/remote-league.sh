@@ -15,6 +15,7 @@
 # put "exit1" in it, and the next call brings the finished bouts back.
 # Each folder has its own remote clone (<remote-root.sh>\rt-league-<tree>-<folder>), so runs for different folders can go at the same time.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/remote-lib.sh"
 FOLDER=${1:?usage: remote-league.sh <folder> [--host H] -- <arena args>}
 shift
 HOST=tower32
@@ -22,7 +23,7 @@ if [ "${1:-}" = "--host" ]; then HOST=$2; shift 2; fi
 [ "${1:-}" = "--" ] && shift
 ARGS="$*"
 [ -n "$ARGS" ] || { echo "give the arena command after --" >&2; exit 2; }
-REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
+REMOTE_ROOT=$(rt_root "$HOST")
 cd "$(git rev-parse --show-toplevel)"
 if [ -n "$(git status --porcelain -- "$FOLDER")" ]; then
   echo "remote-league: $FOLDER has uncommitted changes; commit them first (what comes back would overwrite them)" >&2; exit 2
@@ -52,17 +53,7 @@ state() { remote "if exist $REMOTE\\state.txt (type $REMOTE\\state.txt) else (ec
 STATE=$(state)
 if [ "$STATE" = new ] || [ "$STATE" = fetched ]; then
   remote "if not exist $REMOTE mkdir $REMOTE" >/dev/null
-  # Send only what the remote clone lacks: packing the whole history takes many minutes and gigabytes of memory on this PC.
-  # The parents of the commit it holds are left out (not the commit itself: an empty bundle is an error).
-  HELD=$(remote "git -C $REMOTE\\src rev-parse --verify -q refs/rt/incoming 2>nul" | tr -d ' \n')
-  BASIS=()
-  if [ -n "$HELD" ] && git merge-base --is-ancestor "$HELD" HEAD 2>/dev/null; then
-    while read -r parent; do BASIS+=("^$parent"); done < <(git rev-parse "$HELD^@")
-  fi
-  SEND=rt-send-$$; git branch -f "$SEND" HEAD >/dev/null
-  git bundle create -q "$WORK/rt.bundle" "$SEND" "${BASIS[@]}"
-  git branch -D "$SEND" >/dev/null
-  echo "remote-league: bundle $(du -k "$WORK/rt.bundle" | cut -f1) KB (the remote holds ${HELD:-nothing})" >&2
+  SHA=$(RT_TRIES=300 rt_send "$HOST" "$REMOTE_ROOT" HEAD)
   {
     echo '@echo off'
     echo "set R=$REMOTE"
@@ -74,14 +65,12 @@ if [ "$STATE" = new ] || [ "$STATE" = fetched ]; then
     echo 'del /q %R%\run.log %R%\err.log 2>nul'
     echo 'if not exist %R%\src\.git git init -q %R%\src'
     echo 'cd /d %R%\src || exit /b 3'
-    echo "git fetch -q ..\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
-    echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
-    echo 'git clean -fdq'
+    rt_checkout_lines "$REMOTE_ROOT" "$SHA"
     echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q > %R%\build.log 2>&1 || exit /b 6'
     echo "dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll $ARGS > %R%\\run.log 2> %R%\\err.log"
     echo 'exit /b %ERRORLEVEL%'
   } | sed 's/$/\r/' > "$WORK/run.cmd"
-  again scp -q "$WORK/run.cmd" "$WORK/rt.bundle" "$HOST:$REMOTE_FWD/"
+  again scp -q "$WORK/run.cmd" "$HOST:$REMOTE_FWD/"
   # Start it outside the ssh session (Win32_Process.Create), so that it outlives the connection. "running" is written first and only once:
   # a repeat of this step after a dropped connection finds it and starts nothing.
   remote "findstr /b running $REMOTE\\state.txt >nul 2>nul || (echo running> $REMOTE\\state.txt & powershell -NoProfile -Command \"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='cmd /c $REMOTE\\run.cmd'} | Out-Null\")" >/dev/null

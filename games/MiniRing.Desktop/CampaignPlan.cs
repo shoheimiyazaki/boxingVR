@@ -17,7 +17,7 @@ internal sealed record CampaignStop(CampaignEvent Event, CampaignEntry? Entry, C
 
 /// <summary>
 /// キャンペーンの画面の道しるべ（純粋、2026-11-26 UI の作り直し）: 団体の道（自分の階級の 新人戦 → ランキング戦 → タイトル）、
-/// 本拠地の「次の試合」の選び方、閉じた大会の「あと何で開くか」の言葉。判定はしない（<see cref="CampaignLadder"/> の結果を並べて言葉にするだけ）。
+/// 試合を選ぶ表のおすすめの選び方、閉じた大会の「あと何で開くか」の言葉。判定はしない（<see cref="CampaignLadder"/> の結果を並べて言葉にするだけ）。
 /// </summary>
 internal static class CampaignPlan
 {

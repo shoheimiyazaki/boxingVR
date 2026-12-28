@@ -8,6 +8,7 @@ namespace MiniRing.Tests;
 /// 数秒で抜ける効きと残る効き・ガードの上・休みの戻り・体を丸める反射。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BodyPressureTests
 {
     private const float Dt = 1f / 240f;

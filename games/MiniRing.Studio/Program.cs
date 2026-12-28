@@ -10,6 +10,7 @@ using Silk.NET.Input;
 
 // ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
 //   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link] [--scene pose [--attacker longsword|bat|katana|jo|staff]]
+//   vgv-studio --fighter <id> --scene swing [--move <型>]   木刀の技づくりと試し切り
 //   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
 // 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
 
@@ -31,6 +32,7 @@ StudioGame.ValidateScene(scene);
 var dummy = StudioGame.ParseDummy(Option("--dummy"));
 using var studio = new StudioGame(root, log, initial, scene, dummy);
 if (scene == "move") { studio.Request(initial, scene, move: Option("--move") ?? "jab"); }
+if (scene == "swing" && Option("--move") is { } swingMove) { studio.OpenSwing(swingMove); }
 if (Option("--attacker") is { } attackerName) { studio.SetAttackWeapon(Enum.Parse<MiniRing.Weapons.WeaponKind>(attackerName, ignoreCase: true)); } // pose 場面の打ち込みの武器（既定 Bat）
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
@@ -114,13 +116,14 @@ StudioReply Handle(StudioRequest request)
             finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move / pose です"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move" or "pose" or "swing")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move / pose / swing です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
             var dummyMode = StudioGame.ParseDummy(request.Dummy);
             if (request.Scene == "move") { _ = StudioMoveEditor.Load(root, request.Id, request.Move ?? "jab"); }
-            studio.Request(request.Id, request.Scene ?? "stand", dummyMode, request.Move ?? (request.Scene == "move" ? "jab" : null));
+            if (request is { Scene: "swing", Move: { } swing }) { studio.RequestSwing(request.Id, swing); }
+            studio.Request(request.Id, request.Scene ?? "stand", dummyMode, request.Scene == "swing" ? null : request.Move ?? (request.Scene == "move" ? "jab" : null));
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
         case "play_scene":
@@ -199,6 +202,18 @@ try
                 new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !ctrl,
                     input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
         }
+        if (studio.Dialog is null)
+        {
+            var held = input.IsKeyDown(Key.ControlLeft) || input.IsKeyDown(Key.ControlRight);
+            var shiftHeld = input.IsKeyDown(Key.ShiftLeft) || input.IsKeyDown(Key.ShiftRight);
+            int Pair(Key less, Key more) => (input.WasKeyPressed(more) ? 1 : 0) - (input.WasKeyPressed(less) ? 1 : 0);
+            studio.SwingInput(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.IsMouseButtonDown(MouseButton.Left), input.WasMouseButtonPressed(MouseButton.Right),
+                new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !held,
+                    input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)),
+                new SwingKeys(shiftHeld ? 0 : Pair(Key.Left, Key.Right), studio.CtVisible ? 0 : Pair(Key.LeftBracket, Key.RightBracket), Pair(Key.Q, Key.E), Pair(Key.Minus, Key.Equal), shiftHeld ? Pair(Key.Right, Key.Left) : 0,
+                    input.WasKeyPressed(Key.I), input.WasKeyPressed(Key.Delete), input.WasKeyPressed(Key.H), input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V), input.WasKeyPressed(Key.O),
+                    input.WasKeyPressed(Key.W), input.WasKeyPressed(Key.D), input.WasKeyPressed(Key.Backspace), held && input.WasKeyPressed(Key.Z), input.WasKeyPressed(Key.S), input.WasKeyPressed(Key.Enter)));
+        }
         if (input.WasKeyPressed(Key.A)) { studio.ToggleEditTarget(); }
         if (input.WasKeyPressed(Key.O)) { studio.ToggleOpponent(); }
         for (var slot = 0; slot < 3; slot++) { if (input.WasKeyPressed(new[] { Key.Q, Key.W, Key.E }[slot])) { studio.SelectSlot(slot); } }
@@ -242,6 +257,7 @@ try
         }
         if (requested is null && !cameraPlaced && studio.Pose is not null) { requested = "front"; }
         if (requested is not null) { ApplyCamera(requested); cameraPlaced = true; }
+        if (studio.TakeStageShift() is { } shift) { camera.Target += shift; } // 編集の世界と試し切りの世界で立つ所が違うので、見ている所を体に付ける
         return new BoxingInput(default);
     });
 }

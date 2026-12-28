@@ -22,14 +22,8 @@ public sealed class RegrowthVisualProbe
     {
         const int Width = 960, Height = 540, Fps = 30;
         const float GamePerFrame = 0.839f, Dt = 1f / 120f;
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var output = Path.Combine(root.FullName, "docs", "video", "vfc_regrowth_closeup.mp4");
+        var root = TestPaths.RepoRoot;
+        var output = Path.Combine(root, "docs", "video", "vfc_regrowth_closeup.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var rules = MatchRules.Vfc with { RoundSeconds = 5.035f, Rounds = 5, BreakSeconds = 41.96f };
         using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("still", _ => new StandGuard(), _ => new StandGuard(), Referee: false, Ring: RingLayout.Cage), rules: rules);

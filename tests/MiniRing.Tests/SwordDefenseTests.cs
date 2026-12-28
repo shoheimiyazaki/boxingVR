@@ -80,6 +80,60 @@ public sealed class SwordDefenseTests
         Assert.IsLessThan(-0.5f, command.MoveWorld.Z, "it steps away from the opponent");
     }
 
+    /// <summary>外した後、相手の刃が体の線から離れていく見え方（振り抜いて戻る前）。</summary>
+    private static FighterSense SwungPast()
+    {
+        var away = new Vector3(2.5f, 0f, 0f);
+        return Incoming(blade: true) with { OpponentBlade = new BladeSense(true, new Vector3(0.75f, 0f, 1.127f), new Vector3(1.4f, 0f, 0.7f), away) };
+    }
+
+    /// <summary>抜き技: 足で外した打ちの後も、刃が離れたら守りの残り時間を待たずに返す。値を入れなければ今まで通り待つ。</summary>
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, true, true)]
+    public void AfterSteppingOut_ItCountersAsSoonAsTheBladeIsGone_OnlyWhenTaught(bool evaded, bool release, bool counters)
+    {
+        const float dt = 1f / 60f;
+        var bot = Bot(new SwordDefense(Mode: DefenseMode.Step, CounterEvaded: evaded, CounterRelease: release));
+        _ = bot.Read(Incoming(blade: true), dt);
+        Assert.AreEqual(1, bot.Evasions);
+        Assert.IsTrue(WeaponDefense.CounterOpening(SwungPast(), new SwordDefense()), "見え方の前提: 刃は離れていく");
+        for (var i = 0; i < 3; i++) { _ = bot.Read(SwungPast(), dt); }
+        Assert.AreEqual(!counters, bot.Defending, "守りの残り（0.5 s）の途中で解いたか");
+        Assert.AreEqual(counters, bot.BlockChange == "返しへ（開いた）");
+    }
+
+    /// <summary>返しの技は、着く時間を教科書の重みで割って選ぶ。重み 0 の技は、いちばん早くても選ばない。</summary>
+    [TestMethod]
+    public void TheCounter_IsTheOneThatArrivesFirstForItsWeight()
+    {
+        string Picked(float quick, float slow)
+        {
+            var form = SwordForms.Katana()[0];
+            MotionTechnique near = new("quick", WeaponKind.Katana, form, 1.408f), far = new("slow", WeaponKind.Katana, form, 0.9f);
+            var bot = new SwordsmanBot([near, far], Guard, seed: 1, rate: 1.055f,
+                defense: new SwordDefense(Mode: DefenseMode.Step, CounterEvaded: true, CounterRelease: true, CounterByArrival: true))
+            { Weights = new Dictionary<string, float> { ["quick"] = quick, ["slow"] = slow } };
+            _ = bot.Read(Incoming(blade: true), 1f / 60f);
+            var past = SwungPast();
+            for (var i = 0; i < 90 && bot.Current is null; i++)
+            {
+                var command = bot.Read(past, 1f / 60f);
+                var nearer = past.OpponentChest - (command.MoveWorld * (1.4f / 60f)); // 詰めた分だけ相手が近くに見える
+                past = past with { OpponentChest = nearer, OpponentHead = nearer with { Y = past.OpponentHead.Y } };
+            }
+
+            Assert.IsNotNull(bot.Current, "返しが始まらない");
+            return bot.Current.Name;
+        }
+
+        Assert.AreEqual("quick", Picked(1f, 1f), "近づく分が少ない技が先に着く");
+        Assert.AreEqual("slow", Picked(1f, 50f), "重みが十分に大きければ、遅く着く技を選ぶ");
+        Assert.AreEqual("slow", Picked(0f, 1f), "重み 0 の技は使わない");
+    }
+
     [TestMethod]
     public void ATipThatCannotReach_IsNotDefended()
     {

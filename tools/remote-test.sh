@@ -14,14 +14,15 @@
 #                   the wall time is bounded by the slowest class (before 2026-11-20 CharacterSamenessTests at about
 #                   4.5 min; it dropped its golden tables then), so more workers help little. Pass --parallel 0 to run serially.
 #
-# What it sends: the commits of HEAD (as a git bundle; only the part the remote does not have yet), the uncommitted
-# diff (tracked files) and the untracked, non-ignored files. Remote layout (<remote-root.sh>\rt-<local tree folder name>-<slot>;
-# see the slot lock below):
+# What it sends: the commit HEAD (tools/remote-lib.sh: only what the store of the remote PC lacks), the uncommitted
+# diff (tracked files) and the untracked, non-ignored files. Remote layout (<remote-root.sh>\rt-<local tree folder name>-<slot 1..4>;
+# a run takes the first free slot, so several can go at once):
 #   remote-test\        a dedicated clone used only by this script (detached at the sent commit, then patched)
 #   remote-test-in\     what was sent;   remote-test-out\  trx and the log of the last run
 # Writes the trx to TestResults/remote/<time>.trx here and prints counts, failures and the slowest classes.
 # Runs in the foreground for the whole test run; start it in the background from an agent.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/remote-lib.sh"
 
 HOST=tower32
 MODE=all
@@ -47,37 +48,15 @@ if [ -z "$PARALLEL" ]; then
 fi
 case "$PARALLEL" in *[!0-9]*) echo "--parallel takes a number" >&2; exit 2 ;; esac
 
-# The remote user differs per machine (smiya on raytrek, Miyazaki on tower32): ask for the profile folder.
-REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
-case "$REMOTE_ROOT" in [A-Za-z]:\\*) ;; *) echo "could not read the remote folder on $HOST: '$REMOTE_ROOT'" >&2; exit 2 ;; esac
-# Remote folders are per local working tree and slot: rt-<tree>-<1..4>. A run takes the first slot whose lock
-# folder it can create (mkdir is atomic), so several sessions, even in one tree, can test at the same time.
-# A run killed hard leaves its lock behind: remove <remote-root.sh>\rt-<tree>-<n>\.lock when nothing runs there.
-ROOT=$(git rev-parse --show-toplevel)
-cd "$ROOT"
-TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
-REMOTE=
-for SLOT in 1 2 3 4; do
-  CANDIDATE="$REMOTE_ROOT\\rt-$TREE-$SLOT"
-  if ssh "$HOST" "mkdir $CANDIDATE\\.lock" >/dev/null 2>&1; then REMOTE="$CANDIDATE"; break; fi
-done
-[ -n "$REMOTE" ] || { echo "all 4 slots of rt-$TREE on $HOST are locked (runs going on, or stale .lock folders)" >&2; exit 2; }
+cd "$(git rev-parse --show-toplevel)"
+REMOTE_ROOT=$(rt_root "$HOST")
+# 1. The commit goes to the store of the remote PC (only what it lacks), the run into a free slot of this tree (tools/remote-lib.sh).
+SHA=$(rt_send "$HOST" "$REMOTE_ROOT" HEAD)
+REMOTE=$(rt_take_slot "$HOST" "$REMOTE_ROOT")
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"; ssh "$HOST" "rmdir $REMOTE\\.lock" >/dev/null 2>&1 || true' EXIT
-HEAD_SHA=$(git rev-parse HEAD)
-
-# 1. Bundle only what the remote lacks. The remote remembers the last sent commit in refs/rt/last.
-ssh "$HOST" "if not exist $REMOTE\\remote-test\\.git git init -q $REMOTE\\remote-test" >/dev/null
-LAST=$(ssh "$HOST" "git -C $REMOTE\\remote-test rev-parse -q --verify refs/rt/last" 2>/dev/null | tr -d '\r' || true)
-if [ -n "$LAST" ] && git cat-file -e "$LAST^{commit}" 2>/dev/null && git merge-base --is-ancestor "$LAST" HEAD 2>/dev/null; then
-  if [ "$LAST" = "$HEAD_SHA" ]; then BUNDLE=0; else git bundle create -q "$WORK/rt.bundle" HEAD "^$LAST"; BUNDLE=1; fi
-else
-  git bundle create -q "$WORK/rt.bundle" HEAD; BUNDLE=1
-fi
-git diff HEAD --binary > "$WORK/rt.patch"
-git ls-files --others --exclude-standard -z > "$WORK/untracked.lst"
-if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$WORK/rt-untracked.tar"; fi
+trap 'rm -rf "$WORK"; rt_free_slot "$HOST" "$REMOTE"' EXIT
+rt_pack_uncommitted "$WORK"
 
 # 2. The remote script (cmd.exe). Kept in a file so the filter's & and ! are not re-parsed by ssh.
 {
@@ -86,13 +65,10 @@ if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$
   echo 'set DOTNET_CLI_UI_LANGUAGE=en'
   echo 'if not exist %R%\remote-test-out mkdir %R%\remote-test-out'
   echo 'del /q %R%\remote-test-out\* 2>nul'
+  echo 'if not exist %R%\remote-test\.git git init -q %R%\remote-test'
   echo 'cd /d %R%\remote-test || exit /b 3'
-  if [ "$BUNDLE" = 1 ]; then echo 'git fetch -q %R%\remote-test-in\rt.bundle +HEAD:refs/rt/incoming || exit /b 4'; else echo 'git update-ref refs/rt/incoming refs/rt/last'; fi
-  echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
-  echo 'git update-ref refs/rt/last refs/rt/incoming'
-  echo 'git clean -fdq'
-  echo 'for %%F in (%R%\remote-test-in\rt.patch) do if %%~zF GTR 0 git apply --whitespace=nowarn %R%\remote-test-in\rt.patch || exit /b 6'
-  echo 'if exist %R%\remote-test-in\rt-untracked.tar tar -xf %R%\remote-test-in\rt-untracked.tar || exit /b 7'
+  rt_checkout_lines "$REMOTE_ROOT" "$SHA"
+  rt_uncommitted_lines '%R%\remote-test-in'
   ARGS=''
   if [ "$PARALLEL" != 0 ]; then ARGS=" -- MSTest.Parallelize.Workers=$PARALLEL MSTest.Parallelize.Scope=ClassLevel"; fi
   echo "dotnet test tests\\MiniRing.Tests -c Release -nologo --filter \"$FILTER\" --logger \"trx;LogFileName=remote.trx\" --results-directory %R%\\remote-test-out$ARGS > %R%\\remote-test-out\\test.log 2>&1"
@@ -103,7 +79,6 @@ if [ -s "$WORK/untracked.lst" ]; then tar --null -T "$WORK/untracked.lst" -cf "$
 
 ssh "$HOST" "if exist $REMOTE\\remote-test-in rmdir /s /q $REMOTE\\remote-test-in & mkdir $REMOTE\\remote-test-in" >/dev/null
 FILES=("$WORK/run.cmd" "$WORK/rt.patch")
-[ "$BUNDLE" = 1 ] && FILES+=("$WORK/rt.bundle")
 [ -f "$WORK/rt-untracked.tar" ] && FILES+=("$WORK/rt-untracked.tar")
 scp -q "${FILES[@]}" "$HOST:$REMOTE_FWD/remote-test-in/"
 
@@ -124,12 +99,12 @@ mkdir -p TestResults/remote
 STAMP=$(date +%Y%m%d-%H%M%S)
 scp -q "$HOST:$REMOTE_FWD/remote-test-out/test.log" "TestResults/remote/$STAMP.log" || true
 if ! scp -q "$HOST:$REMOTE_FWD/remote-test-out/remote.trx" "TestResults/remote/$STAMP.trx"; then
-  echo "no trx came back; the end of the log:" >&2
-  tail -n 40 "TestResults/remote/$STAMP.log" 2>/dev/null >&2 || true
+  echo "remote-test: no trx came back" >&2
+  rt_show_log "TestResults/remote/$STAMP.log"
   exit 1
 fi
 set +e
-PYTHONIOENCODING=utf-8 py -3 -I "$ROOT/tools/trx-summary.py" "TestResults/remote/$STAMP.trx"
+PYTHONIOENCODING=utf-8 py -3 -I "$RT_LIB_DIR/trx-summary.py" "TestResults/remote/$STAMP.trx"
 SUMMARY=$?
 set -e
 # A build failure or a crashed test host can leave a partial trx: fail if either side says so.

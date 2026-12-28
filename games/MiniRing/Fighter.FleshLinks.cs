@@ -316,6 +316,39 @@ public sealed partial class Fighter
         }
     }
 
+    /// <summary>力の抜けた手 <paramref name="hand"/> が、握っていた物 <paramref name="body"/> に継手でつながっている点（物のローカル）。無ければ null。</summary>
+    internal Vector3? DeadGripPoint(Hand hand, int body)
+    {
+        foreach (var grip in _deadGrips)
+        {
+            if (!grip.Worn && grip.Side == hand && grip.Held == body)
+            {
+                return grip.HeldLocal;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>力の抜けた手 <paramref name="hand"/> の中に、握っていた物 <paramref name="body"/> のセルが残っていない: 握りの継手を外す（物は落ちる）。はめた物は外さない。</summary>
+    internal void ReleaseDeadGrip(Hand hand, int body)
+    {
+        for (var i = _deadGrips.Count - 1; i >= 0; i--)
+        {
+            if (_deadGrips[i].Worn || _deadGrips[i].Side != hand || _deadGrips[i].Held != body)
+            {
+                continue;
+            }
+
+            if (_world.HasConstraint(_deadGrips[i].Socket))
+            {
+                _world.RemoveConstraint(_deadGrips[i].Socket, forget: true);
+            }
+
+            _deadGrips.RemoveAt(i);
+        }
+    }
+
     /// <summary>
     /// 握りが物を保持できるか: 握りが持ちこたえる力 <paramref name="hold"/> [N] が、手と物の軽い方の重さ以上（力の抜けていく手が武器を落とす式。
     /// <see cref="RelaxDeadGrips"/> と、休みに武器を支給するかの判断 <see cref="CanHoldWeapon"/> が同じ式を通る: CLAUDE.md §1.5）。

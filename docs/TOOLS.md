@@ -13,7 +13,10 @@ CLAUDE.md §5 にはよく使う物だけを置き、ここに全部を書く。
 | 速さ | diagnose-perf | `perf`（重いフレームと出来事）・`remote-perf.sh`・`ladder` |
 | 試合のずれ | diagnose-divergence | `statedump`・`statediff.py`・`CharacterSamenessProbe`・`run.cmd verify` |
 | 見た目 | verify-visual | `video`・`sheet.py`・visual テスト |
-Arena のコマンドの一覧と引数は `games/MiniRing.Arena/Program.cs` の先頭のコメントにもある。
+| シェーダーの作り直し | （CLAUDE.md §4.4） | `shaders`（GLSL と SPIR-V の配列を比べる。`--out src/Aigis.Render/PrecompiledShaders.cs` で作り直す） |
+| 結果を変えない変更の確かめ | diagnose-divergence | `bash tools/remote-same.sh`（枝分かれの点と今の 2 つを tower32 で組み、名簿・武器・会場の 20 場面をビット単位で比べる。場面は `tools/remote-same.cases`） |
+
+Arena のコマンドの一覧と引数は `... help`、1 つだけなら `... help <コマンド>`（元の文は `games/MiniRing.Arena/Usage.txt`）。
 
 2026-11-17 に CLAUDE.md §5 から移した（文は元のまま）。
 

@@ -1,7 +1,7 @@
 namespace Aigis.Audio;
 
 /// <summary>
-/// Procedural fallback tones — the third and final stage of <see cref="ClipResolver"/>'s
+/// Procedural fallback tones — the third and final stage of <c>ClipResolver</c>'s
 /// resolution order (§9.8: explicit assignment -&gt; file load -&gt; generated tone), so a missing
 /// asset degrades to an audible cue instead of silence.
 /// </summary>

@@ -58,7 +58,7 @@ internal sealed class TechLedger
     public string ToTsv() => new StringBuilder(Header).Append('\n').AppendJoin('\n', _rows.Order(StringComparer.Ordinal)).Append('\n').ToString();
 
     /// <summary>剣士のボット（倒れた相手を攻める層・武器を落とした時の層の中にいる）。</summary>
-    private static SwordsmanBot? BotOf(IFighterControl? control) => control switch
+    internal static SwordsmanBot? BotOf(IFighterControl? control) => control switch
     {
         GroundStriker ground => BotOf(ground.Inner),
         DisarmedFallback fallback => BotOf(fallback.Armed),

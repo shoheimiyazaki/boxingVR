@@ -18,8 +18,7 @@ public sealed class RingOutProbe
     [TestMethod]
     public void HowTheBodyRunsAwayFromItsFeet()
     {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "CLAUDE.md"))) { root = Path.GetDirectoryName(root)!; }
+        var root = TestPaths.RepoRoot;
         var wanted = (Environment.GetEnvironmentVariable("RINGOUT_BOUTS") ?? "r1-07-open-011").Split(',');
         var tail = float.Parse(Environment.GetEnvironmentVariable("RINGOUT_TAIL") ?? "2.2", CultureInfo.InvariantCulture);
         var dbg = float.Parse(Environment.GetEnvironmentVariable("RINGOUT_DBG") ?? "1e9", CultureInfo.InvariantCulture);

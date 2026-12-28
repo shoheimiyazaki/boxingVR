@@ -38,8 +38,7 @@ public sealed class MatchFlowTests
         menu.Handle(Dir(x: 1));
         menu.Handle(Confirm); // キャンペーン
         menu.Handle(Confirm); // 新しく作る
-        menu.Handle(Dir(y: 3));
-        menu.Handle(Confirm); // 作る → 本拠地
+        menu.Handle(new MenuInput(Pointer: MakerLayout.ButtonCenter((int)MakerButton.Save), Click: true)); // 決める → 本拠地
         Assert.AreEqual(MenuPage.Boxer, menu.State.Page);
         var (match, _) = menu.Handle(Confirm); // 次の試合へ
         Assert.IsNotNull(match?.Campaign);

@@ -8,6 +8,7 @@
 # The hall state travels in git: commit the hall folder (and any --fighter file) first, run, then review and commit what came back.
 # Local edits to the hall folder or confirm.jsonl made while the remote run is going are overwritten.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/remote-lib.sh"
 
 HALL=${1:?usage: remote-hall.sh <hall dir> [--host H] -- <hall args>}
 shift
@@ -31,8 +32,8 @@ if [ -n "$(git status --porcelain -- "$HALL")" ]; then
   exit 2
 fi
 
-REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
-TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
+REMOTE_ROOT=$(rt_root "$HOST")
+TREE=$(rt_tree)
 REMOTE="$REMOTE_ROOT\\rt-hall-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 HALL_WIN=$(printf '%s' "$HALL" | tr '/' '\\')
@@ -40,18 +41,14 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 SENT=$(git rev-parse HEAD)
 SENT_CONFIRM=$(git show HEAD:docs/arena/confirm.jsonl | wc -l)
-SEND=rt-send-$$; git branch -f "$SEND" HEAD >/dev/null
-git bundle create -q "$WORK/rt.bundle" "$SEND"
-git branch -D "$SEND" >/dev/null
+SHA=$(rt_send "$HOST" "$REMOTE_ROOT" HEAD)
 {
   echo '@echo off'
   echo "set R=$REMOTE"
   echo 'set DOTNET_CLI_UI_LANGUAGE=en'
   echo 'if not exist %R%\src\.git git init -q %R%\src'
   echo 'cd /d %R%\src || exit /b 3'
-  echo "git fetch -q ..\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
-  echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
-  echo 'git clean -fdq'
+  rt_checkout_lines "$REMOTE_ROOT" "$SHA"
   echo 'del /q %R%\run.log %R%\err.log 2>nul'  # a failed build must not leave the last run's log to be shown as this one's
   echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q > %R%\build.log 2>&1 || exit /b 6'
   echo "dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll hall $ARGS --dir $HALL_WIN > %R%\\run.log 2> %R%\\err.log"
@@ -59,7 +56,7 @@ git branch -D "$SEND" >/dev/null
 } | sed 's/$/\r/' > "$WORK/run.cmd"
 
 ssh "$HOST" "if not exist $REMOTE mkdir $REMOTE" >/dev/null
-scp -q "$WORK/run.cmd" "$WORK/rt.bundle" "$HOST:$REMOTE_FWD/"
+scp -q "$WORK/run.cmd" "$HOST:$REMOTE_FWD/"
 echo "remote-hall: $(git rev-parse --short HEAD) on $HOST ($(date +%H:%M)): hall $ARGS" >&2
 set +e
 ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\run.cmd" < /dev/null

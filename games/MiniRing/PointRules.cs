@@ -63,6 +63,18 @@ public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
     /// <summary>相手に一本を与える反則の数。</summary>
     public int FoulLimit { get; init; } = 2;
 
+    /// <summary>
+    /// 撲刀（VKF）の線: 面・小手・胴・突き。試合は団体のファイル（<c>Orgs/vkf.json</c> の <c>points</c>）を読み、これは団体を持たない所（スタジオの試し切り）が使う。
+    /// 同じ値であることを <c>SwingDraftTests</c> が確かめる。
+    /// </summary>
+    public static PointRules Bokuto { get; } = new(
+    [
+        new PointTarget("MEN", [HitZone.Head, HitZone.Temple]),
+        new PointTarget("KOTE", [HitZone.Guard]),
+        new PointTarget("DO", [HitZone.Liver, HitZone.SolarPlexus, HitZone.Body], Parts: [BodyPartKind.Chest, BodyPartKind.Abdomen], MinFlankDegrees: 45f, MaxDownDegrees: 45f),
+        new PointTarget("TSUKI", [HitZone.Neck, HitZone.Chin], Thrust: true),
+    ]);
+
     /// <summary>この当たりが取る的。一本にならなければ null。</summary>
     public PointTarget? Judge(in StrikeReading strike)
     {

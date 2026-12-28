@@ -95,62 +95,29 @@ games/MiniRing/        ゲーム本体（ホスト非依存）
 games/MiniRing.Arena/  ボット同士の対戦場・ドリル・動画（miniring-arena）
 games/MiniRing.Desktop/ games/MiniRing.Vr/   ホスト
 tests/MiniRing.Tests/  単体・ヘッドレス物理・visual（GPU スナップショット）・Probe（調査用、通常の実行から外す）
-docs/                  仕組みの説明と PDCA の記録（下の表）
+docs/                  仕組みの説明と PDCA の記録（索引は docs/README.md）
 ```
 
-| 文書 | 中身 |
-|---|---|
-| `docs/ARCHITECTURE.md` | 層と制御の流れ、VR ホスト、座標系 |
-| `docs/DEBT.md` | 軸から外れている所（近道）の中身（§8） |
-| `docs/VERSIONS.md` | `PhysicsVersion`・`LogicVersion` の履歴 |
-| `docs/TOOLS.md` | 確かめ方の道具の全部（§5） |
-| `docs/PERFORMANCE.md` | 物理の 1 フレームの処理ごとの時間（`perf`）、重い所と直した記録、結果を変えない最適化の決まり |
-| `docs/DELEGATION.md` | Codex・Sonnet・raytrek への渡し方（§10） |
-| `docs/WORKFLOW.md` | セッションとワークツリーの進め方: 統合役・1 作業 1 ワークツリー・統合の手順と止める決まり・片付け（`tools/wt-status.sh`）・並列の数（§10） |
-| `docs/BOXING.md` | パンチの力学・足の運び・部位ダメージ・打撃音・調整表 |
-| `docs/plans/PUNCH_SPEED_HANDOFF.md` | 拳の速さと乗る質量を実物へ寄せる段の引き継ぎ（今の数字・否定した仮説・まだ分からないこと・道具・再開の順） |
-| `docs/VOXEL_DAMAGE.md` | ボクセルの体（削れ・弱り・断裂・死・意識）、砕け散る見た目と音 |
-| `docs/BOTS.md` / `docs/BOT_PDCA.md` | ボットの技と、改善の記録（サイクルごとの仮説・結果・採否） |
-| `docs/FIGHTER_TRAINING.md` | **ファイターの鍛え方（ノウハウ）**: 選抜 → 使っていない種での確かめ、必要な試合数、効いた物・効かなかった物の表、落とし穴、道具。教育を磨く前に読む |
-| `docs/REPLAY.md` | 記録と完全再現 |
-| `docs/GRAPPLING.md` | 掴み・崩し・投げ・関節技: 支えを床から出す体・肘の靭帯・柔術家（`ren`）と組み技の教科書・`throwlab` の研究の記録（§6） |
-| `docs/GRAB.md` | 掴みの段 G: 倒れた相手を引きずる・持ち上げる（`GroundGrab`）、床の物（鉄パイプ・椅子・瓶・板）を拾う・形から近い武器の型で振る・投げる（`PropHandling`・`NearestWeapon`）、会場の拾える物、意図操作の掴む（G）・`grablab` の記録 |
-| `docs/STAGE_LOOK.md` | 会場の見た目: 会場専用の描画と CC0 の素材（試合に響かない） |
-| `docs/LEARNING_PLAN.md` | スタミナの効き方の総当たりと、経験で学ぶボットの計画、§9 進化と強化学習（P0〜P4）の計画（タスクと記録を兼ねる） |
-| `docs/VOXEL_EDITING.md` | ボクセルを Vengi で直す（.vox） |
-| `docs/CHARACTERS.md` | キャラ（スタイル JSON の `Build`・`Face`）、体格と力の式、顔のテンプレート、目の損傷と見えの限定 |
-| `docs/CLOTHING.md` | 選手の服（描画だけ）: 場に合った服（衣装だんす `Characters/wardrobe.json`）・体に沿うボクセルの殻・揺れる板の布（PBD）・裂ける / 血を吸う・`--attire` |
-| `docs/XENOBIOLOGY.md` | 異星の生き物 3 種の空想生物学（母星トゥルガ・進化・代謝）と、形・色・狩り方の値への対応、`Morphology` の作り、体長 30 cm の寄生種ジュルグ（会場の仕掛け `crawl`、会場 `hatchery`） |
-| `docs/MUAYTHAI.md` | ムエタイ（ボクシングの拳 + テコンドーの蹴り + 肘打ち）: 肘の物理（上腕・前腕の骨が拳・蹴りと同じ接触で当たる）・肘の経路・教科書・キャラ（ナロン）・測定・近道 |
-| `docs/KARATE.md` | 正拳の実装・測定の途中記録と、未実装の空手家・蹴りの一覧 |
-| `docs/BOJUTSU.md` | 棒術（六尺棒）: 棒の形・両手の握り・両端を使う型の経路・教科書・測定・近道 |
-| `docs/TONFA.md` | トンファー（両手にはめる木の棒）: 形・打ち方・前腕の受け・教科書・測定・近道 |
-| `docs/SWORD_SHIELD.md` | 片手剣と盾: 盾の形・片手の型・左手で覆う守り・教科書・測定・近道 |
-| `docs/LIGHTSABER.md` | ライトセーバー（プラズマの刃）: 触れたボクセルを熱で消す（押さない）・刃どうしは弾き合う・光る（点光源）・焼いた切り口は塞がる・専用の音（刃どうし・焼き切る・振りの唸り）・キャラ（ヒカル） |
-| `docs/FIREARMS.md` | 銃（拳銃・ショットガン・サブマシンガン）: 弾の物理（材質で止まる・抜ける・跳ねる）・反動・手で込める装填・銃のボット・操作（デスクトップ `--gun`・VR）・測定（`gunlab`）。団体の試合では使えない |
-| `docs/TAMESHIGIRI.md` | 試し斬り（竹の的）: 竹の材料（繊維の異方性）・的の設定・ボットの 1 振りで断てる本数（教育の目的関数）・`tameshigiri` コマンド・腕の無い刀の物差し・近道 |
-| `docs/BLADE_CUT_STUDY.md` | 刃の切れ味の計測（1 関節の円弧の振り）: 速さ・運動量・エネルギーのどれが斬る量を決めるか、肉は斬れて骨は断てない境目、実物との比べ（`bladecut`） |
-| `docs/ONE_CUT.md` | 刀で無抵抗の相手の首・腕を 1 振りではねる課題（`onecut`）: 切れない原因の切り分け、経路の探索、打つ点に乗る腕の質量（体 160） |
-| `docs/WEAPON_DEFENSE.md` | 武器を選ばない守り（読み・受け流し・足と頭で外す・間合いを保つ）と守りのドリル（guardlab） |
-| `docs/VR_MOTION.md` | VR で武器を持つ（`--weapon`・トリガーで握る／離すと滑る・コントローラの向き）、VR の動きの記録（`.vrmotion`）と、記録をなぞる（`imitate --vrmotion`）、実機で試す手順 |
-| `docs/REUSE.md` | エンジン（Aigis）と iTVision から持ってきたもの、エンジンへの変更 |
-| `docs/arena/*.md` | ドリル・リーグの生の記録 |
-| `docs/LLM_CONTENT.md` | LLM で作るコンテンツ（実況・台本・台詞）の軸: 誘導しない・繰り返しは入力から直す・生の情報を数字と言葉で・時間を資源に・映像と揃える・コストと再現性・確かめ方 |
-| `docs/commentary/README.md` | 動画の語りの LLM 向け説明書: 型（テレビの実況＋解説・一人実況・心の声）× 役 × 個性の層と組み合わせ（`docs/TV_BROADCAST.md` が中継の道具） |
-| `docs/BREAK_ROUTINE.md` | ラウンドの間の休みの選手の動作（水を飲む・汗を拭く・スマホ・電話・深呼吸…）: 目標の経路・選び方・小物（ボクセルの物）・近道 |
-| `docs/VFC.md` / `docs/plans/VFC_PLAN.md` | VFC（Voxel Fighting Championship、何でもありの団体）: ダウンを取らない・決着は死か意識を失って倒れたまま 10 カウント（2026-12-17、レフェリー無しで数える間も打てる）・5R で決着がつかなければ引き分け・休みに前線の再生で速く治る（WVC はほぼ治らない、IVF は標準）・六角形の金網の檻。団体の違いは `games/MiniRing.Arena/Orgs/<id>.json`（見せ方と試合の決まり）、撮影は `--org vfc`・札の `"org"` |
-| `docs/ORGS.md` | 4 団体（WVC（2 部門）・VFC・IVF・VKF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
-| `docs/KENDO.md` | VKF（剣道の団体、防具なし・木刀、袴と素足）: 有効打突の決まり（`PointRules`: 的・刃筋・勢い・相打ち・反則・延長）・コートの白線・型を木刀に合わせた記録・けがと K.O. の数・残り（竹刀と防具はコードに残るが今は使わない） |
-| `docs/RANKING.md` | 4 団体の 100 位までのランキング（種から作った 720 人・癖・トーナメント → 順位決定戦 → 総当たり → 王座戦 `rankleague`・記録）と、ゲームモード「ランキング挑戦」（鍛えたボットで王者まで勝ち抜く・`rankleague climb`） |
-| `docs/WEAPON_CATALOG.md` | 武器カタログ 120 本（形と材質だけのファイル・`catalog:<id>` で握る・`weapons` コマンド・足し方） |
-| `docs/MEDIA.md` | 動画・リプレイの保管（`media/<世代>/`、git の外）の索引と、世代の区切り方 |
-| `docs/EXCITEMENT.md` | 試合の面白さの測り方: 見どころ（打ち合い・紙一重・カウンター・ダウン・骨折…の物理の定義）・観客の見込みの驚きとはらはら（ドラマ）・慣れのある興奮の曲線（緩急）・テストの床 |
-| `docs/BALANCE_LEDGER.md` | 釣り合いの帳簿（`balance`）: 重心の動きを床（足ごと）・外から足す近道（出どころの名前つき）・当たりに分け、要る作用点と支え・脚の関節のモーメントで、立つ・歩く体の力学のどこを直すかを決める |
-| `docs/MOTION_WORDS.md` | 動きのたとえ（万歳・腰から折る・U 字・軌道面・鉄棒をくぐる…）と測れる量の辞書。motioncard の言葉の説明と同じ定義 |
-| `docs/ROSTER_REPORT.md` | 名簿の総当たり（組ごとの勝率と区間）・技ごとの間合いとダメージ・得意 / 不得意の距離を測り、ゲームの画像入りのレポート（Data 型の Artifact）にする手順・定義・考察の書き方（道具は `tools/roster-report/`） |
-| `docs/FIGHTER_KIT.md` | ファイターキット（`vgv-fighter`、AI エージェント向け・リリースに同梱）: new・check・bout・debug・fit-profile・pack・import・train（予定）、fighter.json の欄・JSON の答えと終わりの番号・発行の手順（スキル make-fighter） |
+### 文書（全部の一覧は [docs/README.md](docs/README.md)）
 
-**読み方（トークンの節約）**: 上の表は「今の仕組み」。**記録**（経緯・測定の生の値）は、その経緯が要るときだけ見出しで探して読む: `docs/BOT_PDCA.md`・`docs/arena/*`・`docs/LEARNING_PLAN.md` の記録の節・`docs/plans/done/`（終わった指示書と報告。報告が出た指示書はここへ移す）・`docs/VERSIONS.md`。大きい文書（`VOXEL_DAMAGE`・`BOTS`・`KARATE` など 20KB 超）は全部を読まず、`Grep` で節を探してその節だけ読む。
+触る題の文書だけを読む。20 KB を超える物（`VOXEL_DAMAGE`・`BOTS`・`KARATE` など）は全部を読まず、`Grep` で節を探してその節だけ読む。
+
+| いつ | 読む文書（`docs/`） |
+|---|---|
+| 続きから始める・並行の作業を知る | `STATUS.md`（題を Grep で）・`WORKFLOW.md`（進め方）・`DELEGATION.md`（渡し方） |
+| 道具を選ぶ | `TOOLS.md`・§5 のスキル |
+| 近道・版 | `DEBT.md`（関わる部分を触る前に、その項目を）・`VERSIONS.md` |
+| 層・物理の約束 | `ARCHITECTURE.md`・`PHYSICS_CONSTITUTION.md`・`REPLAY.md`・`REUSE.md`（エンジン） |
+| 速さ | `PERFORMANCE.md`（結果を変えない最適化の決まり） |
+| 試合が分かれた・当たり・判断を調べる | `STATE_DIFF.md`・`HIT_LOG.md`・`BOT_TRACE.md`・`BALANCE_LEDGER.md`・`MOTION_WORDS.md` |
+| 体・材料・壊れ方 | `BOXING.md`・`VOXEL_DAMAGE.md`・`VOXEL_EDITING.md`・`CHARACTERS.md`・`CLOTHING.md`・`XENOBIOLOGY.md`・`plans/PUNCH_SPEED_HANDOFF.md` |
+| ボット・教育 | **教育を磨く前に `FIGHTER_TRAINING.md`**・`BOTS.md`・`MOVES.md`・`FIGHTER_KIT.md`・`LEARNING_PLAN.md`・`ROSTER_REPORT.md`・`EXCITEMENT.md`（面白さの測り方） |
+| 素手・足・組み技 | `KARATE.md`・`TAEKWONDO.md`・`MUAYTHAI.md`・`GRAPPLING.md`・`GRAB.md`（引きずる・拾う・投げる） |
+| 武器 | `VOXEL_WEAPONS.md`・`WEAPON_DEFENSE.md`（守り）・`SWORD_MOTION.md`・`CLUB_FIGHTING.md`・`BOJUTSU.md`・`TONFA.md`・`SWORD_SHIELD.md`・`LIGHTSABER.md`・`FIREARMS.md`・`WEAPON_CATALOG.md`・`BLADE_CUT_STUDY.md`・`ONE_CUT.md`・`TAMESHIGIRI.md` |
+| 操作・VR | `INTENT_CONTROL.md`・`VR_MOTION.md`・`TUNING.md`（実機で確かめる） |
+| 団体・会場・番組 | `ORGS.md`・`VFC.md`・`KENDO.md`・`RANKING.md`・`STAGE_LOOK.md`・`BREAK_ROUTINE.md`・`SOUND.md`・`TV_BROADCAST.md`・**台本を LLM に書かせる前に `LLM_CONTENT.md`**・`commentary/README.md`・`MEDIA.md`（動画の保管） |
+
+**記録**（経緯・測定の生の値）は、その経緯が要るときだけ見出しで探す: `docs/BOT_PDCA.md`・`docs/arena/*`・`docs/LEARNING_PLAN.md` の記録の節・`docs/plans/done/`（終わった指示書と報告。報告が出た指示書はここへ移す）・`docs/VERSIONS.md`。
 
 ---
 
@@ -159,13 +126,15 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 1. **軸の確認**: 変更が §1 のどれにも反しないか。分岐・姿勢の書き込み・物理で説明できない閾値を入れていないか。
 2. **調整値は `FighterTuning`（体・物理）か `BotStyle`/JSON（ボット）へ**。コードに数字を埋めない。値の横に「何の量か・なぜその値か（測った結果）」を書く。
 3. **版を上げる**:
-   - 体の物理・当たり・静的な形（リング・部屋の当たり判定を含む）を変えたら `Fighter.PhysicsVersion` を上げる。
+   - 体の物理・当たり・静的な形（リング・部屋・会場の当たり判定を含む）を変えたら `Fighter.BodyVersion`（旧名 `PhysicsVersion` は同じ値の別名）を上げる。
+   - 材料の値・材料の局所の式（`Aigis.Physics.Voxels`）を変えたら `MaterialTable.Version` を上げる。
    - ボットの判断を変えたら `BoxerBot.LogicVersion` を上げる。
-   - どちらも履歴は [docs/VERSIONS.md](docs/VERSIONS.md) の先頭に 1 行足す（コードの注釈は今の版の 1 行だけ）。並行の枝で番号がぶつかったら、マージで次の番号にして両方の枝の名前を書く。
+   - 結果を変えないはずの変更（整理・最適化・描画）は `bash tools/remote-same.sh` で確かめる（master との枝分かれの点と、名簿・武器・会場の 20 場面をビット単位で比べる）。
+   - 履歴は [docs/VERSIONS.md](docs/VERSIONS.md) の先頭に 1 行足す（コードの注釈は今の版の 1 行だけ）。並行の枝で番号がぶつかったら、マージで次の番号にして両方の枝の名前を書く。
    - 古い記録が再生できなくなるのは正しい（黙ってずれるより良い）。
-4. **シェーダー（`ShaderSource` の GLSL）を変えたら `PrecompiledShaders` の SPIR-V を作り直す**（shaderc で再コンパイルし、配列を置き換える。変更前に「今のソースを再コンパイルすると今の配列と一致する」ことを確かめてから）。
+4. **シェーダー（`ShaderSource` などの GLSL）を変えたら `PrecompiledShaders` の SPIR-V を作り直す**: コミットしてから `bash tools/remote-arena.sh src/Aigis.Render/PrecompiledShaders.cs -- shaders`（手元なら `... shaders --out 同じ道`）。変わった配列だけが置き換わる。忘れると `PrecompiledShadersSyncTests` が落ちる。GLSL の中は ASCII だけ。
 5. **テスト**: 新しい振る舞いには、それが物理として起きていることを数値で確かめるテストを書く（例: 「踏み込みながら打つと拳が速く、体はそのぶん遅くなる」）。バグ修正には再発防止のテストを 1 つ。期待値が物理として間違っていたらテストを直す（説明を添える）。テストが守るのは試合の面白さ・物理が壊れないこと・モデル間の関係（ボクセル ↔ 力学 ↔ 生理）で、見た目（形の寸法・当たる部位・色）は固定しない（目で見る: 7）。**金型を持たない**: 版ごとに取り直す固定のチェックサムや測った値の写しは書かず、同じビルドの中の比較（「教育が空 ≡ 教科書」など）か物理の不変量（順序・保存・単調）で書く。決定性は `ReplayTests`・`FixedSimulationTests` が見る。
-6. **テストは 2 段**: 変更中は速い段（`run.cmd test`、数分）、完了の前に全部（`run.cmd test all`、直列で約 1 時間。この PC は RAM が少ないので tower32 で 12 並びに回す: `bash tools/remote-test.sh`、約 5 分。raytrek は別の作業に使うので `--host raytrek` は頼まれたときだけ）。試合・長い物理を回すテストのクラスには `[TestCategory("slow")]` を付ける（目安: クラスで 3 秒以上）。調査用のクラスは名前に Probe を含め `[TestCategory("Probe")]` を付ける（目印で外す。通常のクラスに Probe のメソッドを置かない。`TestSuiteRulesTests` が見る）。README のテスト件数を合わせる。
+6. **テストは 2 段**: 変更中は速い段（`bash tools/remote-test.sh fast`、tower32 で約 4 分）、完了の前に全部（`bash tools/remote-test.sh`、12 並びで約 5 分）。この PC は RAM が少なく、手元のビルドとテスト（`run.cmd test [all]`）は途中で落ちることがある。終了コードは 0 = 走った物が全部通った（飛ばしたテストは一覧に出る）、1 = 落ちた・組めなかった（ビルドのエラーを表示する）。raytrek は別の作業に使うので `--host raytrek` は頼まれたときだけ。試合・長い物理を回すテストのクラスには `[TestCategory("slow")]` を付ける（目安: クラスで 3 秒以上）。調査用のクラスは名前に Probe を含め `[TestCategory("Probe")]` を付ける（目印で外す。通常のクラスに Probe のメソッドを置かない。`TestSuiteRulesTests` が見る）。増えたテストの件数は報告に「README の件数 +N」と書く（README は統合役が合わせる）。
 7. **目で見る**: 見た目・動きに関わる変更は、visual テスト（`.visualcheck/*.png`）か動画を作って**自分で中身を見てから**完了と言う。PNG があること・動画ができたことは正しさの証明ではない。動画は `py -3 tools/sheet.py <動画.mp4> [out.png] [--count 12] [--times 3.2,4.0]` で時刻入りのコマを格子に並べた 1 枚にして読む。
 8. **文書**: 仕組みを変えたら該当の `docs/*.md`（と `docs/GUIDE.html` の該当節）を直す。ボットや技を磨いたら `docs/BOT_PDCA.md` に、仮説 → 測った結果 → 採否を書き、生の記録を `docs/arena/` に残す。採否の比べ直し（使わなかった種・`PairedEvaluation.Confirm`）の結果は `docs/arena/confirm.jsonl` に 1 行の JSON で残る（新しい比べ直しの道具は `ConfirmLog.Append` を呼ぶ）。
 9. **コードレビュー**: 書いたら別の目（レビュー用のエージェント）で見る。指摘は直すか、直さない理由を言う。
@@ -184,7 +153,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | 速いテスト | `dotnet test tests/MiniRing.Tests --filter "TestCategory!=slow&TestCategory!=visual&TestCategory!=Probe"`（= `run.cmd test`） |
 | 全テスト | `dotnet test tests/MiniRing.Tests --filter "TestCategory!=visual&TestCategory!=Probe"`（= `run.cmd test all`。tower32 で 12 並び・約 5 分: `bash tools/remote-test.sh`） |
 | 調査用の Probe | `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~<名前>" --logger "console;verbosity=detailed"` |
-| 版 | `... version` |
+| 版・コマンドの引数 | `... version`・`... help <コマンド>` |
 | 総当たり | `... league --bouts 4 --seconds 60 --out docs/arena/<名前>.md`（名簿のキャラどうしは `rosterleague`） |
 | ドリル | `attacklab`・`finishlab`・`karatelab`・`drill`・`basics`・`formlab`・`guardlab`（引数は docs/TOOLS.md） |
 | 攻め・受けがどの段で失敗しているか（全部の打ちを読んで数える。武器・拳・蹴り・肘。**ファイターを直す前と後に**） | `py -3 tools/swinggeom/strikes.py --pairs jin:konrad,jin:edgar --bouts 8 --seed 1 --name <題> [--before <前の場所>] [--host tower32]` → `tally.md`・`compare.md`（diagnose-strikes スキル） |
@@ -212,51 +181,18 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 
 **しばらくの順番と合格の条件は `docs/plans/ROADMAP_2026-12-26.md`**（体の直しをまとめる → 体の版を固定 → 測り直す → 伸ばす。固定の進め方はユーザーの返事待ち）。
 
-続けるときは、先に引き継ぎの文書を読む。マージ済みの流れ（ボクセルの武器・スタミナと間合いの層）は各 docs にある。
+題ごとに、どこまで本体に入ったか・残り・引き継ぎの文書は [docs/STATUS.md](docs/STATUS.md)。**続きの作業・近い題に触るときは、先にその題を `Grep` で探して、その項だけを読む**（全部は読まない）。書くのは統合役。
+知らずに触ると間違える物だけをここに置く:
 
-- **技の進化と強化学習**（`claude/evo-p0b`、master に入った）: 次は P1d → PPO の P2。`docs/plans/EVO_HANDOFF_2026-11-17.md`。
-- **テレビ中継の生配信**（master に入った）: OBS 実機・実送信・1080p は未確認。`docs/plans/LIVE_STREAM_HANDOFF_2026-11-17.md`。
-- **エージェントの開発しやすさ**（`claude/agent-dx`、master に入った。枝は 2026-11-19 に片付けた）: `docs/plans/AGENT_DX_PLAN.md`（計画と記録）。進め方は `docs/WORKFLOW.md`。
-- **武器で倒れた相手へのとどめ**（退避中、枝 `shelf/ground-weapon-finish`。本体には無い）: 再開は枝の中の `docs/plans/GROUND_WEAPON_FINISH_SHELVED.md` から。
-- **間の層（攻めの番・守りの番）**（退避中、枝 `shelf/rhythm-layer`。本体には無い）: 再開は `docs/plans/RHYTHM_LAYER_SHELVED.md` から。
-- **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
-- **16 人対戦・オンライン（Lite = 超軽量ボクセル破壊）**（止まっている、2026-12-05。コードは枝 `shelf/lite-voxel-codex`、本体には無い）: L0〜L6 と最適化まで。16 人の物理は平均 14 ms（目標 10 ms に届かず。残りは Bepu と制御）。L7（PC 間の同じさ・送る量）・L9（文書）と、オンライン本体（通信）は未着手。再開は `docs/plans/LITE_VOXEL_ONLINE_HANDOFF_2026-12-12.md` から。止まっていた枝の棚卸しは `docs/plans/STALE_BRANCHES_2026-12-12.md`。
-- **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
-- **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
-- **物理レイヤーの整理**（完了、2026-12-10。P2〜P6・P8・P9 の前半・V10 の①②・体の版 125〜128 は master に入った）: 材料の倍率 0.4（V6）はユーザーの判断で近道のまま残す（DEBT「実物大の相似の換算」）。拳の速さ・乗る質量を実物へ寄せる段は、再開するとき `docs/plans/PUNCH_SPEED_HANDOFF.md` から（測った数字・否定した仮説・道具・順の案）。経緯は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md`。
-- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、0c25f060 まで master に入った、2026-12-09）: 頭を振るリズム・飛び込み（既定 0、教科書には入れず）・ムエタイの前足の蹴り（採用）まで。残り: フックキック・同じ足の二連の経路、飛び込みの後の余分な足（体の側）。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。飛び込み・後ろ足の蹴り・回避しながらの返しはボクサーの 7 つの教科書の既定に入った（ユーザーの判断、2026-12-12 に master、判断 89）。残り: 足の着地に合わせたジャブ（足の位相を読むコード）。
-- **武器戦の守り・倒れた相手への大振り**（master に入った、2026-12-14、LogicVersion 91〜100・体 129）: 守りの ThreatSpeed・構え、倒れた相手への攻めをラボの鍵の表で流す取り込み。残り（記録の欠けの調査・標本を増やした VFC の比べ・薙ぎと突き下ろしの型・ボクサーのパンチの取り込み）は `docs/plans/HANDOFF_WEAPON_GROUND_2026-12-14.md` から。
-- **ラボの武器の型**（`claude/lab-weapon-motions`・`claude/lab-weapons-chars`、master に入った、2026-12-11、判断 83〜88）: 刀・ロングソード（リヒテナウアーの 10 型を含む 26 型）・片手剣と盾・こん棒・バットの既定の型をラボの流れる型へ。エドガー・ショーンの教育を流れる型でやり直した（ジン・コンラートは教科書のまま）。2026-12-13（LogicVersion 97・98）に倒れた相手への攻め（袈裟・薙ぎ・十字）・刀・ロングソードの片手持ち（`TwoHanded = false`）・こん棒の持ち替えの口（`BoxingGame.Regrip`、ボットは呼ばない）を入れた。残り: 柄頭のおもり（体・材料の版）・キャラのファイルの片手の欄・持ち替えの判断・刀の同時の返しと守り（今の守りとの 2 重のモデルになる。設計から）。`docs/plans/LAB_WEAPON_MOTIONS_PLAN.md`。
-- **ファイターをファイルに・キャラ作りの道具・練習**（`claude/fighter-package`・`claude/boxer-training`・`claude/fighter-kit`、master に入った、2026-12-11）: 1 人 1 フォルダ（`roster/<id>/fighter.json`）、教科書は全部 JSON、`vgv-fighter`（new・check・bout・debug・train・pack・import・replay、配布の形で動く）、サンドバッグとミット（`trainlab`）、ゲームがユーザーのフォルダのファイターを読む、リプレイの形式 17。設計 `docs/plans/FIGHTER_PACKAGE_DESIGN.md`、説明書 `docs/FIGHTER_KIT.md`、練習 `docs/plans/BOXER_TRAINING_PLAN.md`。オリジナルの武器（`weapon/weapon.json`）と新しい名前の技（`moves/`）もファイルで持てる（`claude/custom-weapons-moves`、2026-12-23、リプレイの形式 26、見本 `sample-axe`・`sample-fists`）。残り: 新しい拳を人の操作のボタンに割り当てていない・はめる武器・鎖・左右 1 本ずつの武器・蹴りと肘と組み技のファイル。
-- **予備動作を読む守り**（master に入った、2026-12-18、既定は切・教科書には入れていない）: 振りかぶりから刃の軌道を読み、受けの置き所・体をずらす・受けるかの決めに使う（`SwingForecast`・`PathShortfall`、教育の値 `Forecast`・`StrikeSpeed`）。ドリルは差が床、試合は差なし。(1) は `forecastaudit` で答えた: 受けた打ちの 8 割は読めていたが自分の技の最中に当たっていた。技を捨てて守る打ちの競り（`Race`、既定は切）を入れても受けた打ちは減らず、外し・受けが 0.3〜0.5 s の予告に間に合っていない。(5) は §20.3: 守りの最中に受けた点の 56〜95% は決めた時の見積もりでも外せない打ち（決めたのが 0.03〜0.26 s 前）で、どの区分でも体は計画の向きへほとんど動いていない。次は (7) 外しの足が計画どおり体を運ばない理由、その後 (6)・(2)〜(4)。
-- **会場（ステージ）と掴み**（S0・S1・S1b・S4・G は master に入った、2026-12-19。S1c 解体現場（振り子の鉄球・崩れる壁・抜ける床・武器のボットも地形とプレスを読む、判断 130）・S2 駅のホーム（種付きの時刻表の電車・島式ホーム・ボットが電車を読む、判断 131・リプレイ形式 24）も master に入った。S2 の残り（ボットが打ち合い中に電車を避けない・退避スペース・風圧・電車の音・車内）は `docs/plans/STAGES_S2_HANDOFF.md`）: 会場のファイル（`games/MiniRing/Venues/`）・建設中のビル（リングの無い会場・材質の床・落ちた衝撃・ボットの地形の読み・横のカメラ・CC0 の見た目）・プレス工場（ベルト・油圧プレス）・レストラン（陶器の食器・動く机と椅子・関節で立つ粗いボクセルの NPC の店員と野次馬）・倒れた相手を引きずる / 持ち上げる・拾える物を振る / 投げる（近い武器の技・狙う投げ）。次は S2 駅。残り: 体が流れて落ちる不具合（足が浮いたままのステップ）・武器のボットは地形を読まない・店の物の接触が重い（NPC は 4 人に抑えた）・横から近づくと持ち上がらない。2026-12-23 に、解体現場の崩れて落ちる物と旋回するクレーン・会場の音（体 162・判断 132・形式 27）、ギミックを 1 フォルダ 1 個のパッケージに（G0〜G2、形式 28。残り G3 乱数・G4 モデル・G5 道具、プレスと電車の前触れの音）、レストランの店員と客が選手を引きはがす・突き飛ばす・皿を投げる（形式 29。NPC に倒された選手のダウンを数えるかは未決）も入った。`docs/plans/STAGES_PLAN.md`・`docs/plans/STAGE_GIMMICK_DESIGN.md`・`docs/plans/STAGES_S1_HANDOFF.md`・`docs/GRAB.md`。
-- **攻め・受けの打ちを全部読む道具**（master に入った、2026-12-22。読むだけ、版はそのまま）: `tools/swinggeom/strikes.py` と diagnose-strikes スキル。jin・konrad の受けでいちばん多い失敗は自分の技の最中に打たれること（`docs/WEAPON_DEFENSE.md` §35.4）。次はその直し（技を始める条件・選び方・経路のどれが効くかは未検証）。残り: 倒れた相手への攻め・3 人以上・ユーザーのフォルダのファイター・蹴りの命令は読めない（§35.5）。
-- **刀の攻めと総合訓練**（`claude/katana-one-cut` は体 160 まで master に入った、2026-12-23）: 首斬り・小手の経路は鍛え直したが、使っていない種で差が無く不採用（`docs/ONE_CUT.md` §7）。続けて武器の 6 人の教育を測り直し、使っていない種で上回る案は 0（`docs/WEAPON_DEFENSE.md` §37）。拳の選手も測り直した（`docs/BOT_PDCA.md`）。ジンは体格だけ変えた（筋肉 0.95 → 1.05、ユーザーの判断）。ノウハウは `docs/FIGHTER_TRAINING.md`、道具と記録は `docs/arena/total_training_2026-12-23/`。
-- **ジンの守り**（master に入った、2026-12-22、ジンの教育だけ・既定は切なので版はそのまま）: 型を読む・道の途中で迎える・脚で抜く・短く入る。使っていない種で被弾 −13%・頭 −18%、代わりに自分の当たり −15%、勝ちは差なし（`docs/WEAPON_DEFENSE.md` §36）。相手の振りに合わせて始めた技はカウンターになっていない（§36.5）。攻めと合わせた総合訓練は `docs/WEAPON_DEFENSE.md` §37。
-- **2026-12-19 の統合**（統合役、`docs/plans/HANDOFF_ALL_2026-12-19.md`）: 解体現場 S1c（判断 127・リプレイ形式 22）・床の物が浮かない（体 149）・ライトセーバー（材質 38、ヒカル。判断待ち 5 つは `docs/plans/HANDOFF_LIGHTSABER_2026-12-19.md`）・Luau の脳が見込みの守りを決める口・一本勝負の脳の進化の記録・刀の握りと手首（体 150）・試し斬りの竹（材質 39、`docs/TAMESHIGIRI.md`）・踏みつけで軸足を折って腰を落とす（判断 128）が master に入った。守りの決め直し（予測とのずれ）は不採用で記録だけ。続けて、ライトセーバーの焦げ・口が壊れる / 落とすと刃が消える（体 151）・刀の切れ味（腕の実効質量・刃先の楔、体 152）・全武器の受けとパリー（判断 129）・ヒカルの教育（踏み込みを抑える）・akira の調べ（武器の相手に入れない、直しは BoxerBot の側）も入った。その後、S2 駅のホーム（判断 131・リプレイ形式 24・Kenney の電車と ambientCG の砂利）・ライトセーバーの刃の色の火花と光と暗い部屋・raytrek で回した 3 本（受けの置き所の調べ（試合で刃に触れるのは 1〜2 割のまま、ドリルでは 8 割）・剣の折れの手の支え `HeldSupport`・ボクサーが武器の届きを読む `ReachEntry`/`ReachWait`。どちらも既定は切で不採用の記録）も入った。2026-12-20 に、粘る血の滴（描画）・竹の首の高さの試し斬り（jin の袈裟の候補は記録だけ、`docs/TAMESHIGIRI.md` §6）・プレスの油圧を MN 級に・横のカメラが手前の物を避ける・上段の受けの切り分け（読み始めが当たる 0.07 s 前、`docs/WEAPON_DEFENSE.md` §23）・踏みつけの床の支え（体 153、`FloorSupportShare`）も入った。手足が関節でちぎれると切り株と落ちた側から出血し、骨だけ折れて肉でぶら下がる間は出血しない（体 155、`docs/VOXEL_DAMAGE.md`）。足の追従は体 157 で master に入った（2026-12-22。立っている脚のサーボを速め、宙を運ぶ足を股のトルクで引く。着地の残りの p95 0.25 → 0.08 脚長、代わりに体を運ぶ外の水平の力が平均 31 → 40 % W に増えた。記録は `E:/repos/ClaudeProjects/vgv-media/feet-follow/final/`。`footlag` の道具もある）。ライトセーバーの火花は白 → 刃の色 → 黒へ冷め、斬った向きへ飛ぶ。ゲーム内のボクサー作成に顔と名前のランダム生成と顔のパラメータの調整が入った（あごの左右の張り出しを直した、体 156。ミットの「守ると返しを多く外す」試験は効き目 2〜3 点が種の揺れに埋もれ、守りが害にならないことだけを見る形にした）。ジンの首の高さの袈裟は試合の比べで差が無く採らない（`docs/TAMESHIGIRI.md` §6.6）。2026-12-21 に、刃どうしの 1 回の打ち合いで剣が折れていたのを直した（武器の鋼・樫の引張を人の値に、材料 6）・打ちごとの出来事の台帳 `StrikeLedger`・上段の受けの構え u1 は試合で頭への決着が減らず（初撃は 18 → 28）採らない（`docs/WEAPON_DEFENSE.md` §29）。残り: ラボの剣と盾の技（`RagdollBalanceVGV` の `lab/weapon-forms`）・刀の切れ味（`docs/BLADE_CUT_STUDY.md` §9）・剣の折れの案 A・C・打撃音の耳での確認・オフライン実況の収集。
-- **性能の改善計画**（`claude/perf-work`、P0〜P4 と P6 は master に入った、2026-12-25、体の版はそのまま）: 結果を変えない削り（触れない組の近道・割り当て・試合の前の GC・使い回し）と、ボクセルの見える面だけを GPU へ渡す描画（VR のレストラン p99 17.5 → 7.2 ms）。速さの上限は `docs/perf/budget.json`（`bash tools/remote-perf.sh` が見て、超えたら終了コード 3）。遊ぶ PC の下限は raytrek 級（i7-11700K、2026-12-25 のユーザーの決め）で、上限も合否も raytrek で見る: 13 場面とも平均・p99 は予算内。残り: 最大の 1 フレーム（6 人戦・VFC・刀のレストランの 17〜19 ms、目標 16.7）・VR の実機の値。`docs/plans/PERF_IMPROVEMENT_PLAN.md`・`docs/PERFORMANCE.md` §16・§17。
-- **多足の異星人**（`claude/multileg-creatures-27d289`、2026-12-23、体 163・材料 7・判断 133）: 四足のガルヴァ `galva` の攻めを鍛え、頭まで 2.28 m の六足オルグド `orgud` を足した。比べる道具は `beastlab`。残り: 振っている間に向きが次の狙いへ移る・足場の会場で地形の読みが効かない・オルグドは人間にほぼ全勝。2026-12-24 に足の運びを昆虫の歩き方にした（人の 3 倍の速さ、体 166・判断 136）。同じ日に、体の形・体色・青い血をファイルの値（`form`）から彫るようにし、狩り方を大きさで分けた（体 167。ガルヴァは回り込む追跡、オルグドは溜めの長い一振り。人間にはどちらも 18 試合中 17 勝）。続けて、人に這い登って食い破る 30 cm のジュルグ `julgu` を会場の仕掛けとして足した（`--venue hatchery`・`pestvideo`、版はそのまま。残り: 踏む・転がって払う判断、専用の音）。`docs/XENOBIOLOGY.md`・`docs/CHARACTERS.md` §14・`docs/BOT_PDCA.md`。
-- **朦朧とした体の踏ん張り**（`claude/brain-balance`、master に入った、2026-12-24、体 165・判断 135）: 意識の不足が釣り合いの感じ方・とっさの立て直し・見えを落とし、崩れかけに気づいて腰を沈めて踏ん張る。拳の試合のダウンは 1.33 → 0.88 回/試合、人の操作で強打を続けると 45 秒以内の決着が 24 試合中 15 → 10。残り: 踏ん張りがスタミナを使わない・名簿の総当たりの並びは未測定・人の操作で倒しきれないと感じるかはユーザーの確かめ待ち。`docs/plans/BRAIN_BALANCE_PLAN.md`。
-- **レストランの客と店員・銃**（`claude/restaurant-crowd-interact`、master に入った、2026-12-24、リプレイ形式 31）: 客は席で食べながら戦いを目で追い、危害を受けると怒る。マフィアの一組は拳銃を持ち、24 試合中 8 試合で撃つ。銃の枝 `claude/firearms-e46997` の `8698cd0fa` まで（9 種の銃・ボット・意図操作・VR の写像）も一緒に入った。銃の最新 2 コミット（対物ライフルの威力・反動で下がる・1 発ずつの込め直し）は `claude/ranking-500` と一緒に入った。残り: 会場の人に倒されたダウンを数えるかは未決・席を移した後の速さは未測定・VR 実機と音の耳での確認。`docs/FIREARMS.md`・`docs/plans/FIREARMS_PLAN.md`。
-- **剣の折れやすさ**（`claude/sword-snap-2-34dbd8`、master に入った、2026-12-24、材料 8）: 武器のしなりを折れの判定と同じ断面ごとの曲げモーメントから出し、刃が自分のセルを失う仕事は丸ごと払う。VFC 96 試合で武器の折れ 7 → 0（使っていない種の 32 試合だけなら 1 → 0 で、差とは言えない）。残り: 腕と脚の骨は古いしなりの式のまま・鋼が曲がったまま残らない・レストランで物が割れる数は比べていない。`docs/VOXEL_WEAPONS.md` §3.4。
-- **4 団体のランキングと棒術・長柄**（`claude/ranking-500`・`claude/bojutsu-grip-a518a6`、master に入った、2026-12-24、体 168〜170・判断 137〜139・リプレイ形式 32）: 種から作った 720 人・武器カタログ 120 本・WVC の 2 部門・剣道の VKF・ゲームモード「ランキング挑戦」。体やボットの判断を変えた後は `rankleague run --update yes`（約 1,200 試合・30〜40 分）で順位を取り直して `publish` する。棒は手の中でほとんど回らなくなり、長柄は刃で斬る・胸へ通す突きを出す。残り: 六尺棒の倒れた相手への攻め（突き下ろしで自分を削る・振り下ろしが浅い）・剣道の突きがほとんど決まらない。`docs/RANKING.md`・`docs/KENDO.md`・`docs/BOJUTSU.md`・`docs/WEAPON_CATALOG.md`。
-- **頭への刃の傷**（`claude/head-cut`、master に入った、2026-12-24、体 171・材料 9）: 髪は刃にだけ弱く、刃は向く側への動きで斜面でも切り進み、頭皮を抜けた武器の腕の運動量は頭蓋骨の後で渡す。速くて刃筋の通った頭への打ちで頭蓋骨が壊れるのは 25 中 1 → 24 中 13、総当たり 360 試合で切断・骨折・ダウンは差なし、konrad が強く・sean が弱くなった。残り: ランキングの取り直し（`rankleague run --update yes`）・頭皮の後の運動量の順番だけを見る単体テストが無い・長柄の柄でも髪が 5 % になる。`docs/BLADE_CUT_STUDY.md` §12。
-- **選手の服と番組の道具**（`claude/clothing-pbd`、master に入った、2026-12-25、描画だけで版はそのまま）: 場に合った服（衣装だんす）を、体に沿うボクセルの殻と、全部を布（PBD）にした服の 2 通りで持つ。動画の既定は布、ゲームの既定は殻（布は 1 コマ約 21〜23 ms）。体が布を突き抜けて見えないよう、布の外側の深度と比べて描く。長尺の番組を撮って組み立てる道具 `feature`・`tools/feature/` も入った。残り: ブーツの筒の貫通・`WindowedRenderer` は布の深度を使わない・種 3 の 4 人戦の撮影で exe が一度異常終了した（原因は未調査）。`docs/CLOTHING.md`。
-- **首の出血**（`claude/carotid-bleed`、master に入った、2026-12-25、体 172）: 頸動脈は断たれても縮まず激しく噴き、首の前寄りへ移した（剣士の 28 試合 56 人で切れた人 1 → 7、死 3 → 4、ダウンは同じ）。噴く血は裂けた傷口の縁から何本にも割れ、途中で大小の滴になり、首から胸へ伝う（描画だけ）。残り: 正面からの深さは約 4 cm で人（2 cm ほど）より深い（首のセルを細かくする作業が要る）・体の版が上がったのでランキングの取り直し（`rankleague run --update yes`）。`docs/VOXEL_DAMAGE.md`・`docs/DEBT.md`。
-- **顔の造形**（`claude/face-engine`、master に入った、2026-12-25、体 173）: 顔・髪・ひげを実寸の連続した式から作る（セルは 7 mm のまま、ユーザーの選択）。名前から決まる顔は別の顔になった。総当たり 182 試合でダウンは 194 → 201 回、決着したラウンドは 56 → 43（偶然でも起きる差だが、同じとは言い切れない）。`docs/CHARACTERS.md` §2.0。
-- **刃の無い武器の打撃**（`claude/blunt-contact`、master に入った、2026-12-25、体 174）: 打撃のエネルギーで拳の 3 倍掘る近道をやめ、ボクセルの接触が壊した分だけ体を壊す。残り: コンラートの勝率 80 → 93 %（強すぎるかはユーザーの判断）・握った武器の腹への打撃で息が詰まらない。`docs/CLUB_FIGHTING.md`。
-- **剣道を木刀・防具なしに**（`claude/kendo-bokuto`、master に入った、2026-12-25、リプレイ形式 33）: 袴と素足、型を木刀に合わせた。今の順位は体 171 の 946 試合で、体 172〜177 の後の取り直し（`rankleague run --update yes`、ほかの団体も）と、三本勝負か一本勝負かのユーザーの決めが残る。`docs/KENDO.md`。
-- **番組の道具と台本**（`claude/fight-films`、master に入った、2026-12-25、撮影の道具だけで版はそのまま）: 1 試合の番組・先を知らない実況のライブの版・『檻の五本立て』ほか。残り: 声と曲は耳で未確認・予想の当たり外れの判定を AI が間違えるので台本は人が読む。`docs/commentary/BOUT_SHOW.md`。
-- **ボディ打ちの効きと休みの応急処置**（`claude/body-blow-study`、master に入った、2026-12-26、体 175・176）: 皮膚の上からの圧力が筋肉・臓器へ届き、残る傷みと腹の反射を同じ圧力から出す。休みに包帯と添え木、全団体でゆっくりの再生。残り: raytrek の速さの上限を 13 場面中 5 場面が超えた（プレス工場の p99 6.3 / 上限 4.1 ms、ほかは 1〜10 %。変更の重さか試合の流れの差かを切り分け中）・起き上がりの中央値が 2.4 → 3.5 秒・握った武器の打撃は腹に効かない。`docs/VOXEL_DAMAGE.md`・`docs/arena/body_blow_2026-12-25.md`。
-- **握った武器の打撃の質量**（`claude/weapon-head-mass`、master に入った、2026-12-26、体 177）: 頭を揺らす運動量も、斬る側と同じ有効質量の衝突で運ぶ。剣の試合の決着は脳しんとうから出血へ移った。残り: こん棒・六尺棒が弱い（勝ち比 42 → 21 %・57 → 31 %、ユーザーが承知の上で採用。直すなら先の速さ・頭の重さの側で、質量は足し直さない）・武器の 1 打の音も軽くなるので耳での確認・武器カタログと VR は未測定。4 団体のランキングは体 171 のもので取り直していない。`docs/arena/weapon_head_mass_2026-12-25.md`・`docs/DEBT.md`。
-- **握った武器の打撃の圧力とショーンの棍棒**（`claude/blunt-weapon-speed`、master に入った、2026-12-26、体 178）: 握った武器の打撃も、拳・肘・蹴りと同じ圧力で体の中へ届く。ショーンの武器を 85 cm の樫の棍棒（名簿で初めての専用武器）にした。使っていない種の各 80 試合の勝ち比は、ショーン 17 → 21 %（棍棒だけなら 29 % で差あり、圧力まで入れると差とは言えない）・ダイチ 24 → 22 %、ほかの 4 人も差とは言えない。脳しんとうでの決着は減っていない（240 試合中 102 → 115）。残り: 六尺棒の弱さ（振り抜く型は使っていない種で差が無く不採用）・重い棍棒で守りの決めが遅い（7 → 14 %）・速さの上限（raytrek）・武器カタログ・VR は未測定。`docs/arena/blunt_weapon_speed_2026-12-26.md`。
-- **4 団体の番組・撲刀・はめる武器の手首**（`claude/tv-four-orgs-96cff4`、撲刀の `claude/bokuto-org-c54533` と `claude/tv-bokuto` を含む、master に入った、2026-12-28、体 179・判断 140・リプレイ形式 34）: 団体ごとに画面の違う番組の道具、剣道の VKF を撲刀（全日本撲刀連盟、主審・旗・たすき）へ、勝ち抜きの大会（けがの持ち越し）。グローブ・カタールの手首を柄を握る手と同じに固め、木刀どうしの音を高い「カッ」に。拳の 6 人の 120 試合でヴィクラムの勝ち点 27 → 34.5（ユーザーがこのままと決めた）・ヨアンドリ 16.5 → 9.5・骨折 0.05 → 0.15 回/試合（`docs/arena/worn_wrist_2026-12-28.md`）。残り: ランキングの取り直し（`rankleague run --update yes`）・速さの上限（raytrek）は未測定・刀を握る手首は 90° を越えて折れると止めが効かない（DEBT）・木刀の音は耳で未確認。`docs/BOKUTO.md`・`docs/commentary/NIGHT_SHOW.md`。
-- **ファイター・スタジオ**（未着手、2026-12-11）: MCP の口と 3D の窓でエージェントと対話しながらファイターを作る。計画 `docs/plans/FIGHTER_STUDIO_PLAN.md`、Codex（terra）向けの指示書 `docs/plans/CODEX_BRIEF_STUDIO_*.md`（S0〜S6）。
+- **本体に無い（枝だけ）**: 倒れた相手への武器のとどめ `shelf/ground-weapon-finish`・間の層 `shelf/rhythm-layer`・16 人対戦と超軽量ボクセル `shelf/lite-voxel-codex`。
+- **凍結**: 関節トルクだけで立つ・歩く。試合の体はホバーのまま。続けるのは枝 `claude/layers-boxing-1e2e27`（master へ入れない）と、ラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
+- **ユーザーの判断で近道のまま**: 材料の倍率 0.4（DEBT「実物大の相似の換算」）・こん棒と六尺棒の弱さ（打つ端の質量は足し直さない。DEBT・STATUS「握った武器の打撃の質量」）。
+- **順位表は古い版のまま**（体 171）。体・材料・ボットの判断を変えた枝がそろったら、統合役が `rankleague run --update yes`（約 1,200 試合・30〜40 分）で取り直して `publish` する。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）
 
-中身は [docs/DEBT.md](docs/DEBT.md)。ゲーム的な近道を入れたら DEBT.md に足し（§1.5）、関わる部分を触る前にその項目を読む。直したら項目を消す。
-項目: 重い物を持つ腕の共収縮・握った刃に乗る腕の質量・髪を切る強さと刃の向き・棒術・空手・トンファー・片手剣と盾・ムエタイの肘打ち・剣の連続の守り・剣の間に合う受け・バットの型・刀・ロングソードの増やした型・剣士のボットの蹴りと内側の技の近道・テコンドーの蹴り・キャラクター・休みの動作と小物・始め・休み・終わりのエモート・見えにくい身体状態・拳に乗る体の質量・腰の回りが拳に乗らない（master から）・台本の技のぎりぎりの値・拳の打撃の削れ方・体を支える力・脚を失った体・投げ・剣の柄の芯と削り切れた武器の分離・生成で重ねた武器・意識・首と脊椎・ダウンの判定・体の中へ届く圧力・スタミナと臓器の効き方・出血と脳の酸素・VR のプレイヤーにはスタミナの疲れが効かない・VR の浮いた武器・ラウンドの間の再生・応急処置・はめる物の近道・骨の曲げの実効値・折れた骨をつなぐ肉の固さ・力の抜けていく手・折れた武器の判断・倒れている間の手・起き上がろうとする試みの拍子・武器の接触の掃き直し・剣士の自分の体を避ける通り道・技の時計・肘の締めと拳の狙い・団体の見えない倍率・VFC の檻と団体のファイル・ボットの読み・戦略の層・VFC の再生と武器の支給・起き上がり・床に落ちた衝撃・倒れた体の掴みと足・釣り合いの PID・関節の靭帯・柔術の技・木の潰れを取り除く近道・手の物性を木の値で代用・握る拳の形と向き・左右の部位の格子と CT の体・間の層・顔の層・中継のバイタルモニター・関節のつなぎ・実物大の相似の換算・腰から打つ体・面白さの測り方の穴・バトルロイヤルの近道・つながりで分かれる体・脚の関節の開き・感覚を通らない真の値・見えない体の状態・エイリアンの材質の値は仮（極端）・はめた鎌の向きと倒れた相手への鎌・鎌の向きと前腕の揺れ・止まった HMD の足の踏み直し・かかとの連打の踏み直し・連打の腰の位相・konrad の斬り下ろしの教育・当たった直後のグローブの回り・肘の継ぎ目の隙間・脛の当たり・支えの対の仮想の足裏・立つ・歩くが 2 つのモデル・層のトルクは筋の上限・傷・疲れ・酸素の予算を通らない・支えの対・足の箱の接触のばねの上書き・重心の基準を足裏の中心の上に置く・層の目標 `LocomotionGoal` は入力の契約・層は 2 脚の人型・リング上の体だけ・多足の体と足の運び・層の高さの制御が実質効かない・部品を積んだ立つ制御の近道と未達・層のヨーの保持は向きが固定・基節の脚の関節の固さ・多足の立つ制御の近道と未達・六足は摩擦をクーロンにすると立てない・ロープに当たった体が滑り越える・仮想の足裏の広げ・摩擦を変えて期待値を緩めたテスト・会場の部品・サンドバッグの鎖と留め紐・袋の知覚・ミット打ちのミットとトレーナー・手にぶら下げた重さ・拾える物・掴みに行く腰の落とし方・プレス工場・ライトセーバーの刃・竹の的・選手の服・オリジナルの武器と新しい技・銃・脳の働きと釣り合い・這う小さな生き物
+中身は [docs/DEBT.md](docs/DEBT.md)（約 170 項目）。ゲーム的な近道を入れたら DEBT.md に足し（§1.5）、関わる部分を触る前にその項目を読む。直したら項目を消す。
+項目の名前の一覧は `Grep` で引く（`pattern: ^- \*\*[^*]+\*\*`・`-o: true`・`path: docs/DEBT.md`）。触る型・値の名前（`EdgeSection`・`MaxPushOut` など）でも引ける。
 
 ---
 

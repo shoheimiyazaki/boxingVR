@@ -40,7 +40,7 @@ public sealed class OpenAlAudioBackend : IAudioBackend
     /// <see cref="OpenAlAudioBackend"/> instance — see this type's own class doc comment (TASK-124)
     /// for why sharing one context is required rather than optional. Guarded by a lock because
     /// nothing about "which instance constructs/disposes first" is otherwise ordered — this is the
-    /// same explicit-synchronization posture <see cref="AudioMixer"/>'s own class doc comment
+    /// same explicit-synchronization posture <c>AudioMixer</c>'s own class doc comment
     /// requires of callers that touch a mixer from more than one thread, applied here to the one
     /// piece of state that is genuinely shared rather than per-mixer.</summary>
     private static class SharedContext

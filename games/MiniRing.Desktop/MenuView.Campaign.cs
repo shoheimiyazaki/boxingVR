@@ -72,8 +72,8 @@ internal sealed partial class MenuView
         else if (state.CampaignIndex == state.Boxers.Count)
         {
             label("新しいボクサー", 326, 124, 21, Gold);
-            label("体型・身長・教科書を選んで作ります。", 326, 156, 14, Pale);
-            label("何人でも作れます（1 人 1 ファイル）。", 326, 178, 14, Pale);
+            label("顔・名前・体はランダムで決まり、全部直せます。", 326, 156, 14, Pale);
+            label("何人でも作れて、後からも作り変えられます。", 326, 178, 14, Pale);
             label("体重の階級と戦績で出られる大会が決まり、", 326, 210, 14, Pale);
             label("新人戦 → ランキング戦 → タイトルへ。", 326, 232, 14, Pale);
         }
@@ -109,58 +109,8 @@ internal sealed partial class MenuView
         }
     }
 
-    // ── キャンペーン: 作る
-    private void DrawCreate(List<UiShapeDraw> shapes, MenuCanvas canvas, PlateFn plate, FrameFn frame, LabelFn label)
-    {
-        var type = CharacterMaker.BodyTypes[state.BodyTypeIndex];
-        var draft = state.Draft();
-        string[] names = ["体型", "身長", "教科書", "このボクサーで作る", "戻る"];
-        string[] values = [type.Label, string.Create(CultureInfo.InvariantCulture, $"{state.HeightCm} cm"), state.Textbooks[state.TextbookIndex]];
-        for (var i = 0; i < names.Length; i++)
-        {
-            var c = MenuLayout.CampaignRowCenter(i);
-            var selected = i == state.CreateIndex;
-            Row(plate, frame, c, MenuLayout.CampaignRowSize, selected);
-            label(names[i], c.X - (MenuLayout.CampaignRowSize.X / 2) + 14, c.Y - 9, 15, selected ? Gold : Pale);
-            if (i >= MenuState.CreateValueRows) { continue; }
-            var row = i;
-            var (left, right) = (MouseLayout.CreateArrow(row, -1).X, MouseLayout.CreateArrow(row, 1).X);
-            label(values[i], (left + right) / 2, c.Y - 9, 15, selected ? Gold : Pale, TextAnchor.Center, maxWidth: right - left - MouseLayout.ArrowSize.X - 4);
-            ArrowButtons(plate, frame, label, side => MouseLayout.CreateArrow(row, side), selected);
-        }
-
-        // 左の下: この体型・身長の全身（試合の体のボクセルから写す。値が止まってから作る）。
-        var preview = Preview(PreviewSlot.Create, state.DraftPreviewKey, state.DraftPreview, out var stale);
-        // 縮尺は名簿でいちばん背の高い人が収まる値（キャラ選択と同じ: 身長を変えると絵の背も変わって見える）。
-        BodyBox(shapes, canvas, plate, frame, label, CreatePreviewCenter, CreatePreviewSize, preview, stale,
-            MathF.Max(RosterTallestMeters, preview?.HeightMeters ?? 0f), "この体（正面）", Pale);
-
-        Panel(plate, frame);
-        label("見込み（体は寸法から）", 326, 124, 19, Gold);
-        label(string.Create(CultureInfo.InvariantCulture, $"身長 {draft.HeightCm} cm・体重 {draft.WeightKg} kg"), 326, 154, 14, Pale);
-        label(type.Note, 326, 176, 13, Dim, maxWidth: 270);
-        var y = 206f;
-        label("出られる新人戦（体重の階級で決まる）", 326, y, 13, Pale, maxWidth: PanelRight - 326);
-        y += 22f;
-        // この体重で入る階級の新人戦（団体ごとに 1 つ。身長・体型では弾かれない）。
-        foreach (var ev in CampaignEvents.All.Where(e => e.Tier == CampaignTier.Rookie && e.Division == e.Organization.DivisionOf(draft.WeightKg)))
-        {
-            label($"・{ev.Name}", 326, y, 13, Pale);
-            y += 18f;
-            foreach (var line in MenuText.Wrap(ev.Note, (PanelRight - 340) * canvas.Scale, 12 * canvas.Scale))
-            {
-                label(line, 340, y, 12, Dim);
-                y += 16f;
-            }
-        }
-    }
-
-    /// <summary>作る画面の全身の絵の枠（行の下、左の列）。</summary>
-    private static readonly Vector2 CreatePreviewCenter = new(162f, 300f);
-    private static readonly Vector2 CreatePreviewSize = new(280f, 150f);
-
     /// <summary>見込みの絵の置き場（同じ置き場の前の絵は、新しい絵ができるまで出しておく）。</summary>
-    private enum PreviewSlot { Create, WeightNow, WeightTarget, Opponent }
+    private enum PreviewSlot { WeightNow, WeightTarget, Opponent }
 
     /// <summary>値が止まってから絵を作るまでの間 [s]（スライダーを動かしている間に重い構築を積まない）。</summary>
     private const double PreviewSettleSeconds = 0.15;

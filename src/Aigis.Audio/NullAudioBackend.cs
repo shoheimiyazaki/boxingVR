@@ -7,7 +7,7 @@ namespace Aigis.Audio;
 /// view: <see cref="Play"/> returns a real handle, and <see cref="IsPlaying"/> reports a one-shot
 /// as active for the clip's own duration (looped voices stay active until explicitly stopped),
 /// and none of it throws. Used when no OpenAL device is available (headless CI, containers, audio
-/// hardware disabled) so <see cref="AudioMixer"/>'s bookkeeping — what is "playing", from where,
+/// hardware disabled) so <c>AudioMixer</c>'s bookkeeping — what is "playing", from where,
 /// at what volume — stays queryable per Hard rule 6 even with zero sound actually produced.
 /// </summary>
 public sealed class NullAudioBackend : IAudioBackend

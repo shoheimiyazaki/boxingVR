@@ -45,7 +45,7 @@ public interface IGame<in TInput> : IDisposable
 
     /// <summary>
     /// This frame's particle billboards — footstep dust, blood spray, explosions (see
-    /// <see cref="ParticleSystem"/>, whose <c>BuildInstances()</c> is the usual one-line body).
+    /// <c>ParticleSystem</c>, whose <c>BuildInstances()</c> is the usual one-line body).
     /// Drawn over the scene from <see cref="BuildRenderables"/> and under its debug lines.
     /// <para>
     /// A separate member with a default rather than a third element in
@@ -203,6 +203,15 @@ public interface IGame<in TInput> : IDisposable
     /// </para>
     /// </summary>
     public bool PrefersFullscreen => false;
+
+    /// <summary>
+    /// Whether the game wants the mouse captured right now: pointer hidden and held by the window, so
+    /// <c>InputSnapshot.MouseDelta</c> keeps reporting motion past the window's edge (mouse-look, or a
+    /// game that reads mouse GESTURES). A continuous preference exactly like <see cref="PrefersFullscreen"/>:
+    /// the host reads it every tick. The game must release it whenever a menu needs the pointer.
+    /// Default <see langword="false"/>.
+    /// </summary>
+    public bool CapturesPointer => false;
 
     /// <summary>
     /// TASK-149: this frame's whole-scene lighting (directional/ambient/point lights), passed to

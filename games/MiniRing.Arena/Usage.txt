@@ -2,6 +2,7 @@
   （どのコマンドにも --gpu-contact を付けられる: 武器の組の列を GPU（CUDA）で解く。GPU が無ければ CPU で解き、理由を出す。docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2）
   rosterleague [--wear id=glove,...] [--chars a,b,...] [--bouts N] [--seconds S] [--seed X] [--referee on|off] [--parallel N] [--set A=v,B=v [--ab on [--layered id]]] [--gameplan on|off|ab] [--matrix file.csv] [--overlay file.json] [--who id] [--techs file.tsv] [--out file.md]   名簿のキャラの総当たり（体格・距離の帯・打撃の表）
   weighin [--org ivf]   名簿の計量の表（体重・階級・王座とランキングの席。docs/ORGS.md）
+  orgduel --who <id> --opponents a,b --cands <案の JSON のフォルダ> --out x.jsonl [--org vkf] [--division d] [--bouts 2] [--seed 1] [--workers N]   団体の決まりのまま、1 人の教育の案を同じ相手・種・赤白で比べる（1 試合 1 行の JSON。順位の記録には残さない）
   rankings --org ivf [--division id] [--seeds 1,2] [--rounds 5] [--break S] [--crown on|off] [--out standings.json] [--report f.md]   階級ごとの総当たりでランキングを決め直す（組み込みの記録なので、使うにはビルドし直す）
   title --org ivf --winner id --loser id [--out standings.json]   試合の結果で王座とランキングを動かす
   circuit season|fight|register|challenge|profiles|report|verify [--org ivf] [--league league/ivf] [--workers N] [--events K] [--only 階級] [--limit N] [--bout id] [--out f.md]
@@ -80,6 +81,7 @@
   voxexport [--out boxer.vox] [--from current|generated]                         ボクサーの中身を .vox へ（Vengi・MagicaVoxel で直す）
   voxcheck --in boxer.vox [--install yes]                                        直した .vox を確かめ、生成との差を出す（yes でゲームに組み込む）
   weaponexport [--out weapons.vox] [--from current|generated]                    武器・はめる物の中身を .vox へ（256 を超える軸は塊に分ける）
+  shaders [--out src/Aigis.Render/PrecompiledShaders.cs]   組み込みの GLSL をコンパイルし直し、SPIR-V の配列と比べる（違えば 1）。--out で変わった配列だけを置き換えて書く。リポジトリの根で
   weaponcheck --in weapons.vox [--install yes]                                   直した武器の .vox を確かめ、生成との差を出す（yes でゲームに組み込む）
 ボットは名前（legacy, boxer, outboxer, swarmer, counter, slugger, champion）か、スタイルの JSON ファイルのパス。
 
@@ -139,7 +141,7 @@
   stancelab [--seeds N] [--only katana,bat] [--parallel N] [--out f.md] [--video a.mp4 --stance 0|1|2 [--delay S] [--downswing S] [--seed N] | --volley N --target 12 [--form poses] [--fresh 1] [--events f.txt] [--vvideo a.mp4]] [--ledger dir]  上段の受けの構えの単体評価（静止の防御・間に合う遅れ・構えまでの時間。--form poses は Studio の 3 姿勢の打ち、--fresh 1 は 1 回ごとに世界を作り直す、--events は打ち込みの台帳の行。docs/WEAPON_DEFENSE.md §27・§29）
   holdpose --pose x,y,z,方位角,仰角 [--weapon katana] [--seconds 5] [--seed N] [--out a.mp4] [--width W --height H]  静止した構えの確かめ（相手は立っているだけ。docs/WEAPON_DEFENSE.md §27）
   guardlab [--seeds] [--seed] [--parallel] [--seconds] [--out] [--only] [--variants] [--video] [--try] [--defender] [--forms] [--techniques] [--compare] [--ledger dir]
-  trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--steps] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
+  trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
   tameshigiri [--char jin] [--form|--forms flow-kesa,flow-do] [--tune textbook|trained] [--count 4] [--spacing 0.3] [--diameter 0.03] [--height 1.0] [--base 0.3] [--node 0.25] [--angle] [--distance -0.25] [--weld 60] [--seed] [--seeds] [--label] [--out x.csv] [--video x.mp4] [--slow 6] [--width] [--height-px] [--fps] | --probe free [--speeds 4,8,12,16] [--tilts 0,15,30,45]   竹の試し斬り（竹の列を 1 振りで何本断てるか。docs/TAMESHIGIRI.md）
   onecut [--gap] [--char] [--forms] [--tune] [--tune-set] [--aim] [--victims] [--seed] [--seeds] [--jobs] [--parallel] [--out] [--geom] [--video] [--slow] [--width] [--height] [--fps] [--bridges]   (docs/ONE_CUT.md)
   gunlab [--gun pistol|pistol45|pistol9|revolver|shotgun|overunder|smg|rifle|antimateriel|all] [--seconds 12] [--seed 1] [--trace] [--recoil] [--wound] [--video x.mp4]（--recoil / --wound と一緒なら、下がる全身 / 着弾を撮る） [--bouts 2 --red ramon --blue galva]

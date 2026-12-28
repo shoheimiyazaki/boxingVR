@@ -63,15 +63,7 @@ public sealed class SkinToneVisualTests
             }
         }
 
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CLAUDE.md")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var dir = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(dir);
+        var dir = TestPaths.VisualCheck();
         PngWriter.WriteRgba(Path.Combine(dir, $"skin_tone_{tag}.png"), Size * Columns, Size * all.Count, sheet);
     }
 }

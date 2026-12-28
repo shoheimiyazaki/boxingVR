@@ -897,7 +897,7 @@ internal sealed unsafe class PostProcessPipeline : IDisposable
         if (spirv.Length == 0)
         {
             throw new InvalidOperationException(
-                "PrecompiledShaders has no SPIR-V for the post-process pass. Run `dotnet run --project sandbox/ShaderRegenerator`.");
+                "PrecompiledShaders has no SPIR-V for the post-process pass. Run `miniring-arena shaders --out src/Aigis.Render/PrecompiledShaders.cs`.");
         }
 
         fixed (uint* code = spirv)

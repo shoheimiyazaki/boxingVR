@@ -85,10 +85,7 @@ internal static class HallSense
         }
 
         Console.WriteLine(text.ToString());
-        if (o.Get("out") is { } outPath)
-        {
-            File.WriteAllText(outPath, text.ToString());
-        }
+        o.WriteOut(text.ToString());
 
         return 0;
     }

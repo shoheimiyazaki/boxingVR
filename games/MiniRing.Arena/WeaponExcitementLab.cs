@@ -142,10 +142,7 @@ internal static class WeaponExcitementLab
         });
         var text = Report([.. results.Select(r => r!)], seconds, seed, o.Int("events", 0) != 0);
         Console.WriteLine(text);
-        if (o.Get("out") is { } outPath)
-        {
-            File.WriteAllText(outPath, text);
-        }
+        o.WriteOut(text);
 
         if (LedgerDir is { } dir)
         {

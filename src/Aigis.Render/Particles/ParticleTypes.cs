@@ -19,7 +19,7 @@ public enum ParticleBlend
 /// One camera-facing billboard to draw this frame — the particle equivalent of
 /// <see cref="PrimitiveInstance"/>, and like it a pure description with no simulation state:
 /// a caller that wants to draw particles from its own source (a replay, a hand-authored test
-/// scene, a future GPU sim) never has to own a <see cref="ParticleSystem"/>.
+/// scene, a future GPU sim) never has to own a <c>ParticleSystem</c>.
 /// </summary>
 /// <param name="Position">World-space centre of the billboard.</param>
 /// <param name="Size">World-space edge length of the (square) billboard. Non-positive means
@@ -43,11 +43,11 @@ public readonly record struct ParticleInstance(
 /// A reusable recipe for one burst of particles: what a "footstep dust puff" or "blood spray"
 /// <i>is</i>, independent of where and when it happens. Emission reads it, randomises within
 /// the jitter bands, and never stores a reference to it — so a preset in
-/// <see cref="ParticleEffects"/> can be a shared static, and a caller can tweak one with
+/// <c>ParticleEffects</c> can be a shared static, and a caller can tweak one with
 /// <c>with</c> (<c>ParticleEffects.Dust with { Count = 30 }</c>) without affecting anyone else.
 /// <para>
 /// Every jitter is a <i>fraction</i> (0..1) of its base value rather than an absolute range, so
-/// scaling an effect up or down (<see cref="ParticleSystem.Emit"/>'s <c>scale</c>) keeps its
+/// scaling an effect up or down (<c>ParticleSystem.Emit</c>'s <c>scale</c>) keeps its
 /// character instead of turning a big burst uniform and a small one chaotic.
 /// </para>
 /// </summary>
@@ -62,7 +62,7 @@ public readonly record struct ParticleGroundContact(Vector3 Position, float Impa
 
 public sealed record ParticleEffect
 {
-    /// <summary>How many particles one <see cref="ParticleSystem.Emit"/> call spawns.</summary>
+    /// <summary>How many particles one <c>ParticleSystem.Emit</c> call spawns.</summary>
     public int Count { get; init; } = 12;
 
     /// <summary>Mean lifetime in seconds. Must be positive.</summary>
@@ -79,7 +79,7 @@ public sealed record ParticleEffect
     public float SpeedJitter { get; init; } = 0.4f;
 
     /// <summary>Half-angle of the emission cone around the direction passed to
-    /// <see cref="ParticleSystem.Emit"/>, in degrees. 0 = a perfect beam, 180 = a full sphere
+    /// <c>ParticleSystem.Emit</c>, in degrees. 0 = a perfect beam, 180 = a full sphere
     /// (what a burst with no meaningful direction, like an explosion, wants).</summary>
     public float ConeDegrees { get; init; } = 45f;
 
@@ -130,7 +130,7 @@ public sealed record ParticleEffect
 
     /// <summary>
     /// Whether a particle from this recipe reports the moment it first reaches
-    /// <see cref="GroundY"/>, through <see cref="ParticleSystem.Step"/>'s optional callback.
+    /// <see cref="GroundY"/>, through <c>ParticleSystem.Step</c>'s optional callback.
     /// <para>
     /// Off by default because most effects are purely decorative and the callback is not free to
     /// reason about. It exists for the one thing a particle CANNOT express on its own: leaving a
@@ -145,7 +145,7 @@ public sealed record ParticleEffect
     public bool ReportsGroundContact { get; init; }
 
     /// <summary>Throws if this recipe could not produce a finite, drawable particle. Called by
-    /// <see cref="ParticleSystem.Emit"/> rather than in an initialiser so a preset stays a plain
+    /// <c>ParticleSystem.Emit</c> rather than in an initialiser so a preset stays a plain
     /// <c>record</c> that a caller can freely <c>with</c>-modify — the boundary that matters is
     /// the one where the values are actually consumed.</summary>
     /// <param name="paramName">The calling method's own parameter name, so the thrown exception

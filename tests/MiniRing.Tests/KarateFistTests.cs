@@ -18,15 +18,7 @@ public sealed class KarateFistTests
     [TestCategory("visual")]
     public void BareFist_CloseUp_FromFrontAndPalm()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "MiniRing.slnx")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.IsNotNull(root);
-        var output = Path.Combine(root.FullName, ".visualcheck");
-        Directory.CreateDirectory(output);
+        var output = TestPaths.VisualCheck();
         using var world = new PhysicsWorld(gravity: Vector3.Zero);
         var fist = Weapon.Create(world, WeaponKind.Fist, Vector3.Zero, Quaternion.Identity);
         using var renderer = new HeadlessRenderer(640, 640);
