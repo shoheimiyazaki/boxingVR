@@ -15,9 +15,6 @@ public sealed class GroundGrabTests
     /// <summary>持ち上がったと見る、相手の重心の上がり [m]（上体が腰の高さほどへ起きる）。軽い・重いで同じ式。</summary>
     private const float LiftedRise = 0.4f;
 
-    // 頭の側から胸を掴める倒れ方になる種（種 2 は横から近づいて腕が前へ伸び、どの体重でも持ち上がらない: docs/GRAB.md）。
-    private static readonly int[] Seeds = [1, 3];
-
     // 標準の相手は、2 人の顔を替えた 12 回の平均と割合で見る（2026-12-25、体の版 173）。倒れ方と引く足の拍子は頭の重さの 0.1 kg の違いで変わり、1 つの顔では種を替えても
     // 持ち上がりが同じ値になる（独立な標本にならない）。前は体が変わるたびに、1 m 引きずれる種を選び直していた。顔 16 通り × 種 2 つで測ると、体の版 171 と 172 は
     // 持ち上がりの平均 0.370・0.380 m、1 m 以上引きずれた回 17・18 / 32 で、差は無い。
@@ -38,13 +35,16 @@ public sealed class GroundGrabTests
     [TestMethod]
     public void LightOpponent_IsLifted_HeavyOpponentIsNot()
     {
-        foreach (var seed in Seeds)
+        // 倒れ方で 1 回の上がりは 0.03〜0.71 m と散るので、顔と種を替えた 12 回の中央値で見る（体の版 178・179 とも、軽い相手は約 0.5 m、重い相手は約 0.3 m）。
+        float Median(float ratio)
         {
-            var light = GroundGrabDrill.Run(0.6f, seed, dragSeconds: 0f);
-            var heavy = GroundGrabDrill.Run(1.5f, seed, dragSeconds: 0f);
-            Assert.IsTrue(light.Held && heavy.Held, $"seed {seed}: 掴めなかった");
-            Assert.IsGreaterThanOrEqualTo(LiftedRise, light.LiftRise, $"seed {seed}: 軽い相手（体重の比 0.6）の重心の上がり {light.LiftRise:F3} m");
-            Assert.IsLessThan(LiftedRise, heavy.LiftRise, $"seed {seed}: 重い相手（体重の比 1.5）の重心の上がり {heavy.LiftRise:F3} m");
+            var rises = Enumerable.Range(1, Faces).AsParallel().AsOrdered().WithDegreeOfParallelism(4)
+                .Select(i => GroundGrabDrill.Run(ratio, i, dragSeconds: 0f, grabberFace: FaceSpec.For($"red{i}"), downFace: FaceSpec.For($"blue{i}")).LiftRise).Order().ToArray();
+            Console.WriteLine($"体重の比 {ratio:F1}: {string.Join(" ", rises.Select(r => $"{r:F2}"))}");
+            return (rises[(Faces / 2) - 1] + rises[Faces / 2]) / 2f;
         }
+
+        Assert.IsGreaterThanOrEqualTo(LiftedRise, Median(0.6f), "軽い相手（体重の比 0.6）の重心の上がりの中央値 [m]");
+        Assert.IsLessThan(LiftedRise, Median(1.5f), "重い相手（体重の比 1.5）の重心の上がりの中央値 [m]");
     }
 }
