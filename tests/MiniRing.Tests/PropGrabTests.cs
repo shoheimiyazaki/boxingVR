@@ -184,28 +184,29 @@ public sealed class PropGrabTests
     }
 
     /// <summary>
-    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 軽い物（片手の瓶・両手の板）は、種ごとに距離・回り込み・構える長さが変わっても、
-    /// 2〜4 m（板は 2・3 m）の投げの過半が青の体に当たる。種 1 つの当たり外れには頼らず、種 3 つの割合の床で見る。
+    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 片手の瓶は 2〜4 m、両手の板・鉄パイプは 2・3 m で、種ごとに距離・回り込み・構える長さが変わっても、
+    /// 投げの 4 割以上が青の体に当たる。種 1 つの当たり外れには頼らず、12 の種の割合の床で見る。
     /// </summary>
     [TestMethod]
     [TestCategory("slow")]
     public void ThrowDrill_LightProps_HitOftenOverManySeeds()
     {
-        // 板の当たる割合は 2・3 m で 48 回中 30 回（体の版 171・172 とも、2026-12-25）。3 つの種の過半数では偶然で落ちるので、12 の種（顔も替える: 1 つの顔では足の拍子が揃い、独立な標本にならない）の 4 割以上で見る。
-        foreach (var (kind, distances) in new[] { (WeaponKind.Bottle, new[] { 2f, 3f, 4f }), (WeaponKind.Plank, new[] { 2f, 3f }) })
+        // 両手で投げる物（板・鉄パイプ）は合わせて数える。体の版 180 で、添える手が柄を握った固い手首になり（前は素手の拳のゆるい手首のまま）、2 m・3 m の 48 投ずつの当たりは
+        // 板 40・16 → 14・31、鉄パイプ 6・7 → 33・29、合わせて 192 投中 69 → 107。12 の種（顔も替える: 1 つの顔では足の拍子が揃い、独立な標本にならない）の 4 割以上で見る。
+        foreach (var (kinds, distances) in new[] { (new[] { WeaponKind.Bottle }, new[] { 2f, 3f, 4f }), (new[] { WeaponKind.Plank, WeaponKind.IronPipe }, new[] { 2f, 3f }) })
         {
             var hits = 0;
             var count = 0;
-            foreach (var distance in distances)
+            foreach (var (kind, distance) in from k in kinds from d in distances select (k, d))
             {
                 var throws = Enumerable.Range(1, 12).AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(seed => ThrowDrill.Run(kind, distance, seed, throwerFace: FaceSpec.For($"red{seed}"), targetFace: FaceSpec.For($"blue{seed}"))).ToList();
                 Assert.IsTrue(throws.All(r => r.Held && r.Thrown), $"{kind} {distance} m: 拾って投げた");
                 hits += throws.Count(r => r.Hit);
                 count += throws.Count;
+                Console.WriteLine($"{kind} {distance} m: 当たり {throws.Count(r => r.Hit)}/{throws.Count}");
             }
 
-            Console.WriteLine($"{kind}: 当たり {hits}/{count}");
-            Assert.IsGreaterThanOrEqualTo(0.4f * count, (float)hits, $"{kind}: 当たり {hits}/{count}");
+            Assert.IsGreaterThanOrEqualTo(0.4f * count, (float)hits, $"{string.Join("・", kinds)}: 当たり {hits}/{count}");
         }
     }
 
