@@ -63,7 +63,12 @@ internal static class RankingCommand
             var made = ProspectFactory.All(RankingConfig.Of(id), Organizations.Get(id), taken);
             foreach (var p in made)
             {
-                File.WriteAllText(Path.Combine(FightersDir, $"{p.Character.Id}.json"), p.Json);
+                var path = Path.Combine(FightersDir, $"{p.Character.Id}.json");
+                if (!File.Exists(path) || !IsTrained(File.ReadAllText(path)))
+                {
+                    File.WriteAllText(path, p.Json);
+                }
+
                 taken.Add(p.Character.Id);
                 written.Add(p.Character.Id);
             }
@@ -71,14 +76,18 @@ internal static class RankingCommand
             Console.Error.WriteLine($"{id}: {made.Count} 人（武器 {made.Count(p => p.Character.Weapon is not null)} 人・{made.Select(p => p.Character.Weapon).Distinct().Count(w => w is not null)} 種）");
         }
 
-        foreach (var stale in Directory.EnumerateFiles(FightersDir, "*.json").Where(p => !written.Contains(Path.GetFileNameWithoutExtension(p))).ToList())
+        foreach (var stale in Directory.EnumerateFiles(FightersDir, "*.json").Where(p => !written.Contains(Path.GetFileNameWithoutExtension(p)) && !IsTrained(File.ReadAllText(p))).ToList())
         {
-            File.Delete(stale); // このコマンドが作った物だけの置き場
+            File.Delete(stale); // このコマンドが作ったまま（鍛えていない）の物だけ
         }
 
         Console.Error.WriteLine($"→ {FightersDir}（{written.Count} 人。組み込みなのでビルドし直す）");
         return 0;
     }
+
+    /// <summary>作った後に鍛えた選手か（育ちの記録に、種からの生成 <c>kind: generated</c> のほかの行がある）。作り直しで上書きも削除もしない。</summary>
+    internal static bool IsTrained(string json)
+        => System.Text.Json.Nodes.JsonNode.Parse(json)?["record"] is System.Text.Json.Nodes.JsonArray record && record.Any(r => (string?)r?["kind"] != "generated");
 
     /// <summary>全団体を子のプロセスで同時に回す（各団体の回の終わりの待ちを、ほかの団体が埋める）。--workers は全部の合計、--league は団体ごとのフォルダの親。</summary>
     private static int RunAll(Options o)

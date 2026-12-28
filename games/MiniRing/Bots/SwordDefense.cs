@@ -95,6 +95,9 @@ namespace MiniRing.Bots;
 /// 振り抜いた刃は戻るまで受けにも打ちにも使えず、その間は <paramref name="HoldTime"/> より短いことが多い。隙が見えなければ、今まで通り HoldTime の後に返す。false は旧。</param>
 /// <param name="CounterByArrival">返しの技を、踏み込みと詰める歩きまで含めて最初の打ちが着く時間（<see cref="SwordsmanBot.ArrivalFrom"/>）÷ 教科書の重みの小さい順に選ぶか。
 /// false は旧（間合いの近さ、<paramref name="CounterByReach"/> なら今の距離のまま届く時刻）: 踏み込んで返す遠さではどの技も届かず、重みを見ない間合いの近さで選ぶ。</param>
+/// <param name="Preempt">出ばな: 相手の武器が体から離れていく（振りかぶる）間、そこから返って着くまでの時間（<see cref="SwingForecast.Arrival"/>）より、自分の技の最初の打ちが
+/// この秒数以上早く着く（<see cref="SwordsmanBot.ArrivalFrom"/>）なら、守りも休みも待たずに打つ。比べるのは 2 つの着く時間だけで、技の種類は見ない
+/// （振りかぶりの要らない突きが、いちばん早く着く技になりやすい）。負なら相打ち気味でも出る。null（既定）は旧: 出ばなを打たない。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
@@ -104,7 +107,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
     float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f,
-    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false)
+    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false, float? Preempt = null)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);

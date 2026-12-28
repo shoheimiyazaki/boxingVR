@@ -124,6 +124,12 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// <summary>パッケージの技（moves/）。</summary>
     public FighterMoves Moves { get; init; } = FighterMoves.None;
 
+    /// <summary>
+    /// 目録の <c>moves</c> に書かれた技のファイルの中身（1 つのファイルのキャラが自分の技を持つ口。無ければ空）。<see cref="CharacterFile.ToNode"/> がそのまま書き戻す。
+    /// 解決した物は <see cref="Moves"/>。
+    /// </summary>
+    public IReadOnlyList<System.Text.Json.Nodes.JsonObject> InlineMoves { get; init; } = [];
+
     /// <summary>教科書に、この人の新しい拳・連打を足した物（教育を重ねる前。新しい技が無ければ教科書そのもの）。</summary>
     public BotStyle Textbook => Moves.AddTo(BotCatalog.Style(StyleName));
 

@@ -256,10 +256,14 @@ public static class CharacterRoster
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries, source) with { PackageHash = source.Hash, Moves = source.Moves, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
-                if (source.Moves.Flows.Count > 0 && !(character.Weapon is { } held && FormSwordsman.HasForms(held)))
+                var inline = ToInlineMoves(dto.Moves);
+                var moves = inline.Count == 0 ? source.Moves
+                    : source.Moves.IsEmpty ? FighterPackage.ReadInlineMoves(inline)
+                    : throw new InvalidDataException("技は目録の moves か、フォルダの moves/ のどちらか一方に書いてください。");
+                var character = ToCharacter(dto, Countries, source) with { PackageHash = source.Hash, Moves = moves, InlineMoves = inline, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
+                if (moves.Flows.Count > 0 && !(character.Weapon is { } held && FormSwordsman.HasForms(held)))
                 {
-                    throw new InvalidDataException($"武器の型の技（kind: flow。{string.Join("・", source.Moves.Flows.Keys)}）がありますが、型で動く武器を握っていません（body.weapon）。");
+                    throw new InvalidDataException($"武器の型の技（kind: flow。{string.Join("・", moves.Flows.Keys)}）がありますが、型で動く武器を握っていません（body.weapon）。");
                 }
 
                 ValidateEducation(character, known);
@@ -521,6 +525,9 @@ public static class CharacterRoster
         return new CharacterEducation(e.Style ?? new JsonObject(), vs, e.WeaponBot);
     }
 
+    private static IReadOnlyList<JsonObject> ToInlineMoves(List<JsonObject?>? moves)
+        => [.. (moves ?? []).Select((m, i) => m ?? throw new InvalidDataException($"moves[{i}] が null です。"))];
+
     private static IReadOnlyList<JsonObject> ToRecord(List<JsonObject?>? record)
         => [.. (record ?? []).Select((r, i) => r ?? throw new InvalidDataException($"record[{i}] が null です。"))];
 
@@ -762,6 +769,9 @@ public static class CharacterRoster
         public BodyDto? Body { get; init; }
         public string? Textbook { get; init; }
         public EducationDto? Education { get; init; }
+
+        /// <summary>技のファイルの中身の並び（moves/*.move.json と同じ形。1 つのファイルのキャラが技を持つ口）。</summary>
+        public List<JsonObject?>? Moves { get; init; }
         public List<JsonObject?>? Record { get; init; }
         public CharacterProfile? Profile { get; init; }
     }

@@ -118,6 +118,11 @@ public static partial class CharacterFile
             ["vs"] = vs,
             ["weaponBot"] = education.WeaponBot?.DeepClone(),
         };
+        if (character.InlineMoves.Count > 0)
+        {
+            root["moves"] = new JsonArray([.. character.InlineMoves.Select(m => (JsonNode)m.DeepClone())]);
+        }
+
         root["record"] = new JsonArray([.. character.Record.Select(r => (JsonNode)r.DeepClone())]);
         return root;
     }

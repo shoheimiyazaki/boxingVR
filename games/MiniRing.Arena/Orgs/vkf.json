@@ -81,7 +81,7 @@
       "aiuchiSeconds": 0.1, "readySeconds": 2.5, "resetSeconds": 10, "foulLimit": 2
     }
   },
-  // 出場: 木刀は団体が渡すので、誰でも出られる（ボクサーも、刀の選手も）。型は木刀で一本になる 面・小手・胴・突き とその連続だけ（袈裟・体当たり・投げは使わない）。
+  // 出場: 木刀は団体が渡すので、誰でも出られる（ボクサーも、刀の選手も）。使える技の制限は無い（2026-12-28 ユーザーの決め。それまでは面・小手・胴・突きとその連続の 13 本だけ）。一本になるのは今までどおり面・小手・胴・突きの有効打突だけなので、ほかの技は一本にならない。
   "entry": {
     "gear": null,
     "weapons": true,
@@ -109,9 +109,7 @@
         "flow-tsuki": { "Reach": -0.1, "Lift": 0.4, "Tilt": 0.5, "Yaw": 0, "Follow": 1 },
         "flow-katate-tsuki": { "Reach": -0.1, "Lift": 0.4, "Tilt": 0, "Yaw": -0.25, "Follow": 1 }
       }
-    },
-    "forms": ["flow-men", "flow-kote", "flow-do", "flow-gyaku-do", "flow-tsuki", "flow-katate-tsuki", "flow-kirikaeshi", "flow-kote-men", "flow-men-do", "flow-men-tsuki",
-      "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-hiki-do"]
+    }
   },
   // どちらの部も無差別。並びの先（木刀之部）が本籍で、ランキングを持つ。真剣之部は握る物と、日本の選手だけが出られることが違い、規則は同じ（docs/BOKUTO.md §5）。順位はまだ無い。
   "divisions": [

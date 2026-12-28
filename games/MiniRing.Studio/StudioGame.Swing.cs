@@ -100,6 +100,7 @@ internal sealed partial class StudioGame
     {
         _swingRecorded = false;
         _swingPath = null;
+        _bench.Use(SwingStore.Own(_root, fighter), SwingStore.StandoffsOf(fighter));
         if (Interlocked.Exchange(ref _pendingSwing, null) is { } name) { OpenNamed(fighter.Id, name); }
         var body = CharacterBout.For(fighter, CharacterRoster.All.First(c => c.Id != fighter.Id), 1, referee: false);
         var weapon = _bench.Weapon;
@@ -360,6 +361,7 @@ internal sealed partial class StudioGame
         SwingOpponent.Guard => "中段に構えて動かない",
         SwingOpponent.Bare => "素手で立つ",
         SwingOpponent.Defend => "受ける・かわす",
+        SwingOpponent.Raise => "振り上げて面を打ってくる",
         _ => "竹 1 本",
     };
 

@@ -73,30 +73,45 @@ public sealed class KendoTests
         Assert.IsTrue(corners.PlayerTwoHanded && corners.CpuTwoHanded);
     }
 
-    /// <summary>使うのは団体が許した型だけ: 武器の種類ごとの技（木刀の「脛から面」など）も、刀の選手が自分で鍛えた型（袈裟など）も重み 0。</summary>
+    /// <summary>撲刀に使える技の制限は無い（2026-12-28）: 団体の重みに加えて、木刀の種類の技（「脛から面」など）も、選手が自分で鍛えた型（袈裟など）も候補に入る。</summary>
     [TestMethod]
     [DataRow("jin", DisplayName = "刀の選手")]
     [DataRow("yoandry", DisplayName = "ボクサー")]
-    public void OnlyTheAllowedFormsAreUsed(string id)
+    public void AnyFormMayBeUsed(string id)
     {
+        Assert.IsNull(Vkf.Entry.Forms);
         var (fighter, _, _) = OrgBouts.Enter(Vkf, CharacterRoster.Get(id), CharacterRoster.Get("konrad"));
+        var weights = fighter.WeaponStyle!.TechniqueWeights!;
+        foreach (var name in new[] { "flow-men", "flow-kote", "flow-do", "flow-kesa", "katana-sune-men" })
+        {
+            Assert.IsGreaterThan(0f, weights[name], name);
+        }
+    }
+
+    /// <summary>使える技の一覧（<c>entry.forms</c>）を持つ団体では、一覧の型だけが候補に残る（ほかは、武器の種類の技も自分で鍛えた型も重み 0）。</summary>
+    [TestMethod]
+    [DataRow("jin", DisplayName = "刀の選手")]
+    [DataRow("yoandry", DisplayName = "ボクサー")]
+    public void AListOfFormsLimitsWhatIsUsed(string id)
+    {
+        var listed = Vkf with { Entry = Vkf.Entry with { Forms = ["flow-men", "flow-kote"] } };
+        var (fighter, _, _) = OrgBouts.Enter(listed, CharacterRoster.Get(id), CharacterRoster.Get("konrad"));
         var style = fighter.WeaponStyle!;
-        var used = style.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
-        CollectionAssert.AreEquivalent(Vkf.Entry.Forms!.ToList(), used);
+        CollectionAssert.AreEquivalent(listed.Entry.Forms!.ToList(), style.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList());
         var unlisted = Bots.FormSwordsman.FormNames(fighter.Weapon!.Value).Concat(style.FlowMoves?.Keys ?? []).Where(n => !style.TechniqueWeights!.ContainsKey(n)).ToList();
         Assert.AreEqual(0, unlisted.Count, $"重みの無い技は選ばれうる: {string.Join(", ", unlisted)}");
     }
 
-    /// <summary>ランキングの選手は全員が木刀で、得意技は使ってよい型から選ばれている。</summary>
+    /// <summary>ランキングの選手は全員が木刀で、得意技は木刀の技の名前にある。</summary>
     [TestMethod]
-    public void EveryRankedSwordsmanHasASignatureTheRulesAllow()
+    public void EveryRankedSwordsmanHasASignatureOfTheIssuedSword()
     {
         foreach (var fighter in RankedPool.Ids.Select(id => RankedPool.Find(id)!).Where(f => f.Org == "vkf"))
         {
             Assert.AreEqual(Vkf.Entry.Issue, fighter.Weapon, fighter.Id);
             foreach (var (name, _) in fighter.Education.WeaponBot?["TechniqueWeights"]?.AsObject() ?? [])
             {
-                CollectionAssert.Contains(Vkf.Entry.Forms!.ToList(), name, fighter.Id);
+                Assert.IsTrue(WeaponCatalog.Textbook(fighter.Weapon!.Value).TechniqueWeights!.ContainsKey(name), $"{fighter.Id}: {name}");
             }
         }
     }
@@ -121,7 +136,7 @@ public sealed class KendoTests
         }
     }
 
-    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技の重み・補正・拍子）はその上に残る。使ってよい一覧に無い型は、選手が重みを書いても・自分の技として持ち込んでも 0。</summary>
+    /// <summary>団体の、渡す武器の教科書への差分（型の重み・補正）が選手に届き、選手の自分の教育（得意技の重み・補正・拍子）はその上に残る。自分で鍛えた型の重みと、持ち込んだ新しい技もそのまま届く。</summary>
     [TestMethod]
     public void TheIssuedWeaponCarriesTheOrganizationsTuning()
     {
@@ -159,8 +174,8 @@ public sealed class KendoTests
         Assert.AreEqual(0.123f, taught["Rest"]!.GetValue<float>());
         Assert.AreEqual(0.07f, taught["Forms"]!["flow-men"]!["Reach"]!.GetValue<float>(), "団体の差分が選手の教育を上書きした");
         Assert.AreEqual(mine, weights["flow-men"]!.GetValue<float>());
-        Assert.AreEqual(0f, weights["flow-kesa"]!.GetValue<float>(), "使ってよい一覧に無い型");
-        Assert.AreEqual(0f, weights["own-cut"]!.GetValue<float>(), "持ち込んだ新しい技");
+        Assert.AreEqual(9f, weights["flow-kesa"]!.GetValue<float>(), "自分で鍛えた型の重み");
+        Assert.IsTrue(entered.Moves.Flows.ContainsKey("own-cut"), "持ち込んだ新しい技");
     }
 
     /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>
@@ -222,13 +237,13 @@ public sealed class KendoTests
         Assert.AreEqual(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, plain).X, "線が無ければ、まだ縁は遠い");
     }
 
-    /// <summary>真剣之部は木刀之部と、握る物と出られる国だけが違う: 審判の線・時間・試合場・使ってよい型は同じで、刀には木刀に合わせた型の補正を掛けない（docs/BOKUTO.md §5）。</summary>
+    /// <summary>真剣之部は木刀之部と、握る物と出られる国だけが違う: 審判の線・時間・試合場は同じで、刀には木刀に合わせた型の補正を掛けない（docs/BOKUTO.md §5）。</summary>
     [TestMethod]
     public void TheLiveBladeDivisionChangesOnlyTheSword()
     {
         var live = Vkf.In(Vkf.Division("shinken"));
         Assert.AreEqual(Vkf.Match, live.Match);
-        CollectionAssert.AreEqual(Vkf.Entry.Forms!.ToList(), live.Entry.Forms!.ToList());
+        Assert.IsNull(live.Entry.Forms);
         Assert.AreEqual(WeaponKind.Katana, live.Entry.Issue);
 
         var (jin, takumi, division) = OrgBouts.Enter(live, CharacterRoster.Get("jin"), CharacterRoster.Get("takumi-ishiguro"));
@@ -236,8 +251,6 @@ public sealed class KendoTests
         foreach (var fighter in new[] { jin, takumi })
         {
             Assert.AreEqual(WeaponKind.Katana, fighter.Weapon);
-            var used = fighter.WeaponStyle!.TechniqueWeights!.Where(p => p.Value > 0f).Select(p => p.Key).ToList();
-            CollectionAssert.AreEquivalent(live.Entry.Forms!.ToList(), used, fighter.Id);
         }
 
         var textbook = WeaponCatalog.Textbook(WeaponKind.Katana).Forms?.GetValueOrDefault("flow-men");

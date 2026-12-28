@@ -15,6 +15,9 @@
   "weaponEducation": [ { "key": "Rest", "min": 0.4, "max": 1.8 } ],
   // rounds は決まり（Orgs/vkf.json の match.rounds: 本戦 + 延長 2）が決めるので、どの段も同じ 3。
   "ranking": { "orderBase": 5000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 3, "titleRounds": 3, "placementRounds": 4,
+    // 選手の得意技を選ぶ一覧（一本になる 面・小手・胴・突き とその連続）。使ってよい技の決まりではない（制限は 2026-12-28 に廃止。Orgs/vkf.json）。変えると 130 人の得意技が変わる。
+    "signatureForms": ["flow-men", "flow-kote", "flow-do", "flow-gyaku-do", "flow-tsuki", "flow-katate-tsuki", "flow-kirikaeshi", "flow-kote-men", "flow-men-do", "flow-men-tsuki",
+      "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-hiki-do"],
     // 軽い更新（run --update yes、docs/RANKING.md §2）: 前の記録の重み・順位決定戦の回数・総当たりの人数（王者を含む）。
     "update": { "oldWeight": 0.5, "placementRounds": 2, "roundRobin": 8 } }
 }

@@ -61,6 +61,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `mind.scripts` | | 脳のスクリプト（Luau）の入口 1 本 `["mind/brain.luau"]`（§3.1）。パッケージ（フォルダ）でだけ読める |
 | `extends` | | 予約（段 P1）。書くと断る |
 | `profile` | | 紹介と実況の資料。`age` 16〜70、`heightCm`・`weightKg` は **体から決まる値と同じ**（違えば断る。`fit-profile` で直る）、`fightRecord`（wins・losses・draws・kos、kos ≤ wins）、文字の欄と文字の並び（career・strengths・weaknesses・hobbies・episodes・commentaryNotes、どれも空でない） |
+| `moves` | | 自分の技の並び（中身は `moves/*.move.json` と同じ）。1 つのファイルのキャラ用。パッケージでは `moves/` のフォルダを使う（両方には書けない） |
 | `record` | | 育ちの記録（`train` が 1 件ずつ足す: §5.5） |
 | `locales` | | 言語ごとの上書き（`en` など）。`new` は外す（雛形の名前が残るため） |
 
@@ -413,6 +414,8 @@ MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `st
 - **結果**: 切っ先の最大の速さと、当たった所・刃筋・一本になったか。ならなければ足りない条件を言う。判定は撲刀と同じ `PointRules.Bokuto`（`Orgs/vkf.json` と一致することをテストが見る）。
 - **保存** `S`: 自分のフォルダの武器を持つファイターなら `<id>/moves/<名前>.move.json`（試合でも使える。厳しい読み込みを通らなければ元へ戻す）、組み込みのファイターなら `_waza/`（下書き）。
 - 手本の「面」はそのままだと頭の横を抜けて体に当たる。`Shift+←` で 4〜5 回（約 0.2〜0.25 rad）左へ回すと面に入る。
+- **振り上げてくる相手**（`O` で選ぶ「振り上げて面を打ってくる」）: 中段から試合と同じ踏み込みで面を振りかぶってくる。打ち手は待ち、振りかぶりを読んで、相手の打ちより先に着くなら出る（出ばな。教育の `Defense.Preempt`、`SwordDefense`。既定は切）。踏み込みは試合と同じ脚のバネ。
+- **自分の型が先**: ファイターの `moves/` にある型は `Q/E` で先に回り、同じ名前（`flow-men` など）なら組み込みの型を隠す（試合でも差し替わる）。`S` は同じファイルへ書き戻す。間合いは教育の `Forms.<型>.Reach` があればそれ。`Forms` の `Yaw`・`Tilt`・`Lift` は机では掛けないので、回す角は型の側へ入れる。
 - 中身: `games/MiniRing/Training/Swing*.cs`（下書き・試し切り・判定。窓に依らない）、`games/MiniRing.Studio/Swing*.cs`（窓）。
 
 ## スタジオの測定（S2 作業途中）

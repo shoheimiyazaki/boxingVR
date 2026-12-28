@@ -33,6 +33,24 @@ public sealed class SwingBenchTests
     }
 
     [TestMethod]
+    public void AFightersOwnFormsComeFirst_ReplaceTheBuiltIn_AndAreWrittenBackToTheirFile()
+    {
+        var bench = new SwingBench();
+        var men = SwingDraft.From(MoveExport.KatanaFlows().First(m => m.Id == "flow-men")).WithTime(0, 0.1f).Move;
+        bench.Use([(men, "own/flow-men.move.json")], name => name == "flow-men" ? 0.3f : null);
+        bench.Open(men, "own/flow-men.move.json");
+        Assert.AreEqual("flow-men", bench.Draft.Move.Id, "自分の型は同じ名前のまま直す");
+        var own = bench.Draft.Keys[0].Time;
+        bench.Press(new SwingKeys(Form: 1));
+        Assert.IsNull(bench.OwnedPath, "次は組み込みの型");
+        Assert.AreNotEqual("flow-men", bench.Base);
+        bench.Press(new SwingKeys(Form: -1));
+        Assert.AreEqual("own/flow-men.move.json", bench.OwnedPath);
+        Assert.AreEqual(own, bench.Draft.Keys[0].Time);
+        Assert.AreEqual(new SwingTrial(bench.Weapon, bench.Draft.Move, 0.6f, bench.Opponent, 0.3f).Gap, bench.NewTrial(0.6f).Gap, 1e-5f, "教育の間合いで打つ");
+    }
+
+    [TestMethod]
     public void ADragIsOneStepOfHistory()
     {
         var bench = new SwingBench();

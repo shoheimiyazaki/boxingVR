@@ -142,6 +142,7 @@
         "weaponBot": { "type": ["object", "null"], "description": "武器のボットの上書き（武器を握る人だけ）。Weapon bot overrides." }
       }
     },
+    "moves": { "type": "array", "items": { "type": "object" }, "description": "自分の技（中身は moves/*.move.json と同じ）。1 つのファイルのキャラ用で、パッケージのフォルダの moves/ と両方には書けない。Inline move files; use either this or the moves/ folder." },
     "record": { "type": "array", "items": { "type": "object" }, "description": "育ちの記録（試合と試合の間に足される）。Training/growth log." },
     "locales": { "type": "object", "additionalProperties": { "type": "object" }, "description": "言語ごとの上書き（en など）。Per-language overlays." }
   },

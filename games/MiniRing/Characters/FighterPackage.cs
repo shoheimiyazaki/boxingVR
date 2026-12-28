@@ -91,6 +91,9 @@ public sealed record FighterMoves(IReadOnlyDictionary<Technique, PunchMove> Punc
     public static FighterMoves None { get; } = new(new Dictionary<Technique, PunchMove>(), new Dictionary<string, PunchMove>(), new Dictionary<string, CustomCombo>(),
         new Dictionary<string, MoveFile>(), new Dictionary<string, float>());
 
+    /// <summary>技が 1 つも無いか。</summary>
+    public bool IsEmpty => Punches.Count + NewPunches.Count + Combos.Count + Flows.Count == 0;
+
     /// <summary>
     /// 教科書に新しい拳・連打と、その重みを足す（教育を重ねる前。教育は新しい名前にも重みを書ける）。足す物が無ければ <paramref name="textbook"/> そのもの。
     /// 組み込みの拳の差し替えは入れない（教育の後に重ねる: <see cref="FighterCharacter.Resolve(string)"/>）。
@@ -260,6 +263,13 @@ public static class FighterPackage
     /// <summary>組み込みの武器の型の名前（どの武器のものでも）。</summary>
     private static readonly Lazy<HashSet<string>> BuiltInFlows = new(() =>
         [.. WeaponDesign.Handlings.Values.Append(WeaponKind.Lightsaber).SelectMany(k => FormSwordsman.Forms(k)).Select(f => f.Name)]);
+
+    /// <summary>目録の <c>moves</c> に書かれた技（中身は moves/*.move.json と同じ。ファイル名は id から）。</summary>
+    public static FighterMoves ReadInlineMoves(IReadOnlyList<System.Text.Json.Nodes.JsonObject> inline)
+    {
+        ArgumentNullException.ThrowIfNull(inline);
+        return ReadMoveSet(inline.Select((m, i) => ($"moves/{(m["id"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var id) ? id : $"[{i}]")}.move.json", Encoding.UTF8.GetBytes(m.ToJsonString()))));
+    }
 
     /// <summary>
     /// 技のファイル（moves/*.move.json）を全部読む。id が組み込みの技なら差し替え、違う名前なら新しい技（<see cref="FighterMoves"/>）。

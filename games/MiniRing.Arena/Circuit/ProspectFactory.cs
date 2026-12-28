@@ -122,7 +122,7 @@ internal static class ProspectFactory
         var age = rng.Range(config.Age.Min, config.Age.Max);
         var countryName = CharacterRoster.Countries[countryId].Name;
         // 癖は最後に引く（体・名前・顔の乱数の順を変えない）。揺らぎの上に重ねる: 癖の値の方が勝つ。
-        var issued = weapon is not null && weapon == org.Entry.Issue ? OrgBouts.IssuedWeights(org) : null;
+        var issued = weapon is not null && weapon == org.Entry.Issue ? OrgBouts.IssuedWeights(org, config.Ranking?.SignatureForms ?? org.Entry.Forms) : null;
         var quirk = config.Ranking is null ? null : Ranking.FighterQuirks.Default.Pick(rng, textbook, weapon, issued);
         if (quirk?.Quirk.Style is { } habit)
         {
