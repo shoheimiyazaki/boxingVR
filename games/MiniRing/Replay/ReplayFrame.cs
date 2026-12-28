@@ -41,9 +41,10 @@ public sealed record ReplayFrame(
 /// <param name="RedChest">赤（プレイヤー側）の胸。</param>
 /// <param name="BlueChest">青（CPU 側）の胸。</param>
 /// <param name="RingCenter">リングの中央の床の少し上。</param>
+/// <param name="InRoom">居間（<see cref="LivingRoom"/>、壁と天井がある）での試合か。カメラを部屋の中に収める。</param>
 /// <param name="RedCount">赤が数えられている数（0 なら数えていない）。</param>
 /// <param name="BlueCount">青が数えられている数。</param>
-public readonly record struct ReplayFocus(Vector3 RedChest, Vector3 BlueChest, Vector3 RingCenter, int RedCount, int BlueCount);
+public readonly record struct ReplayFocus(Vector3 RedChest, Vector3 BlueChest, Vector3 RingCenter, int RedCount, int BlueCount, bool InRoom = false);
 
 /// <summary>前の場面からこの場面までに鳴った音（選手の参照は持たない: 古いラウンドの世界を抱え込まないため）。</summary>
 public sealed record ReplayFrameSound(

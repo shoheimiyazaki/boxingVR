@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Aigis.Foundation.Voxels;
 using Aigis.Render;
 using MiniRing.Voxels;
@@ -56,6 +57,7 @@ internal sealed class BodyBlood
     private readonly Dictionary<VoxelPart, Dictionary<int, WetCell>> _wet = [];
     private readonly Dictionary<(VoxelPart, int), (int Version, int Cell)> _woundCells = [];
     private readonly List<Bound> _bounds = [];
+    private Vector3 _boxMin, _boxMax; // 全部の外接球を囲む箱（少し広め）。外の血はどの部位にも当たらない
     private readonly Dictionary<VoxelPart, Reservoir> _reservoirs = [];
     private readonly Dictionary<VoxelPart, Overlap> _overlaps = []; // 同じ剛体に重なった、もう一方の格子（頭 ↔ 顔の層）
     private readonly List<Tip> _tips = [];
@@ -80,6 +82,7 @@ internal sealed class BodyBlood
     public void Prepare(IEnumerable<Fighter> fighters)
     {
         _bounds.Clear();
+        (_boxMin, _boxMax) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
         _overlaps.Clear();
         foreach (var fighter in fighters)
         {
@@ -110,9 +113,20 @@ internal sealed class BodyBlood
                     continue;
                 }
 
-                _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
+                AddBound(part, toWorld, inverse);
             }
         }
+    }
+
+    private void AddBound(VoxelPart part, Matrix4x4 toWorld, Matrix4x4 toGrid)
+    {
+        var grid = part.Body.Grid;
+        var center = Vector3.Transform(Vector3.Zero, toWorld);
+        var radius = grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f);
+        _bounds.Add(new Bound(part, center, radius, toGrid));
+        var reach = new Vector3(radius + 1e-3f); // 1 mm は丸めの余裕（箱が球より先に当たりを捨てないように）
+        _boxMin = Vector3.Min(_boxMin, center - reach);
+        _boxMax = Vector3.Max(_boxMax, center + reach);
     }
 
     /// <summary>
@@ -147,7 +161,7 @@ internal sealed class BodyBlood
 
             if (!_bounds.Exists(b => b.Part == part))
             {
-                _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
+                AddBound(part, toWorld, inverse);
             }
         }
     }
@@ -220,7 +234,13 @@ internal sealed class BodyBlood
     /// </summary>
     public bool Catch(Vector3 position, float volume, float copper = 0f)
     {
-        foreach (var b in _bounds)
+        if (Vector3.Min(position, _boxMin) != _boxMin || Vector3.Max(position, _boxMax) != _boxMax)
+        {
+            return false;
+        }
+
+        // 血の塊の数 × 部位の数だけ回るので、外接球の表は写さずに読む。
+        foreach (ref readonly var b in CollectionsMarshal.AsSpan(_bounds))
         {
             if (Vector3.DistanceSquared(position, b.Center) > b.Radius * b.Radius)
             {
@@ -446,6 +466,7 @@ internal sealed class BodyBlood
             falls[n] = (Vector3.Dot(step, down) / step.Length(), step.Length());
         }
 
+        var gathered = 1f - MathF.Exp(-dt / GatherSeconds);
         _moves.Clear();
         _gone.Clear();
         foreach (var (index, cell) in cells)
@@ -481,17 +502,20 @@ internal sealed class BodyBlood
                     continue;
                 }
 
+                // 隣が乾いていても（いちばん急な見積もり）今の先より緩ければ、選ばれない。辞書を引く前に捨てる。
                 var to = grid.Index(x + nx, y + ny, z + nz);
-                if (grid.AtIndex(to) == 0)
+                var leaning = fall + (0.5f * _look.SkinUnevenness * Uneven(to));
+                var mayDrain = !downhill && fall > MinSlope;
+                if ((!mayDrain && leaning + (cell.Volume / area / reach) <= bestSlope) || grid.AtIndex(to) == 0)
                 {
                     continue;
                 }
 
                 // 膜を動かすのは面の下がりと、厚い所から薄い所へ押す膜の厚さの差（薄膜の潤滑近似）。平らな肩にも溜まり続けず、広がって縁から流れ落ちる。
                 var there = cells.TryGetValue(to, out var next) ? next.Volume : 0f;
-                var slope = fall + (0.5f * _look.SkinUnevenness * Uneven(to)) + ((cell.Volume - there) / area / reach);
+                var slope = leaning + ((cell.Volume - there) / area / reach);
                 // 見えるかどうかは重いので、選ばれうる先だけ最後に調べる。
-                if ((slope > bestSlope || (!downhill && fall > MinSlope)) && Open(part, x + nx, y + ny, z + nz))
+                if ((slope > bestSlope || mayDrain) && Open(part, x + nx, y + ny, z + nz))
                 {
                     downhill |= fall > MinSlope;
                     if (slope > bestSlope)
@@ -504,7 +528,7 @@ internal sealed class BodyBlood
             if (!downhill && AirBelow(grid, x, y, z, down))
             {
                 var at = grid.CellCenter(x, y, z) + (down * size.X * 0.5f);
-                var leaving = excess * (1f - MathF.Exp(-dt / GatherSeconds));
+                var leaving = excess * gathered;
                 Hang(part, at, Vector3.Transform(at, toWorld), leaving, dripVolume, cell.Copper);
                 _moves.Add(new Move(index, -1, leaving));
             }
