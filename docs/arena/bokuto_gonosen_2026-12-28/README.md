@@ -213,3 +213,5 @@
 - 比べ: 廃止の前と後のビルドで、選手の教育はそのまま（`own`）、同じ組・同じ種・同じ赤白。自分側 8 人（順位表の santiago-barrientos・ulises-ibarra・emiliano-mendoza・daisuke-morioka・ivan-salcedo・oisin-brennock・soma-kitazume・haruki-miyagi）× 相手 8 人（declan-beddoes・seojin-kim・hyunwoo-bae・dongwook-park・gaston-peralta・hyunwoo-han・haruki-tsuchiya・kyungsoo-han）× 4 試合 = 256 試合ずつ、種 100001〜。
 - 物差し: 武器戦の面白さの点（docs/EXCITEMENT.md §7、0〜100。`orgduel` の `fun`）。**点の差の 95 % 区間が全部 0 より下なら「減った」、全部 0 より上なら「増えた」、またげば「差があると言えない」**とする。
 - 一緒に見る（判定には使わない）: 技・守り・間合い・緩急・ドラマの内訳、決着までの時間、一本の数、一本以外の決着、技と一本の偏り（いちばん多い技の割合）。
+
+- 宮城の `kata` を廃止後の決まりで測り直す（回す前に決めた）: 確かめと同じ 12 人 × 12 試合、種 110001〜、`base` と `kata` だけ。採る基準は一本差の差の 95 % 区間が 0 より上、かつ勝ち − 負けの差の点推定が 0 以上。
