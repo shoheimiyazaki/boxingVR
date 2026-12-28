@@ -91,6 +91,11 @@ namespace MiniRing.Bots;
 /// <param name="Track">受けている間、毎歩の新しい読みで、今の刀の位置と残り時間から受けを置き直すか。ふさげる所の中では直前の命令からの動きが最も小さい所を選ぶので、
 /// 読みが変わらなければ動かない。false は旧: 打ちごとに最初の読みで 1 度だけ決める。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
+/// <param name="CounterEvaded">足と頭で外した打ちの後にも返すか（抜き技）。受けた後の返し <paramref name="Counter"/> と同じ道を通る。false は旧: 刃で受けた後だけ返す。</param>
+/// <param name="CounterRelease">相手の刃の線が体から外れて離れていく（<see cref="WeaponDefense.CounterOpening(in FighterSense, SwordDefense)"/>）なら、<paramref name="HoldTime"/> を待たずに守りを解いて返すか。
+/// 振り抜いた刃は戻るまで受けにも打ちにも使えず、その間は <paramref name="HoldTime"/> より短いことが多い。隙が見えなければ、今まで通り HoldTime の後に返す。false は旧。</param>
+/// <param name="CounterByArrival">返しの技を、踏み込みと詰める歩きまで含めて最初の打ちが着く時間（<see cref="SwordsmanBot.ArrivalFrom"/>）÷ 教科書の重みの小さい順に選ぶか。
+/// false は旧（間合いの近さ、<paramref name="CounterByReach"/> なら今の距離のまま届く時刻）: 踏み込んで返す遠さではどの技も届かず、重みを見ない間合いの近さで選ぶ。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
@@ -99,7 +104,8 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
-    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f)
+    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f,
+    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -702,6 +708,16 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         var best = from.Min(t => MathF.Abs(Miss(t, distance)));
         var ties = from.Where(t => MathF.Abs(Miss(t, distance)) - best <= 0.002817f).ToList();
         return ties.Count == 1 ? ties[0] : PickFrom(ties);
+    }
+
+    /// <summary>
+    /// <paramref name="from"/> のうち、今の距離 <paramref name="distance"/> から始めて最初の打ちが着くまでの時間（<see cref="ArrivalFrom"/>）÷ 重みがいちばん小さい技
+    /// （<see cref="SwordDefense.CounterByArrival"/>）。重み 0 の技・蹴りは選ばず、残らなければ間合いの近さ。乱数は使わない（同じ値の技は並びの先）。
+    /// </summary>
+    private MotionTechnique EarliestArriving(IReadOnlyList<MotionTechnique> from, float distance)
+    {
+        float Weight(MotionTechnique t) => Weights?.GetValueOrDefault(t.Name, 1f) ?? 1f;
+        return from.Where(t => t.Motion.Kick is null && Weight(t) > 0f).MinBy(t => ArrivalFrom(t, distance) / Weight(t)) ?? NearestByRange(from, distance);
     }
 
     /// <summary>
@@ -1505,7 +1521,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             _counter = false;
             _counterPlanned = true;
             _restUntil = _time;
-            _plan = _defense.CounterByReach ? EarliestReaching(Pool, distance) : NearestByRange(Pool, distance);
+            _plan = _defense.CounterByArrival ? EarliestArriving(Pool, distance) : _defense.CounterByReach ? EarliestReaching(Pool, distance) : NearestByRange(Pool, distance);
             _plannedAt = _time;
             _attacking = _hitAndAway is not null;
             _retreating = false;
@@ -1952,6 +1968,29 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>今の型の時刻と進む速さ（実験の口 <see cref="FormOracle"/> の相手側）。技を出していなければ null。</summary>
     public FormCue? CueNow => _current is { } c && c.Motion.Kick is null ? new FormCue(c.Motion, Pacing is null ? (_time - _start) * _rate : _phase, _cueRate) : null;
 
+    /// <summary>出している技の次の打ちが着くまでの時間 [s]（調べ物用）。打ちが残っていない（振り終わりの戻り）なら +∞、技を出していない・蹴りなら null。</summary>
+    public float? StrikeIn
+    {
+        get
+        {
+            if (_current is null || _currentCurve is not { } curve)
+            {
+                return null;
+            }
+
+            var time = Pacing is null ? (_time - _start) * _rate : _phase;
+            foreach (var strike in curve.Strikes)
+            {
+                if (strike.Time >= time)
+                {
+                    return (strike.Time - time) / MathF.Max(1e-3f, _rate);
+                }
+            }
+
+            return float.PositiveInfinity;
+        }
+    }
+
     private float _cueRate;
 
     /// <summary>型の続きを読む先の長さ [s]（1 つの打ちの振りかぶりから着くまで）。</summary>
@@ -2145,10 +2184,12 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
                 _evadedThisBlow = true;
             }
 
+            _counter |= _defense.CounterEvaded && _evadedThisBlow && _defense.Counter && !Passive;
+
             Plan = new GuardPlan(_time, _blowTime, _evade, _head, sense.Self.Rotate(_head * sense.ArmReach), exposed, _block is not null, threat, _walkSpeed);
             _defendUntil = _time + _defense.HoldTime;
         }
-        else if (_defense.Adaptive && _counter)
+        else if ((_defense.Adaptive || _defense.CounterRelease) && _counter)
         {
             // ただ時間が過ぎたから返すのではなく、刃の向きと動きが体の線から外れたことを確かめる。
             if (WeaponDefense.CounterOpening(sense, _defense))
@@ -2158,7 +2199,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
                 _evade = _head = Vector3.Zero;
                 BlockChange = "返しへ（開いた）";
             }
-            else if (!Defending)
+            else if (_defense.Adaptive && !Defending)
             {
                 _counter = false;
             }

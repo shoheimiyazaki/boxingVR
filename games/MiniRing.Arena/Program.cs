@@ -209,6 +209,7 @@ try
         "circuit" => MiniRing.Arena.Circuit.CircuitCommand.Run(argv[1..]),
         "weapons" => WeaponCatalogCommand.Run(argv[1..]),
         "rankleague" => MiniRing.Arena.Ranking.RankingCommand.Run(argv[1..]),
+        "orgduel" => MiniRing.Arena.OrgDuel.Run(argv[1..]),
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
         "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "division", "hitlog")),
         "emotelab" => EmoteLab.Run(Options.Parse(argv[1..], EmoteLab.OptionNames)),

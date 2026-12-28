@@ -9,7 +9,7 @@ namespace MiniRing.Tests;
 /// <summary>マウスの操作（2026-12-28、<c>run-mouse.cmd</c>）: 座標の積み方・上半身の補助・向きの振りと受け・真後ろの視点。</summary>
 [TestClass]
 [TestCategory("slow")]
-public class MouseControlTests
+public partial class MouseControlTests
 {
     private const float Dt = 1f / 240f;
 
@@ -219,7 +219,7 @@ public class MouseControlTests
     }
 
     /// <summary>決まった向きから繰り返し斬る相手（操作の部品は自分と同じ）。</summary>
-    private sealed class Cutter(Vector2 aim) : IFighterControl
+    private sealed class Cutter(Vector2 aim, float near = 1.9f) : IFighterControl
     {
         private readonly DesktopFighterControl _hand = new(WeaponKind.Katana);
         private float _t;
@@ -229,14 +229,14 @@ public class MouseControlTests
             _t += dt;
             var press = _t % 2f is > 0.6f and < 1.2f;
             var gap = Vector3.Distance(sense.Self.Origin, sense.OpponentChest) / sense.ArmReach;
-            return _hand.Read(new FighterIntent(new Vector2(0f, gap > 2.3f ? 1f : gap < 1.9f ? -1f : 0f), Heavy: press, Lean: press ? aim : Vector2.Zero), sense, dt);
+            return _hand.Read(new FighterIntent(new Vector2(0f, gap > near + 0.4f ? 1f : gap < near ? -1f : 0f), Heavy: press, Lean: press ? aim : Vector2.Zero), sense, dt);
         }
     }
 
-    private static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent)
+    private static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
     {
         var match = new MatchSelection(MatchMode.Single, CharacterRoster.Get("jin"), CharacterRoster.Get("jin"), Competition: Competition.Practice(MiniRing.Arena.Organizations.Get("vkf")));
-        using var game = new BoxingGame(corners: match.Corners with { Cpu = _ => new Cutter(aim), UseWeaponBots = false });
+        using var game = new BoxingGame(corners: match.Corners with { Cpu = _ => new Cutter(aim, near), UseWeaponBots = false });
         var control = new DesktopFighterControl(WeaponKind.Katana);
         var (hits, head) = (0, 0);
         for (var i = 0; i < 240 * 12; i++)

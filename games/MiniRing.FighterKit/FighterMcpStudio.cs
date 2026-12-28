@@ -184,7 +184,7 @@ internal static class FighterMcpStudioTools
         return reply is null ? Json(new { ok = true, open = false, message = why }) : Json(new { ok = true, open = true, fighter = reply.Fighter, scene = reply.Scene, camera = reply.Camera });
     }
 
-    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy|checks; camera: front|side|top; dummy: still|guard|evade).")]
+    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy|checks|move|pose|swing; camera: front|side|top; dummy: still|guard|evade; move: 技の名前。swing なら木刀の型 flow-men など、または保存した my-…).")]
     public static CallToolResult Show(string id, string scene = "stand", string? camera = null, string? dummy = null, string? move = null)
     {
         var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera, Dummy: dummy, Move: move), TimeSpan.FromSeconds(10), out var why);
