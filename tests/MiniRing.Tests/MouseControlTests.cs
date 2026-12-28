@@ -233,7 +233,7 @@ public partial class MouseControlTests
         }
     }
 
-    private static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
+    internal static (int Hits, int Head) UnderCuts(Vector2 aim, FighterIntent intent, float near = 1.9f)
     {
         var match = new MatchSelection(MatchMode.Single, CharacterRoster.Get("jin"), CharacterRoster.Get("jin"), Competition: Competition.Practice(MiniRing.Arena.Organizations.Get("vkf")));
         using var game = new BoxingGame(corners: match.Corners with { Cpu = _ => new Cutter(aim, near), UseWeaponBots = false });

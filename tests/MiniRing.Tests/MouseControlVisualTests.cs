@@ -95,11 +95,6 @@ public sealed class MouseControlVisualTests
 
     private static class VisualOutput
     {
-        public static string Dir()
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-            return Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, ".visualcheck");
-        }
+        public static string Dir() => TestPaths.VisualCheck();
     }
 }

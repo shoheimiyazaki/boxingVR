@@ -2,6 +2,7 @@
   （どのコマンドにも --gpu-contact を付けられる: 武器の組の列を GPU（CUDA）で解く。GPU が無ければ CPU で解き、理由を出す。docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2）
   rosterleague [--wear id=glove,...] [--chars a,b,...] [--bouts N] [--seconds S] [--seed X] [--referee on|off] [--parallel N] [--set A=v,B=v [--ab on [--layered id]]] [--gameplan on|off|ab] [--matrix file.csv] [--overlay file.json] [--who id] [--techs file.tsv] [--out file.md]   名簿のキャラの総当たり（体格・距離の帯・打撃の表）
   weighin [--org ivf]   名簿の計量の表（体重・階級・王座とランキングの席。docs/ORGS.md）
+  orgduel --who <id> --opponents a,b --cands <案の JSON のフォルダ> --out x.jsonl [--org vkf] [--division d] [--bouts 2] [--seed 1] [--workers N]   団体の決まりのまま、1 人の教育の案を同じ相手・種・赤白で比べる（1 試合 1 行の JSON。順位の記録には残さない）
   rankings --org ivf [--division id] [--seeds 1,2] [--rounds 5] [--break S] [--crown on|off] [--out standings.json] [--report f.md]   階級ごとの総当たりでランキングを決め直す（組み込みの記録なので、使うにはビルドし直す）
   title --org ivf --winner id --loser id [--out standings.json]   試合の結果で王座とランキングを動かす
   circuit season|fight|register|challenge|profiles|report|verify [--org ivf] [--league league/ivf] [--workers N] [--events K] [--only 階級] [--limit N] [--bout id] [--out f.md]

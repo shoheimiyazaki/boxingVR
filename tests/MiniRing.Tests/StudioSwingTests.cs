@@ -114,12 +114,7 @@ public sealed class SwingBenchTests
         finally { if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); } }
     }
 
-    private static string RosterDirectory()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-        return Path.Combine(dir!.FullName, "games", "MiniRing", "Characters", "roster");
-    }
+    private static string RosterDirectory() => Path.Combine(TestPaths.RepoRoot, "games", "MiniRing", "Characters", "roster");
 
     private static void CopyDirectory(string from, string to)
     {
@@ -195,10 +190,7 @@ public sealed class StudioSwingVisualTests
         var root = Path.Combine(Path.GetTempPath(), "studio_swing_" + Guid.NewGuid().ToString("N"));
         using var studio = new StudioGame(root, new ActivityLog(), "jin", "swing");
         using var renderer = new HeadlessRenderer(width, height);
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-        var output = Path.Combine(dir!.FullName, ".visualcheck");
-        Directory.CreateDirectory(output);
+        var output = TestPaths.VisualCheck();
 
         void Shot(string name)
         {

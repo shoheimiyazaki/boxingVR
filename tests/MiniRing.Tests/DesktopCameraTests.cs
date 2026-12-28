@@ -188,10 +188,7 @@ public class DesktopCameraTests
         var view = camera.ViewProjection(Aspect);
         var pixels = renderer.RenderPrimitiveScene(ArenaLook.Background, view, instances, lines, game.BuildOverlayText(view, new Vector2(W, H)), shapes: game.BuildOverlayShapes(view, new Vector2(W, H)),
             lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: camera.Eye, voxels: game.BuildVoxelVolumes());
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MiniRing.slnx"))) { dir = dir.Parent; }
-        var output = Path.Combine(dir!.FullName, ".visualcheck");
-        Directory.CreateDirectory(output);
+        var output = TestPaths.VisualCheck();
         PngWriter.WriteRgba(Path.Combine(output, $"camera_{name}.png"), W, H, pixels);
     }
 

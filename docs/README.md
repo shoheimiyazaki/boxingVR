@@ -104,6 +104,7 @@
 | [VFC.md](VFC.md) | VFC（Voxel Fighting Championship、何でもありの団体）: ダウンを取らない・決着は死か意識を失って倒れたまま 10 カウント（2026-12-17、レフェリー無しで数える間も打てる）・5R で決着がつかなければ引き分け・休みに前線の再生で速く治る（WVC はほぼ治らない、IVF は標準）・六角形の金網の檻。団体の違いは `games/MiniRing.Arena/Orgs/<id>.json`（見せ方と試合の決まり）、撮影は `--org vfc`・札の `"org"` |
 | [ORGS.md](ORGS.md) | 4 団体（WVC（2 部門）・VFC・IVF・VKF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
 | [KENDO.md](KENDO.md) | VKF（剣道の団体、防具なし・木刀、袴と素足）: 有効打突の決まり（`PointRules`: 的・刃筋・勢い・相打ち・反則・延長）・コートの白線・型を木刀に合わせた記録・けがと K.O. の数・残り（竹刀と防具はコードに残るが今は使わない） |
+| [BOKUTO.md](BOKUTO.md) | 撲刀と全日本撲刀連盟（VKF）の設定集: 競技・団体・大会の名前、標語、真剣之部（決まりの値と測定は KENDO.md） |
 | [RANKING.md](RANKING.md) | 4 団体の 100 位までのランキング（種から作った 720 人・癖・トーナメント → 順位決定戦 → 総当たり → 王座戦 `rankleague`・記録）と、ゲームモード「ランキング挑戦」（鍛えたボットで王者まで勝ち抜く・`rankleague climb`） |
 | [BREAK_ROUTINE.md](BREAK_ROUTINE.md) | ラウンドの間の休みの選手の動作（水を飲む・汗を拭く・スマホ・電話・深呼吸…）: 目標の経路・選び方・小物（ボクセルの物）・近道 |
 | [STAGE_LOOK.md](STAGE_LOOK.md) | 会場の見た目: 会場専用の描画と CC0 の素材（試合に響かない） |
