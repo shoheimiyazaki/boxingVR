@@ -96,6 +96,9 @@ namespace MiniRing.Bots;
 /// 振り抜いた刃は戻るまで受けにも打ちにも使えず、その間は <paramref name="HoldTime"/> より短いことが多い。隙が見えなければ、今まで通り HoldTime の後に返す。false は旧。</param>
 /// <param name="CounterByArrival">返しの技を、踏み込みと詰める歩きまで含めて最初の打ちが着く時間（<see cref="SwordsmanBot.ArrivalFrom"/>）÷ 教科書の重みの小さい順に選ぶか。
 /// false は旧（間合いの近さ、<paramref name="CounterByReach"/> なら今の距離のまま届く時刻）: 踏み込んで返す遠さではどの技も届かず、重みを見ない間合いの近さで選ぶ。</param>
+/// <param name="Preempt">出ばな: 相手の武器が体から離れていく（振りかぶる）間、そこから返って着くまでの時間（<see cref="SwingForecast.Arrival"/>）より、自分の技の最初の打ちが
+/// この秒数以上早く着く（<see cref="SwordsmanBot.ArrivalFrom"/>）なら、守りも休みも待たずに打つ。比べるのは 2 つの着く時間だけで、技の種類は見ない
+/// （振りかぶりの要らない突きが、いちばん早く着く技になりやすい）。負なら相打ち気味でも出る。null（既定）は旧: 出ばなを打たない。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
@@ -105,7 +108,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
     float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f,
-    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false)
+    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false, float? Preempt = null)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -940,6 +943,32 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
 
     public int Replanned { get; private set; }
 
+    /// <summary>振りかぶる相手より先に着く技を打った回数（<see cref="SwordDefense.Preempt"/>。調べ物用）。</summary>
+    public int Preempts { get; private set; }
+
+    /// <summary>
+    /// 出ばなに打つ技（<see cref="SwordDefense.Preempt"/>）。相手の武器の先が体から離れていく間だけ、今止まって返ってくるとした時の着く時間を読み、
+    /// 今の距離（か踏み込み）で届く技のうち、着く時間 ÷ 重みがいちばん小さい技が間に合えばそれを返す。
+    /// </summary>
+    private MotionTechnique? Preempting(in FighterSense sense, float distance)
+    {
+        if (_defense.Preempt is not { } spare || Passive || Defending || _lines.FirstOrDefault(l => l.Length > 1e-4f) is not { Length: > 1e-4f } line
+            || line.SwingSpeed < _defense.ThreatSpeed * sense.ArmReach) // 構えの揺れは振りかぶりではない（守りの読みと同じ線）
+        {
+            return null;
+        }
+
+        var (top, bottom) = WeaponDefense.BodyLine(sense);
+        var away = Vector3.Dot(line.TipVelocity - line.BodyVelocity, line.Tip - WeaponDefense.ClosestOnSegment(line.Tip, top, bottom)) > 0f;
+        if (!away || SwingForecast.Read(line, top, bottom, _defense.StrikeSpeed * sense.ArmReach) is not { } swing)
+        {
+            return null;
+        }
+
+        var able = Pool.Where(t => Fits(t, distance) || LungeShare(t, distance) is not null).ToList();
+        return able.Count > 0 && EarliestArriving(able, distance) is { } best && ArrivalFrom(best, distance) + spare <= swing.Arrival ? best : null;
+    }
+
     /// <summary>
     /// 決めてある技が相手の打ちに間に合わなければ、間に合う技から教科書の重みで選び直す（<see cref="SwordDefense.Beat"/>）。1 つも無ければ false（始めずに待つ）。
     /// </summary>
@@ -1475,6 +1504,15 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             }
 
             EndTechnique(technique);
+        }
+
+        // 出ばな: 振りかぶった相手の打ちより先に着く技があれば、守らずに打つ。
+        if (!holding && Preempting(sense, distance) is { } first)
+        {
+            Preempts++;
+            _counter = _counterPlanned = _retreating = false;
+            _attacking = _hitAndAway is not null;
+            return LungeShare(first, distance) is { } spring && !Fits(first, distance) ? LungeStrike(first, spring, sense, face, distance) : Strike(first, sense, face, distance);
         }
 
         // 守り: 技を出していない間だけ（打っている最中は打ち切る）。

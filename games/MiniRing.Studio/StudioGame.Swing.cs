@@ -361,6 +361,7 @@ internal sealed partial class StudioGame
         SwingOpponent.Guard => "中段に構えて動かない",
         SwingOpponent.Bare => "素手で立つ",
         SwingOpponent.Defend => "受ける・かわす",
+        SwingOpponent.Raise => "振り上げて面を打ってくる",
         _ => "竹 1 本",
     };
 

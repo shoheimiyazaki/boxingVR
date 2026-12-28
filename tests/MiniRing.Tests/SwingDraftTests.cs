@@ -204,6 +204,36 @@ public sealed class SwingTrialTests
         Assert.IsNotNull(cut);
         Assert.IsGreaterThan(0, bamboo!.CellsLost, "刀は竹に食い込む");
     }
+
+    /// <summary>出ばな: 中段で待つ相手には出ず、振りかぶりが始まってから、相手の打ちが着く前に突きが届く。</summary>
+    [TestMethod]
+    public void AgainstARaisingOpponent_TheThrustWaitsForTheRaise_AndArrivesBeforeTheCut()
+    {
+        const float dt = 1f / 240f;
+        var bokken = WeaponLibrary.Get("bokken").Kind;
+        var body = CharacterBout.For(CharacterRoster.Get("jin"), CharacterRoster.Get("konrad"), 1, referee: false);
+        var trial = new SwingTrial(bokken, MoveExport.KatanaFlows().Single(m => m.Id == "flow-tsuki"), SwingTrial.ArmReachOf(body.PlayerBody), SwingOpponent.Raise);
+        RaisingOpponent? raising = null;
+        var corners = SwingTrial.Corners(body, bokken, trial.Gap, SwingOpponent.Raise, trial);
+        using var game = new BoxingGame(seed: 1, corners: corners with { Cpu = seed => raising = (RaisingOpponent)corners.Cpu(seed) });
+        trial.Bind(game);
+        var (raised, thrust, mine, theirs) = (-1f, -1f, -1f, -1f);
+        for (var t = 0f; !trial.Done; t += dt)
+        {
+            game.Step(default, dt);
+            trial.Observe(dt);
+            raised = raised < 0f && raising!.Striking ? t : raised;
+            thrust = thrust < 0f && trial.Striking ? t : thrust;
+            mine = mine < 0f && game.WeaponHits.Any(h => h.Attacker == game.Player) ? t : mine;
+            theirs = theirs < 0f && game.WeaponHits.Any(h => h.Attacker == game.Cpu) ? t : theirs;
+        }
+
+        Assert.IsGreaterThan(0f, raised, "相手が振りかぶる");
+        Assert.IsGreaterThan(raised, thrust, "振りかぶる前には出ない");
+        Assert.IsLessThan(raised + 0.25f, thrust, "振りかぶりの途中で出る");
+        Assert.IsGreaterThan(0f, mine, "届く");
+        Assert.IsTrue(theirs < 0f || mine < theirs, $"相手の打ちより先に届く（自分 {mine:F2} s、相手 {theirs:F2} s）");
+    }
 }
 
 /// <summary>調査用: 教科書の型を木刀で相手へ出した一覧。</summary>

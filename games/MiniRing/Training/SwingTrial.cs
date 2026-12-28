@@ -17,6 +17,9 @@ public enum SwingOpponent
     /// <summary>同じ武器を持ち、打たずに受ける・かわす（武器の教科書の守り）。</summary>
     Defend,
 
+    /// <summary>中段から面を振りかぶって打ってくる。打ち手は待ち、振りかぶりを読んで先に着くなら打つ（出ばな。<see cref="SwordDefense.Preempt"/>）。</summary>
+    Raise,
+
     /// <summary>竹の的 1 本（<see cref="BambooRow"/>。docs/TAMESHIGIRI.md）。</summary>
     Bamboo,
 }
@@ -38,6 +41,9 @@ public sealed class SwingTrial : IFighterControl
 
     /// <summary>この時間 [s] たっても振り始めなければ諦める（間合いに立てない型）。</summary>
     private const float GiveUpSeconds = 8f;
+
+    /// <summary>出ばなの余裕 [s]（<see cref="SwordDefense.Preempt"/>）: 読みより遅れて着く分を見込まず、着く時間が並べば出る。</summary>
+    private const float PreemptSpare = 0f;
 
     private readonly SwordsmanBot _bot;
     private readonly IFighterControl _control;
@@ -61,14 +67,16 @@ public sealed class SwingTrial : IFighterControl
         _style = WeaponCatalog.Textbook(weapon);
         var motion = new MotionTechnique(move.Id, weapon, FormSwordsman.BuildFlow(weapon, move), 1.408f);
         _technique = motion with { Range = StrikeDrill.ReachOf(motion, armReach) + standoff };
-        _bot = new SwordsmanBot([_technique], FormSwordsman.Guard(weapon), 1, SwordStance.Rate, rest: 1000f, exact: true, tuning: FighterTuning.Default,
-            defense: SwordDefense.None, bladeLength: FormSwordsman.BladeLength(weapon, armReach), spacing: FormSwordsman.Spacing(weapon), aim: _style.Aim)
+        _bot = new SwordsmanBot([_technique], FormSwordsman.Guard(weapon), 1, SwordStance.Rate, rest: 1000f, exact: opponent != SwingOpponent.Raise, tuning: FighterTuning.Default,
+            defense: opponent == SwingOpponent.Raise ? SwordDefense.None with { Preempt = PreemptSpare } : SwordDefense.None, bladeLength: FormSwordsman.BladeLength(weapon, armReach), spacing: FormSwordsman.Spacing(weapon), aim: _style.Aim)
         {
             Clearance = _style.Clearance,
             Pacing = _style.Pacing,
             Feet = _style.Feet,
             RearLength = FormSwordsman.RearLength(weapon, armReach),
             HoldFire = true,
+            CounterOnly = opponent == SwingOpponent.Raise, // 自分からは打たず、出ばなだけを待つ
+            Lunge = opponent == SwingOpponent.Raise ? _style.Lunge : null, // 出ばなは試合と同じ脚のバネの踏み込みで届かせる
         };
         _control = opponent != SwingOpponent.Bamboo ? _bot : new OpponentShifted(_bot, sense =>
         {
@@ -126,7 +134,7 @@ public sealed class SwingTrial : IFighterControl
     public static BoxingCorners Corners(BoxingCorners body, WeaponKind weapon, float gap, SwingOpponent opponent, IFighterControl player)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var armed = opponent is SwingOpponent.Guard or SwingOpponent.Defend;
+        var armed = opponent is SwingOpponent.Guard or SwingOpponent.Defend or SwingOpponent.Raise;
         return body with
         {
             Player = _ => player,
@@ -137,6 +145,7 @@ public sealed class SwingTrial : IFighterControl
             {
                 SwingOpponent.Guard => new GuardHold(weapon),
                 SwingOpponent.Defend => Defender(weapon, seed),
+                SwingOpponent.Raise => new RaisingOpponent(weapon),
                 _ => new StandGuard(GuardPosture.Defenseless),
             },
             CpuWeapon = armed ? weapon : null,
@@ -176,9 +185,11 @@ public sealed class SwingTrial : IFighterControl
     public FighterCommand Read(in FighterSense sense, float dt)
     {
         _time += dt;
-        _bot.HoldFire = _time < SettleSeconds;
+        var settling = _time < SettleSeconds;
+        _bot.HoldFire = settling;
+        if (settling) { _bot.HoldThisFrame(); }
         var command = _control.Read(sense, dt);
-        return _bot.HoldFire ? command with { MoveWorld = Vector3.Zero } : command;
+        return settling || (Opponent == SwingOpponent.Raise && !Striking) ? command with { MoveWorld = Vector3.Zero } : command;
     }
 
     /// <summary>世界を 1 歩進めるたびに呼ぶ。</summary>
