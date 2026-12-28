@@ -9,9 +9,9 @@
 | 矢印 / WASD | カメラ基準の前後左右への移動（向きは相手のまま） |
 | J / 右クリック | 弱攻撃（前の手） |
 | K / 左クリック | 強攻撃（後ろの手） |
-| Space | 回避。方向なしはガード |
+| Space | 回避。方向なしはガード。武器を握っていれば刃で受ける（出しかけの振りは捨てる、2026-12-28） |
 | G | 掴む（2026-12-12、掴みの段 G）: 押している間、手に取れる床の物か倒れた相手の胸の近い方へ手を伸ばして握る。相手を掴んだら強で持ち上げ、方向へ引きずる。拾った物を握っている間は、弱・強が形から選んだ武器の型（`NearestWeapon`）、G で相手の胸を狙って投げる（`PropHandling.ThrowAt`、`docs/GRAB.md` §1.4・§1.5） |
-| L / 左 Shift | ステップ（2026-11-18）: 押した瞬間の方向へ脚のバネを放つ。前なら後ろ足で蹴って一気に詰め、後ろなら前足で蹴って下がる。方向なしは何もしない。次のステップは脚がバネを縮め直すまで弱い（`docs/BOXING.md` §1-6） |
+| Shift / L | ステップ（2026-11-18）: 押した瞬間の方向へ脚のバネを放つ。Shift を先に押したら、方向が入った瞬間に出る（2026-12-28）。前なら後ろ足で蹴って一気に詰め、後ろなら前足で蹴って下がる。方向なしは何もしない。次のステップは脚がバネを縮め直すまで弱い（`docs/BOXING.md` §1-6） |
 | R | ラウンドをやり直す |
 
 銃を握っている間（`--gun pistol|pistol45|pistol9|revolver|shotgun|overunder|smg|rifle|antimateriel`、docs/FIREARMS.md §5）は、強 = 撃つ、弱 = 狙う、G = 込める。移動・回避・ステップは同じ。
@@ -80,6 +80,7 @@ GitHub の [Input-Combos](https://github.com/Skyway666/Input-Combos) と [fighti
 ```powershell
 dotnet run --project games/MiniRing.Desktop -c Release
 dotnet run --project games/MiniRing.Desktop -c Release -- --control classic
+dotnet run --project games/MiniRing.Desktop -c Release -- --control mouse
 dotnet run --project games/MiniRing.Arena -c Release -- intentvideo --script docs/arena/intent_demo.json --blue docs/arena/intent_opponent.json --out docs/video/gen10_intent_demonstration.mp4
 ```
 
@@ -184,3 +185,20 @@ dotnet run --project games/MiniRing.Arena -c Release -- intentvideo --script doc
 - 素手の弱は鉄槌（`hammer`）。強は相手の頭から首の範囲を狙う踏み下ろし（`stomp`）。
 - 日本刀・ロングソード: 弱 = 斬り下ろし（`cut`）、強 = 突き下ろし（`thrust-down`）。こんぼう: 打ち下ろし（`cut`）。
 - VR は手の位置がそのまま目標なので何も足していません（レフェリーなしでは、倒れた相手への打撃が数えられるだけ）。
+
+## マウスの操作（2026-12-28、`run-mouse.cmd` = `--control mouse`、試し）
+
+肩越しの視点（TPS）で、移動は WASD、ステップは Shift、ガードと回避は Space。マウスは「押したボタン = 何をするか」と「動かした向き = どこへ」を一緒に渡す。出すのは今までと同じ `FighterCommand` だけで、体の姿勢は書かない。向きは `FighterIntent.Lean`（画面の右・上が +、長さ 1 まで）で運ぶ。
+
+| 持ち物 | 入力 | 起きること |
+|---|---|---|
+| 武器 | 左を押して動かす → 離す | 動かした側へ振りかぶり、離すと反対の側へ斬り抜ける（上 = 上段から真下）。ほとんど動かさずに離すと突き |
+| 武器 | 右を押して動かす | その側で受ける（上 = 頭の上）。動かさなければ正面 |
+| 素手・グローブ | 左 / 右 | 右手 / 左手。押している間ため、離すと打つ |
+| 素手・グローブ | マウスの移動 | 上半身。下 = ダッキング、下がりながら下・上 = スウェー、左右 = 頭を横へ |
+
+- **座標の積み方**（`MouseStance`）: 武器はボタンを押した所を中心に 110 px で端。素手は 170 px で端、止めると 1 秒の時定数で構えへ戻る。
+- **上半身の補助**（`LeanAssist`）: (1) `Funnel`: 8 方向へ滑らかに吸い寄せる（向きの順は入れ替わらない）。(2) `Head`: 回避の表（`DefenseBook`）の頭の位置を、向きの割合で混ぜて頭の目標にする。(3) `Guide`: 飛んでくる拳の線の外へ、足りない分だけ押す。強さは動かしている量に比例し、マウスを止めていれば何もしない（勝手には避けない）。
+- **刃の経路**（`Motion/BladeGesture`）: 型の表から選ばず、向きから振りかぶり・斬り・受けの目標を連続に作る。受けは、相手の振りを読んでから動かすのでなく、選んだ側（選ばなければ相手の刃の先がある側）の道に刃を置いておく。ボットの解（`WeaponDefense.Parry`）は読み始めが遅く、5 つの向きから斬る相手のドリル（各 12 秒）で被弾が減らなかった: 立つだけ 33（頭 6）、ボットの解 42（9）、置く受け 20（2）、Space 21（0）。
+- マウスの捕捉（`IGame.CapturesPointer`）は決着の前の試合中だけ。メニューと結果の画面では普通のマウスに戻る。
+- 確かめ: `MouseControlTests`（向きごとの振りかぶりと斬り抜け・受け・頭の動き・手の割り当て）と `DesktopCameraTests.OverTheShoulder_…`（全部の場で 2 人が見える）。

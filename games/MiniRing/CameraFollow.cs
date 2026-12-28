@@ -46,6 +46,19 @@ public static class CameraFollow
     }
 
     /// <summary>
+    /// 肩越しの視点（物理の空間）: 選手の胸の中心 <paramref name="player"/> の後ろ（<paramref name="yaw"/> は目のある向き、<see cref="BehindYaw"/>）の右肩の上。
+    /// 注視点は選手の少し前・肩の右。相手が遠いほど先を見る。<paramref name="zoom"/> は目までの距離の倍率。
+    /// </summary>
+    public static (Vector3 Eye, Vector3 Target) ShoulderView(Vector3 player, float yaw, float gap, float zoom = 1f)
+    {
+        var back = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+        var right = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+        var target = player + (right * 0.32f) - (back * Math.Clamp(gap * 0.5f, 0.4f, 1.2f)) + new Vector3(0f, 0.1f, 0f);
+        var eye = player + (((back * 1.9f) + (right * 0.2f) + new Vector3(0f, 0.6f, 0f)) * zoom) + (right * 0.32f);
+        return (eye, target);
+    }
+
+    /// <summary>
     /// 動画と同じ赤が左の横位置。開始時は二人の胸の中点を少し上から見る。位置・距離は物理の空間（<paramref name="ringScale"/> はドリルの場に対するリングの比で、
     /// 大きさは持たない）: 注視点は胸の 17 cm 下、目はそこから横へ 2.5 m・上へ 1.4 m（× 比）。
     /// </summary>

@@ -5,9 +5,10 @@ using MiniRing.Weapons;
 
 namespace MiniRing.Desktop;
 
-/// <summary>キーを意図へ写すだけのホスト側。経路の生成はゲーム本体へ委ねる。</summary>
-internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool karate = false, MiniRing.Bots.BotStyle? style = null, bool bladePlan = false)
+/// <summary>キーを意図へ写すだけのホスト側。経路の生成はゲーム本体へ委ねる。<paramref name="mouse"/> ならマウスの動きも読む（<see cref="MouseStance"/>）。</summary>
+internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool karate = false, MiniRing.Bots.BotStyle? style = null, bool bladePlan = false, bool mouse = false)
 {
+    private MouseStance _stance = new();
     private DesktopFighterControl _control = new(weapon, karate, style, bladePlan);
     private int? _round;
     // cameraYaw はカメラの向き（OrbitCamera.YawRadians）。矢印・WASD はカメラ基準で、入力の段階でワールドの方向へ直す。
@@ -18,6 +19,7 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
         if (reset || _round != round)
         {
             _control = new DesktopFighterControl(weapon, karate, style, bladePlan);
+            _stance = new MouseStance();
             _round = round;
         }
 
@@ -33,12 +35,13 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
         {
             movement = Vector2.Normalize(movement);
         }
-        var intent = new FighterIntent(Vector2.Zero,
-            input.IsKeyDown(Key.J) || input.IsMouseButtonDown(MouseButton.Right) || pad.Light,
-            input.IsKeyDown(Key.K) || input.IsMouseButtonDown(MouseButton.Left) || pad.Heavy,
+        var light = input.IsKeyDown(Key.J) || input.IsMouseButtonDown(MouseButton.Right) || pad.Light;
+        var heavy = input.IsKeyDown(Key.K) || input.IsMouseButtonDown(MouseButton.Left) || pad.Heavy;
+        Vector2? lean = mouse ? _stance.Update(input.MouseDelta, sense.SelfWeapon.Held, heavy, light, dt) : null;
+        var intent = new FighterIntent(Vector2.Zero, light, heavy,
             input.IsKeyDown(Key.Space) || pad.Evade, movement,
-            Step: input.IsKeyDown(Key.L) || input.IsKeyDown(Key.ShiftLeft) || input.IsGamepadButtonDown(GamepadButton.East),
-            Grab: input.IsKeyDown(Key.G) || input.IsGamepadButtonDown(GamepadButton.RightShoulder));
+            Step: input.IsKeyDown(Key.L) || input.IsKeyDown(Key.ShiftLeft) || input.IsKeyDown(Key.ShiftRight) || input.IsGamepadButtonDown(GamepadButton.East),
+            Grab: input.IsKeyDown(Key.G) || input.IsGamepadButtonDown(GamepadButton.RightShoulder), Lean: lean);
         return new BoxingInput(_control.Read(intent, sense, dt, input.IsKeyDown(Key.F), input.IsKeyDown(Key.ControlLeft)), reset);
     }
 }

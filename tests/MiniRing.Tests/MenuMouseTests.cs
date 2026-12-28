@@ -156,6 +156,8 @@ public sealed class MenuMouseTests
         Assert.AreEqual(MenuPage.Select, state.Page);
     }
 
+    private const int MenuStateHeightMiddle = 175; // 作れる身長の範囲の真ん中あたり（端に当たらない側へ動かす）
+
     /// <summary>キャンペーン: 作る（◀ ▶ と押しっぱなし）→ 本拠地 → 団体と大会 → 道 → 本拠地 → 減量（スライダー・±kg・階級の表）→ 決める を、マウスだけで。</summary>
     [TestMethod]
     public void Campaign_CreateThenCutWeightWithTheSlider_MouseOnly()
@@ -167,21 +169,18 @@ public sealed class MenuMouseTests
             Tap(menu, MenuLayout.TopButtonCenter((int)TopItem.Campaign));
             Assert.AreEqual(MenuPage.Campaign, state.Page);
             Tap(menu, MenuLayout.CampaignRowCenter(state.Boxers.Count)); // ＋ 新しく作る
-            Assert.AreEqual(MenuPage.Create, state.Page);
+            Assert.AreEqual(MenuPage.Maker, state.Page);
 
-            // 体型: ▶ を押す。身長: ▶ を押し続けると連続して伸びる。
-            var type = state.BodyTypeIndex;
-            Tap(menu, MouseLayout.CreateArrow(0, 1));
-            Assert.AreEqual((type + 1) % CharacterMaker.BodyTypes.Count, state.BodyTypeIndex);
-            Assert.AreEqual(MenuPage.Create, state.Page, "an arrow never confirms the row");
-            var height = state.HeightCm;
-            menu.Handle(Click(MouseLayout.CreateArrow(1, 1)));
-            for (var i = 0; i < 60; i++) { menu.Handle(Hold(MouseLayout.CreateArrow(1, 1))); }
+            // 身長（基本の 7 行目）: ▶ を押し続けると連続して伸びる。
+            var row = state.MakerRows.ToList().FindIndex(r => r.Key == "height");
+            var height = state.MakerDraft!.HeightCm;
+            var side = height > MenuStateHeightMiddle ? -1 : 1;
+            menu.Handle(Click(MakerLayout.Arrow(row, side)));
+            for (var i = 0; i < 60; i++) { menu.Handle(Hold(MakerLayout.Arrow(row, side))); }
             menu.Handle(Up);
-            Assert.IsGreaterThan(height + 3, state.HeightCm, "one second of holding grows the height several steps");
-            Assert.AreEqual(1, state.CreateIndex, "the hovered row follows the arrow");
+            Assert.IsGreaterThan(3, Math.Abs(state.MakerDraft!.HeightCm - height), "one second of holding changes the height several steps");
 
-            Tap(menu, MenuLayout.CampaignRowCenter(3)); // このボクサーで作る
+            Tap(menu, MakerLayout.ButtonCenter((int)MakerButton.Save));
             Assert.AreEqual(MenuPage.Boxer, state.Page);
             Assert.AreEqual(1, state.Boxers.Count);
 
@@ -266,7 +265,7 @@ public sealed class MenuMouseTests
             var state = menu.State;
             Tap(menu, MenuLayout.TopButtonCenter((int)TopItem.Campaign));
             Tap(menu, MenuLayout.CampaignRowCenter(0));
-            Tap(menu, MenuLayout.CampaignRowCenter(3));
+            Tap(menu, MakerLayout.ButtonCenter((int)MakerButton.Save));
             Assert.AreEqual(MenuPage.Boxer, state.Page);
 
             // 武器を選べる大会（VFC など）を押して、板の ◀ ▶ で武器を回す。

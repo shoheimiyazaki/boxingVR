@@ -13,6 +13,7 @@
     <Compile Include="..\..\games\MiniRing.Desktop\FollowCameraRig.cs" Link="FollowCameraRig.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MatchMenu.cs" Link="MatchMenu.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\DesktopFighterControl.cs" Link="DesktopFighterControl.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\MouseStance.cs" Link="MouseStance.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MatchSelection.cs" Link="MatchSelection.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MenuState.cs" Link="MenuState.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MenuView.cs" Link="MenuView.cs" />

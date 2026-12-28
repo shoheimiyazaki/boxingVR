@@ -9,9 +9,10 @@ using MiniRing.Presentation;
 using Silk.NET.Input;
 
 var classic = Option("--control") == "classic";
-if (args.Contains("--control") && Option("--control") is not ("classic" or "intent"))
+var mouseControl = Option("--control") == "mouse"; // マウスの動きで振る向き・上半身を決める（肩越しの視点、run-mouse.cmd）
+if (args.Contains("--control") && Option("--control") is not ("classic" or "intent" or "mouse"))
 {
-    Console.Error.WriteLine("--control は intent / classic のどちらかです。");
+    Console.Error.WriteLine("--control は intent / classic / mouse のどれかです。");
     return 1;
 }
 
@@ -102,6 +103,8 @@ var options = new GameHost.Options(
     "Mini Ring Boxing",
     classic
         ? "WASD: move, LMB/RMB: right/left hand (Ctrl: hook, Shift: uppercut, Alt: body), arrows: head, Q/E: grab, R: reset, 1/2/3: speed, middle-drag: orbit, Escape: quit."
+        : mouseControl
+        ? "WASD: move, Shift: step, Space: evade/guard. Weapon: hold LMB + move mouse = wind up, release = cut; hold RMB + move = parry that side. Fists: LMB right hand, RMB left hand (hold, release), mouse = upper body. R: reset, Escape: quit."
         : "Arrows/WASD or left stick: move; J/RMB or X: light; K/LMB or Y: heavy; Space or A: evade/guard; R or Start/Back: reset; middle-drag or right stick: orbit; 1/2/3: speed; Escape: quit.",
     hostCamera,
     "miniring",
@@ -298,7 +301,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
         var keyboard = new KeyboardControl();
         var intentKeyboard = new IntentKeyboardControl(corners.PlayerWeapon,
             LocalVersusControl.IsKarate(corners.PlayerName, corners.PlayerWear),
-            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"));
+            corners.PlayerStyle, bladePlan: args.Contains("--blade-plan"), mouse: mouseControl);
         var local = new LocalVersusControl(corners);
         var followCamera = new FollowCameraRig(roomCamera);
         if (record)
@@ -316,7 +319,7 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
             { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera), CaptureGuns = () => GunAudio.Gather(game), CaptureOfficial = () => OfficialWhistle.Gather(game),
                 CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
-        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile);
+        var presentation = new SnapshotMatchGame(game, sound, () => speed.Value, profile) { CapturesPointer = mouseControl && mode == MatchMode.Single };
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>
         {
@@ -340,12 +343,14 @@ MatchSession HostMatch(BoxingGame game, BoxingCorners corners, MatchMode mode, b
                 followCamera.UpdateBoth(scene.Player);
                 return keyboard.Read(input, camera.YawRadians, scene.Player, dt);
             }
-            followCamera.Update(input, scene.Player);
+            if (mouseControl) { followCamera.UpdateShoulder(input, scene.Player); }
+            else { followCamera.Update(input, scene.Player); }
             return intentKeyboard.Read(input, scene.Player, dt, scene.Round, camera.YawRadians);
         }, new SessionResources(game, recorded == game ? null : recorded, sound), presentation,
             Outcome: () => MiniRing.Arena.Campaign.BoutOutcome.Of(game.MatchOver, game.PlayerWins, game.CpuWins, game.Decision),
             Settled: () => MatchFinish.Settled(game),
-            Summarize: campaign => MatchFinish.Summary(game, campaign));
+            Summarize: campaign => MatchFinish.Summary(game, campaign),
+            CapturesPointer: mouseControl && mode == MatchMode.Single);
     }
     catch
     {

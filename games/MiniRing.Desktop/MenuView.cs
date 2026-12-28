@@ -173,11 +173,10 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             MenuPage.Replays => "リプレイセレクト",
             MenuPage.Free => "フリーバトル",
             MenuPage.Campaign => "キャンペーン",
-            MenuPage.Create => "ボクサーを作る",
             MenuPage.Boxer => "試合を選ぶ",
             MenuPage.Weight => "減量・増量",
             MenuPage.Result => "試合の結果",
-            MenuPage.Maker => "ファイター作成",
+            MenuPage.Maker => state.MakerFor switch { MakerTarget.NewBoxer => "ボクサーを作る", MakerTarget.Remake => "ボクサーを作り変える", _ => "ファイター作成" },
             MenuPage.Challenger => "挑戦者を選ぶ",
             MenuPage.LadderOrg => "どの団体に挑む？",
             MenuPage.Ladder => $"{state.LadderOrg.Title} ランキング",
@@ -201,7 +200,6 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             case MenuPage.Select: DrawSelect(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Free: DrawFree(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Campaign: DrawCampaign(Plate, Frame, Label); break;
-            case MenuPage.Create: DrawCreate(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Boxer: DrawHome(canvas, Plate, Frame, Label); break;
             case MenuPage.Weight: DrawWeight(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Result: DrawResult(Plate, Frame, Label); break;
@@ -232,7 +230,6 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
         MenuPage.Settings => "クリック / ← → / Enter: 切り替え   右クリック / Esc: 戻る",
         MenuPage.Mode => "クリック / Enter: 決定   ◀ ▶ / ← →: 決まり   右クリック: 戻る",
         MenuPage.Free or MenuPage.Campaign => "クリック / Enter / A: 決定   ホイール / ↑ ↓: 選ぶ   右クリック: 戻る",
-        MenuPage.Create => "◀ ▶ / ← →: 変える   クリック / Enter: 決定   右クリック: 戻る",
         MenuPage.Boxer when state.Cards.Count > 0 => "クリック / Enter / A: 次へ",
         MenuPage.Boxer => state.HomeIndex != MenuState.HomeBoard ? "クリック / Enter / A: 決定   右クリック / Esc / B: 戻る"
             : state.WeaponChoosable ? "矢印: 選ぶ   Enter: 試合開始   Q / E: 武器   Esc: 戻る" : "矢印 / クリック: 選ぶ   Enter: 試合開始   Esc: 戻る",

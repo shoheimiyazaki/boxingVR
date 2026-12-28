@@ -13,9 +13,10 @@ namespace MiniRing.Desktop;
 /// <summary>メニューから始めた試合かリプレイ。<paramref name="Camera"/> があれば、その間はホストのカメラの代わりにこれを使う（リプレイの自由カメラ）。</summary>
 /// <paramref name="Outcome"/> は試合の結果（終わっていなければ null。リプレイは持たない）。キャンペーンの戦績はこれで書く。
 /// <paramref name="Settled"/> は試合が決着したか（<see cref="MatchFinish.Settled"/>。リプレイは持たない）、<paramref name="Summarize"/> は決着した試合の結果の画面の中身（引数はキャンペーンの試合か）。
+/// <paramref name="CapturesPointer"/> はマウスの動きで操作する試合か（窓の端で動きが止まらないよう、ポインターを窓に預ける）。
 internal sealed record MatchSession(IGame<BoxingInput> Host,
     Func<InputSnapshot, Vector2, BoxingInput> Read, IDisposable Lifetime, IMatchPresentation Presentation, IGameCamera? Camera = null,
-    Func<MiniRing.Arena.Campaign.BoutOutcome?>? Outcome = null, Func<bool>? Settled = null, Func<bool, BoutSummary>? Summarize = null) : IDisposable
+    Func<MiniRing.Arena.Campaign.BoutOutcome?>? Outcome = null, Func<bool>? Settled = null, Func<bool, BoutSummary>? Summarize = null, bool CapturesPointer = false) : IDisposable
 {
     public void Dispose()
     {
@@ -55,6 +56,7 @@ internal sealed class MenuGame(MatchMenu menu, Func<MatchSelection, MatchSession
     public string StatusLine => _session?.Host.StatusLine ?? "Game Select";
     public bool IsOver => false;
     public bool QuitRequested => menu.QuitRequested;
+    public bool CapturesPointer => _session?.CapturesPointer == true && _stage == FinishStage.Playing;
 
     // GameHost combines Escape and Start. Handle them separately in Read so Start can still reset.
     public bool HandleSystemMenuKey(bool held) => true;

@@ -88,6 +88,35 @@ public class DesktopCameraTests
         }
     }
 
+    /// <summary>肩越しの視点（<c>run-mouse.cmd</c>）: 目は部屋の中・選手の背中側にあり、選手が手前、相手が奥で、どちらも画面に入る。</summary>
+    [TestMethod]
+    public void OverTheShoulder_SeesTheOpponentPastThePlayer_InEveryScene()
+    {
+        foreach (var (name, match) in Matches(MatchMode.Single))
+        {
+            using var game = Start(match);
+            var camera = new RoomCamera(new OrbitCamera(0.9f));
+            camera.Open(game);
+            var rig = new FollowCameraRig(camera);
+            var (lost, longest) = (0, 0);
+            for (var i = 0; i < 300; i++)
+            {
+                game.Step(default, Dt);
+                rig.FollowShoulder(game.PlayerSense, Dt);
+                AssertInside(camera, $"{name} の {i / 60f:0.0} 秒");
+                if (i < 60) { continue; }
+                var view = camera.ViewProjection(Aspect);
+                float Depth(Vector3 p) => Vector4.Transform(new Vector4(game.Display.Point(p), 1f), view).W;
+                var seen = Lost(game, camera) is null && Depth(game.Player.ChestPosition) < Depth(game.Cpu.ChestPosition);
+                lost = seen ? 0 : lost + 1;
+                if (lost == 1) { Console.WriteLine($"{name} {i / 60f:0.00} s {Lost(game, camera) ?? "選手が相手より奥"}"); }
+                longest = Math.Max(longest, lost);
+            }
+
+            Assert.IsTrue(longest < 30, $"{name}: {longest / 60f:0.0} 秒続けて、選手か相手が見えない");
+        }
+    }
+
     [TestMethod]
     public void ShareToSeeBoth_KeepsTheCloseViewAndMovesToTheMiddleWhenApart()
     {

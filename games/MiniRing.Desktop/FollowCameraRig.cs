@@ -27,6 +27,33 @@ internal sealed class FollowCameraRig(RoomCamera room)
     /// </summary>
     public void UpdateBoth(FighterSense sense) => FollowBoth(sense, Elapsed());
 
+    /// <summary>
+    /// 自分の選手の肩越し（TPS）: いつも選手の背中側の右肩の上から、相手を画面の中ほどに見る。「画面の右・上」が選手の右・上になるので、マウスの向きがそのまま刃の向きになる。
+    /// 中ボタンで回した分は、離すと背中へ戻る（向きの意味を崩さない）。ホイールの寄り引きは残る。
+    /// </summary>
+    public void UpdateShoulder(InputSnapshot input, FighterSense sense)
+        => FollowShoulder(sense, Elapsed(), orbiting: input.IsMouseButtonDown(MouseButton.Middle), zoom: input.ScrollDelta);
+
+    internal void FollowShoulder(FighterSense sense, float dt, bool orbiting = false, float zoom = 0f)
+    {
+        var player = sense.Self.Origin;
+        _shoulderZoom = Math.Clamp(_shoulderZoom * MathF.Pow(0.9f, zoom), 0.6f, 2f);
+        room.Clear(player, sense.OpponentChest, dt);
+        var behind = CameraFollow.BehindYaw(player, sense.OpponentChest, camera.YawRadians);
+        var yaw = !_placed ? behind : orbiting ? camera.YawRadians : CameraFollow.DampYaw(camera.YawRadians, behind, ShoulderYawRate, dt);
+        var (eye, target) = CameraFollow.ShoulderView(player, yaw, Gap(sense), _shoulderZoom);
+        _shoulderTarget = _placed ? CameraFollow.DampTarget(_shoulderTarget, target, ShoulderMoveRate, dt) : target;
+        _placed = true;
+        var offset = eye - target;
+        camera.SetView(DisplaySpace.Standard.Point(_shoulderTarget + offset), DisplaySpace.Standard.Point(_shoulderTarget));
+    }
+
+    // 肩越しは狙う視点なので、追うだけの視点（CameraFollow.DefaultRate）より速く、体の揺れは拾わない速さ [1/s]。
+    private const float ShoulderYawRate = 6f;
+    private const float ShoulderMoveRate = 9f;
+    private float _shoulderZoom = 1f;
+    private Vector3 _shoulderTarget;
+
     internal void FollowBoth(FighterSense sense, float dt)
     {
         room.Widen(sense.Self.Origin, sense.OpponentChest, dt);

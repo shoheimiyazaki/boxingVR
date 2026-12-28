@@ -20,8 +20,6 @@ internal static class MouseLayout
     /// <summary>ゲームモード: 練習試合の行の「決まり ◀ 標準 ▶」（2 行目）。<paramref name="side"/> は −1 = ◀、+1 = ▶。</summary>
     public static Vector2 ModeArrow(int side) => new(side < 0 ? 112f : 266f, MenuLayout.ModeRowCenter(0).Y + 9f);
 
-    /// <summary>作る: 体型・身長・教科書の行の ◀ ▶（行の右の部分。左は項目の名前）。</summary>
-    public static Vector2 CreateArrow(int row, int side) => new(side < 0 ? 104f : 288f, MenuLayout.CampaignRowCenter(row).Y);
 
     /// <summary>試合を選ぶ: 選んでいる試合の板の武器の ◀ ▶（板の 2 行目、始めるボタンの左）。</summary>
     public static Vector2 WeaponArrow(int side) => new(side < 0 ? 324f : 464f, CampaignLayout.DetailCenter.Y + 11f);

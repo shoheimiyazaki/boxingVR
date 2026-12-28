@@ -25,9 +25,9 @@ internal static class CampaignLayout
     public static readonly Vector2 StartCenter = new(546f, 328f);
     public static readonly Vector2 StartSize = new(120f, 38f);
 
-    /// <summary>下の小さな札（体重を変える・消す・戻る）。</summary>
+    /// <summary>下の小さな札（作り変える・体重を変える・消す・戻る）。</summary>
     public static readonly Vector2 HomeButtonSize = new(138f, 24f);
-    public static Vector2 HomeButtonCenter(int index) => new(172f + (index * 148f), 371f);
+    public static Vector2 HomeButtonCenter(int index) => new(98f + (index * 148f), 371f);
 
     /// <summary>ランキング挑戦の団体の札（団体 × 部門で 5 つ）。</summary>
     public static readonly Vector2 OrgSize = new(584f, 40f);
@@ -72,7 +72,7 @@ internal static class CampaignLayout
 /// キャンペーンのボクサーの画面:
 /// <list type="number">
 /// <item>試合を選ぶ（<see cref="MenuPage.Boxer"/>、2026-12-28 作り直し）: 団体 × 段の表が 1 枚。上下左右で選び、決定でその場で試合へ。下の板に相手・武器・出られない理由、
-/// その下に 体重・消す・戻る。前は 団体と大会 → 団体の道 → 本拠地へ戻って決定、と行き来していた。</item>
+/// その下に 作り変える・体重・消す・戻る。前は 団体と大会 → 団体の道 → 本拠地へ戻って決定、と行き来していた。</item>
 /// <item>減量・増量（<see cref="MenuPage.Weight"/>）: 目標体重と、その体重で入る階級。</item>
 /// </list>
 /// 試合の後は、前後の差から作った札（<see cref="CampaignCard"/>）を 1 枚ずつ見せ、Enter で次へ・最後で消える。
@@ -81,15 +81,16 @@ internal sealed partial class MenuState
 {
     // 試合を選ぶ画面のカーソル（表か、下の札）。
     public const int HomeBoard = 0;
-    public const int HomeWeight = 1;
-    public const int HomeDelete = 2;
-    public const int HomeBack = 3;
-    public const int HomeRows = 4;
+    public const int HomeRemake = 1;
+    public const int HomeWeight = 2;
+    public const int HomeDelete = 3;
+    public const int HomeBack = 4;
+    public const int HomeRows = 5;
 
     /// <summary>段の数（表の列）。</summary>
     public const int Tiers = 3;
 
-    /// <summary>カーソル（0 = 表、1 = 体重、2 = 消す、3 = 戻る）。</summary>
+    /// <summary>カーソル（0 = 表、1 = 作り変える、2 = 体重、3 = 消す、4 = 戻る）。</summary>
     public int HomeIndex { get; private set; }
 
     /// <summary>表で選んでいる団体の行と段の列（下の札へ移っても残る）。</summary>
@@ -233,7 +234,7 @@ internal sealed partial class MenuState
         if (input.Y != 0)
         {
             var line = Wrap((HomeIndex == HomeBoard ? BoardRow : rows) + input.Y, rows + 1);
-            HomeIndex = line == rows ? (HomeIndex == HomeBoard ? HomeWeight : HomeIndex) : HomeBoard;
+            HomeIndex = line == rows ? (HomeIndex == HomeBoard ? HomeRemake : HomeIndex) : HomeBoard;
             if (line < rows) { BoardRow = line; }
         }
 
@@ -271,6 +272,9 @@ internal sealed partial class MenuState
                     Campaign = new CampaignTicket(boxer.Id, next, weapon),
                 };
                 return new(MenuAction.StartMatch, match, Cue: MenuCue.Confirm);
+            case HomeRemake:
+                EnterMaker(MakerTarget.Remake);
+                return new(Cue: MenuCue.Confirm);
             case HomeWeight:
                 Page = MenuPage.Weight;
                 WeightIndex = 0;

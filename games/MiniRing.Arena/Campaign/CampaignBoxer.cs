@@ -282,6 +282,24 @@ internal sealed class CampaignStore
         return boxer;
     }
 
+    /// <summary>
+    /// ボクサーを作り変える（顔・名前・体・教科書を <paramref name="draft"/> に。id・戦績・席は <paramref name="boxer"/> のまま）。体重が変われば、減量・増量と同じ記録に残す。書いてから返す。
+    /// </summary>
+    public CampaignBoxer Remake(CampaignBoxer boxer, CharacterDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(boxer);
+        ArgumentNullException.ThrowIfNull(draft);
+        var (character, _) = CharacterMaker.ToFile(draft with { Id = boxer.Id, Order = boxer.Character.Order }, _rosterIds);
+        var remade = new CampaignBoxer(character, boxer.Career);
+        if (remade.WeightKg != boxer.WeightKg)
+        {
+            remade = remade with { Career = boxer.Career with { WeightLog = [.. boxer.Career.WeightLog, new WeightChange(boxer.Career.Bouts.Count, boxer.WeightKg, remade.WeightKg)] } };
+        }
+
+        Save(remade);
+        return remade;
+    }
+
     private static string IdOf(int n) => string.Create(CultureInfo.InvariantCulture, $"my-boxer-{n}");
 
     private string PathOf(string id)

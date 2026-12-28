@@ -102,7 +102,7 @@ internal sealed partial class MenuView
 
         DrawSelected(canvas, plate, frame, label);
 
-        string[] names = ["体重を変える", state.ConfirmingDelete ? "もう一度で消す" : "消す", "戻る"];
+        string[] names = ["作り変える", "体重を変える", state.ConfirmingDelete ? "もう一度で消す" : "消す", "戻る"];
         for (var i = 0; i < names.Length; i++)
         {
             var bc = CampaignLayout.HomeButtonCenter(i);
