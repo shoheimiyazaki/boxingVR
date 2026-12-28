@@ -124,7 +124,8 @@ public sealed class PropGrabTests
 
     /// <summary>
     /// 床の物を拾って振り、投げる（<see cref="PropDrill"/>）: 4 つとも拾えて、振ると打つ端が速く動き、投げると握りを開いた後に物が手を離れて飛ぶ。
-    /// 投げた物の速さは放した瞬間の物の速さそのもの（飛び方の式は無い）なので、放した直後の物は止まっていない。
+    /// 投げの速さは、投げの振りの間の物の速さの山で見る: このドリルは技の届く距離で相手へ投げるので、長い板は放す前に相手に当たって止まることがある
+    /// （体の版 179 で相手の構えた拳が固くなり、放した直後は 10 → 2 m/s、山は前後とも約 10 m/s）。離れて投げる当たりは ThrowDrill のテストが見る。
     /// </summary>
     [TestMethod]
     [TestCategory("slow")]
@@ -132,11 +133,18 @@ public sealed class PropGrabTests
     {
         foreach (var kind in Props)
         {
-            var r = PropDrill.Run(kind, seed: 1);
+            var throwPeak = 0f;
+            var r = PropDrill.Run(kind, seed: 1, afterStep: (game, phase, _, _) =>
+            {
+                if (phase == PropDrill.Phase.Throw && game.WeaponOf(game.Player) is { } held)
+                {
+                    throwPeak = MathF.Max(throwPeak, game.World.GetState(held.Body.BodyId).LinearVelocity.Length());
+                }
+            });
             Assert.IsTrue(r.Held, $"{kind}: 拾えた");
             Assert.IsGreaterThan(4f, r.SwingTipSpeed, $"{kind}: 振った打つ端の速さ");
             Assert.IsTrue(r.Rethrown, $"{kind}: 握ったまま投げに移り、手を離れた");
-            Assert.IsGreaterThan(1f, r.ReleaseSpeed, $"{kind}: 放した直後の物の速さ");
+            Assert.IsGreaterThan(4f, throwPeak, $"{kind}: 投げの振りで物が乗った速さ");
             Assert.IsGreaterThan(0.1f, r.ThrowDistance, $"{kind}: 放した所から動いた");
         }
     }

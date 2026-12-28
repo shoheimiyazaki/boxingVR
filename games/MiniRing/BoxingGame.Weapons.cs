@@ -355,7 +355,7 @@ public sealed partial class BoxingGame
     private static void PutOn(Fighter fighter, Weapon worn, Hand hand, bool mirrored)
     {
         var kind = worn.Kind;
-        fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind));
+        fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind), closesFist: Weapon.ClosesFist(kind));
         fighter.SetStrikeReach(hand, worn.StrikeReach);
         fighter.SetFistOffset(hand, worn.FistOffset);
         fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);

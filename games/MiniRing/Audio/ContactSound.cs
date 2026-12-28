@@ -11,7 +11,7 @@ public enum ContactPair
     /// <summary>鉄と木（刃と棍棒）: 乾いた「ゴッ」に、木に押さえられてすぐ止まる金属の「ギッ」。</summary>
     MetalWood,
 
-    /// <summary>木と木（棍棒と棍棒）: 乾いた「コンッ」。</summary>
+    /// <summary>木と木（木刀と木刀・棍棒と棍棒）: 高く詰まった「カッ」（<see cref="WoodClack"/>）。</summary>
     WoodWood,
 
     /// <summary>鉄と肉（刃の腹が体に止まる）: こもった「ゴッ」に、肉に吸われる金属のかすかな「チッ」。</summary>
@@ -28,6 +28,9 @@ public enum ContactPair
 
     /// <summary>肌と肌: 素手の作り（<see cref="StrikeRecipes.Bare"/>）をごく軽くした「ペチ」。</summary>
     FleshFlesh,
+
+    /// <summary>石・れんが・コンクリートと、木か石: 響かず乾いた「コンッ」（石の鳴りの作りは無いので、乾いた木の棒の音で代える）。</summary>
+    WoodStone,
 }
 
 /// <summary>
@@ -190,12 +193,13 @@ public static class ContactSound
     /// </summary>
     private readonly record struct Blade(float Gain, float LightHold, float HeavyHold, float Decay, float HeadGain);
 
-    /// <summary>打撃の作りのどれを使うか（グローブ・肌の組）。</summary>
+    /// <summary>打撃の作りのどれを使うか（グローブ・肌の組と、木と木）。</summary>
     private enum StrikeKind
     {
         None,
         Glove,
         Bare,
+        Wood,
     }
 
     /// <summary>1 つの部分音: 高さ [Hz]・強さ・減衰の時定数 [s]・始まりの位相。</summary>
@@ -248,7 +252,8 @@ public static class ContactSound
     /// <list type="bullet">
     /// <item>鉄と鉄: 刃の鳴りだけ（手本の録音の形。強さ 1 で録音の高さ・長さ）。サチュレーションは浅く（1.2）、きらめきを濁さない。</item>
     /// <item>鉄と木: 木の棒の曲げの帯域 700 Hz の「コン」と 180 Hz の押しに、木に押さえられて 30 ms で止まる刃の鳴り。</item>
-    /// <item>木と木: 太さ 1.5 cm 程度の木の棒の曲げの帯域 700 Hz のまわり 0.6 オクターブに 6 本・45 ms（乾いた「コン」）。</item>
+    /// <item>木と木: 木刀の寸法の棒の震えの和（<see cref="WoodClack"/>）。高さは強さで変えない（ユーザーが選んだ音のまま）。</item>
+    /// <item>石と木・石: 太さ 1.5 cm 程度の木の棒の曲げの帯域 700 Hz のまわり 0.6 オクターブに 6 本・45 ms（乾いた「コン」）。</item>
     /// <item>鉄と肉: 肉が刃の腹を受け止める。170 Hz の低い押し 45 ms が主で、刃の鳴りは肉に吸われて 20 ms で止まる。</item>
     /// <item>木と肉: 棍棒の打撲の低い押し 170 Hz・55 ms に、棍棒自身の小さなノック。</item>
     /// <item>グローブとグローブ: グローブの打撃の作りを重さ 0.6 まで（傷を作らない当たり）。グローブと肌は 0.4 まで。</item>
@@ -282,6 +287,7 @@ public static class ContactSound
         {
             StrikeKind.Glove => StrikeRecipes.Glove(new Strike(voice.StrikeWeight * strength, 0f, false, pitch), random),
             StrikeKind.Bare => StrikeRecipes.Bare(new Strike(voice.StrikeWeight * strength, 0f, false, pitch), random),
+            StrikeKind.Wood => WoodClack.Synthesize(strength, AudibleFloor / loudness, random),
             _ => [],
         };
 
@@ -510,6 +516,13 @@ public static class ContactSound
             Drive: 1.6f, Room: 0.06f, QuietLoudness: 0.25f, FullLoudness: 0.62f,
             Blade: new Blade(Gain: 0.45f, LightHold: 0f, HeavyHold: 0f, Decay: 0.03f, HeadGain: 0.3f));
         voices[(int)ContactPair.WoodWood] = new Voice(
+            Clank.None,
+            ThumpHz: 0f, ThumpDecay: 0f, ThumpGain: 0f,
+            NoiseHz: 0f, NoiseQ: 0f, NoiseDecay: 0f, NoiseGain: 0f,
+            CrackHz: 0f, CrackGain: 0f,
+            Drive: 1.5f, Room: 0.12f, QuietLoudness: 0.22f, FullLoudness: 0.58f,
+            Strike: StrikeKind.Wood);
+        voices[(int)ContactPair.WoodStone] = new Voice(
             new Clank(CenterHz: 700f, Octaves: 0.6f, Partials: 6, Decay: 0.045f, Gain: 1f, Grit: 0.1f),
             ThumpHz: 220f, ThumpDecay: 0.015f, ThumpGain: 0.4f,
             NoiseHz: 2500f, NoiseQ: 1f, NoiseDecay: 0.002f, NoiseGain: 0.5f,
