@@ -163,6 +163,27 @@ public sealed class KendoTests
         Assert.AreEqual(0f, weights["own-cut"]!.GetValue<float>(), "持ち込んだ新しい技");
     }
 
+    /// <summary><c>orgduel</c> の比べでは、団体の一覧に無い新しい名前の技だけを案の重みで使える。一覧で止めた組み込みの型は止まったまま、技の無い選手は同じまま。</summary>
+    [TestMethod]
+    public void OrgDuel_LetsOnlyTheFightersOwnNewMovesThroughTheListOfForms()
+    {
+        var vkf = Organizations.Get("vkf");
+        var own = CharacterRoster.Get("jin");
+        var move = new MiniRing.Motion.MoveFile { Id = "own-cut", Kind = "flow" };
+        var plain = OrgBouts.Equip(vkf, own);
+        Assert.AreSame(plain, OrgDuel.WithOwnMoves(plain, own));
+        own = own with
+        {
+            Education = own.Education with { WeaponBot = new System.Text.Json.Nodes.JsonObject { ["TechniqueWeights"] = new System.Text.Json.Nodes.JsonObject { ["own-cut"] = 2f, ["flow-kesa"] = 9f } } },
+            Moves = MiniRing.Characters.FighterMoves.None with { Flows = new Dictionary<string, MiniRing.Motion.MoveFile> { ["own-cut"] = move } },
+        };
+        var entered = OrgBouts.Equip(vkf, own);
+        var weights = OrgDuel.WithOwnMoves(entered, own).Education.WeaponBot!["TechniqueWeights"]!.AsObject();
+        Assert.AreEqual(2f, weights["own-cut"]!.GetValue<float>());
+        Assert.AreEqual(0f, weights["flow-kesa"]!.GetValue<float>(), "一覧に無い組み込みの型");
+        Assert.AreEqual(0f, entered.Education.WeaponBot!["TechniqueWeights"]!["own-cut"]!.GetValue<float>(), "元の選手は変えない");
+    }
+
     /// <summary>有効打突の決まり・コート・防具は、記録に往復しても同じ。</summary>
     [TestMethod]
     public void TheReplayKeepsTheRulesTheCourtAndTheArmor()
