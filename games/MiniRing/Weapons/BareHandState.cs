@@ -107,6 +107,27 @@ public sealed class BareHandState
         return new([.. _placement.Select(grid.CellState)], Shape, Pose, _placement);
     }
 
+    /// <summary>傷の無い手から、親セル <paramref name="lost"/> だけを失った台帳（前の試合から持ち越す手: <see cref="BodyWounds"/>）。</summary>
+    internal static BareHandState Without(CellLoss lost)
+    {
+        ArgumentNullException.ThrowIfNull(lost);
+        var cells = Fresh();
+        if (lost.Cells != cells.Length)
+        {
+            throw new ArgumentException("持ち越す手の欠損が、手の組織の数と合いません。", nameof(lost));
+        }
+
+        foreach (var i in lost.Indices())
+        {
+            cells[i] = (0, 0f, false, 0f);
+        }
+
+        return new(cells, HandShape.Seiken, HandSkeleton.PoseOf(HandShape.Seiken), null);
+    }
+
+    /// <summary>失った親セル。</summary>
+    internal CellLoss Lost() => CellLoss.Of(_cells.Length, i => _cells[i].Material == 0);
+
     /// <summary>同じ台帳・同じ置き場で、指令された手形だけ変える。</summary>
     public BareHandState WithShape(HandShape shape)
     {

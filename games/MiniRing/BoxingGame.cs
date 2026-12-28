@@ -86,6 +86,12 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// <summary>両者が着ける防具（剣道: docs/KENDO.md）。体の外側の層の材質を替えるので、試合の形。既定は無し（トランクスと靴）。</summary>
     public Voxels.ArmorKind Armor { get; init; }
 
+    /// <summary>前の試合から持ち越す赤の欠損（勝ち抜きの大会。<see cref="Voxels.BodyWounds"/>）。無ければ無傷の体。試合の記録（.mrrep）はまだ持てない。</summary>
+    public Voxels.BodyWounds? PlayerWounds { get; init; }
+
+    /// <summary>前の試合から持ち越す青の欠損。</summary>
+    public Voxels.BodyWounds? CpuWounds { get; init; }
+
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
 
@@ -2110,6 +2116,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var (playerTuning, cpuTuning, otherTunings) = SpawnRoundFighters(surface);
         BuildRoundBodies(playerTuning, cpuTuning, otherTunings);
         ResetRoundScratch();
+        BearWounds();
         ArmRoundFighters();
         Dress();
         BuildRoundControls();
@@ -2363,13 +2370,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
             else
             {
-                Arm(Player, playerWeapon, _corners.PlayerTwoHanded);
+                ArmWounded(Player, playerWeapon, _corners.PlayerTwoHanded, _corners.PlayerWounds);
             }
         }
 
         if (_corners.CpuWeapon is { } cpuWeapon)
         {
-            Arm(Cpu, cpuWeapon, _corners.CpuTwoHanded);
+            ArmWounded(Cpu, cpuWeapon, _corners.CpuTwoHanded, _corners.CpuWounds);
         }
 
         for (var k = 0; k < others.Count; k++)

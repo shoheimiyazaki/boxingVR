@@ -11,6 +11,7 @@ using MiniRing.Crowd;
 using MiniRing.Highlights;
 using MiniRing.Presentation;
 using MiniRing.Venues;
+using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing.Arena;
@@ -34,9 +35,9 @@ internal static class FeatureCommand
 
     /// <summary>
     /// 1 試合の札: 選手の名簿の id（3 人以上ならバトルロイヤル）、席ごとに持ち替える武器（null ならその選手の物）、会場か場（Starts があれば、会場の始めの立ち位置を替える。Without の番号の客・店員はいない、Unarmed の番号の客は銃を持たない）、照明を借りる団体、
-    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、2 人の服をコーナーの色に染める Corners（描画だけ）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
+    /// 服の場（Attire。null なら会場・団体の決まり、none なら着ない）、会場へ足す仕掛け（Add）、構えて立つだけの席（Still）、空いた手のグローブを外す（Bare）、Org の部門 Division（部門で決まりが違う団体だけ。wvc の boxing・mma）、Org の試合のラウンド数 Rounds・休み Break [s]・入場 Intro と終わり Outro [s]・団体がレフェリーを置くなら置く Referee（ボクシング。倒れた相手を打たない）、Org の試合の休み・入場・終わりの動作（水を飲む・汗を拭く・手を振る）をする Routines、Org の試合を居間でなく中継の会場で写す Hall（warehouse・grandArena・modernArena・dojo。描画だけ。電光の字と色は団体の物）、2 人の服をコーナーの色に染める Corners（描画だけ）、前の試合から持ち越す欠損のファイル Wounds（席ごと。--treat が書いた物。Org の 2 人の試合だけ）、時間切れの長さ [s]（Org があれば、その団体の試合場・決まり・渡す武器と防具で戦い、この長さは打ち切りの上限）、意識を失って倒れたまま負けになるまでの長さ [s]、撮り。
     /// </summary>
-    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false, string? Overlay = null);
+    internal sealed record Card(string[] Fighters, int Seed = 1, string?[]? Weapons = null, string? Venue = null, string? Ring = null, string Mood = "vfc", float Seconds = 90f, float OutCount = 6f, Take[]? Takes = null, ArenaMood? Light = null, string? Org = null, float[][]? Starts = null, int[]? Without = null, int[]? Unarmed = null, string? Attire = null, Placed[]? Add = null, int[]? Still = null, bool Bare = false, string? Cloth = null, int? Rounds = null, float Break = 10f, float Intro = 0f, float Outro = 0f, bool Referee = false, bool Routines = false, HallKind? Hall = null, string? Division = null, bool Corners = false, string? Overlay = null, string?[]? Wounds = null);
 
     /// <summary>会場へ足す仕掛け（gimmicks の名前・場所）。</summary>
     internal sealed record Placed(string Name, string Use, float[] At);
@@ -77,7 +78,7 @@ internal static class FeatureCommand
         using var writer = new StreamWriter(o.Get("out") ?? throw new ArgumentException("--out <x.jsonl> が要ります。"));
         for (var seed = range[0]; seed <= range[^1]; seed++)
         {
-            writer.WriteLine(Scout(card with { Seed = seed }));
+            writer.WriteLine(Scout(card with { Seed = seed }, o.Get("treat")));
             writer.Flush();
         }
 
@@ -104,12 +105,17 @@ internal static class FeatureCommand
             return new BoxingGame(FighterTuning.Default, card.Seed, RoyaleCorners.From(seats) with { SettleSeconds = 0.5f, BreakActions = false, Packages = FighterPackageRef.Seats(fighters) }, rules, mood);
         }
 
+        if (card.Wounds is not null && org is null)
+        {
+            throw new ArgumentException("wounds は団体（org）の試合でだけ使えます。");
+        }
+
         var (red, blue) = (fighters[0], fighters[1]);
         var corners = CharacterBout.For(red, blue, card.Seed, referee: card.Referee) with { SettleSeconds = TvShowRules.SettleSeconds, BreakActions = false };
         if (org is not null)
         {
             var orgRules = TvShowRules.Rules(card.Rounds ?? org.Match.Rounds ?? 1, card.Break, org) with { IntroSeconds = card.Intro, EndSeconds = card.Outro };
-            return new BoxingGame(seed: card.Seed, corners: (adjust ?? (c => c))(TvShowRules.Stage(corners, org) with { BreakActions = card.Routines }), rules: orgRules, mood: card.Light ?? org.ArenaMood);
+            return new BoxingGame(seed: card.Seed, corners: (adjust ?? (c => c))(TvShowRules.Stage(corners, org) with { BreakActions = card.Routines, PlayerWounds = WoundsAt(card, 0), CpuWounds = WoundsAt(card, 1) }), rules: orgRules, mood: card.Light ?? org.ArenaMood);
         }
 
         if (WeaponAt(card, 0) is { } redWeapon)
@@ -152,6 +158,10 @@ internal static class FeatureCommand
                 .Where(c => card.Without?.Contains(c.Index) != true).Select(c => c.Person)],
         };
     }
+
+    private static BodyWounds? WoundsAt(Card card, int seat) => card.Wounds is { } w && seat < w.Length && w[seat] is { } path
+        ? JsonSerializer.Deserialize<BodyWounds>(File.ReadAllText(path), Json) ?? throw new ArgumentException($"欠損のファイル {path} が空です。")
+        : null;
 
     private static WeaponKind? WeaponAt(Card card, int seat) => card.Weapons is { } w && seat < w.Length && w[seat] is { } name ? Enum.Parse<WeaponKind>(name, ignoreCase: true) : null;
 
@@ -460,7 +470,28 @@ internal static class FeatureCommand
         return Vector3.Distance(a, hand) > Vector3.Distance(b, hand) ? a : b;
     }
 
-    private static string Scout(Card card)
+    /// <summary>
+    /// 勝ち抜きの試合の間の治療（止血・輸血・新しい武器。失ったセルと折れた骨は戻らない）: 終わった試合の体から欠損を <paramref name="prefix"/>.&lt;種&gt;.&lt;席&gt;.json に書き、
+    /// その欠損を負って始める体が次の試合に出られるか（立てる・武器を持てる）を、始めの体を作って見る。死んだ選手は null。
+    /// </summary>
+    private static object?[] Treat(BoxingGame game, Card card, string prefix)
+    {
+        var wounds = game.AllFighters.Select(f => f.IsDead ? null : game.WoundsOf(f)).ToArray();
+        using var next = Create(card with { Wounds = null }, c => c with { PlayerWounds = wounds[0], CpuWounds = wounds[1] });
+        return [.. wounds.Select((w, seat) =>
+        {
+            if (w is null)
+            {
+                return null;
+            }
+
+            File.WriteAllText(string.Create(CultureInfo.InvariantCulture, $"{prefix}.{card.Seed}.{seat}.json"), JsonSerializer.Serialize(w, Json));
+            var (stands, holds) = next.Fitness(seat == 0 ? next.Player : next.Cpu);
+            return (object)new { stands, holds, lost = w.LostCells, cuts = w.Cuts.Count };
+        })];
+    }
+
+    private static string Scout(Card card, string? treat)
     {
         using var game = Create(card);
         var ledger = new Ledger(game, card.Seconds);
@@ -486,6 +517,7 @@ internal static class FeatureCommand
             left = game.AllFighters.Select(f => MathF.Round(f.Consciousness, 2)).ToArray(),
             checksum = game.StateChecksum().ToString("x16", CultureInfo.InvariantCulture),
             events = ledger.Finish(),
+            fit = treat is null ? null : Treat(game, card, treat),
         }, Json);
     }
 

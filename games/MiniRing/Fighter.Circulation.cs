@@ -761,6 +761,14 @@ public sealed partial class Fighter
                 _bleeds.Add(new BleedSource(null, organ, LumenArea(flow), share));
             }
         }
+
+        if (_dressedBefore)
+        {
+            foreach (var source in _bleeds)
+            {
+                source.Seal = true; // 持ち越した傷は止血してある（この後に開いた分は、ふつうに血が出る）
+            }
+        }
     }
 
     /// <summary>
