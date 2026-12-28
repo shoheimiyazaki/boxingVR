@@ -62,6 +62,6 @@ def treated(org, fight, rows):
                 y, q = 576 + i * 92, ease((t - 1.3 - i * .25) / .4)
                 ink(f, part, 46, x0 + 16, y, "lm", INK, q, weight=700)
                 if share is not None:
-                    ink(f, "失った" if kind == "失った" else f"{kind} {share * 100:.0f}%", 48, x1 - 16, y, "rm", RED if share < .6 else INK, q, weight=700, spacing=0)
+                    ink(f, "失った" if kind == "失った" else f"{kind} 残り {share * 100:.0f}%", 48, x1 - 16, y, "rm", RED if share < .6 else INK, q, weight=700, spacing=0)
                 box(f, x0, y + 44, x1, y + 46, RULE, q)
     return draw
