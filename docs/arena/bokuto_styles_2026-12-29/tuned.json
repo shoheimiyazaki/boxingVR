@@ -90,12 +90,13 @@
   "Twist": 0.813
  },
  "harai-migi-daichi": {
-  "Reach": 0.139,
-  "Lift": -0.243,
+  "Reach": -0.35,
+  "Lift": -0.2312,
   "Tilt": 0.255,
-  "Yaw": -0.105,
+  "Yaw": -0.0455,
   "Follow": 1,
-  "Tempo": 1.153,
-  "Twist": 0.769
+  "Tempo": 1.143,
+  "Twist": 0.769,
+  "Seek": 0.9932
  }
 }

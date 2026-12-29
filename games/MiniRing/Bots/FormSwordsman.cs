@@ -149,7 +149,7 @@ public static class FormSwordsman
             .Select(t =>
             {
                 var reach = StrikeDrill.ReachOf(t, armReach);
-                return t with { Range = reach + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), FormRange = reach, HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f };
+                return t with { Range = reach + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), FormRange = reach, HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f, BladeSeek = tunes?.GetValueOrDefault(t.Name)?.Seek ?? 0f };
             })
             .Where(t => t.KindRange >= minReach), // 内側の技かは型の形で分ける（差分で寄せた間合いでは分けない）
     ];

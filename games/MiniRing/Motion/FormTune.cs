@@ -19,7 +19,9 @@ namespace MiniRing.Motion;
 /// 速い振りでは体の刃が目標に遅れ、追いつく間に切っ先が下がる（首の高さの水平の薙ぎで 40° ほど、docs/ONE_CUT.md）。その分を目標の側で先に起こしておく。</param>
 /// <param name="Yaw">両手と刃の通り道を、体の真ん中の縦の軸のまわりに回す角 [rad]（型の全部の間）。両手で速く振り下ろすと、前の手が後ろの手より横へずれて刃が 12〜17° 横を向き、
 /// 剣先が的の横を通る（中段の相手への面で、刀 15〜20 cm、長い竹刀は 20〜40 cm。2026-12-23）。その分を目標の側で先に戻しておく。</param>
-public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f, float Tilt = 0f, float Yaw = 0f)
+/// <param name="Seek">最初の打ちで相手の刀を狙う割合（0 = 決まった通り道のまま、1 = その時に相手の刀があると読んだ所へ、両手の通り道をいちばん短いずれだけ寄せる）。
+/// 払ってから打つ連続技のため（<see cref="Bots.BladeSeek"/>）。2 つ目からの打ちは元の通り道。打ちが 1 つの型では何もしない。</param>
+public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f, float Tilt = 0f, float Yaw = 0f, float Seek = 0f)
 {
     /// <summary>何も変えない差分。</summary>
     public static FormTune Identity { get; } = new();
@@ -35,6 +37,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         Bots.WeaponStyle.InRange(Follow, -0.5f, 1.5f, $"Forms.{name}.Follow");
         Bots.WeaponStyle.InRange(Tilt, -1f, 1f, $"Forms.{name}.Tilt");
         Bots.WeaponStyle.InRange(Yaw, -0.6f, 0.6f, $"Forms.{name}.Yaw");
+        Bots.WeaponStyle.InRange(Seek, 0f, 1f, $"Forms.{name}.Seek");
         return this;
     }
 

@@ -256,10 +256,24 @@ internal static class OrgDuel
         }
 
         var lines = new[] { Line(game, red), Line(game, blue) };
-        var touching = StickMath.SegmentDistance(lines[0].Grip, lines[0].Tip, lines[1].Grip, lines[1].Tip) < BladeTouch;
+        var apart = StickMath.SegmentDistance(lines[0].Grip, lines[0].Tip, lines[1].Grip, lines[1].Tip);
+        var touching = apart < BladeTouch;
         for (var i = 0; i < 2; i++)
         {
             var foe = Vector3.Normalize(lines[1 - i].Tip - lines[1 - i].Grip);
+            if (sides[i].Now is { } swinging && sides[i].Bot is { SeekGap: var gap, CueNow: { } at } && gap != default)
+            {
+                if (at.Time < 0.13f)
+                {
+                    swinging.Gap = [MathF.Round(gap.X, 2), MathF.Round(gap.Y, 2), MathF.Round(gap.Z, 2)];
+                }
+
+                if (at.Time is > 0.05f and < 0.22f && apart < (swinging.Near ?? float.MaxValue))
+                {
+                    swinging.Near = MathF.Round(apart, 2);
+                }
+            }
+
             if (sides[i].Now is not { } tech || (tech.Clash is null && !touching))
             {
                 continue;
@@ -268,6 +282,7 @@ internal static class OrgDuel
             if (tech.Clash is null)
             {
                 (tech.Clash, tech.FoeBlade) = (MathF.Round(now - tech.T, 2), foe);
+                tech.ClashPhase = sides[i].Bot?.CueNow is { } cue ? MathF.Round(cue.Time, 3) : null;
             }
             else if (tech.Turned is null && now - tech.T - tech.Clash >= KnockTime)
             {
@@ -341,6 +356,13 @@ internal static class OrgDuel
         /// <summary>相手の刀に初めて触れた時刻（技の始めから [s]。触れなければ null）と、その 0.1 秒後までに相手の刀の向きが変わった角 [度]。</summary>
         public float? Clash { get; set; }
         public float? Turned { get; set; }
+
+        /// <summary>触れた時の型の時刻 [型の秒]（払いの打ちか、その後かを分ける）。</summary>
+        public float? ClashPhase { get; set; }
+
+        /// <summary>払いの打ちの前に読んだ、相手の刀へ出会うまでに要るずれ [腕の長さ]（左・上・前）と、払いの間に両者の刀がいちばん近づいた距離 [m]。</summary>
+        public float[]? Gap { get; set; }
+        public float? Near { get; set; }
 
         [System.Text.Json.Serialization.JsonIgnore]
         public Vector3 FoeBlade { get; set; }
