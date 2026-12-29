@@ -4,20 +4,19 @@ using MiniRing.Characters;
 
 namespace MiniRing.Tests;
 
-/// <summary>調べもの: 撲刀の試合で、投げ渡した木刀を何投目・何秒で受け取るか。ふつうの試合と、右手からわざと落とさせる試合（両方の席）。</summary>
-[TestClass]
+/// <summary>調べもの: 撲刀の試合で、投げ渡した木刀を何投目・何秒で受け取るか。ふつうの試合と、右手からわざと落とさせる試合（両方の席。1 組 1 クラス: 並べて回る）。</summary>
 [TestCategory("Probe")]
-public sealed class WeaponTossProbe
+public abstract class WeaponTossProbe(string red, string blue)
 {
-    /// <summary>1 試合を 1 件にする（並べて回せるように）: 種 1・2 はわざと落とさせ、3〜6 はふつうの試合。</summary>
-    public static IEnumerable<object[]> Bouts =>
-        from pair in new[] { ("ren-kazama", "daichi-domon"), ("toru-nagase", "dongwook-park"), ("tsuyoshi-iwaki", "shun-nikaido"), ("haruki-miyagi", "ryo-nishikawa"), ("shun-nikaido", "toru-nagase"), ("dongwook-park", "tsuyoshi-iwaki") }
-        from seed in Enumerable.Range(1, 6)
-        select new object[] { pair.Item1, pair.Item2, seed, seed <= 2 };
-
+    /// <summary>種 1・2 は右手からわざと落とさせ、3〜6 はふつうの試合。</summary>
     [TestMethod]
-    [DynamicData(nameof(Bouts))]
-    public void HowOftenTheTossIsCaught(string red, string blue, int seed, bool force)
+    [DataRow(1, true)]
+    [DataRow(2, true)]
+    [DataRow(3, false)]
+    [DataRow(4, false)]
+    [DataRow(5, false)]
+    [DataRow(6, false)]
+    public void HowOftenTheTossIsCaught(int seed, bool force)
     {
         const float dt = 1f / 240f;
         var vkf = Organizations.Get("vkf");
@@ -64,3 +63,27 @@ public sealed class WeaponTossProbe
         Console.WriteLine($"END {red}/{blue} s{seed} t{time:0.0} {game.Decision} tosses {game.WeaponTosses} severed {game.Player.ArmSevered(Hand.Right)} {game.Cpu.ArmSevered(Hand.Right)} lawless {game.Lawless} official {game.Official?.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount)} was {official}");
     }
 }
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe1() : WeaponTossProbe("ren-kazama", "daichi-domon");
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe2() : WeaponTossProbe("toru-nagase", "dongwook-park");
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe3() : WeaponTossProbe("tsuyoshi-iwaki", "shun-nikaido");
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe4() : WeaponTossProbe("haruki-miyagi", "ryo-nishikawa");
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe5() : WeaponTossProbe("shun-nikaido", "toru-nagase");
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class WeaponTossProbe6() : WeaponTossProbe("dongwook-park", "tsuyoshi-iwaki");

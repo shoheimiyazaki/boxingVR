@@ -115,6 +115,7 @@ public sealed partial class BoxingGame
             {
                 var off = _startLines[fighter] - fighter.PelvisPosition;
                 off.Y = 0f;
+                var drift = _world.GetState(fighter.Parts.Pelvis).LinearVelocity with { Y = 0f };
                 if (!need.Second && need.Hand == SupportHand && HoldsOffWeapon(fighter))
                 {
                     PromoteOffWeapon(fighter);
@@ -123,7 +124,7 @@ public sealed partial class BoxingGame
                 {
                     HandOver(fighter, need.Kind, need.Hand, need.Second);
                 }
-                else if (off.Length() <= Rules!.CornerArrive * 2f)
+                else if (off.Length() <= Rules!.CornerArrive * 2f && Vector3.Dot(drift, drift) < StillSpeed * StillSpeed)
                 {
                     BeginToss(fighter, need.Kind, need.Hand, need.Second);
                 }
@@ -206,6 +207,9 @@ public sealed partial class BoxingGame
 
     /// <summary>主の武器を持つ手（左手で受けた選手は左）。</summary>
     public Hand MainHandOf(Fighter fighter) => _leftHanded.Contains(fighter) ? SupportHand : WeaponHand;
+
+    /// <summary>立ち止まったと見なす腰の水平の速さ [m/s]（構えて立つ間の揺れは 0.4 ほどまで。歩いて戻る途中に投げると、受ける所が動いて落とす）。</summary>
+    private const float StillSpeed = 0.4f;
 
     /// <summary>投げる武器の切っ先の上がり [rad]（35°: 中段の構えに近く、飛ぶ間も低い）。</summary>
     private const float TossTiltRadians = 0.61f;
