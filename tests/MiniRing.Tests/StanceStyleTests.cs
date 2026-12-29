@@ -111,6 +111,51 @@ public sealed class StanceStyleTests
         Assert.IsFalse(red.OneHanded);
     }
 
+    /// <summary>デスクトップの大会の試合でも、中継と同じく 2 本を片手ずつ持つ（太刀 1 本の両手持ちになっていた）。</summary>
+    [TestMethod]
+    public void TheDesktopEventAlsoGivesBothSwords()
+    {
+        var corners = new MiniRing.Desktop.MatchSelection(MiniRing.Desktop.MatchMode.Spectate, Ranked(TwoSwords), Ranked("dongwook-park"),
+            Competition: MiniRing.Desktop.Competition.Event(Vkf)).Corners;
+        Assert.AreEqual(Kodachi, corners.PlayerOffWeapon);
+        Assert.IsFalse(corners.PlayerTwoHanded);
+        Assert.IsNull(corners.CpuOffWeapon);
+        Assert.IsTrue(corners.CpuTwoHanded);
+    }
+
+    /// <summary>左の小太刀を放すと: 立っていれば反則、倒れている間なら反則なしの「やめ」。どちらも新しい小太刀を渡されて始まる。</summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ALostSecondSwordIsGivenBack(bool whileDown)
+    {
+        const float dt = 1f / 240f;
+        using var game = new BoxingGame(seed: 1, corners: Corners(TwoSwords, "dongwook-park", 1), rules: TvShowRules.Rules(1, 60f, Vkf));
+        bool Has() => game.OffWeaponOf(game.Player) is { } off && game.HolderOf(off) == game.Player;
+        void Until(Func<bool> done, float seconds, string what)
+        {
+            for (var i = 0; i < seconds * 240f && !done(); i++)
+            {
+                game.Step(default, dt);
+            }
+
+            Assert.IsTrue(done(), what);
+        }
+
+        Until(() => !game.InIntro && Has(), 60f, "始まって、2 本持っている");
+        game.Step(default, dt);
+        if (whileDown)
+        {
+            game.Player.Knockdown(Vector3.UnitX, permanent: false);
+        }
+
+        game.LetGo(game.Player, Hand.Left, otherLetsGoToo: false);
+        Assert.IsFalse(Has());
+        Until(() => Has() && game.Player.State == FighterState.Standing, 40f, "小太刀が戻る");
+        Assert.AreEqual(!whileDown, game.PointCalls.Any(c => c.Fighter == game.Player && c.Name == "DROP"), "落とした反則");
+    }
+
     /// <summary>左手の武器は記録に残り、読み戻しても同じ。</summary>
     [TestMethod]
     public void TheReplayKeepsTheSecondSword()

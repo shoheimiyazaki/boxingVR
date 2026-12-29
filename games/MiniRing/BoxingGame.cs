@@ -967,13 +967,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 手 <paramref name="hand"/> が、放した武器から離れたか: 素手の拳（それを囲む球）が、武器の格子の箱（向きの付いた箱）から 1 cm 以上離れている
     /// （握る拳の格子は手の物なので見ない）。
     /// </summary>
-    private bool ClearOfDroppedWeapon(Fighter self, Hand hand)
-    {
-        if (WeaponOf(self) is not { } weapon)
-        {
-            return true;
-        }
+    private bool ClearOfDroppedWeapon(Fighter self, Hand hand) =>
+        (WeaponOf(self) is not { } main || ClearOf(self, hand, main)) && (OffWeaponOf(self) is not { } off || ClearOf(self, hand, off));
 
+    private bool ClearOf(Fighter self, Hand hand, MiniRing.Weapons.Weapon weapon)
+    {
         var s = _world.GetState(weapon.Body.BodyId);
         var glove = self.GloveCenter(hand);
         var inverse = Quaternion.Conjugate(s.Orientation);

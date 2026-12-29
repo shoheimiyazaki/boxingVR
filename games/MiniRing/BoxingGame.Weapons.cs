@@ -316,8 +316,9 @@ public sealed partial class BoxingGame
     /// <summary>二刀流の席の選手の左手へ 2 本目を持たせる（試合の始め・支給）。手が使えない・空いていなければ何もしない。</summary>
     private void ArmOffHand(Fighter fighter)
     {
-        if (OffKindOf(fighter) is not { } kind || fighter.IsDead || fighter.ArmSevered(SupportHand) || fighter.Wields(SupportHand) && !BareHandFree(fighter, SupportHand)
-            || fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand))
+        // 主の武器に添えている左手（Wields だが、はめても自分の物を握ってもいない）には渡さない。
+        if (OffKindOf(fighter) is not { } kind || fighter.IsDead || fighter.ArmSevered(SupportHand)
+            || fighter.Wields(SupportHand) && !fighter.WearsGlove(SupportHand) || !BareHandFree(fighter, SupportHand))
         {
             return;
         }
@@ -334,7 +335,7 @@ public sealed partial class BoxingGame
         }
 
         TakeOffBareFist(fighter, SupportHand);
-        if (OffWeaponOf(fighter) is { } old)
+        if (OffWeaponOf(fighter) is { } old && _wielders.GetValueOrDefault(old) == fighter)
         {
             _wielders.Remove(old); // 床に落ちた古い 2 本目は、もうこの選手の物ではない
             _wieldHand.Remove(old);

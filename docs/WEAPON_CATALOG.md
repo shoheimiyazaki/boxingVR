@@ -1,4 +1,4 @@
-# 武器カタログ（120 本）
+# 武器カタログ（121 本）
 
 形と材質だけで作った武器の一覧（2026-12-23）。1 本 1 ファイル `games/MiniRing/Weapons/catalog/<id>.json`。ファイルの書式は、キャラのオリジナルの武器（[FIGHTER_KIT.md](FIGHTER_KIT.md) §3.2）と同じ。
 

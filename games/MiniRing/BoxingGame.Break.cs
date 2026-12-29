@@ -159,7 +159,7 @@ public sealed partial class BoxingGame
     /// </summary>
     private Vector3 KeepSpot(Fighter self, Fighter opponent, Vector3 move)
     {
-        if (move != Vector3.Zero || FormSwordsman.ReadyGuardOf(self == Player ? _playerControl : self == Cpu ? _cpuControl : null) is null)
+        if (move != Vector3.Zero || FormSwordsman.ReadyGuardOf(ControlOf(self)) is null)
         {
             return move;
         }

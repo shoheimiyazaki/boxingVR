@@ -100,7 +100,7 @@ internal static class GunLab
         const float dt = 1f / 240f;
         for (var n = 0; n < count; n++)
         {
-            var corners = MiniRing.Characters.CharacterBout.For(red, blue, seed + n, referee: false) with { PlayerWeapon = kind, PlayerTwoHanded = true, PlayerWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), RedControlStyle = null };
+            var corners = MiniRing.Characters.CharacterBout.For(red, blue, seed + n, referee: false) with { PlayerOffWeapon = null, PlayerWeapon = kind, PlayerTwoHanded = true, PlayerWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), RedControlStyle = null };
             using var game = new BoxingGame(seed: seed + n, corners: corners);
             var (shots, hits, loads, blows, taken, near, steps) = (0, 0, 0, 0, 0, 0f, 0);
             var (lostGun, end, slowest, total) = (-1f, seconds, 0.0, 0.0);

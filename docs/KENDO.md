@@ -108,3 +108,12 @@
 - `miniring-arena feature --card <札> --seeds a-b --out x.jsonl --treat <先>` が、試合の終わりの体の欠損を `<先>.<種>.<席>.json` に書き、`fit`（`stands` 立てる・`holds` 木剣を持てる・`lost` 失ったセルの数・`cuts` 骨の切れ目の数。死んだ選手は null）を結果に足す。
 - 次の試合の札の `"wounds": ["<赤>.json", "<青>.json"]`（無傷は null）で、その体から始まる。
 - 中身は `BodyWounds`・`Fighter.Bear`・`BoxingGame.Wounds.cs`。近道は [DEBT.md](DEBT.md)「持ち越す欠損」。
+
+## 構えの違う選手と二刀流（2026-12-29、ユーザーの指定）
+
+中段のほかに、上段（岩城 剛）・脇構え（風間 蓮）・下段（土門 大地）・霞（長瀬 透）・二刀流（二階堂 隼）の 5 人を足した。体・構え・技は `docs/arena/bokuto_styles_2026-12-29/make.py` が書く（測りと採否は同じ場所の README）。
+
+- **自分の構えから技を出す**（`WeaponStyle.MovesFromStance`）: それまでは、どの構えの選手も技の始めと終わりに教科書の中段を通った。true の選手は、自分の技（選手のファイルの `moves`）が自分の構え（`Stance` を重み 1 で寄せた形、`FormSwordsman.StanceGuard`）から始まり、そこへ戻る。胴の向きと腰の沈みも構えの値から始める。開始線・「やめ」の間も自分の構えで立つ（`SwordsmanBot.ReadyGuard`）。
+- **二刀流**（選手のファイルの `body.offWeapon`、団体の `entry.offIssue`）: 右手に木刀、左手に小太刀の木刀（`bokken-kodachi`、0.55 m）。どちらで打っても、同じ線（的・速さ・刃筋・切っ先からの長さ）で一本になる。片方を落とせば木刀落としの反則。「やめ」で開始線に戻る間に、失った方だけを持ち直す。相手には 2 本の刃が見え、来る刃は 2 本とも読まれる。
+- **左の受け**（`SwordDefense.OffParry`、2 本目があるときだけ効く）: 来る刃をまず左の小太刀で迎え、右の太刀は構えに残す。遮れないときだけ右で受ける。計算は右手の受けと同じ `WeaponDefense.InterceptParry`。
+- **左手の経路**（型のファイルの `cuts[].left`）: 右手の鍵と同じ形（時刻・握り・切っ先の向き・刃の向き）。無い間は左手は構えのまま。

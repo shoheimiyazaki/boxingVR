@@ -194,13 +194,14 @@ public sealed partial class BoxingGame
     private string? FoulOf(Fighter fighter)
     {
         var armed = fighter.Wields(WeaponHand) && WeaponOf(fighter) is not null;
+        var offMissing = OffKindOf(fighter) is not null && !HoldsOffWeapon(fighter) && !fighter.ArmSevered(SupportHand);
         if (HoldsOffWeapon(fighter))
         {
             _offReady.Add(fighter);
         }
-        else if (_offReady.Remove(fighter) && fighter is { IsDead: false, State: FighterState.Standing } && !fighter.ArmSevered(SupportHand))
+        else if (_offReady.Remove(fighter) && offMissing)
         {
-            armed = false; // 二刀流の片方を落とした
+            armed = false; // 二刀流の片方を落とした（倒れている間なら、主の武器と同じく反則なしで持ち直させる）
         }
 
         if (fighter.IsDead || fighter.State != FighterState.Standing)
@@ -213,7 +214,7 @@ public sealed partial class BoxingGame
             return null;
         }
 
-        if (!armed)
+        if (!armed || offMissing && _lostWhileDown.Contains(fighter))
         {
             return _lostWhileDown.Contains(fighter) ? "" : "DROP";
         }
@@ -396,6 +397,7 @@ public sealed partial class BoxingGame
         }
 
         _lostWhileDown.Clear();
+        _offReady.Clear(); // 「やめ」の間に外した・支給できなかった 2 本目は、始めてから落とした物ではない（握っていれば次の歩で入る）
         ShowMessage(_resumeCall, 1f);
         Call(ResumeWord(points), FlagSignal.Lowered);
     }
@@ -430,7 +432,7 @@ public sealed partial class BoxingGame
 
     /// <summary>構えて立つ指令: 自分の構えから技を出す選手・二刀流の選手は自分の構え（<see cref="SwordsmanBot.ReadyGuard"/>）、ほかは武器の教科書の構え。</summary>
     private FighterCommand ReadyCommand(Fighter self, WeaponKind weapon, in FighterSense sense, Vector3 face) =>
-        FormSwordsman.ReadyGuardOf(self == Player ? _playerControl : self == Cpu ? _cpuControl : null) is { } own
+        FormSwordsman.ReadyGuardOf(ControlOf(self)) is { } own
             ? MiniRing.Motion.MotionImitation.ToCommand(own, sense, face, 0f, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians)
             : FormSwordsman.GuardCommand(weapon, sense, face, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians);
 }

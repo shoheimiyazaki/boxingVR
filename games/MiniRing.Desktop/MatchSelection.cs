@@ -35,7 +35,7 @@ internal sealed record MatchSelection(MatchMode Mode, FighterCharacter Red, Figh
         {
             var (red, blue) = Event.Enter(Red, Blue);
             var corners = Build(red, blue, red.Resolve(blue), blue.Resolve(red));
-            return Event.Stage(RedGun is { } gun && Campaign is null && Event.Org is null ? corners with { PlayerWeapon = gun, PlayerTwoHanded = TwoHanded(gun), PlayerWeaponStyle = null } : corners);
+            return Event.Stage(RedGun is { } gun && Campaign is null && Event.Org is null ? corners with { PlayerOffWeapon = null, PlayerWeapon = gun, PlayerTwoHanded = TwoHanded(gun), PlayerWeaponStyle = null } : corners);
         }
     }
 
@@ -64,8 +64,10 @@ internal sealed record MatchSelection(MatchMode Mode, FighterCharacter Red, Figh
         CpuLabel = FighterCharacter.Told(red, blue).Blue!.HudName,
         CpuWeapon = blue.Weapon,
         CpuWeaponStyle = blue.WeaponStyle,
-        PlayerTwoHanded = TwoHanded(red.Weapon),
-        CpuTwoHanded = TwoHanded(blue.Weapon),
+        PlayerTwoHanded = TwoHanded(red.Weapon) && !red.OneHanded,
+        CpuTwoHanded = TwoHanded(blue.Weapon) && !blue.OneHanded,
+        PlayerOffWeapon = red.OffWeapon,
+        CpuOffWeapon = blue.OffWeapon,
         UseWeaponBots = true,
         CpuWear = blue.Wear,
         Referee = Referee,
