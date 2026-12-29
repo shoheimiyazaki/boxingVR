@@ -25,11 +25,13 @@ internal static class OrgDuel
 
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "still", "out");
+        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "still", "passive", "out");
         var still = o.Get("still") == "yes";
+        // --passive yes: 調べる選手は打たず守るだけ。相手はふだん通り攻めるので、守りの質だけを同じ長さの試技で比べられる。
+        var passive = o.Get("passive") == "yes";
 
         var org = Organizations.Get(o.Get("org") ?? "vkf");
-        if (still && org.Match is { Points: { } points } match)
+        if ((still || passive) && org.Match is { Points: { } points } match)
         {
             // 技の当たり方だけを見る: 本数で終わらせず、短い 1 本戦にして、案どうしで試技の時間をそろえる。
             org = org with { Match = match with { RoundSeconds = StillSeconds, Rounds = 1, Points = points with { Points = 99 }, Official = null } };
@@ -65,7 +67,7 @@ internal static class OrgDuel
         {
             var (bout, i, cand) = jobs[n];
             // 赤白は 1 試合ごとに入れ替え、2 試合で 1 つの種を使う。案が違っても種は同じ（対の比べ）。
-            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand), still));
+            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand), still, passive));
             writer.Flush();
         }
 
@@ -97,17 +99,18 @@ internal static class OrgDuel
         }
     }
 
-    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand, bool still)
+    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand, bool still, bool passive)
     {
         var (red, blue, entered) = OrgBouts.Enter(org, whoRed ? who : opponent, whoRed ? opponent : who, division);
         var techs = new List<Tech>();
+        var guard = new GuardCount();
         // 面白さ（docs/EXCITEMENT.md §7）: 武器戦と同じ観測と採点。読むだけで試合は変わらない。
         var (highlights, weapons, seconds) = (new MatchHighlights(null, org.In(entered).Match?.RoundSeconds ?? MatchRules.Tv.RoundSeconds), new WeaponHighlights(), 0f);
         var result = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             MatchRules.Tv.Rounds, [seed], CircuitLeague.Speed, CircuitLeague.Fps, red, blue, referee: true, MatchRules.Tv.BreakSeconds, org.In(entered),
             (_, game) =>
             {
-                var watch = Watch(game, whoRed ? 0 : 1, techs, still);
+                var watch = Watch(game, whoRed ? 0 : 1, techs, still, passive, guard);
                 return now =>
                 {
                     watch(now);
@@ -138,6 +141,9 @@ internal static class OrgDuel
             calls = result.Calls,
             total = MathF.Round(seconds, 1),
             fun = new { fun.Score, fun.Technique, fun.Defense, fun.Rhythm, fun.Pacing, fun.Drama, fun.Length, fun.Reckless },
+            blocks = guard.Blocks,
+            foeDrops = guard.FoeDrops,
+            ownDrops = guard.OwnDrops,
             techs,
         }, Json);
     }
@@ -145,7 +151,7 @@ internal static class OrgDuel
     private static readonly JsonSerializerOptions Json = new(CircuitLeague.Json) { WriteIndented = false };
 
     /// <summary>歩ごとに両者の技の始まり・終わりと一本を見る。</summary>
-    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs, bool still)
+    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs, bool still, bool passive, GuardCount guard)
     {
         var sides = new[] { new Side(), new Side() };
         var calls = 0;
@@ -155,6 +161,14 @@ internal static class OrgDuel
             {
                 standing.Passive = true;
             }
+
+            var own = TechLedger.BotOf(whoIndex == 0 ? game.PlayerControl : game.CpuControl);
+            if (passive && own is not null)
+            {
+                own.Passive = true;
+            }
+
+            guard.See(own, game.WeaponOf(whoIndex == 0 ? game.Player : game.Cpu) is not null, game.WeaponOf(whoIndex == 0 ? game.Cpu : game.Player) is not null);
 
             for (var i = 0; i < 2; i++)
             {
@@ -220,6 +234,30 @@ internal static class OrgDuel
                 }
             }
         };
+    }
+
+    /// <summary>調べる選手が刀で受けに入った回数と、両者が武器を手放した回数。</summary>
+    private sealed class GuardCount
+    {
+        private SwordsmanBot? _bot;
+        private int _seen;
+        private bool _own;
+        private bool _foe;
+
+        public int Blocks { get; private set; }
+        public int FoeDrops { get; private set; }
+        public int OwnDrops { get; private set; }
+
+        public void See(SwordsmanBot? bot, bool ownHeld, bool foeHeld)
+        {
+            // ラウンドごとにボットは作り直されるので、数え始めを取り直す。
+            _seen = ReferenceEquals(bot, _bot) ? _seen : 0;
+            Blocks += (bot?.Blocks ?? _seen) - _seen;
+            (_bot, _seen) = (bot, bot?.Blocks ?? 0);
+            OwnDrops += _own && !ownHeld ? 1 : 0;
+            FoeDrops += _foe && !foeHeld ? 1 : 0;
+            (_own, _foe) = (ownHeld, foeHeld);
+        }
     }
 
     private sealed class Side

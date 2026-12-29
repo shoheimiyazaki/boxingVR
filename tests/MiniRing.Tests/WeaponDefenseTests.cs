@@ -255,6 +255,25 @@ public sealed class WeaponDefenseTests
     }
 
     [TestMethod]
+    [DataRow(0f)]
+    [DataRow(1.2f)]
+    public void ASweepingParry_SwingsThroughTheBlow_AndZeroIsTheOldParry(float deflect)
+    {
+        // はじく（Sweep）: 刀の先の目標だけが、来る刃を押す向きへ、受ける所よりその角だけ先まで進む。
+        var sense = Overhead(2.5f);
+        var still = new SwordDefense(Mode: DefenseMode.Parry, Meet: 0.01f, Deflect: deflect, Out: 3f);
+        var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), still)!.Value;
+        MotionFrame Parry(float sweep) => WeaponDefense.InterceptParry(sense, threat, still with { Sweep = sweep }, KatanaGuardFrame, KatanaGuardFrame.Right, KatanaGuardFrame.Blade, 1.5f, SwordForms.KatanaSpacing)!.Value;
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Parry(0f).Blade, Parry(0.4f).Blade), -1f, 1f));
+        Assert.AreEqual(0.4f, angle, 0.01f, "the blade is asked to go that far past the meeting point");
+        if (deflect == 0f)
+        {
+            var come = Vector3.Normalize(sense.Self.InverseRotate(threat.Velocity));
+            Assert.IsLessThan(Vector3.Dot(Parry(0f).Blade, come), Vector3.Dot(Parry(0.4f).Blade, come), "against the way the blow comes");
+        }
+    }
+
+    [TestMethod]
     public void ABlowComing_ReleasesTheLegs_AwayFromIt_OnlyWhenHopIsOn()
     {
         // 下がって抜く（Hop）: 着く直前の打ちに、歩かず脚のバネを放つ。切（0）なら脚のバネの指令は出ない。

@@ -1091,6 +1091,15 @@ public static class WeaponDefense
         return Vector3.Normalize((from * MathF.Cos(angle)) + (Vector3.Cross(axis, from) * MathF.Sin(angle)) + (axis * (Vector3.Dot(axis, from) * (1f - MathF.Cos(angle)))));
     }
 
+    /// <summary>刀の向き <paramref name="blade"/> を、先が <paramref name="push"/> の側へ動く向きに <paramref name="angle"/> [rad] だけ回す（<see cref="SwordDefense.Sweep"/>）。push が刀に沿うなら回さない。</summary>
+    internal static Vector3 SweepToward(Vector3 blade, Vector3 push, float angle)
+    {
+        var across = push - (blade * Vector3.Dot(push, blade));
+        return angle <= 0f || across.LengthSquared() < 1e-8f
+            ? blade
+            : Vector3.Normalize((blade * MathF.Cos(angle)) + (Vector3.Normalize(across) * MathF.Sin(angle)));
+    }
+
     /// <summary>
     /// 迎え撃つ受け（<see cref="SwordDefense.Meet"/>）: 来る刃が今から体に着くまでに通る道の途中で、自分の刀が先に着ける所へ刀を渡す。
     /// 時刻 τ ごとの来る線の上の点へ、自分の刀の根元寄りの所を合わせる形（刀の向き × 合わせる所）を全部作り、
@@ -1208,7 +1217,7 @@ public static class WeaponDefense
                         side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.Normalize(Vector3.Cross(v, axis) + new Vector3(0f, 1e-4f, 0f));
                         var push = (-v * MathF.Cos(defense.Deflect)) + (side * MathF.Sin(defense.Deflect));
                         var goal = handFrom + ((right - handFrom) * lead) + (push * defense.Meet);
-                        var pointed = Beyond(bladeFrom, axis, lead);
+                        var pointed = SweepToward(Beyond(bladeFrom, axis, lead), push, defense.Sweep);
                         var sent = goal;
                         for (var pass = 0; pass < 3; pass++)
                         {
