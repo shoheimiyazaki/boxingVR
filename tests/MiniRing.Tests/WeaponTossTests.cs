@@ -3,7 +3,6 @@ using MiniRing.Arena;
 using MiniRing.Arena.Ranking;
 using MiniRing.Bots;
 using MiniRing.Characters;
-using MiniRing.Replay;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
