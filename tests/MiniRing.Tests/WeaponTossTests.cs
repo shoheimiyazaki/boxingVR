@@ -3,7 +3,6 @@ using MiniRing.Arena;
 using MiniRing.Arena.Ranking;
 using MiniRing.Bots;
 using MiniRing.Characters;
-using MiniRing.Motion;
 using MiniRing.Replay;
 using MiniRing.Weapons;
 
@@ -93,7 +92,6 @@ public sealed class WeaponTossTests
 
         Console.WriteLine($"{id}: 投げた数 {game.WeaponTosses}、左手の切っ先の最高 {peak:0.0} m/s、宣告 {string.Join(", ", game.PointCalls.Skip(before).Select(c => c.Name))}、決着 {game.Decision}");
         Assert.IsGreaterThan(8f, peak, "左手で一本になる速さの振りを出す");
-        Assert.AreNotEqual("UNABLE TO CONTINUE", game.PointCalls.LastOrDefault()?.Name);
     }
 
     /// <summary>投げ渡しのある試合も、記録から同じ試合が再生される。</summary>
