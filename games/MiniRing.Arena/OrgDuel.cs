@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using MiniRing.Arena.Circuit;
 using MiniRing.Arena.Ranking;
 using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Highlights;
+using MiniRing.Motion.Stick;
+using MiniRing.Weapons;
 
 namespace MiniRing.Arena;
 
@@ -210,6 +213,8 @@ internal static class OrgDuel
                 sides[i].Start = sides[i].Started ? now : sides[i].Start;
             }
 
+            SeeBlades(game, sides, now);
+
             foreach (var hit in game.WeaponHits)
             {
                 // 技ごとに、いちばん速い当たりの部位・速さ・刃筋（どこが足りずに一本にならないかを見る）。
@@ -235,6 +240,52 @@ internal static class OrgDuel
             }
         };
     }
+
+    /// <summary>木刀どうしが触れたとみなす、軸と軸の距離 [m]（2 本の太さの半分の和 ＋ 1 歩の動き）。</summary>
+    private const float BladeTouch = 0.045f;
+
+    /// <summary>触れてから相手の刀の向きの変わりを測るまでの時間 [s]。</summary>
+    private const float KnockTime = 0.1f;
+
+    /// <summary>技の間に、相手の刀に初めて触れた時刻と、その 0.1 秒後までに相手の刀の向きが変わった角を書く（払えたかを数える。読むだけ）。</summary>
+    private static void SeeBlades(BoxingGame game, Side[] sides, float now)
+    {
+        if (game.WeaponOf(game.Player) is not { } red || game.WeaponOf(game.Cpu) is not { } blue)
+        {
+            return;
+        }
+
+        var lines = new[] { Line(game, red), Line(game, blue) };
+        var touching = StickMath.SegmentDistance(lines[0].Grip, lines[0].Tip, lines[1].Grip, lines[1].Tip) < BladeTouch;
+        for (var i = 0; i < 2; i++)
+        {
+            var foe = Vector3.Normalize(lines[1 - i].Tip - lines[1 - i].Grip);
+            if (sides[i].Now is not { } tech || (tech.Clash is null && !touching))
+            {
+                continue;
+            }
+
+            if (tech.Clash is null)
+            {
+                (tech.Clash, tech.FoeBlade) = (MathF.Round(now - tech.T, 2), foe);
+            }
+            else if (tech.Turned is null && now - tech.T - tech.Clash >= KnockTime)
+            {
+                tech.Turned = MathF.Round(MathF.Acos(Math.Clamp(Vector3.Dot(tech.FoeBlade, foe), -1f, 1f)) * 180f / MathF.PI);
+            }
+        }
+    }
+
+    private static (Vector3 Grip, Vector3 Tip) Line(BoxingGame game, Weapon weapon)
+    {
+        var state = game.World.GetState(weapon.Body.BodyId);
+        var axis = Vector3.Transform(Vector3.UnitX, state.Orientation);
+        var grip = state.Position + Vector3.Transform(Weapon.GripOf(weapon.Kind), state.Orientation);
+        return (grip, grip + (axis * BokkenReach));
+    }
+
+    /// <summary>握りから切っ先までのおよその長さ [m]（木刀）。</summary>
+    private const float BokkenReach = 0.78f;
 
     /// <summary>調べる選手が刀で受けに入った回数と、両者が武器を手放した回数。</summary>
     private sealed class GuardCount
@@ -286,5 +337,12 @@ internal static class OrgDuel
         public string? Point { get; set; }
         public float PointAt { get; set; }
         public Touch? Hit { get; set; }
+
+        /// <summary>相手の刀に初めて触れた時刻（技の始めから [s]。触れなければ null）と、その 0.1 秒後までに相手の刀の向きが変わった角 [度]。</summary>
+        public float? Clash { get; set; }
+        public float? Turned { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Vector3 FoeBlade { get; set; }
     }
 }
