@@ -122,7 +122,7 @@ public sealed partial class BoxingGame
             }
             else if (AwaitsWeapon(fighter) && WeaponOf(fighter) is { } weapon)
             {
-                TryAddSupport(fighter, SupportHand, weapon, fighter.GloveCenter(SupportHand), _tuning.WeaponGraspReach);
+                TryAddSupport(fighter, SupportHand, weapon, fighter.GloveCenter(SupportHand), _tuning.FloorGraspReach); // 近ければ添えに向かい始める（つながるのは SupportGripReach まで寄ってから）
                 SyncGripHands(fighter);
             }
         }
@@ -181,7 +181,7 @@ public sealed partial class BoxingGame
         DropOldWeapon(fighter, hand, second);
         var target = CatchPoint(fighter, hand);
         var side = _official is { } official ? MathF.Sign(official.PelvisPosition.X - Layout.Center.X) : 1;
-        var from = new Vector3(Layout.Center.X + ((side == 0 ? 1 : side) * Layout.Half), target.Y, target.Z);
+        var from = new Vector3(Layout.Center.X + ((side == 0 ? 1 : side) * Layout.Half), target.Y, (target.Z + Layout.Center.Z) * 0.5f); // 選手の斜め前から（真横からだと、反対の腕の前を通って当たる）
         // 切っ先を上、刃を相手の側へ向けて、回さずに投げる（受けた手の中で、そのまま構えへ下ろせる向き）。
         var forward = fighter.Frame.Forward;
         var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
@@ -198,7 +198,7 @@ public sealed partial class BoxingGame
 
     /// <summary>受ける所: 受ける手の肩の前、腕を軽く曲げて届く所。</summary>
     private static Vector3 CatchPoint(Fighter fighter, Hand hand) =>
-        fighter.ShoulderPosition(hand) + (fighter.Frame.Forward * (0.65f * fighter.ArmReach)) - (Vector3.UnitY * (0.15f * fighter.ArmReach));
+        fighter.ShoulderPosition(hand) + (fighter.Frame.Forward * (0.5f * fighter.ArmReach)) - (Vector3.UnitY * (0.15f * fighter.ArmReach));
 
     private void Received(Fighter fighter, Weapon weapon, Hand hand, bool second)
     {
@@ -233,6 +233,9 @@ public sealed partial class BoxingGame
         var length = reach.Length();
         var most = 0.95f * fighter.ArmReach;
         var goal = new HandCommand(fighter.Frame.WorldToLocal(length > most ? shoulder + (reach * (most / length)) : grip), false);
-        return toss.Hand == Hand.Left ? command with { Left = goal } : command with { Right = goal };
+        // 反対の手は、飛んでくる道を空けて脇へ引く（二刀の右手は太刀を握ったまま引く）。
+        var other = toss.Hand == Hand.Left ? Hand.Right : Hand.Left;
+        var aside = command.For(other) with { TargetLocal = new Vector3(other.LocalSide() * 0.45f, -0.6f, 0.05f) * fighter.ArmReach };
+        return toss.Hand == Hand.Left ? command with { Left = goal, Right = aside } : command with { Left = aside, Right = goal };
     }
 }
