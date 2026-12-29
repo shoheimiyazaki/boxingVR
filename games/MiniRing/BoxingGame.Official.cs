@@ -199,6 +199,7 @@ public sealed partial class BoxingGame
         }
 
         InReset = false;
+        _tosses.Clear();
         _pendingPoint = null;
         _resumeHold = 0f;
         _neutralCorners.Clear();

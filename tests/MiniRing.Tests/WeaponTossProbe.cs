@@ -23,6 +23,7 @@ public sealed class WeaponTossProbe
         var vkf = Organizations.Get("vkf");
         var (r, b, division) = OrgBouts.Enter(vkf, RankedPool.Find(red)!, RankedPool.Find(blue)!);
         using var game = new BoxingGame(seed: seed, corners: TvShowRules.Stage(CharacterBout.For(r, b, seed), vkf.In(division)), rules: TvShowRules.Rules(1, 60f, vkf));
+        var official = game.Official?.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
         var turn = 0;
         var since = 0f;
         var resetAt = 0f;
@@ -60,6 +61,6 @@ public sealed class WeaponTossProbe
             }
         }
 
-        Console.WriteLine($"END {red}/{blue} s{seed} t{time:0.0} {game.Decision} tosses {game.WeaponTosses} severed {game.Player.ArmSevered(Hand.Right)} {game.Cpu.ArmSevered(Hand.Right)}");
+        Console.WriteLine($"END {red}/{blue} s{seed} t{time:0.0} {game.Decision} tosses {game.WeaponTosses} severed {game.Player.ArmSevered(Hand.Right)} {game.Cpu.ArmSevered(Hand.Right)} lawless {game.Lawless} official {game.Official?.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount)} was {official}");
     }
 }

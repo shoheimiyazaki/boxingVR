@@ -93,6 +93,39 @@ public sealed class WeaponTossTests
         Assert.IsGreaterThan(8f, peak, "左手で一本になる速さの振りを出す");
     }
 
+    /// <summary>「やめ」の上限まで受け取れなくても（飛んでいる途中・開始線に着けない）、手があれば負けにも片手にもならず、武器を持って始め直す。右を失った二刀の選手も同じ。</summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    [DataRow("ren-kazama", false, false)]
+    [DataRow("ren-kazama", false, true)]
+    [DataRow("ren-kazama", true, true)]
+    [DataRow("shun-nikaido", true, true)]
+    public void WhenTheTimeForTheTossRunsOutTheFighterIsStillArmed(string id, bool severed, bool neverOnTheLine)
+    {
+        var (r, b, division) = OrgBouts.Enter(Vkf, RankedPool.Find(id)!, RankedPool.Find("dongwook-park")!);
+        var rules = TvShowRules.Rules(1, 60f, Vkf);
+        rules = rules with { CornerArrive = neverOnTheLine ? 1e-5f : rules.CornerArrive };
+        var corners = TvShowRules.Stage(CharacterBout.For(r, b, 1), Vkf.In(division));
+        using var game = new BoxingGame(seed: 1, tuning: FighterTuning.Default with { SupplyTossSeconds = 8f }, corners: corners, rules: rules);
+        Until(game, () => !game.InIntro && Holds(game), 60f, "始まる");
+        game.Step(default, Dt);
+        if (severed)
+        {
+            GameWarmup.Sever(game, game.Player, game.Player.ForearmId(Hand.Right), boneOnly: false);
+        }
+        else
+        {
+            game.LetGo(game.Player, Hand.Right, otherLetsGoToo: true);
+        }
+
+        Until(game, () => game.InReset, 5f, "やめ");
+        Until(game, () => !game.InReset, 20f, "始め直す");
+        Assert.IsFalse(game.MatchOver, game.Decision);
+        Assert.IsTrue(Holds(game), "武器を持っている");
+        Assert.AreEqual(severed, game.FightsLeftHanded(game.Player));
+        Until(game, () => severed || game.Player.Wields(Hand.Left), 1f, "両手で握る");
+    }
+
     /// <summary>投げ渡しのある試合も、記録から同じ試合が再生される。</summary>
     [TestMethod]
     [TestCategory("slow")]

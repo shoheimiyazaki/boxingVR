@@ -89,6 +89,13 @@ public sealed partial class BoxingGame
                 continue;
             }
 
+            // 上限の時間まで取れなかった: 手はあるのに負けにはしない。飛んでいる物は待たず、今までどおり手に持たせる（DEBT「武器の投げ渡し」）。
+            var late = _resetElapsed >= points.ResetSeconds;
+            if (late)
+            {
+                _tosses.Remove(fighter);
+            }
+
             if (_tosses.TryGetValue(fighter, out var toss))
             {
                 var fist = fighter.GloveCenter(toss.Hand);
@@ -108,12 +115,13 @@ public sealed partial class BoxingGame
             {
                 var off = _startLines[fighter] - fighter.PelvisPosition;
                 off.Y = 0f;
-                if (_resetElapsed >= points.ResetSeconds)
+                if (!need.Second && need.Hand == SupportHand && HoldsOffWeapon(fighter))
                 {
-                    // 上限の時間まで取れなかった: 手はあるのに負けにはしない。今までどおり手に持たせる（DEBT「武器の投げ渡し」）。
-                    DropOldWeapon(fighter, need.Hand, need.Second);
-                    TakeOffBareFist(fighter, need.Hand);
-                    Received(fighter, ArmHand(fighter, need.Kind, need.Hand), need.Hand, need.Second);
+                    PromoteOffWeapon(fighter);
+                }
+                else if (late)
+                {
+                    HandOver(fighter, need.Kind, need.Hand, need.Second);
                 }
                 else if (off.Length() <= Rules!.CornerArrive * 2f)
                 {
@@ -122,7 +130,7 @@ public sealed partial class BoxingGame
             }
             else if (AwaitsWeapon(fighter) && WeaponOf(fighter) is { } weapon)
             {
-                TryAddSupport(fighter, SupportHand, weapon, fighter.GloveCenter(SupportHand), _tuning.FloorGraspReach); // 近ければ添えに向かい始める（つながるのは SupportGripReach まで寄ってから）
+                TryAddSupport(fighter, SupportHand, weapon, fighter.GloveCenter(SupportHand), late ? float.PositiveInfinity : _tuning.FloorGraspReach); // 近ければ添えに向かい始める（つながるのは SupportGripReach まで寄ってから）
                 SyncGripHands(fighter);
             }
         }
@@ -143,11 +151,6 @@ public sealed partial class BoxingGame
             return;
         }
 
-        if (hand == SupportHand && HoldsOffWeapon(fighter))
-        {
-            return;
-        }
-
         if (fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand) && !HoldsOffWeapon(fighter))
         {
             LetGo(fighter, SupportHand, otherLetsGoToo: true);
@@ -161,26 +164,54 @@ public sealed partial class BoxingGame
         }
     }
 
+    /// <summary>投げずに手へ持たせる（上限の時間）: 両手持ちの武器は、使える左手も添えて（休みの支給と同じ <see cref="Arm"/>）。</summary>
+    private void HandOver(Fighter fighter, WeaponKind kind, Hand hand, bool second)
+    {
+        DropOldWeapon(fighter, hand, second);
+        TakeOffBareFist(fighter, hand);
+        if (second || hand == SupportHand)
+        {
+            Received(fighter, ArmHand(fighter, kind, hand), hand, second);
+            return;
+        }
+
+        var both = HomeWeaponOf(fighter).TwoHanded && !fighter.ArmSevered(SupportHand) && !fighter.Wields(SupportHand) && BareHandFree(fighter, SupportHand);
+        if (both)
+        {
+            TakeOffBareFist(fighter, SupportHand);
+        }
+
+        Arm(fighter, kind, both);
+        if (WeaponOf(fighter) is { } weapon)
+        {
+            Received(fighter, weapon, hand, second);
+        }
+    }
+
+    /// <summary>二刀流で右手が使えない: 生きている左手はもう小太刀を握っている。それを主の武器にして戦う（新しい物は渡さない）。</summary>
+    private void PromoteOffWeapon(Fighter fighter)
+    {
+        var left = OffWeaponOf(fighter)!;
+        foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind) && w.Key != left).Select(w => w.Key).ToList())
+        {
+            _wielders.Remove(old);
+            _wieldHand.Remove(old);
+        }
+
+        _offWeapons.Remove(fighter);
+        _leftHanded.Add(fighter);
+        _supplies[fighter] = _supplies.GetValueOrDefault(fighter) + 1; // 拳へ替わった操作元が、武器の側へ戻る合図（DisarmedFallback）
+        SyncGripHands(fighter);
+    }
+
+    /// <summary>主の武器を持つ手（左手で受けた選手は左）。</summary>
+    public Hand MainHandOf(Fighter fighter) => _leftHanded.Contains(fighter) ? SupportHand : WeaponHand;
+
     /// <summary>投げる武器の切っ先の上がり [rad]（35°: 中段の構えに近く、飛ぶ間も低い）。</summary>
     private const float TossTiltRadians = 0.61f;
 
     private void BeginToss(Fighter fighter, WeaponKind kind, Hand hand, bool second)
     {
-        if (!second && hand == SupportHand && HoldsOffWeapon(fighter) && OffWeaponOf(fighter) is { } left)
-        {
-            // 二刀流で右手が使えない: 生きている左手はもう小太刀を握っている。それを主の武器にして戦う。
-            DropOldWeapon(fighter, hand, second);
-            foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind) && w.Key != left).Select(w => w.Key).ToList())
-            {
-                _wielders.Remove(old);
-                _wieldHand.Remove(old);
-            }
-
-            _offWeapons.Remove(fighter);
-            Received(fighter, left, hand, second: false);
-            return;
-        }
-
         DropOldWeapon(fighter, hand, second);
         var target = CatchPoint(fighter, hand);
         var side = _official is { } official ? MathF.Sign(official.PelvisPosition.X - Layout.Center.X) : 1;

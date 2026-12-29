@@ -184,8 +184,8 @@ public sealed class WeaponHighlights
             return;
         }
 
-        Track(_red, dt);
-        Track(_blue, dt);
+        Track(_red, game.MainHandOf(_red.Fighter!), dt);
+        Track(_blue, game.MainHandOf(_blue.Fighter!), dt);
         var alive = !game.Player.IsDead && !game.Cpu.IsDead && !game.Player.IsKnockedDown && !game.Cpu.IsKnockedDown;
         if (alive)
         {
@@ -220,8 +220,9 @@ public sealed class WeaponHighlights
         s.Scale = 1.75f / height;
         s.Chest = f.ChestPosition;
         s.Head = f.HeadPosition;
-        s.Tip = f.BladeTipWorld(BoxingGame.WeaponHand) ?? f.GloveCenter(BoxingGame.WeaponHand);
-        s.Hilt = f.GloveCenter(BoxingGame.WeaponHand);
+        var hand = game.MainHandOf(f);
+        s.Tip = f.BladeTipWorld(hand) ?? f.GloveCenter(hand);
+        s.Hilt = f.GloveCenter(hand);
         s.HeadVelocity = s.ChestVelocity = s.TipVelocity = Vector3.Zero;
         var blade = game.WeaponOf(f) is { } w ? Weapon.TipOf(w.Kind).X - Weapon.GripOf(w.Kind).X : 0f;
         s.Reach = f.ArmReach + MathF.Max(0f, blade);
@@ -234,13 +235,13 @@ public sealed class WeaponHighlights
 
     private static float Flat(Vector3 v) => MathF.Sqrt((v.X * v.X) + (v.Z * v.Z));
 
-    private static void Track(Side me, float dt)
+    private static void Track(Side me, Hand hand, float dt)
     {
         var f = me.Fighter!;
         var chest = f.ChestPosition;
         var head = f.HeadPosition;
-        var hilt = f.GloveCenter(BoxingGame.WeaponHand);
-        var tip = f.BladeTipWorld(BoxingGame.WeaponHand) ?? hilt;
+        var hilt = f.GloveCenter(hand);
+        var tip = f.BladeTipWorld(hand) ?? hilt;
         me.ChestVelocity = (chest - me.Chest) / dt;
         me.HeadVelocity = (head - me.Head) / dt;
         me.TipVelocity = (tip - me.Tip) / dt;

@@ -50,6 +50,7 @@ public static class LeftHanded
             SelfLegOxygenLeft = s.SelfLegOxygenRight, SelfLegOxygenRight = s.SelfLegOxygenLeft,
             SelfBladeArmLeft = Arm(s.SelfBladeArmRight), SelfBladeArmRight = Arm(s.SelfBladeArmLeft),
             SelfBladeGripLeft = Grip(s.SelfBladeGripRight), SelfBladeGripRight = Grip(s.SelfBladeGripLeft),
+            SelfLeftHanded = false, // 写した側では右手で持つ選手
             Grapple = null, Bag = null, Terrain = null, Prop = null, Hazards = null, SelfFirearm = null,
         };
     }

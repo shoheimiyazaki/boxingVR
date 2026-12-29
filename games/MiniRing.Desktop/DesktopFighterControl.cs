@@ -194,6 +194,17 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
 
     public FighterCommand Read(FighterIntent input, in FighterSense sense, float dt, bool kickPressed = false, bool sweep = false)
     {
+        if (sense.SelfLeftHanded && sense.SelfFirearm is null)
+        {
+            // 左手で武器を受けた: ボットと同じく左右を鏡に写して操作し、指令を写し戻す（LeftHanded）。押した方向も写すので、画面の右は右のまま。
+            static Vector2 Flip(Vector2 v) => v with { X = -v.X };
+            var mirrored = input with
+            {
+                Direction = Flip(input.Direction), World = input.World is { } at ? Flip(at) : null, Lean = input.Lean is { } lean ? Flip(lean) : null,
+            };
+            return LeftHanded.Command(Read(mirrored, LeftHanded.Sense(sense), dt, kickPressed, sweep));
+        }
+
         if (sense.SelfFirearm is { } gun)
         {
             // 銃を握っている間: 強 = 撃つ、弱 = 狙う、掴む = 込める（両手がふさがっているので拾わない）。
