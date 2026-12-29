@@ -1,0 +1,38 @@
+{
+ "uke-men": {
+  "Reach": -0.133,
+  "Lift": -0.075,
+  "Tilt": 0.027,
+  "Yaw": 0.036,
+  "Follow": 1,
+  "Tempo": 0.932,
+  "Twist": 0.967
+ },
+ "kasumi-uke-men": {
+  "Reach": -0.396,
+  "Lift": -0.103,
+  "Tilt": -0.045,
+  "Yaw": 0.162,
+  "Follow": 1,
+  "Tempo": 0.651,
+  "Twist": 1.317
+ },
+ "moguri-uke-men": {
+  "Reach": 0.364,
+  "Lift": -0.122,
+  "Tilt": -0.108,
+  "Yaw": 0.278,
+  "Follow": 1,
+  "Tempo": 1.4,
+  "Twist": 1.019
+ },
+ "kasa-men": {
+  "Reach": -0.115,
+  "Lift": 0.212,
+  "Tilt": -0.082,
+  "Yaw": 0.187,
+  "Follow": 1,
+  "Tempo": 0.835,
+  "Twist": 1.158
+ }
+}
