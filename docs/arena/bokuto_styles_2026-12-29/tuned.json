@@ -1,1 +1,119 @@
-{"raiko-men": {"Reach": 0.35, "Tempo": 0.75}, "raiko-kote": {"Reach": -0.1}, "oi-men": {"Reach": -0.1}}
+{
+ "raiko-men": {
+  "Reach": -0.21,
+  "Lift": -0.328,
+  "Tilt": 0.307,
+  "Yaw": 0.059,
+  "Follow": 1,
+  "Tempo": 0.779,
+  "Twist": 0.998
+ },
+ "raiko-kote": {
+  "Reach": -0.012,
+  "Lift": 0.009,
+  "Tilt": 0.036,
+  "Yaw": 0.011,
+  "Follow": 1,
+  "Tempo": 1.119,
+  "Twist": 1.215
+ },
+ "oi-men": {
+  "Reach": -0.221,
+  "Lift": -0.378,
+  "Tilt": -0.356,
+  "Yaw": 0.052,
+  "Follow": 1,
+  "Tempo": 0.6,
+  "Twist": 1.332
+ },
+ "kuruma-do": {
+  "Reach": -0.076,
+  "Lift": -0.296,
+  "Tilt": 0.5,
+  "Yaw": 0.027,
+  "Follow": 1,
+  "Tempo": 1.061,
+  "Twist": 1.107
+ },
+ "waki-men": {
+  "Reach": -0.196,
+  "Lift": 0.172,
+  "Tilt": 0.135,
+  "Yaw": -0.076,
+  "Follow": 1,
+  "Tempo": 0.949,
+  "Twist": 1.11
+ },
+ "gyaku-kesa": {
+  "Reach": -0.088,
+  "Lift": 0.214,
+  "Tilt": 0.45,
+  "Yaw": 0.105,
+  "Follow": 1,
+  "Tempo": 1.055,
+  "Twist": 1.281
+ },
+ "suriage-men": {
+  "Reach": 0.062,
+  "Lift": 0.012,
+  "Tilt": 0.109,
+  "Yaw": 0.223,
+  "Follow": 1,
+  "Tempo": 1.009,
+  "Twist": 1.153
+ },
+ "kiriage-kote": {
+  "Reach": 0.259,
+  "Lift": -0.035,
+  "Tilt": -0.031,
+  "Yaw": 0.123,
+  "Follow": 1,
+  "Tempo": 1.155,
+  "Twist": 0.931
+ },
+ "kasumi-men": {
+  "Reach": -0.025,
+  "Lift": 0.033,
+  "Tilt": 0.14,
+  "Yaw": -0.224,
+  "Follow": 1,
+  "Tempo": 0.859,
+  "Twist": 1.209
+ },
+ "harai-men": {
+  "Reach": -0.158,
+  "Lift": 0.293,
+  "Tilt": -0.315,
+  "Yaw": 0.24,
+  "Follow": 1,
+  "Tempo": 1.136,
+  "Twist": 0.909
+ },
+ "juji-men": {
+  "Reach": -0.125,
+  "Lift": 0.129,
+  "Tilt": -0.213,
+  "Yaw": 0.238,
+  "Follow": 1,
+  "Tempo": 0.96,
+  "Twist": 1.325
+ },
+ "nito-renda": {
+  "Reach": 0.272,
+  "Lift": 0.02,
+  "Tilt": -0.26,
+  "Yaw": 0.108,
+  "Follow": 1,
+  "Tempo": 0.748,
+  "Twist": 1.72
+ },
+ "tsuki-men": {
+  "Reach": -0.267,
+  "Lift": 0.226,
+  "Tilt": 0.092,
+  "Yaw": -0.084,
+  "Follow": 1,
+  "Tempo": 1.011,
+  "Twist": 0.817
+ }
+}

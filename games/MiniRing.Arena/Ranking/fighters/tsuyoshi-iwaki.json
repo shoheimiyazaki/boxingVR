@@ -159,25 +159,31 @@
       },
       "Forms": {
         "raiko-men": {
-          "Reach": 0.0,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.21,
+          "Lift": -0.328,
+          "Tilt": 0.307,
+          "Yaw": 0.059,
+          "Follow": 1,
+          "Tempo": 0.779,
+          "Twist": 0.998
         },
         "raiko-kote": {
-          "Reach": 0.1,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.012,
+          "Lift": 0.009,
+          "Tilt": 0.036,
+          "Yaw": 0.011,
+          "Follow": 1,
+          "Tempo": 1.119,
+          "Twist": 1.215
         },
         "oi-men": {
-          "Reach": 0.15,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.221,
+          "Lift": -0.378,
+          "Tilt": -0.356,
+          "Yaw": 0.052,
+          "Follow": 1,
+          "Tempo": 0.6,
+          "Twist": 1.332
         }
       },
       "Stance": {
@@ -197,7 +203,11 @@
         "CounterRelease": true,
         "CounterByArrival": true,
         "HoldTime": 0.2,
-        "Preempt": 0
+        "Preempt": 0,
+        "KnowForms": true,
+        "SeePoint": true,
+        "Track": true,
+        "Opening": 0.3
       }
     }
   },

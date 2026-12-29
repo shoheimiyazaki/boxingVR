@@ -9,7 +9,7 @@ def ssh(c): return subprocess.run(['ssh', '-o', 'ServerAliveInterval=30', HOST, 
 def scp(a, b, cwd=None): subprocess.run(['scp', '-q', '-r', a, b], check=True, cwd=cwd)
 p = argparse.ArgumentParser(); p.add_argument('do'); p.add_argument('cands', nargs='?'); p.add_argument('name', nargs='?')
 p.add_argument('--opp'); p.add_argument('--bouts', default='10'); p.add_argument('--seed', default='51001'); p.add_argument('--who', default='haruki-miyagi'); p.add_argument('--workers', default='15'); p.add_argument('--division', default='open'); p.add_argument('--bin', default='bin'); p.add_argument('--still', action='store_true')
-a = p.parse_args(); os.makedirs(OUT, exist_ok=True); w = BASE.replace('/', '\\')
+p.add_argument('--host', default='desktop071', choices=['desktop071', 'tower32']); a = p.parse_args(); HOST = a.host; BASE = {'desktop071': 'C:/Users/cfd/claude-work', 'tower32': 'D:/LegacyCFDWork/miyazaki'}[HOST] + '/bokuto-gonosen'; os.makedirs(OUT, exist_ok=True); w = BASE.replace('/', '\\')
 if a.do == 'deploy':
     ssh(f'mkdir {w}'); ssh(f'rmdir /s /q {w}\\{a.bin}')
     scp('games/MiniRing.Arena/bin/Release/net10.0', f'{HOST}:{BASE}/{a.bin}', ROOT); print(ssh(f'dotnet {w}\\{a.bin}\\miniring-arena.dll version').stdout)

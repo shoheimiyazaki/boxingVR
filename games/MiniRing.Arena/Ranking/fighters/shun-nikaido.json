@@ -121,7 +121,7 @@
       "Rest": 0.4,
       "HitAndAway": {
         "Patience": 0.6,
-        "Margin": 0
+        "Margin": 0.5
       },
       "MovesFromStance": true,
       "TechniqueWeights": {
@@ -159,25 +159,31 @@
       },
       "Forms": {
         "harai-men": {
-          "Reach": 0.0,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.158,
+          "Lift": 0.293,
+          "Tilt": -0.315,
+          "Yaw": 0.24,
+          "Follow": 1,
+          "Tempo": 1.136,
+          "Twist": 0.909
         },
         "juji-men": {
-          "Reach": 0.05,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.125,
+          "Lift": 0.129,
+          "Tilt": -0.213,
+          "Yaw": 0.238,
+          "Follow": 1,
+          "Tempo": 0.96,
+          "Twist": 1.325
         },
         "nito-renda": {
-          "Reach": -0.15,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": 0.272,
+          "Lift": 0.02,
+          "Tilt": -0.26,
+          "Yaw": 0.108,
+          "Follow": 1,
+          "Tempo": 0.748,
+          "Twist": 1.72
         }
       },
       "Stance": {
@@ -207,6 +213,10 @@
         "CounterByArrival": true,
         "HoldTime": 0.2,
         "Preempt": 0,
+        "KnowForms": true,
+        "SeePoint": true,
+        "Track": true,
+        "Opening": 0.3,
         "BlockShare": 1
       }
     }
