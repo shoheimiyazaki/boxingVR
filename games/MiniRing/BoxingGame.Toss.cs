@@ -161,6 +161,9 @@ public sealed partial class BoxingGame
         }
     }
 
+    /// <summary>投げる武器の切っ先の上がり [rad]（35°: 中段の構えに近く、飛ぶ間も低い）。</summary>
+    private const float TossTiltRadians = 0.61f;
+
     private void BeginToss(Fighter fighter, WeaponKind kind, Hand hand, bool second)
     {
         if (!second && hand == SupportHand && HoldsOffWeapon(fighter) && OffWeaponOf(fighter) is { } left)
@@ -182,12 +185,16 @@ public sealed partial class BoxingGame
         var target = CatchPoint(fighter, hand);
         var side = _official is { } official ? MathF.Sign(official.PelvisPosition.X - Layout.Center.X) : 1;
         var from = new Vector3(Layout.Center.X + ((side == 0 ? 1 : side) * Layout.Half), target.Y, (target.Z + Layout.Center.Z) * 0.5f); // 選手の斜め前から（真横からだと、反対の腕の前を通って当たる）
-        // 切っ先を上、刃を相手の側へ向けて、回さずに投げる（受けた手の中で、そのまま構えへ下ろせる向き）。
+        // 切っ先を相手の側の斜め上、刃を下へ向けて、回さずに投げる（受けた手の中で、そのまま構えへ移れる向き）。
+        var (rise, along) = MathF.SinCos(TossTiltRadians);
         var forward = fighter.Frame.Forward;
+        var tip = (forward * along) + (Vector3.UnitY * rise);
+        var back = (Vector3.UnitY * along) - (forward * rise); // 棟の向き（武器の +Y。刃は −Y）
+        var flat = Vector3.Cross(tip, back);
         var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
-            0f, 1f, 0f, 0f,
-            -forward.X, 0f, -forward.Z, 0f,
-            -forward.Z, 0f, forward.X, 0f,
+            tip.X, tip.Y, tip.Z, 0f,
+            back.X, back.Y, back.Z, 0f,
+            flat.X, flat.Y, flat.Z, 0f,
             0f, 0f, 0f, 1f));
         var weapon = AddWeapon(kind, from - Vector3.Transform(Weapon.GripOf(kind), turn), turn);
         var seconds = _tuning.SupplyTossSeconds;

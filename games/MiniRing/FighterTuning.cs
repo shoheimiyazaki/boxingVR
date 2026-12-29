@@ -417,8 +417,8 @@ public sealed record FighterTuning
     /// </summary>
     public float WeaponGraspReach { get; init; } = 0.152f; // 1.8 × 掌幅 84.5 mm（手の実寸化 2026-11-24。旧 0.141 = 1.8 × 78.9 mm。大きくなった手が柄のそばで止まる距離が 0.142 になり、握れなくなった）
 
-    /// <summary>落とした武器の代わりを場外から投げ渡すときの、手に届くまでの時間 [s]（<c>BoxingGame.Toss</c>）。3 m ほどを山なりに渡す人の投げで 0.7〜0.9 s。速さはこの時間と重力から決まる。</summary>
-    public float SupplyTossSeconds { get; init; } = 0.9f;
+    /// <summary>落とした武器の代わりを場外から投げ渡すときの、手に届くまでの時間 [s]（<c>BoxingGame.Toss</c>）。場外から 5 m ほどを低い山なりに渡す: 山は 0.7 m。長いほど山が高くなる。速さはこの時間と重力から決まる。</summary>
+    public float SupplyTossSeconds { get; init; } = 0.75f;
 
     /// <summary>
     /// 誰も握っていない床の物（拾える物・落ちた武器）を <see cref="HandCommand.Grip"/> で拾える、拳と握る所の距離の上限 [m]（ゲームの近道、
