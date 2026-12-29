@@ -1,6 +1,5 @@
 using MiniRing.Arena;
 using MiniRing.Arena.Ranking;
-using MiniRing.Bots;
 using MiniRing.Characters;
 
 namespace MiniRing.Tests;
