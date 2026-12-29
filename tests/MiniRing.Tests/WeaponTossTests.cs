@@ -49,6 +49,18 @@ public sealed class WeaponTossTests
         Until(game, () => game.TossedTo(game.Player) is not null, 20f, "投げられる");
         var tossed = game.TossedTo(game.Player)!;
         var start = game.World.GetState(tossed.Body.BodyId).Position;
+        for (var i = 0; i < 240 * 9 && game.InReset; i++) // TRACE
+        {
+            game.Step(default, Dt);
+            var f = game.Player;
+            var t = game.TossedTo(f);
+            if (i % 12 == 0 || t is null && i % 60 == 0)
+            {
+                var o = t is null ? default : game.World.GetState(t.Body.BodyId);
+                var g = t is null ? default : o.Position + Vector3.Transform(Weapon.GripOf(t.Kind), o.Orientation);
+                Console.WriteLine($"T {i / 240f:0.00} n{game.WeaponTosses} toss {(t is null ? "-" : $"grip-hand {f.Frame.InverseRotate(g - f.GloveCenter(Hand.Right)):0.00} up {Vector3.Transform(Vector3.UnitX, o.Orientation).Y:0.00} v {o.LinearVelocity.Length():0.0}")} hand {f.Frame.WorldToLocal(f.GloveCenter(Hand.Right)):0.00} left {f.Frame.WorldToLocal(f.GloveCenter(Hand.Left)):0.00} pelvisV {game.World.GetState(f.Parts.Pelvis).LinearVelocity.Length():0.00} cells {f.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount)} hold {Holds(game)} L {f.Wields(Hand.Left)}");
+            }
+        }
         var cells = game.Player.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
         Until(game, () => Holds(game), 5f, "受け取る");
         var caught = game.WeaponOf(game.Player)!;
