@@ -5,7 +5,7 @@ def arg(n, d): return sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d
 W = pathlib.Path(sys.argv[1]); W.mkdir(parents=True, exist_ok=True); G = int(arg('--gens', 3)); N = int(arg('--n', 24)); D = pathlib.Path(__file__).parent; RUNS = pathlib.Path('F:/vgv-media/bokuto-gonosen/runs')
 S = {'Reach': (.18, -.4, .4), 'Tempo': (.13, .6, 1.4), 'Lift': (.13, -.5, .5), 'Tilt': (.13, -.5, .5), 'Yaw': (.13, -.5, .5), 'Twist': (.2, .5, 2)}
 # 得意技の見せ場の的（この的の一本を 1、ほかの的を 0.4 と数える）
-AIM = {'raiko-men': 'MEN', 'oi-men': 'MEN', 'raiko-kote': 'KOTE', 'kuruma-do': 'DO', 'waki-men': 'MEN', 'suriage-men': 'MEN', 'shita-tsuki': 'TSUKI', 'kasumi-tsuki': 'TSUKI', 'tsuki-men': 'MEN', 'kasumi-men': 'MEN', 'harai-men': 'MEN', 'juji-men': 'MEN', 'nito-renda': 'MEN'}
+AIM = {'raiko-men': 'MEN', 'oi-men': 'MEN', 'raiko-kote': 'KOTE', 'kuruma-do': 'DO', 'waki-men': 'MEN', 'suriage-men': 'MEN', 'moguri-do': 'DO', 'shita-tsuki': 'TSUKI', 'kasumi-tsuki': 'TSUKI', 'tsuki-men': 'MEN', 'kasumi-men': 'MEN', 'harai-men': 'MEN', 'juji-men': 'MEN', 'nito-renda': 'MEN'}
 DESK = ['tsuyoshi-iwaki', 'ren-kazama']; sf = W / 'state.json'; state = json.load(open(sf, encoding='utf8')) if sf.exists() else {}
 ONLY = [x for x in arg('--moves', '').split(',') if x]
 who = [f for f in make.FIGHTERS if f['id'] in arg('--who', ','.join(f['id'] for f in make.FIGHTERS)).split(',')]
@@ -30,7 +30,7 @@ for g in range(G):
                 x = copy.deepcopy(b); w = x['weaponBot']; w['TechniqueWeights'] = {t: int(t == m) for t in w['TechniqueWeights']}; w['Forms'][m] = e['p']
                 (c / f'{m}_{i:02}.json').write_text(json.dumps(x), encoding='utf8'); cur[f['id'], m, f'{m}_{i:02}'] = e
     def go(host, ids, workers): return [subprocess.Popen(['bash', '-c', ' ; '.join(f'py -3 {D.as_posix()}/run.py run {(W / f"g{sd}" / i).as_posix()} ev{sd}-{i} --host {host} --workers {workers} --still --who {i} --opp dongwook-park,emiliano-villegas,haruki-miyagi --bouts 1 --seed {sd}' for i in ids) + ' ; true'], stdout=subprocess.DEVNULL)] if ids else []
-    ids = [f['id'] for f in who]; a = [i for i in ids if i in DESK] or ids[:1]
+    ids = [f['id'] for f in who]; a = [] if '--tower' in sys.argv else [i for i in ids if i in DESK] or ids[:1]
     for p in go('desktop071', a, 15) + go('tower32', [i for i in ids if i not in a], 28): p.wait()
     for i in ids:
         for l in open(RUNS / f'ev{sd}-{i}.jsonl', encoding='utf8'):

@@ -53,14 +53,12 @@ FIGHTERS = [
   skin=(.66, .47, .33), hair=(.09, .08, .08), style='Crop', hairPart='hair.1', beard='beard.1', jaw=1.10, faceWidth=1.14, noseWidth=1.15, height=.935, arms=.98, legs=.95, muscle=1.32, textbook='boxer',
   stance=dict(Pose=pose(-.08, -.58, .56, .02, -.70, 0), Sink=.26, Turn=.05), base={'Rest': 0.35, 'HitAndAway': {'Patience': 0.5, 'Margin': -0.3}},
   moves=[
-   (4, .0, move('suriage-men', cut([K(.09, (-.10, .02, .78), .10, .55, (.2, .6, -.5)), K(.17, (-.06, .74, .52), PI, 1.15, FWDUP), K(.26, (-.12, .10, 1.02), -.10, .42, DOWN), K(.37, (-.08, -.40, .90), -.05, -.45, DOWN)],
+   (8, .0, move('suriage-men', cut([K(.09, (-.10, .02, .78), .10, .55, (.2, .6, -.5)), K(.17, (-.06, .74, .52), PI, 1.15, FWDUP), K(.26, (-.12, .10, 1.02), -.10, .42, DOWN), K(.37, (-.08, -.40, .90), -.05, -.45, DOWN)],
       .26, [(.09, -.02, -.1), (.17, -.12, 0), (.26, .45, .10), (.37, .40, .06)], [(.09, .10, .2), (.17, .0, .3), (.26, .04, .8), (.37, .14, .6)]))),
    (1, .1, move('shita-tsuki', cut([K(.11, (-.10, -.18, .44), -.13, .26, DOWN), K(.25, (-.07, -.04, .97), -.18, .24, DOWN), K(.34, (-.07, -.04, .97), -.18, .24, DOWN), K(.44, (-.08, -.30, .60), .0, -.10, DOWN)],
       .25, [(.11, .06, -.08), (.25, .14, .02), (.34, .10, .02), (.44, .08, .05)], [(.09, .16, .2), (.25, .06, 1.5), (.34, .06, 1.5), (.44, .10, 1.2)]))),
-   (1, .05, move('kiriage-kote', cut([K(.07, (-.14, -.66, .42), -.10, -.95, (0, -.4, -1)), K(.18, (.02, -.12, .96), .10, .22, UP), K(.28, (.05, .35, .75), .10, 1.0, (0, .4, -1))],
-      .18, [(.07, .12, -.1), (.18, .16, .10), (.28, -.02, .05)], [(.07, .16, -.1), (.18, .06, .9), (.28, .02, .8)]),
-      cut([K(.05, (-.05, .70, .52), PI, 1.15, FWDUP), K(.17, (-.12, .06, 1.02), -.08, .38, DOWN), K(.29, (-.08, -.40, .90), -.05, -.45, DOWN)],
-      .17, [(.05, -.08, 0), (.17, .42, .10), (.29, .38, .06)], [(.05, .0, .4), (.17, .04, .8), (.29, .14, .6)]), gaps=[.05])),
+   (2, .05, move('moguri-do', cut([K(.09, (-.42, -.42, .22), -2.0, -.10, RIGHT), K(.17, (-.32, -.30, .68), -1.2, .0, (.3, 0, 1)), K(.24, (.02, -.26, .98), -.05, .05, LEFT), K(.36, (.46, -.20, .62), 1.30, .10, (.4, 0, -1))],
+      .24, [(.09, .12, -.50), (.24, .22, .28), (.36, .18, .42)], [(.09, .22, -.2), (.24, .20, .9), (.36, .18, .7)], hip=.15))),
   ]),
  dict(id='toru-nagase', name='長瀬 透', reading='ナガセ トオル', hud='トオル', age=27, tagline='霞の構え。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「突き面」',
   skin=(.84, .69, .56), hair=(.62, .60, .60), style='Full', hairPart='hair.5', beard=None, jaw=.94, faceWidth=.92, noseWidth=.90, height=1.08, arms=1.09, legs=1.07, muscle=.95, textbook='outboxer',
@@ -92,6 +90,13 @@ FIGHTERS = [
 ]
 TUNED = json.load(open(pathlib.Path(__file__).with_name('tuned.json'), encoding='utf8')) if pathlib.Path(__file__).with_name('tuned.json').exists() else {}
 def tune(name, reach): return {'Reach': reach, 'Lift': 0, 'Tilt': 0, 'Yaw': 0, 'Follow': 1, **TUNED.get(name, {})}   # 掃引で決めた差分（tuned.json）
+TRAINED = {
+ "tsuyoshi-iwaki": "作ったまま。技の間合いと守りを選び直した 2 案は、使っていない 12 人ずつの確かめで一本差が上がらず、採らなかった",
+ "ren-kazama": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で、作ったままに対して一本差 +0.71（95 % 区間 +0.40〜+1.02）、勝率 9 → 31 %",
+ "daichi-domon": "切り上げ小手を潜り胴に替え、擦り上げ面を中心にした。使っていない 12 人 × 24 試合で一本差 +0.23（97.5 % 区間 +0.03〜+0.44）、勝率は 44 → 42 % で変わらず",
+ "toru-nagase": "二段突きを突き面に替えて中心にした。使っていない 12 人 × 8 試合で一本差 +0.92（+0.57〜+1.26）、勝率 4 → 33 %",
+ "shun-nikaido": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で一本差 +0.76（+0.38〜+1.16）、勝率 26 → 46 %"
+}
 def fighter(f, order):
     d = json.load(open(F / 'ryo-nishikawa.json', encoding='utf8')); d = copy.deepcopy(d)
     two = f.get('two'); look = d['look']; face = d['face']
@@ -104,9 +109,9 @@ def fighter(f, order):
     d['education']['weaponBot'] = {**f['base'], 'MovesFromStance': True,
         'TechniqueWeights': {**{m['id']: w for w, _, m in f['moves']}, **{t: .05 for t in text}},
         'Forms': {m['id']: tune(m['id'], r) for _, r, m in f['moves']},
-        'Stance': f['stance'], 'Defense': {'CounterEvaded': True, 'CounterRelease': True, 'CounterByArrival': True, 'HoldTime': .2, 'Preempt': 0, 'KnowForms': True, 'SeePoint': True, 'Track': True, 'Opening': .3, **({'BlockShare': 1} if two else {})}}
+        'Stance': f['stance'], 'Defense': {'CounterEvaded': True, 'CounterRelease': True, 'CounterByArrival': True, 'HoldTime': .2, 'Preempt': 0, **({} if f['id'] == 'tsuyoshi-iwaki' else {'KnowForms': True, 'SeePoint': True, 'Track': True, 'Opening': .3}), **({'BlockShare': 1} if two else {})}}
     d['moves'] = [m for _, _, m in f['moves']]
-    d['record'] = [{'kind': 'made', 'league': 'vkf', 'age': f['age'], 'note': '構えの違う撲刀の選手として、体・構え・技を docs/arena/bokuto_styles_2026-12-29/make.py で作った'}]
+    d['record'] = [{'kind': 'made', 'league': 'vkf', 'age': f['age'], 'note': '構えの違う撲刀の選手として、体・構え・技を docs/arena/bokuto_styles_2026-12-29/make.py で作った'}, {'kind': 'education', 'date': '2026-12-29', 'physicsVersion': 180, 'logicVersion': 141, 'note': TRAINED[f['id']]}]
     return d
 def cand(d): return {'weaponBot': d['education']['weaponBot'], 'flows': d['moves']}
 if __name__ == '__main__':
