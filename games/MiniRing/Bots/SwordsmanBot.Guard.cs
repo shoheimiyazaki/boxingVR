@@ -91,10 +91,14 @@ public sealed partial class SwordsmanBot
                 _blowTime = _time;
                 // 折れて短くなった刀は、残った長さで受ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                _block = parry && exposed ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
-                if (_block is { } parried && _guardNow.LeftFacing != default)
+                // 二刀流: まず左手の短い刀で受ける（右手の刀は構えたまま、すぐ返せる）。左で遮れなければ、右の刀で受ける。
+                _block = parry && exposed ? MakeOffParry(sense, threat, null) : null;
+                _offBlock = _block is not null;
+                OffBlocks += _offBlock ? 1 : 0;
+                _block ??= parry && exposed ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
+                if (!_offBlock && _block is { } parried && _guardNow.LeftFacing != default)
                 {
-                    _block = parried with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing }; // 左手は盾の位置（剣の握りの後ろではない）
+                    _block = parried with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing, LeftEdge = _guardNow.LeftEdge }; // 左手は盾の位置（剣の握りの後ろではない）
                 }
 
                 // 空いた手の物（盾・グローブ）を、来る線が通る所へ差し入れる。受けの構えは、右手の剣の受け（あれば）に左手の目標を足したもの。
@@ -131,22 +135,31 @@ public sealed partial class SwordsmanBot
             if (_defense.Track && !newBlow && parry && exposed && _block is { } held && !_defense.Adaptive)
             {
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                if (MakeParry(sense, threat, blade, held.Blade, null, held) is { } again)
+                if (_offBlock)
+                {
+                    if (MakeOffParry(sense, threat, held) is { } left)
+                    {
+                        _parryThreat = threat;
+                        _block = left;
+                        Tracked++;
+                    }
+                }
+                else if (MakeParry(sense, threat, blade, held.Blade, null, held) is { } again)
                 {
                     _parryThreat = threat;
-                    _block = _guardNow.LeftFacing != default ? again with { Left = held.Left, LeftFacing = held.LeftFacing } : again;
+                    _block = _guardNow.LeftFacing != default ? again with { Left = held.Left, LeftFacing = held.LeftFacing, LeftEdge = held.LeftEdge } : again;
                     Tracked++;
                 }
             }
 
-            if (_defense.Adaptive && parry && _block is not null)
+            if (_defense.Adaptive && parry && _block is not null && !_offBlock)
             {
                 // 迎える線は打ち始めに固定し、負荷の連続量だけ追う。刀の向きの符号は前の受けを基準にして揺れ返しを避ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
                 var adapted = MakeParry(sense, _parryThreat, blade, _block?.Blade ?? _guardNow.Blade, WeaponDefense.Response(sense, threat, _defense)) ?? _block!.Value;
                 if (_guardNow.LeftFacing != default)
                 {
-                    adapted = adapted with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing };
+                    adapted = adapted with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing, LeftEdge = _guardNow.LeftEdge };
                 }
 
                 if (_defense.Cover && OffhandRadius > 0f)
@@ -238,6 +251,32 @@ public sealed partial class SwordsmanBot
         return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
             ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = _defense.StepWalks ? guarded.MoveWorld : Vector3.Zero }
             : guarded;
+    }
+
+    /// <summary>今の受けが左手の 2 本目の武器か（二刀流）。</summary>
+    private bool _offBlock;
+
+    /// <summary>左手の 2 本目の武器で受けに入った回数（測る用）。</summary>
+    public int OffBlocks { get; private set; }
+
+    /// <summary>
+    /// 左手の 2 本目の武器で受ける構え（二刀流）。右手の刀と同じ、道の途中で迎える受け（<see cref="WeaponDefense.InterceptParry"/>）を左の肩から届く範囲で解き、右手は構えのまま残す。
+    /// 2 本目を握っていない・遮れないなら null。
+    /// </summary>
+    private MotionFrame? MakeOffParry(in FighterSense sense, in WeaponThreat threat, MotionFrame? held)
+    {
+        if (!_defense.OffParry || sense.SelfOffWeapon is not { Held: true } off || off.Blade == default || _guardNow.LeftEdge == default)
+        {
+            return null;
+        }
+
+        var reach = MathF.Max(1e-3f, sense.ArmReach);
+        var basis = held ?? _guardNow;
+        var last = new MotionFrame(basis.Left, basis.Left, basis.LeftFacing, basis.LeftEdge, Vector3.Zero, 0f, Vector3.Zero);
+        return WeaponDefense.InterceptParry(sense, threat, _defense, last, sense.Self.WorldToLocal(off.Grip) / reach, Vector3.Normalize(sense.Self.InverseRotate(off.Blade)),
+            MathF.Max(0.1f, off.Reach / reach), 0f, offHandWith: _guardNow.Right) is { } left
+            ? _guardNow with { Left = left.Right, LeftFacing = left.Blade, LeftEdge = left.Edge }
+            : null;
     }
 
     /// <summary>

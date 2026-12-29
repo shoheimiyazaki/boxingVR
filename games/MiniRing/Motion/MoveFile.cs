@@ -143,6 +143,15 @@ public sealed record MoveFile
                 CheckKeys("hip", cut.Hip, k => k.Time);
                 CheckKeys("legs", cut.Legs, k => k.Time);
                 CheckKeys("strikes", cut.Strikes, k => k);
+                if (cut.Left is not null)
+                {
+                    CheckKeys("left", cut.Left, k => k.Time);
+                    if (cut.Left[^1].Time > cut.Hand[^1].Time)
+                    {
+                        throw new InvalidDataException("cuts: left key times must fit within hand trajectory");
+                    }
+                }
+
                 CheckFinite("cuts", JsonSerializer.SerializeToElement(cut, Json));
                 if (cut.Hand[0].Time <= 0 || cut.Torso[^1].Time > cut.Hand[^1].Time || cut.Hip[^1].Time > cut.Hand[^1].Time || cut.Legs[^1].Time > cut.Hand[^1].Time)
                 {
@@ -192,7 +201,7 @@ public sealed record MoveFile
             foreach (var cut in root.GetProperty("cuts").EnumerateArray())
             {
                 Require(cut, "hand", "torso", "hip", "legs", "strikes");
-                foreach (var key in cut.GetProperty("hand").EnumerateArray())
+                foreach (var key in cut.GetProperty("hand").EnumerateArray().Concat(cut.TryGetProperty("left", out var second) && second.ValueKind == JsonValueKind.Array ? second.EnumerateArray() : Enumerable.Empty<JsonElement>()))
                 {
                     Require(key, "time", "fist", "axis", "side");
                     foreach (var vector in new[] { "fist", "axis", "side" })

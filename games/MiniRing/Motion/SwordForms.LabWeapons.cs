@@ -45,6 +45,14 @@ public static partial class SwordForms
     /// <summary>片手の刀・ロングソードの構え（持つ手は刀の中段、持たない手は腰 <see cref="HipLead"/>）。</summary>
     public static MotionFrame OneHandFlowGuard { get; } = LabGuardFrame(0f, HipLead);
 
+    /// <summary>二刀流の構え（右手の刀は中段、左手の短い刀は前へ出し、切っ先を相手の喉へ。刃は下）。選手の構え（<see cref="Bots.GuardStance"/>）はここから寄せる。</summary>
+    public static MotionFrame TwoSwordGuard { get; } = OneHandFlowGuard with
+    {
+        Left = new Vector3(0.22f, -0.12f, 0.62f),
+        LeftFacing = Direction(-0.25f, 0.45f),
+        LeftEdge = EdgeFor(Direction(-0.25f, 0.45f), 0f),
+    };
+
     /// <summary>片手の刀の流れる型: 刀の斬り 8（切り返しを除く）+ つないだ 8 を Tempo 1.35 で、右手だけで。近間の型（<see cref="KatanaCloseFlow"/>）は両手の刀だけ。</summary>
     public static IReadOnlyList<SwordMotion> KatanaOneHandFlow() => BladeFlow(KatanaOneHandLab, OneHandFlowGuard, 0f, HipLead);
 

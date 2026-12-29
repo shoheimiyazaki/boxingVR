@@ -311,6 +311,13 @@ public static class WeaponDefense
             lines.Add(new WeaponLine(blade.Hilt, end, hand.Velocity, endVelocity, ShoulderNear(blade.Hilt), arm, sense.OpponentVelocity));
         }
 
+        if (sense.OpponentOffBlade is { Present: true } second)
+        {
+            // 二刀流の左手の武器も、同じ読みの線（握りの速度は左手の拳）。
+            var (end, endVelocity) = point && second.Point is { } far ? (far, second.PointVelocity) : (second.Tip, second.TipVelocity);
+            lines.Add(new WeaponLine(second.Hilt, end, sense.OpponentLeft.Velocity, endVelocity, ShoulderNear(second.Hilt), arm, sense.OpponentVelocity));
+        }
+
         if (watchFists)
         {
             foreach (var fist in new[] { sense.OpponentLeft, sense.OpponentRight })
@@ -1092,8 +1099,12 @@ public static class WeaponDefense
     /// <see cref="ReachableParry"/> は、体に着く直前の線だけを見て、刀は体から離すので、離した分の隙間が残る（docs/WEAPON_DEFENSE.md §36）。
     /// </summary>
     /// <remarks><c>last</c> は直前の命令（始めは構え。ここからの動きを惜しむ）、<c>handFrom</c> は今の握り、<c>bladeFrom</c> は今の刀の向き（どれも体フレーム、腕の長さ）。</remarks>
+    /// <remarks>
+    /// <paramref name="offHandWith"/> は、左手の 2 本目の武器で受けるときの、右手の目標の位置（二刀流）。値があれば同じ計算を左の肩から届く範囲で行い、
+    /// 返す枠の Right・Blade・Edge は左手の武器の握り・向き・刃を表す（呼ぶ側が左手へ移す）。
+    /// </remarks>
     public static MotionFrame? InterceptParry(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, MotionFrame last, Vector3 handFrom, Vector3 bladeFrom,
-        float bladeLength, float spacing, float rearLength = float.NaN)
+        float bladeLength, float spacing, float rearLength = float.NaN, Vector3? offHandWith = null)
     {
         ArgumentNullException.ThrowIfNull(defense);
         var reach = sense.ArmReach;
@@ -1105,6 +1116,11 @@ public static class WeaponDefense
         var known = sense.SelfBody != default;
         var shoulderRight = known ? self.WorldToLocal(sense.SelfBody.RightShoulder) / reach : Vector3.Zero;
         var shoulderLeft = known ? self.WorldToLocal(sense.SelfBody.LeftShoulder) / reach : Vector3.Zero;
+        if (offHandWith is not null)
+        {
+            shoulderRight = shoulderLeft;
+        }
+
         var half = MotionImitation.ShoulderHalfWidth(sense);
         var rear = float.IsNaN(rearLength) ? spacing : rearLength;
         var time = MathF.Max(0f, threat.Time);
@@ -1196,7 +1212,7 @@ public static class WeaponDefense
                         var sent = goal;
                         for (var pass = 0; pass < 3; pass++)
                         {
-                            sent = goal + MotionImitation.FitBack(sent, sent - (pointed * spacing), half);
+                            sent = goal + (offHandWith is { } other ? MotionImitation.FitBack(other, sent, half) : MotionImitation.FitBack(sent, sent - (pointed * spacing), half));
                         }
 
                         best = SwordForms.Block(sent, pointed, SwordMotion.Perpendicular(-v, pointed), spacing);

@@ -360,11 +360,13 @@ internal static class OrgBouts
             bot[TechniqueWeights] = weights;
         }
 
+        var two = same && character.OffWeapon is not null ? org.Entry.OffIssue : null; // 二刀の選手には、左手の短い武器も団体が渡す
         return character with
         {
             Weapon = issue,
             Wear = MiniRing.Weapons.HandWear.None,
-            OneHanded = false,
+            OneHanded = two is not null,
+            OffWeapon = two,
             Education = character.Education with { WeaponBot = bot.Count > 0 ? bot : null },
             Moves = same ? character.Moves : MiniRing.Characters.FighterMoves.None,
         };

@@ -79,7 +79,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         {
             Blade = Vector3.Normalize(Vector3.Transform(f.Blade, q)),
             Edge = Vector3.Normalize(Vector3.Transform(f.Edge, q)),
-            Left = held ? f.Right + Vector3.Transform(left, q) : f.Left,
+            Left = held && f.LeftEdge == default ? f.Right + Vector3.Transform(left, q) : f.Left,
         };
     }
 
@@ -91,6 +91,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         Blade = Vector3.Transform(f.Blade, q),
         Edge = Vector3.Transform(f.Edge, q),
         LeftFacing = Vector3.Transform(f.LeftFacing, q),
+        LeftEdge = Vector3.Transform(f.LeftEdge, q),
     };
 
     /// <summary>型 <paramref name="motion"/> に差分を掛けた型（<see cref="Identity"/> なら同じ物を返す）。</summary>

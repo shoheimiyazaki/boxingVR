@@ -65,6 +65,12 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// </summary>
     public Bots.BotStyle? CpuControlStyle { get; init; }
 
+    /// <summary>赤が左手に持つ 2 本目の武器（二刀流。<see cref="PlayerWeapon"/> を右手だけで握る席だけ）。無ければ null。</summary>
+    public Weapons.WeaponKind? PlayerOffWeapon { get; init; }
+
+    /// <summary>青が左手に持つ 2 本目の武器。</summary>
+    public Weapons.WeaponKind? CpuOffWeapon { get; init; }
+
     /// <summary>両者が着ける防具（剣道: docs/KENDO.md）。体の外側の層の材質を替えるので、試合の形。既定は無し（トランクスと靴）。</summary>
     public Voxels.ArmorKind Armor { get; init; }
 

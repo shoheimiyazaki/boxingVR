@@ -154,6 +154,9 @@ internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, I
     /// </summary>
     public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
 
+    /// <summary>二刀の選手（<see cref="MiniRing.Characters.FighterCharacter.OffWeapon"/>）の左手に渡す短い武器。null なら二刀を認めない（<see cref="Issue"/> の両手持ちになる）。</summary>
+    public MiniRing.Weapons.WeaponKind? OffIssue { get; init; }
+
     /// <summary>出られる国の id（国の表 <c>countries.json</c>。全日本撲刀選手権大会は日本だけ）。null なら国を問わない。</summary>
     public IReadOnlyList<string>? Countries { get; init; }
 }
@@ -545,6 +548,7 @@ internal static class Organizations
         public bool WeighIn { get; init; }
         public string[]? Wears { get; init; }
         public string? Issue { get; init; }
+        public string? OffIssue { get; init; }
         public string[]? Forms { get; init; }
         public System.Text.Json.Nodes.JsonObject? WeaponBot { get; init; }
         public string[]? Countries { get; init; }
@@ -579,6 +583,11 @@ internal static class Organizations
                 throw new InvalidDataException("entry.forms は entry.issue（渡す武器）の型の名前なので、issue と一緒に書いてください。");
             }
 
+            if (OffIssue is not null && Issue is null)
+            {
+                throw new InvalidDataException("entry.offIssue（二刀の左手の武器）は entry.issue（渡す武器）と一緒に書いてください。");
+            }
+
             MiniRing.Weapons.WeaponKind? issue = null;
             if (Issue is not null)
             {
@@ -606,7 +615,7 @@ internal static class Organizations
 
             // null の欄は「差分なし」= 渡す武器の教科書のまま（部門の決まりが、団体の差分を外すのに使う。null のまま重ねると教科書の値まで消える）。
             var weaponBot = WeaponBot is null ? null : new System.Text.Json.Nodes.JsonObject(WeaponBot.Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
-            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = weaponBot, Countries = Countries };
+            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms) { WeaponBot = weaponBot, Countries = Countries, OffIssue = OffIssue is null ? null : MiniRing.Characters.CharacterRoster.ParseWeaponName(OffIssue) };
         }
     }
 

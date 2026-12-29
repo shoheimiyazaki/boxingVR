@@ -248,7 +248,7 @@ internal static class OneCutLab
         return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt, pass, chestLeft, shoulders, technique.KindRange);
     }
 
-    /// <summary>試合のボットと同じ組み立て（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?)"/>）で、技ファイルの経路と型の値を重ねる。</summary>
+    /// <summary>試合のボットと同じ組み立て（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?, MotionFrame?)"/>）で、技ファイルの経路と型の値を重ねる。</summary>
     private static MotionTechnique Technique(FighterCharacter who, Job job)
     {
         var flows = new Dictionary<string, MoveFile>(job.Style.FlowMoves ?? new Dictionary<string, MoveFile>());

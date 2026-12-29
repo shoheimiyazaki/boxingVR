@@ -166,6 +166,12 @@ public readonly record struct FighterSense(
     Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null,
     Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null, Venues.HazardField? Hazards = null, float? SelfFloor = null, FirearmSense? SelfFirearm = null)
 {
+    /// <summary>相手が左手に持つ 2 本目の武器の見え方（二刀流。無ければ <see cref="BladeSense.Present"/> が false）。</summary>
+    public BladeSense OpponentOffBlade { get; init; }
+
+    /// <summary>自分が左手に持つ 2 本目の武器の見え方（二刀流。無ければ <see cref="WeaponSense.Held"/> が false）。</summary>
+    public WeaponSense SelfOffWeapon { get; init; }
+
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 
     public Motion.BladeGripSense? BladeGrip(Hand hand) => hand == Hand.Left ? SelfBladeGripLeft : SelfBladeGripRight;

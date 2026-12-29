@@ -142,9 +142,9 @@ public static class FormSwordsman
     /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す（体が実際に物打ちを届かせる距離へ寄せる）。
     /// <paramref name="minReach"/> で除くのは型の形の間合い（<see cref="MotionTechnique.FormRange"/>）が短い技。null か空なら教科書のまま。
     /// </summary>
-    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false, IReadOnlyDictionary<string, MoveFile>? flows = null) =>
+    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false, IReadOnlyDictionary<string, MoveFile>? flows = null, MotionFrame? stance = null) =>
     [
-        .. ResolvedForms(weapon, flows, oneHanded).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
+        .. ResolvedForms(weapon, flows, oneHanded, stance).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
             .Select(x => new MotionTechnique(x.Form.Name, weapon, x.Tune.Apply(x.Form), 1.408f, Skill: SwordFormSkills.For(weapon, x.Form.Name)))
             .Select(t =>
             {
@@ -157,9 +157,14 @@ public static class FormSwordsman
     /// <summary>
     /// 武器の型に、キャラの技のファイル <paramref name="flows"/>（<see cref="WeaponStyle.FlowMoves"/>）を重ねた一覧: 同じ名前の型は差し替え、新しい名前は後ろに（名前の順で）足す。
     /// </summary>
-    private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false)
+    private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false, MotionFrame? stance = null)
     {
         var forms = Forms(weapon, oneHanded);
+        if (stance is { } two && two.LeftEdge != default)
+        {
+            forms = [.. forms.Select(f => f with { Frames = [.. f.Frames.Select(x => x with { Left = two.Left, LeftFacing = two.LeftFacing, LeftEdge = two.LeftEdge })] })]; // 二刀流: 片手の型の間、左手の刀は構えのまま
+        }
+
         if (flows is null || flows.Count == 0)
         {
             return forms;
@@ -167,16 +172,17 @@ public static class FormSwordsman
 
         return
         [
-            .. forms.Select(form => flows.TryGetValue(form.Name, out var move) ? BuildFlow(weapon, move, oneHanded) : form),
-            .. flows.Where(p => forms.All(f => f.Name != p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => BuildFlow(weapon, p.Value, oneHanded)),
+            .. forms.Select(form => flows.TryGetValue(form.Name, out var move) ? BuildFlow(weapon, move, oneHanded, stance) : form),
+            .. flows.Where(p => forms.All(f => f.Name != p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => BuildFlow(weapon, p.Value, oneHanded, stance)),
         ];
     }
 
     /// <summary>
     /// 技のファイル（<c>kind: "flow"</c>）の鍵を、この武器の構え・両手の間隔・空いた手の構えで型にする（その武器の組み込みの流れる型と同じ組み立て: <see cref="FlowForms.Build"/>）。
     /// 鍵は作者の値のまま使う（武器ごとの倍率は掛けない）。
+    /// <paramref name="stance"/> があれば、武器の教科書の構えでなくその構え（<see cref="StanceGuard"/>）から始めて戻す。
     /// </summary>
-    public static SwordMotion BuildFlow(WeaponKind weapon, MoveFile move, bool oneHanded = false)
+    public static SwordMotion BuildFlow(WeaponKind weapon, MoveFile move, bool oneHanded = false, MotionFrame? stance = null)
     {
         ArgumentNullException.ThrowIfNull(move);
         if (move.Cuts is not { } cuts || move.Gaps is not { } gaps)
@@ -190,7 +196,47 @@ public static class FormSwordsman
             : handling == WeaponKind.IronSword ? SwordForms.ShieldLead
             : handling == WeaponKind.WoodenClub ? SwordForms.ClubLead
             : null;
-        return FlowForms.Build(move.Id, Guard(weapon, oneHanded), cuts, gaps, Spacing(weapon, oneHanded), lead: lead, singleEdge: (handling == WeaponKind.Katana && !oneHanded) || WeaponDesign.Find(weapon) is { Handling: WeaponKind.Staff, OneSided: true });
+        return FlowForms.Build(move.Id, stance ?? Guard(weapon, oneHanded), cuts, gaps, Spacing(weapon, oneHanded), lead: lead, singleEdge: (handling == WeaponKind.Katana && !oneHanded) || WeaponDesign.Find(weapon) is { Handling: WeaponKind.Staff, OneSided: true }, ownStance: stance is not null);
+    }
+
+    /// <summary>
+    /// 選手の構えの形（<see cref="WeaponStyle.Stance"/> を重み 1 で寄せた枠）。二刀流（<paramref name="offWeapon"/>）は <see cref="SwordForms.TwoSwordGuard"/> から寄せる。
+    /// 自分の構えから技を出さない（<see cref="WeaponStyle.MovesFromStance"/> が false）片手・両手の選手は null（武器の教科書の構えから）。
+    /// </summary>
+    public static MotionFrame? StanceGuard(WeaponKind weapon, WeaponStyle style, bool oneHanded, WeaponKind? offWeapon)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        var two = oneHanded && offWeapon is not null;
+        if (!two && !style.MovesFromStance)
+        {
+            return null;
+        }
+
+        var guard = two ? SwordForms.TwoSwordGuard : Guard(weapon, oneHanded);
+        return style.Stance is { } stance ? stance.Apply(guard, 1f, Spacing(weapon, oneHanded)) : guard;
+    }
+
+    /// <summary>操作元 <paramref name="control"/> が自分の構えを持つ剣士なら、その構え（<see cref="SwordsmanBot.ReadyGuard"/>）。</summary>
+    public static MotionFrame? ReadyGuardOf(IFighterControl? control)
+    {
+        while (control is not null)
+        {
+            switch (control)
+            {
+                case SwordsmanBot bot:
+                    return bot.ReadyGuard;
+                case DisarmedFallback fallback:
+                    control = fallback.Armed;
+                    break;
+                case GroundStriker striker:
+                    control = striker.Inner;
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>その武器で使える型の名前（組み込みの型 ＋ キャラの技のファイル）。</summary>
@@ -303,10 +349,12 @@ public static class FormSwordsman
     /// <paramref name="techniques"/> は技の一覧の差し替え（VR の記録から作った型を試すとき: <see cref="VrMotionForms"/>、Arena の <c>vrforms</c>）。null なら武器の型。
     /// </summary>
     public static DisarmedFallback Bot(WeaponKind weapon, int seed, float armReach, FighterTuning tuning, WeaponStyle style, float offhandRadius = 0f,
-        IReadOnlyList<MotionTechnique>? techniques = null, bool oneHanded = false)
+        IReadOnlyList<MotionTechnique>? techniques = null, bool oneHanded = false, WeaponKind? offWeapon = null)
     {
         ArgumentNullException.ThrowIfNull(style);
         oneHanded &= CanOneHand(weapon);
+        var two = oneHanded && offWeapon is not null;
+        var stance = StanceGuard(weapon, style, oneHanded, offWeapon);
         if (oneHanded)
         {
             // 片手の型の一覧は両手の一覧の部分（切り返し・近間・リヒテナウアーの型は無い）。教科書の技の重み・型の差分のうち、片手の型にある名前だけ使う。
@@ -315,7 +363,7 @@ public static class FormSwordsman
             {
                 TechniqueWeights = style.TechniqueWeights?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
                 // 間合いの差分（Reach）は両手の握りで測った値なので、片手の型には足さない（docs/DEBT.md「刀の技の間合いの表の差分」）。
-                Forms = style.Forms?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value with { Reach = 0f }),
+                Forms = style.Forms?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => style.FlowMoves?.ContainsKey(p.Key) == true ? p.Value : p.Value with { Reach = 0f }), // 自分の技のファイルの差分は、自分の握りで決めた値
                 VrForms = null,
             };
         }
@@ -326,18 +374,19 @@ public static class FormSwordsman
         var shortfall = LengthShortfall(weapon);
         var minReach = MathF.Max(0f, (style.InnerMinReach ?? style.MinReach) - shortfall);
         // VR の振り（VrForms）に差し替えた型は VR の経路のまま、ほかの型は教科書に型ごとの差分（Forms）を当てる。
-        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning, style.FlowMoves) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded, style.FlowMoves);
+        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning, style.FlowMoves) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded, style.FlowMoves, stance);
         if (techniques.Count == 0)
         {
             throw new ArgumentException($"武器 {Weapon.NameOf(weapon)} で届く技がありません（どの型も間合いが {minReach:0.##} m より短い）。", nameof(weapon));
         }
 
-        var bot = new SwordsmanBot([.. techniques], Guard(weapon, oneHanded), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
+        var bot = new SwordsmanBot([.. techniques], two ? SwordForms.TwoSwordGuard : Guard(weapon, oneHanded), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
             defense: style.Defense, bladeLength: BladeLength(weapon, armReach), spacing: Spacing(weapon, oneHanded), opponentReach: 3f, hitAndAway: style.HitAndAway, aim: style.Aim)
         {
             AutoAim = style.AutoAim,
             Clearance = style.Clearance,
             Stance = style.Stance,
+            ReadyGuard = stance,
             RaisedStance = style.RaisedStance,
             Lunge = style.Lunge,
             Feet = style.Feet,

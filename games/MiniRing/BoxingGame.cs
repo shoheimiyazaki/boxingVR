@@ -1552,10 +1552,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
     /// <remarks>扱いの同じ武器（ライトセーバー → 刀）は、その武器の型・教科書のボットで動かす（<see cref="MiniRing.Weapons.Weapon.HandlingOf(MiniRing.Weapons.WeaponKind)"/>）。</remarks>
-    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) =>
+    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false, Weapons.WeaponKind? off = null) =>
         // オリジナルの武器は、組み立ては扱いの武器と同じで、長さ・握りはその武器の値（種類をそのまま渡す）。
-        weapon is { } kind && MiniRing.Weapons.WeaponDesign.Find(kind) is { } made ? WeaponBotByHandling(made.Handling, kind, FitToLength(style, made), self, seed, wear, twoHanded)
-            : WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
+        weapon is { } kind && MiniRing.Weapons.WeaponDesign.Find(kind) is { } made ? WeaponBotByHandling(made.Handling, kind, FitToLength(style, made), self, seed, wear, twoHanded, off)
+            : WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded, off);
 
     /// <summary>こん棒の振りのボット（<see cref="Bots.ClubBot"/>）の間合いを、借りたこん棒との長さの差だけずらす。両手で握れない柄なら持ち替えも使わない。</summary>
     private static Bots.WeaponStyle FitToLength(Bots.WeaponStyle? style, MiniRing.Weapons.WeaponDesign made)
@@ -1564,11 +1564,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         return own with { ClubRange = Math.Clamp(own.ClubRange - Bots.FormSwordsman.LengthShortfall(made.Kind), 0.2817f, 3.380f), GripSwitch = made.TwoHandGrips is null ? null : own.GripSwitch };
     }
 
-    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? handling, Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : handling switch
+    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? handling, Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded, Weapons.WeaponKind? off) => !_corners.UseWeaponBots ? null : handling switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         // 刀・ロングソードを片手で握る（twoHanded が false。2026-12-13、ラボの片手持ち W5）なら、右手だけの型で（持たない手は腰）。
-        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), oneHanded: true),
+        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), oneHanded: true, offWeapon: off),
         MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
         // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
         // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。

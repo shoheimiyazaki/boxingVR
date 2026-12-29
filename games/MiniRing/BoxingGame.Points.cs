@@ -22,6 +22,12 @@ public sealed partial class BoxingGame
     private readonly Dictionary<Fighter, Vector3> _startLines = [];
     private readonly Dictionary<Fighter, int> _freshWeapon = [];
 
+    /// <summary>二刀流の左手の武器の、支給した時のセルの数（<see cref="_freshWeapon"/> と同じ使い道）。</summary>
+    private readonly Dictionary<Fighter, int> _freshOffWeapon = [];
+
+    /// <summary>「始め」の後、左手の 2 本目を握っていた選手。握っていたのに放したら反則（武器を落とす）。腕を失って持てない選手は入らないので、反則を繰り返さない。</summary>
+    private readonly HashSet<Fighter> _offReady = [];
+
     /// <summary>先に一本に当たる打ちを出した側と的（相打ちの間を待っている）。</summary>
     private (Fighter Fighter, PointTarget Target)? _pendingPoint;
 
@@ -63,6 +69,8 @@ public sealed partial class BoxingGame
         _lostWhileDown.Clear();
         _startLines.Clear();
         _freshWeapon.Clear();
+        _freshOffWeapon.Clear();
+        _offReady.Clear();
         _pendingPoint = null;
         InReset = false;
     }
@@ -78,7 +86,7 @@ public sealed partial class BoxingGame
         foreach (var hit in WeaponHits)
         {
             if (hit.Attacker == attacker && hit.Victim != attacker && BetweenFighters(attacker, hit.Victim) && hit.Victim.State == FighterState.Standing
-                && rules.Judge(ReadStrike(hit, weapon)) is { } target)
+                && rules.Judge(ReadStrike(hit, hit.Weapon ?? weapon)) is { } target)
             {
                 return target;
             }
@@ -111,6 +119,11 @@ public sealed partial class BoxingGame
             if (WeaponOf(fighter) is { } held)
             {
                 _freshWeapon.TryAdd(fighter, held.Body.Grid.FilledCount);
+            }
+
+            if (OffWeaponOf(fighter) is { } second)
+            {
+                _freshOffWeapon.TryAdd(fighter, second.Body.Grid.FilledCount);
             }
         }
 
@@ -181,6 +194,15 @@ public sealed partial class BoxingGame
     private string? FoulOf(Fighter fighter)
     {
         var armed = fighter.Wields(WeaponHand) && WeaponOf(fighter) is not null;
+        if (HoldsOffWeapon(fighter))
+        {
+            _offReady.Add(fighter);
+        }
+        else if (_offReady.Remove(fighter) && fighter is { IsDead: false, State: FighterState.Standing } && !fighter.ArmSevered(SupportHand))
+        {
+            armed = false; // 二刀流の片方を落とした
+        }
+
         if (fighter.IsDead || fighter.State != FighterState.Standing)
         {
             if (!armed)
@@ -324,6 +346,17 @@ public sealed partial class BoxingGame
                 LetGo(fighter, HandOf(held), otherLetsGoToo: true); // 折れた武器は取り替える
             }
 
+            if (OffWeaponOf(fighter) is { } second && _freshOffWeapon.TryGetValue(fighter, out var whole) && second.Body.Grid.FilledCount < whole * SpentWeaponShare)
+            {
+                LetGo(fighter, SupportHand, otherLetsGoToo: false);
+            }
+
+            if (OffKindOf(fighter) is not null && !HoldsOffWeapon(fighter))
+            {
+                _offSuppliedAfterRound.Remove(fighter);
+                _freshOffWeapon.Remove(fighter);
+            }
+
             if (!fighter.Wields(WeaponHand))
             {
                 _suppliedAfterRound.Remove(fighter); // 休みに 1 本の決まりは、休みの支給のもの
@@ -391,7 +424,13 @@ public sealed partial class BoxingGame
     {
         var walk = KeepFooting(self, WalkTo(self, opponent, _startLines[self], Vector3.Zero, walk: 1f));
         return WeaponOf(self) is { } weapon && FormSwordsman.HasForms(weapon.Kind)
-            ? FormSwordsman.GuardCommand(weapon.Kind, ArmedSense(self, opponent), walk.FaceDirection, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians) with { MoveWorld = walk.MoveWorld }
+            ? ReadyCommand(self, weapon.Kind, ArmedSense(self, opponent), walk.FaceDirection) with { MoveWorld = walk.MoveWorld }
             : walk;
     }
+
+    /// <summary>構えて立つ指令: 自分の構えから技を出す選手・二刀流の選手は自分の構え（<see cref="SwordsmanBot.ReadyGuard"/>）、ほかは武器の教科書の構え。</summary>
+    private FighterCommand ReadyCommand(Fighter self, WeaponKind weapon, in FighterSense sense, Vector3 face) =>
+        FormSwordsman.ReadyGuardOf(self == Player ? _playerControl : self == Cpu ? _cpuControl : null) is { } own
+            ? MiniRing.Motion.MotionImitation.ToCommand(own, sense, face, 0f, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians)
+            : FormSwordsman.GuardCommand(weapon, sense, face, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians);
 }

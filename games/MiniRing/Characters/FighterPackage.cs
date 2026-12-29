@@ -133,16 +133,16 @@ public sealed record FighterMoves(IReadOnlyDictionary<Technique, PunchMove> Punc
 public static class FighterPackage
 {
     /// <summary>
-    /// このビルドが読むパッケージの形式の版の新しい方（目録の <c>format</c>）。2（2026-12-13）で体に <c>body.oneHanded</c>（刀・ロングソードを片手で持つ）が加わった。
+    /// このビルドが読むパッケージの形式の版の新しい方（目録の <c>format</c>）。2（2026-12-13）で体に <c>body.oneHanded</c>（刀・ロングソードを片手で持つ）が、3（2026-12-29）で <c>body.offWeapon</c>（左手の 2 本目）が加わった。
     /// 1 の目録もそのまま読める（<see cref="OldestFormat"/> 以上 <see cref="Format"/> 以下）。書くときは足りる版のうち古い方（<see cref="FormatFor"/>）。
     /// </summary>
-    public const int Format = 2;
+    public const int Format = 3;
 
     /// <summary>このビルドが読める古い方の版。</summary>
     public const int OldestFormat = 1;
 
-    /// <summary>目録に書く版: 版 2 の欄（<c>body.oneHanded</c>）を使うなら 2、使わなければ 1（古いビルドでも読める）。</summary>
-    public static int FormatFor(bool oneHanded) => oneHanded ? 2 : OldestFormat;
+    /// <summary>目録に書く版: 版 3 の欄（<c>body.offWeapon</c>）を使うなら 3、版 2 の欄（<c>body.oneHanded</c>）を使うなら 2、使わなければ 1（古いビルドでも読める）。</summary>
+    public static int FormatFor(bool oneHanded, bool offWeapon = false) => offWeapon ? 3 : oneHanded ? 2 : OldestFormat;
 
     /// <summary>オリジナルの武器のフォルダと、そのファイル（docs/FIGHTER_KIT.md「オリジナルの武器」）。</summary>
     public const string WeaponFolder = "weapon";

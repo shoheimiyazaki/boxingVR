@@ -230,9 +230,14 @@ public static class CharacterRoster
                     : $"{fileName} の format {dto.Format} は読めません（このビルドが読むのは {FighterPackage.OldestFormat}〜{FighterPackage.Format}）。");
             }
 
-            if (dto.Body?.OneHanded is not null && dto.Format != 2)
+            if (dto.Body?.OneHanded is not null && dto.Format is not (2 or 3))
             {
                 throw new InvalidDataException($"{fileName} の body.oneHanded は format 2 の欄です（\"format\": 2 にしてください）。");
+            }
+
+            if (dto.Body?.OffWeapon is not null && dto.Format != 3)
+            {
+                throw new InvalidDataException($"{fileName} の body.offWeapon は format 3 の欄です（\"format\": 3 にしてください）。");
             }
 
             if (!ids.Add(id))
@@ -403,6 +408,12 @@ public static class CharacterRoster
             throw new InvalidDataException($"body.oneHanded は刀かロングソード（か、その振り方の武器）だけです（武器は {body.Weapon ?? "なし"}）。");
         }
 
+        var second = body.OffWeapon is { } secondName ? ParseWeaponName(secondName) : (WeaponKind?)null;
+        if (second is { } left && (body.OneHanded != true || Weapon.HandlingOf(left) is not (WeaponKind.IronSword or WeaponKind.Katana)))
+        {
+            throw new InvalidDataException("body.offWeapon（左手の 2 本目）は、body.oneHanded の選手が片手で持てる刀剣だけです。");
+        }
+
         var build = (body.Build ?? throw new InvalidDataException("body.build がありません。")).ToBuild();
         // 体の組織の状態（2026-12-09）: 状態の束（body.conditions）とキャラだけの係数（body.tissues）を掛け合わせて体に乗せる。範囲の外はここで落とす。
         var conditionIds = body.Conditions ?? [];
@@ -434,6 +445,7 @@ public static class CharacterRoster
             ToEducation(c.Education), ToRecord(c.Record))
         {
             OneHanded = body.OneHanded == true,
+            OffWeapon = second,
             Profile = c.Profile?.Validate(build),
             Face = ReadFace(c.Face, c.Id!, look),
             Org = org,
@@ -723,6 +735,9 @@ public static class CharacterRoster
 
         /// <summary>刀・ロングソードを片手で持つ（形式の版 2）。</summary>
         public bool? OneHanded { get; init; }
+
+        /// <summary>左手に持つ 2 本目の武器（形式の版 3）。</summary>
+        public string? OffWeapon { get; init; }
     }
 
     private sealed class EducationDto

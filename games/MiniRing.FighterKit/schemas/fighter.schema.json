@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["format", "id", "order", "name", "reading", "hudName", "origin", "country", "tagline", "look", "body", "textbook"],
   "properties": {
-    "format": { "enum": [1, 2], "description": "パッケージの形式の版。このビルドは 1 と 2 を読む（2 は body.oneHanded を使う目録）。Package format version (1 or 2; 2 is needed for body.oneHanded)." },
+    "format": { "enum": [1, 2, 3], "description": "パッケージの形式の版。このビルドは 1〜3 を読む（2 は body.oneHanded、3 は body.offWeapon を使う目録）。Package format version (1 to 3; 2 is needed for body.oneHanded, 3 for body.offWeapon)." },
     "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$", "description": "フォルダ名と同じ id（小文字・数字・-・_、1〜64 文字）。組み込みの id とは重ねられない。Must equal the folder name; must not clash with a built-in id." },
     "order": { "type": "integer", "description": "名簿の並び順（小さいほど前）。Roster sort order." },
     "extends": { "type": "null", "description": "予約（段 P1: テンプレートからの差分）。書くと読み込みが断る。Reserved; must be absent or null." },
@@ -128,7 +128,8 @@
         "conditions": { "type": "array", "items": { "enum": ["heart-failure", "osteoporosis", "trained-heart"] }, "description": "体の状態の束。Body condition bundles." },
         "wear": { "enum": ["glove", "none", "knuckles", "katar", "gauntlet", "tonfa", "shield", "sickle-claw"], "description": "両手にはめる物。Hand wear." },
         "weapon": { "anyOf": [ { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat", "lightsaber", "custom"] }, { "type": "string", "pattern": "^catalog:[a-z0-9-]+$" } ], "description": "握る武器（無ければ null）。catalog:<id> = 武器カタログの武器（docs/WEAPON_CATALOG.md）、custom = このパッケージの weapon/weapon.json の武器。Held weapon or null; catalog:<id> = a weapon of the built-in catalog, custom = the weapon in this package's weapon/weapon.json." },
-        "oneHanded": { "type": "boolean", "description": "刀かロングソードを片手で持つ（format 2 の欄。左手は空けて腰の後ろ）。Hold a katana or longsword one-handed (format 2 only)." }
+        "oneHanded": { "type": "boolean", "description": "刀かロングソードを片手で持つ（format 2 の欄。左手は空けて腰の後ろ）。Hold a katana or longsword one-handed (format 2 or 3)." },
+        "offWeapon": { "type": "string", "description": "左手に持つ 2 本目の武器（二刀流。format 3 の欄で、oneHanded と一緒に書く。weapon と同じ名前の書き方）。Second weapon in the left hand (format 3; needs oneHanded)." }
       }
     },
     "textbook": { "enum": ["boxer", "outboxer", "swarmer", "counter", "slugger", "jabber", "champion-v1", "champion", "karate", "taekwondo", "muaythai", "tonfa", "jujutsu"], "description": "教科書（基にするスタイル）。Base style (textbook)." },

@@ -84,6 +84,9 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// </summary>
     public bool OneHanded { get; init; }
 
+    /// <summary>左手に持つ 2 本目の武器（二刀流。ファイルの <c>body.offWeapon</c>、形式の版 3）。<see cref="OneHanded"/> の選手だけ。無ければ null。</summary>
+    public MiniRing.Weapons.WeaponKind? OffWeapon { get; init; }
+
     /// <summary>所属の団体の id（<c>wvc</c>・<c>vfc</c>。ファイルの <c>org</c>、無ければ <see cref="DefaultOrg"/>）。中継の団体のファイル（Arena の <c>Orgs/&lt;id&gt;.json</c>）の id。強さは体から物理で出るので、所属は強さに響かない（中継の見せ方と対戦の組み合わせの印）。</summary>
     public string Org { get; init; } = DefaultOrg;
 
