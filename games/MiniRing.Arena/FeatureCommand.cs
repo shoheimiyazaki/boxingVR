@@ -120,12 +120,12 @@ internal static class FeatureCommand
 
         if (WeaponAt(card, 0) is { } redWeapon)
         {
-            corners = corners with { PlayerWeapon = redWeapon, PlayerTwoHanded = WeaponCatalog.TwoHanded(redWeapon) || Weapon.IsFirearm(redWeapon), PlayerWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), RedControlStyle = null };
+            corners = corners with { PlayerOffWeapon = null, PlayerWeapon = redWeapon, PlayerTwoHanded = WeaponCatalog.TwoHanded(redWeapon) || Weapon.IsFirearm(redWeapon), PlayerWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), RedControlStyle = null };
         }
 
         if (WeaponAt(card, 1) is { } blueWeapon)
         {
-            corners = corners with { CpuWeapon = blueWeapon, CpuTwoHanded = WeaponCatalog.TwoHanded(blueWeapon) || Weapon.IsFirearm(blueWeapon), CpuWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), CpuControlStyle = null };
+            corners = corners with { CpuOffWeapon = null, CpuWeapon = blueWeapon, CpuTwoHanded = WeaponCatalog.TwoHanded(blueWeapon) || Weapon.IsFirearm(blueWeapon), CpuWeaponStyle = null, UseWeaponBots = true, RedBotStyle = red.Resolve(blue), CpuControlStyle = null };
         }
 
         var ring = card.Ring switch

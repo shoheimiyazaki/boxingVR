@@ -61,7 +61,14 @@ public static class FlowForms
     public readonly record struct LegKey(float Time, float Drop, float Shift);
 
     /// <summary>斬り 1 つの材料（時刻は斬りの中の秒。つなぐときは <see cref="Build"/> が前の斬りの後ろへずらす）。<paramref name="Strikes"/> は的を通る時刻。</summary>
-    public sealed record Cut(HandKey[] Hand, TorsoKey[] Torso, HipKey[] Hip, LegKey[] Legs, float[] Strikes);
+    public sealed record Cut(HandKey[] Hand, TorsoKey[] Torso, HipKey[] Hip, LegKey[] Legs, float[] Strikes)
+    {
+        /// <summary>
+        /// 左手に持つ 2 本目の武器の鍵（二刀流。握り・切っ先の向き・刃の向き）。無ければ、この斬りの間も左手は前後の鍵（鍵が 1 つも無ければ構え）のまま。
+        /// 2 本目を持たない構えの型では使わない。
+        /// </summary>
+        public HandKey[]? Left { get; init; }
+    }
 
     /// <summary>
     /// 片手の武器の前の手の構え（ラボの枠の拳の位置 [m] と、手の物の表の向き。向きが 0 なら指令を出さない: グローブ）。型の間ずっとこの構え
@@ -201,7 +208,8 @@ public static class FlowForms
             [.. cut.Torso.Select(k => k with { Time = Time(k.Time) })],
             [.. cut.Hip.Select(k => k with { Time = Time(k.Time) })],
             [.. cut.Legs.Select(k => k with { Time = Time(k.Time) })],
-            [.. cut.Strikes.Select(Time)]);
+            [.. cut.Strikes.Select(Time)])
+        { Left = cut.Left is { } left ? [.. left.Select(k => k with { Time = Time(k.Time) })] : null };
     }
 
     /// <summary>
@@ -223,8 +231,12 @@ public static class FlowForms
     /// 半分だけ返した向き（<see cref="HalfTurn"/>）にして、つなぎの間に手を返す
     /// （ラボ 4b90eaa の <c>Join(..., singleEdge)</c>）。両刃の剣・刃の無い鈍器は false（前のとおり符号を揃える）。
     /// </param>
+    /// <param name="ownStance">
+    /// <paramref name="guard"/> が選手の構え（<see cref="Bots.WeaponStyle.MovesFromStance"/>・二刀流）か。true なら胴の向き・沈みも構えの値から始めて構えへ戻し、
+    /// 構えが 2 本目の武器の向き（<see cref="MotionFrame.LeftFacing"/>・<see cref="MotionFrame.LeftEdge"/>）を持てば、左手も構えから <see cref="Cut.Left"/> の鍵を通って構えへ戻る。
+    /// </param>
     public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true, LeadGuard? lead = null,
-        bool singleEdge = false)
+        bool singleEdge = false, bool ownStance = false)
     {
         ArgumentNullException.ThrowIfNull(cuts);
         ArgumentNullException.ThrowIfNull(gaps);
@@ -238,6 +250,8 @@ public static class FlowForms
         var hip = new List<HipKey>();
         var legs = new List<LegKey>();
         var strikes = new List<float>();
+        var second = new List<HandKey>();
+        var twoSwords = ownStance && guard.LeftEdge != default;
         for (var i = 0; i < cuts.Count; i++)
         {
             var cut = cuts[i];
@@ -270,6 +284,7 @@ public static class FlowForms
             }
 
             Append(hand, cut.Hand.Select(k => k with { Time = k.Time + offset }), k => k.Time);
+            Append(second, (twoSwords ? cut.Left ?? [] : []).Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(torso, cut.Torso.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(hip, cut.Hip.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(legs, cut.Legs.Select(k => k with { Time = k.Time + offset }), k => k.Time);
@@ -283,7 +298,7 @@ public static class FlowForms
         }
 
         var end = hand[^1].Time;
-        if (torso[^1].Time > end + 1e-4f || hip[^1].Time > end + 1e-4f || legs[^1].Time > end + 1e-4f)
+        if ((second.Count > 0 && second[^1].Time > end + 1e-4f) || torso[^1].Time > end + 1e-4f || hip[^1].Time > end + 1e-4f || legs[^1].Time > end + 1e-4f)
         {
             throw new ArgumentException("胴・腰・足の経路が手の経路より長い。", nameof(cuts));
         }
@@ -291,11 +306,12 @@ public static class FlowForms
         var total = end + ReturnSeconds;
 
         // 構え（始めと終わり）は本体の構えのフレームを、ラボの枠（腰の回り 0・前傾 = 構えの値）へ戻した値で置く: 型は本体の構えから出て、本体の構えへ戻る。
+        var (restTwist, restDrop) = ownStance ? (LabGuardTwist + guard.Twist, -guard.Head.Y * BaseArmReach) : (LabGuardTwist, 0f);
         var restHand = new HandKey(0f, (guard.Right * BaseArmReach) + new Vector3(0f, LabShoulderHeight, 0f), guard.Blade, guard.Edge);
         HandKey[] handKeys = [restHand, .. hand, restHand with { Time = total }];
-        TorsoKey[] torsoKeys = [new(0f, LabGuardLean, LabGuardTwist), .. torso, new(total, LabGuardLean, LabGuardTwist)];
+        TorsoKey[] torsoKeys = [new(0f, LabGuardLean, restTwist), .. torso, new(total, LabGuardLean, restTwist)];
         HipKey[] hipKeys = [new(0f, 0f), .. hip, new(total, 0f)];
-        LegKey[] legKeys = [new(0f, 0f, 0f), .. legs, new(total, 0f, 0f)];
+        LegKey[] legKeys = [new(0f, restDrop, 0f), .. legs, new(total, restDrop, 0f)];
 
         var dt = 1f / Rate;
         var n = (int)MathF.Floor(total / dt) + 1;
@@ -308,6 +324,16 @@ public static class FlowForms
         var legTimes = legKeys.Select(k => k.Time).ToArray();
         var legValues = legKeys.Select(k => new[] { k.Drop, k.Shift * LabShiftScale }).ToArray();
         float[]? leadValues = lead is { } l ? [l.Fist.X, l.Fist.Y, l.Fist.Z, l.Facing.X, l.Facing.Y, l.Facing.Z] : null;
+
+        float[]? secondTimes = null;
+        float[][]? secondValues = null;
+        if (twoSwords)
+        {
+            var restSecond = new HandKey(0f, (guard.Left * BaseArmReach) + new Vector3(0f, LabShoulderHeight, 0f), guard.LeftFacing, guard.LeftEdge);
+            HandKey[] keys = [restSecond, .. second, restSecond with { Time = total }];
+            secondTimes = [.. keys.Select(k => k.Time)];
+            secondValues = [.. keys.Select(k => new[] { k.Fist.X, k.Fist.Y, k.Fist.Z, k.Axis.X, k.Axis.Y, k.Axis.Z, k.Side.X, k.Side.Y, k.Side.Z })];
+        }
 
         var shifts = new float[n];
         var frames = new MotionFrame[n];
@@ -325,7 +351,7 @@ public static class FlowForms
             var (h, tr, hp, drop) = partial[i];
             var (p, q) = (Math.Max(0, i - 1), Math.Min(n - 1, i + 1));
             var speed = q > p ? (shifts[q] - shifts[p]) / ((q - p) * dt) / BaseArmReach : 0f;
-            frames[i] = ToFrame(h, tr[0], tr[1], hp, drop, speed, spacing, leanTilt, leadValues);
+            frames[i] = ToFrame(h, tr[0], tr[1], hp, drop, speed, spacing, leanTilt, secondTimes is null ? leadValues : Sample(secondTimes, secondValues!, i * dt));
         }
 
         return new SwordMotion(name, dt, frames) { StrikeUntil = strikes.Count > 0 ? strikes.Max() + StrikeWindowAfter : null, Strikes = [.. strikes] };
@@ -347,6 +373,7 @@ public static class FlowForms
     /// <param name="leanTilt">前傾で握り・軸を回すか。</param>
     /// <param name="lead">
     /// 片手の武器の前の手の 6 つの値（拳の位置 3・手の物の表の向き 3、ラボの枠）。null なら両手持ち（前の手 = <c>Right − Blade · spacing</c>）。
+    /// 二刀流の左手は 9 つの値（握り・切っ先の向き・刃の向き）で、刃の向きは <see cref="MotionFrame.LeftEdge"/> へ。
     /// 前の手も握りと同じ <c>R</c> で回して肩の中心へ寄せる。表の向きが 0 なら <see cref="MotionFrame.LeftFacing"/> を出さない。
     /// </param>
     public static MotionFrame ToFrame(float[] hand, float lean, float twist, float hipTurn, float drop, float forwardSpeed, float spacing, bool leanTilt = true, float[]? lead = null)
@@ -363,14 +390,19 @@ public static class FlowForms
         var head = new Vector3(0f, -drop / BaseArmReach, TorsoPerArmReach * MathF.Tan(relativeLean));
         var left = right - (blade * spacing);
         var facing = Vector3.Zero;
+        var leftEdge = Vector3.Zero;
         if (lead is not null)
         {
             left = Vector3.Transform(new Vector3(lead[0], lead[1] - LabShoulderHeight, lead[2]), frame) / BaseArmReach;
             var face = new Vector3(lead[3], lead[4], lead[5]);
             facing = face.LengthSquared() < 1e-8f ? Vector3.Zero : Vector3.Normalize(Vector3.Transform(face, frame));
+            if (lead.Length > 6 && facing != Vector3.Zero)
+            {
+                leftEdge = SwordMotion.Perpendicular(Vector3.Transform(new Vector3(lead[6], lead[7], lead[8]), frame), facing);
+            }
         }
 
-        return new MotionFrame(right, left, blade, edge, head, hipTurn + twist - LabGuardTwist, new Vector3(0f, 0f, forwardSpeed), facing);
+        return new MotionFrame(right, left, blade, edge, head, hipTurn + twist - LabGuardTwist, new Vector3(0f, 0f, forwardSpeed), facing) { LeftEdge = leftEdge };
     }
 
     /// <summary>

@@ -47,7 +47,7 @@ public static partial class CharacterFile
         ArgumentNullException.ThrowIfNull(character);
         var root = new JsonObject
         {
-            ["format"] = FighterPackage.FormatFor(character.OneHanded),
+            ["format"] = FighterPackage.FormatFor(character.OneHanded, character.OffWeapon is not null),
             ["id"] = character.Id,
             ["order"] = character.Order,
             ["org"] = character.Org,
@@ -85,6 +85,11 @@ public static partial class CharacterFile
         if (character.OneHanded)
         {
             ((JsonObject)root["body"]!)["oneHanded"] = true;
+        }
+
+        if (character.OffWeapon is { } second)
+        {
+            ((JsonObject)root["body"]!)["offWeapon"] = WeaponName(second);
         }
 
         // 体の組織の状態（2026-12-09）: あるときだけ書く（無いキャラのファイルは今のまま）。

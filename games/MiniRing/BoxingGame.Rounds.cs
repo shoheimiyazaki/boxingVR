@@ -293,6 +293,12 @@ public sealed partial class BoxingGame
             }
         }
 
+        _offWeapons.Clear();
+        foreach (var fighter in _fighters)
+        {
+            ArmOffHand(fighter); // 二刀流の席だけ
+        }
+
         if (_corners.VoxelGloves)
         {
             // 浮いた武器を取りに行く手は素手（グローブの手は握れない）。
@@ -332,9 +338,9 @@ public sealed partial class BoxingGame
         var previousCpu = _round > 1 ? _cpuControl : null;
         var previousPlayer = _playerControl;
         var cpuSeed = _seed + _round;
-        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear, _corners.CpuTwoHanded) ?? _corners.Cpu(cpuSeed);
+        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear, _corners.CpuTwoHanded, _corners.CpuOffWeapon) ?? _corners.Cpu(cpuSeed);
         var playerSeed = (_seed * 7919) + _round;
-        _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear, _corners.PlayerTwoHanded) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
+        _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear, _corners.PlayerTwoHanded, _corners.PlayerOffWeapon) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
         // 主審のいる試合は、主審が倒れると規則が無くなるので、始めから包んでおく（攻めてよいかは FighterSense.MayStrikeDowned が決める）。
         var groundFight = !_corners.Referee || _official is not null;
         if (groundFight)
@@ -387,7 +393,7 @@ public sealed partial class BoxingGame
         {
             var entrant = others[k];
             var seed = unchecked((_seed * 104729) + ((k + 2) * 7919) + _round);
-            IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear, entrant.TwoHanded) ?? new Bots.BoxerBot(entrant.Style, seed);
+            IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear, entrant.TwoHanded, entrant.OffWeapon) ?? new Bots.BoxerBot(entrant.Style, seed);
             if (groundFight)
             {
                 control = GroundStriking(control, _others[k], WithWeaponGround(GroundStyle(entrant.Style), entrant.WeaponStyle, entrant.Weapon), entrant.Weapon, entrant.TwoHanded, seed);
@@ -428,6 +434,7 @@ public sealed partial class BoxingGame
         }
 
         _suppliedAfterRound.Clear();
+        _offSuppliedAfterRound.Clear();
         _supplies.Clear();
         _regrowClock = 0f;
         _stuckTime = 0f;

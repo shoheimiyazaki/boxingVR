@@ -166,6 +166,12 @@ public sealed partial class SwordsmanBot : IFighterControl, Brains.ITechniqueCon
         StandOff = techniques.Max(x => x.Range) + 0.2254f;
     }
 
+    /// <summary>
+    /// 立って待つ間（開始線・試合の前後）の自分の構え。自分の構えから技を出す選手（<see cref="WeaponStyle.MovesFromStance"/>）と二刀流の選手だけが持つ。
+    /// null なら武器の教科書の構え。
+    /// </summary>
+    public MotionFrame? ReadyGuard { get; init; }
+
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 

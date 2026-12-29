@@ -6,7 +6,7 @@ using MiniRing.Weapons;
 namespace MiniRing;
 
 /// <summary>
-/// 武器の型を意図から選ぶ段（docs/INTENT_CONTROL.md「技の選び方」）。候補はボットと同じ技の一覧（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?)"/>）で、
+/// 武器の型を意図から選ぶ段（docs/INTENT_CONTROL.md「技の選び方」）。候補はボットと同じ技の一覧（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?, MotionFrame?)"/>）で、
 /// 出し方も同じ型の経路。ここは選ぶだけ。どの型も同じ式で点を付ける: 間合いの合い × 弱・強への合い × 斬りの向き × 教科書の重み × 当たりやすさ（平均より当たらない型だけ下げる、<see cref="SwordFormLanding"/>） × 新しさ。
 /// </summary>
 internal sealed class FormChoice

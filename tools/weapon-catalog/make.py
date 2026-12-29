@@ -137,6 +137,7 @@ sword("khopesh", "ケペシュ", "ironSword", 0.16, ([(0.16, .014), (0.34, .014)
 sword("nata", "鉈", "ironSword", 0.15, ([(0.15, .026), (0.40, .026), (0.40, -.030), (0.15, -.024)], (0.40, -.012)), 0.0078, 0.02, core="wood", grip_r=0.0145)
 sword("cleaver", "肉切り包丁", "ironSword", 0.13, ([(0.13, .030), (0.36, .034), (0.36, -.062), (0.16, -.058), (0.13, -.020)], (0.36, -.030)), 0.0075, 0.022, core="wood", grip_r=0.0145)
 sword("maguro", "鮪包丁", "katana", 0.27, saber(0.27, 0.95, 0.042, 0.022, 0.006, point=0.12), 0.0055, 0.02, core="wood", grip_r=0.0145)
+sword("bokken-kodachi", "小太刀の木刀", "ironSword", 0.15, saber(0.13, 0.42, 0.028, 0.022, 0.012, point=0.03), 0.022, None, mat="wood", core="wood")
 sword("bokken", "木刀", "katana", 0.25, saber(0.23, 0.78, 0.030, 0.024, 0.018, point=0.03), 0.024, None, mat="wood", core="wood")
 
 sword("arming-sword", "アーミングソード", "ironSword", 0.12, double(0.12, 0.78, 0.048, 0.024), 0.0075, 0.018, guard=0.18, pommel=0.022)

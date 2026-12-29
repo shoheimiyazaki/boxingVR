@@ -16,6 +16,11 @@ namespace MiniRing.Motion;
 /// <param name="LeftFacing">左手が持つ盾の向き（盾の表が向く単位ベクトル。体フレーム）。0（既定）なら向きの指令を出さず、盾は前腕に沿ったまま（両手持ち・盾の無い型）。</param>
 public readonly record struct MotionFrame(Vector3 Right, Vector3 Left, Vector3 Blade, Vector3 Edge, Vector3 Head, float Twist, Vector3 Velocity, Vector3 LeftFacing = default)
 {
+    /// <summary>
+    /// 左手に持つ 2 本目の武器の刃の向き（<see cref="LeftFacing"/> = 切っ先の向き に垂直な単位ベクトル。体フレーム）。0（既定）なら盾の決め方（物の上を真上へ）のまま。
+    /// </summary>
+    public Vector3 LeftEdge { get; init; }
+
     /// <summary>剣の向き（武器のローカル → 体フレーム）: ローカル X が <see cref="Blade"/>、ローカル −Y が <see cref="Edge"/>。</summary>
     public Quaternion Orientation
     {
@@ -42,6 +47,11 @@ public readonly record struct MotionFrame(Vector3 Right, Vector3 Left, Vector3 B
             }
 
             var x = Vector3.Normalize(LeftFacing);
+            if (LeftEdge.LengthSquared() > 1e-8f)
+            {
+                return (this with { Blade = x, Edge = SwordMotion.Perpendicular(LeftEdge, x) }).Orientation; // 右手の武器と同じ決め方
+            }
+
             var up = MathF.Abs(x.Y) > 0.95f ? Vector3.UnitZ : Vector3.UnitY;
             var z = Vector3.Normalize(Vector3.Cross(x, up));
             var y = Vector3.Cross(z, x);
@@ -56,7 +66,8 @@ public readonly record struct MotionFrame(Vector3 Right, Vector3 Left, Vector3 B
             return a.LengthSquared() < 1e-8f ? b : a;
         }
 
-        return Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(a), Vector3.Normalize(b), t));
+        var mixed = Vector3.Lerp(Vector3.Normalize(a), Vector3.Normalize(b), t);
+        return mixed.LengthSquared() > 1e-8f ? Vector3.Normalize(mixed) : a; // 真逆の向きの真ん中は決まらない
     }
 
     /// <summary>2 つのフレームの間（向きは正規化し直す）。</summary>
@@ -66,7 +77,7 @@ public readonly record struct MotionFrame(Vector3 Right, Vector3 Left, Vector3 B
         var edge = Vector3.Lerp(a.Edge, b.Edge, t);
         edge = Vector3.Normalize(edge - (Vector3.Dot(edge, blade) * blade) + new Vector3(1e-6f));
         return new MotionFrame(Vector3.Lerp(a.Right, b.Right, t), Vector3.Lerp(a.Left, b.Left, t), blade, edge,
-            Vector3.Lerp(a.Head, b.Head, t), a.Twist + ((b.Twist - a.Twist) * t), Vector3.Lerp(a.Velocity, b.Velocity, t), LerpFacing(a.LeftFacing, b.LeftFacing, t));
+            Vector3.Lerp(a.Head, b.Head, t), a.Twist + ((b.Twist - a.Twist) * t), Vector3.Lerp(a.Velocity, b.Velocity, t), LerpFacing(a.LeftFacing, b.LeftFacing, t)) { LeftEdge = LerpFacing(a.LeftEdge, b.LeftEdge, t) };
     }
 }
 

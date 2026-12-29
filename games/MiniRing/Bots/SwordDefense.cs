@@ -109,6 +109,9 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f,
     bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false, float? Preempt = null)
 {
+    /// <summary>左手に 2 本目の武器があるとき、まずそれで受けるか（二刀流。右手の武器は構えに残し、すぐ返せる）。2 本目が無ければ何も変わらない。</summary>
+    public bool OffParry { get; init; } = true;
+
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
 

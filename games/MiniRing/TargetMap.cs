@@ -61,6 +61,11 @@ public sealed class TargetMap(Fighter target)
         => new(Enum.GetValues<AimGoal>().ToDictionary(g => g, g => Point(g, from) is { } p
             ? (Vector3?)(seenHead + (p - actualHead) * clarity) : null),
             new VisionState(1f - (1f - Vision.Left) * clarity, 1f - (1f - Vision.Right) * clarity));
+
+    /// <summary>左右を鏡に写した表（<see cref="Bots.LeftHanded"/>）。<paramref name="from"/> は写す前の見る点、<paramref name="flip"/> は点の写し方。</summary>
+    internal TargetMap Mirrored(Vector3 from, Func<Vector3, Vector3> flip) =>
+        new(Enum.GetValues<AimGoal>().ToDictionary(g => g, g => Point(g, from) is { } p ? (Vector3?)flip(p) : null), new VisionState(Vision.Right, Vision.Left));
+
     private (int Head, int Face) _brainVersion = (-1, -1);
     private Vector3? _brainLocal;
 

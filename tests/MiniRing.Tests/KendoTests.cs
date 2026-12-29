@@ -111,7 +111,7 @@ public sealed class KendoTests
             Assert.AreEqual(Vkf.Entry.Issue, fighter.Weapon, fighter.Id);
             foreach (var (name, _) in fighter.Education.WeaponBot?["TechniqueWeights"]?.AsObject() ?? [])
             {
-                Assert.IsTrue(WeaponCatalog.Textbook(fighter.Weapon!.Value).TechniqueWeights!.ContainsKey(name), $"{fighter.Id}: {name}");
+                Assert.IsTrue(WeaponCatalog.Textbook(fighter.Weapon!.Value).TechniqueWeights!.ContainsKey(name) || fighter.Moves.Flows.ContainsKey(name), $"{fighter.Id}: {name}"); // 教科書の技か、選手のファイルが持つ自分の技
             }
         }
     }

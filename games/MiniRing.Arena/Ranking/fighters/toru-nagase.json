@@ -1,0 +1,700 @@
+{
+  "format": 1,
+  "id": "toru-nagase",
+  "order": 5145,
+  "org": "vkf",
+  "name": "長瀬 透",
+  "reading": "ナガセ トオル",
+  "hudName": "トオル",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "木刀の使い手。霞の構え。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「突き面」",
+  "look": {
+    "skin": [
+      0.84,
+      0.69,
+      0.56
+    ],
+    "hair": [
+      0.62,
+      0.6,
+      0.6
+    ],
+    "hairstyle": "Full",
+    "eyes": [
+      0.396,
+      0.255,
+      0.153
+    ],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.01,
+      "jaw": 0.94,
+      "eyeSize": 0.95,
+      "noseWidth": 0.9,
+      "noseLength": 1.034,
+      "cheekbones": 1.153,
+      "faceWidth": 0.92
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.5": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.01,
+      "jaw": 0.94,
+      "eyeSize": 0.95,
+      "noseWidth": 0.9,
+      "noseLength": 1.034,
+      "cheekbones": 1.153,
+      "faceWidth": 0.92
+    },
+    "skin": [
+      0.84,
+      0.69,
+      0.56
+    ],
+    "hair": [
+      0.62,
+      0.6,
+      0.6
+    ],
+    "iris": [
+      0.396,
+      0.255,
+      0.153
+    ]
+  },
+  "body": {
+    "build": {
+      "height": 1.08,
+      "arms": 1.09,
+      "legs": 1.07,
+      "muscle": 0.95
+    },
+    "wear": "none",
+    "weapon": "catalog:bokken"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.871,
+      "Circling": 0.203,
+      "HeadMovement": 0.792,
+      "DefenseRate": 0.532,
+      "CounterRate": 0.676,
+      "ExitAfterCombo": 0.098,
+      "AttackRange": 0.762
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.4,
+      "HitAndAway": {
+        "Patience": 0.8,
+        "Margin": 0.4
+      },
+      "MovesFromStance": true,
+      "TechniqueWeights": {
+        "kasumi-tsuki": 0.5,
+        "tsuki-men": 10,
+        "kasumi-men": 1,
+        "flow-men": 0.05,
+        "flow-kesa": 0.05,
+        "flow-gyaku-kesa": 0.05,
+        "flow-do": 0.05,
+        "flow-gyaku-do": 0.05,
+        "flow-kote": 0.05,
+        "flow-tsuki": 0.05,
+        "flow-tsubame": 0.05,
+        "flow-kirikaeshi": 0.05,
+        "flow-men-tsuki": 0.05,
+        "flow-kesa-gyaku-kesa": 0.05,
+        "flow-men-do": 0.05,
+        "flow-kote-men": 0.05,
+        "flow-do-gyaku-do": 0.05,
+        "flow-men-do-tsuki": 0.05,
+        "flow-kesa-gyaku-kesa-men": 0.05,
+        "flow-tsuki-gyaku-kesa": 0.05,
+        "flow-tsuka-ate": 0.05,
+        "flow-oshi-giri": 0.05,
+        "flow-hiki-do": 0.05,
+        "flow-mae-geri": 0.05,
+        "flow-katate-tsuki": 0.05,
+        "flow-kubi-giri": 0.05,
+        "katana-damashi": 0.05,
+        "katana-ma": 0.05,
+        "katana-nidan": 0.05,
+        "katana-sune-men": 0.05,
+        "katana-x": 0.05
+      },
+      "Forms": {
+        "kasumi-tsuki": {
+          "Reach": 0.0,
+          "Lift": 0,
+          "Tilt": 0,
+          "Yaw": 0,
+          "Follow": 1
+        },
+        "tsuki-men": {
+          "Reach": -0.267,
+          "Lift": 0.226,
+          "Tilt": 0.092,
+          "Yaw": -0.084,
+          "Follow": 1,
+          "Tempo": 1.011,
+          "Twist": 0.817
+        },
+        "kasumi-men": {
+          "Reach": -0.025,
+          "Lift": 0.033,
+          "Tilt": 0.14,
+          "Yaw": -0.224,
+          "Follow": 1,
+          "Tempo": 0.859,
+          "Twist": 1.209
+        }
+      },
+      "Stance": {
+        "Pose": {
+          "X": -0.36,
+          "Y": 0.24,
+          "Z": 0.66,
+          "Azimuth": 0.16,
+          "Elevation": -0.05,
+          "Roll": 2.3,
+          "RollWeight": 1
+        },
+        "Turn": -0.35
+      },
+      "Defense": {
+        "CounterEvaded": true,
+        "CounterRelease": true,
+        "CounterByArrival": true,
+        "HoldTime": 0.2,
+        "Preempt": 0,
+        "KnowForms": true,
+        "SeePoint": true,
+        "Track": true,
+        "Opening": 0.3
+      }
+    }
+  },
+  "moves": [
+    {
+      "id": "kasumi-tsuki",
+      "kind": "flow",
+      "cuts": [
+        {
+          "hand": [
+            {
+              "time": 0.12,
+              "fist": {
+                "x": -0.06972,
+                "y": 0.08162,
+                "z": 0.27888
+              },
+              "axis": {
+                "x": -0.12911,
+                "y": 0.08988,
+                "z": 0.98755
+              },
+              "side": {
+                "x": 0.0514,
+                "y": 0.99515,
+                "z": -0.08385
+              }
+            },
+            {
+              "time": 0.26,
+              "fist": {
+                "x": -0.04067,
+                "y": 0.10486,
+                "z": 0.56938
+              },
+              "axis": {
+                "x": -0.1783,
+                "y": 0.08988,
+                "z": 0.97986
+              },
+              "side": {
+                "x": 0.07049,
+                "y": 0.99443,
+                "z": -0.07839
+              }
+            },
+            {
+              "time": 0.35,
+              "fist": {
+                "x": -0.04067,
+                "y": 0.10486,
+                "z": 0.56938
+              },
+              "axis": {
+                "x": -0.1783,
+                "y": 0.08988,
+                "z": 0.97986
+              },
+              "side": {
+                "x": 0.07049,
+                "y": 0.99443,
+                "z": -0.07839
+              }
+            },
+            {
+              "time": 0.45,
+              "fist": {
+                "x": -0.13944,
+                "y": 0.15134,
+                "z": 0.36022
+              },
+              "axis": {
+                "x": 0.11962,
+                "y": 0.03999,
+                "z": 0.99201
+              },
+              "side": {
+                "x": -0.04087,
+                "y": 0.99854,
+                "z": -0.03532
+              }
+            }
+          ],
+          "torso": [
+            {
+              "time": 0.12,
+              "lean": 0.02,
+              "twist": -0.15
+            },
+            {
+              "time": 0.26,
+              "lean": 0.14,
+              "twist": 0.0
+            },
+            {
+              "time": 0.35,
+              "lean": 0.1,
+              "twist": 0.0
+            },
+            {
+              "time": 0.45,
+              "lean": 0.05,
+              "twist": -0.1
+            }
+          ],
+          "hip": [
+            {
+              "time": 0.26,
+              "hip": 0.1
+            }
+          ],
+          "legs": [
+            {
+              "time": 0.1,
+              "drop": 0.04,
+              "shift": 0.2
+            },
+            {
+              "time": 0.26,
+              "drop": 0.08,
+              "shift": 1.5
+            },
+            {
+              "time": 0.35,
+              "drop": 0.08,
+              "shift": 1.5
+            },
+            {
+              "time": 0.45,
+              "drop": 0.03,
+              "shift": 1.2
+            }
+          ],
+          "strikes": [
+            0.26
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "tsuki-men",
+      "kind": "flow",
+      "cuts": [
+        {
+          "hand": [
+            {
+              "time": 0.1,
+              "fist": {
+                "x": -0.06972,
+                "y": 0.08162,
+                "z": 0.27888
+              },
+              "axis": {
+                "x": -0.12911,
+                "y": 0.08988,
+                "z": 0.98755
+              },
+              "side": {
+                "x": 0.0514,
+                "y": 0.99515,
+                "z": -0.08385
+              }
+            },
+            {
+              "time": 0.21,
+              "fist": {
+                "x": -0.04067,
+                "y": 0.10486,
+                "z": 0.53452
+              },
+              "axis": {
+                "x": -0.1685,
+                "y": 0.08988,
+                "z": 0.9816
+              },
+              "side": {
+                "x": 0.06672,
+                "y": 0.99459,
+                "z": -0.07962
+              }
+            },
+            {
+              "time": 0.25,
+              "fist": {
+                "x": -0.04648,
+                "y": 0.1281,
+                "z": 0.49966
+              },
+              "axis": {
+                "x": -0.14646,
+                "y": 0.19867,
+                "z": 0.96906
+              },
+              "side": {
+                "x": 0.07772,
+                "y": 0.97891,
+                "z": -0.18894
+              }
+            }
+          ],
+          "torso": [
+            {
+              "time": 0.1,
+              "lean": 0.02,
+              "twist": -0.12
+            },
+            {
+              "time": 0.21,
+              "lean": 0.1,
+              "twist": 0.0
+            },
+            {
+              "time": 0.25,
+              "lean": 0.06,
+              "twist": -0.05
+            }
+          ],
+          "hip": [
+            {
+              "time": 0.21,
+              "hip": 0.0
+            }
+          ],
+          "legs": [
+            {
+              "time": 0.08,
+              "drop": 0.04,
+              "shift": 0.2
+            },
+            {
+              "time": 0.21,
+              "drop": 0.06,
+              "shift": 0.55
+            },
+            {
+              "time": 0.25,
+              "drop": 0.05,
+              "shift": 0.55
+            }
+          ],
+          "strikes": [
+            0.21
+          ]
+        },
+        {
+          "hand": [
+            {
+              "time": 0.09,
+              "fist": {
+                "x": -0.0581,
+                "y": 0.46508,
+                "z": 0.2905
+              },
+              "axis": {
+                "x": 0.0,
+                "y": 0.91276,
+                "z": -0.40849
+              },
+              "side": {
+                "x": -0.0,
+                "y": 0.40849,
+                "z": 0.91276
+              }
+            },
+            {
+              "time": 0.21,
+              "fist": {
+                "x": -0.06972,
+                "y": 0.10486,
+                "z": 0.59262
+              },
+              "axis": {
+                "x": -0.07421,
+                "y": 0.37092,
+                "z": 0.92569
+              },
+              "side": {
+                "x": -0.00665,
+                "y": -0.92842,
+                "z": 0.37148
+              }
+            },
+            {
+              "time": 0.32,
+              "fist": {
+                "x": -0.04648,
+                "y": -0.13335,
+                "z": 0.53452
+              },
+              "axis": {
+                "x": -0.04775,
+                "y": -0.29552,
+                "z": 0.95414
+              },
+              "side": {
+                "x": 0.03204,
+                "y": -0.95519,
+                "z": -0.29424
+              }
+            }
+          ],
+          "torso": [
+            {
+              "time": 0.09,
+              "lean": -0.06,
+              "twist": 0
+            },
+            {
+              "time": 0.21,
+              "lean": 0.44,
+              "twist": 0.1
+            },
+            {
+              "time": 0.32,
+              "lean": 0.38,
+              "twist": 0.06
+            }
+          ],
+          "hip": [
+            {
+              "time": 0.21,
+              "hip": 0.0
+            }
+          ],
+          "legs": [
+            {
+              "time": 0.09,
+              "drop": 0.0,
+              "shift": 0.4
+            },
+            {
+              "time": 0.21,
+              "drop": 0.05,
+              "shift": 0.9
+            },
+            {
+              "time": 0.32,
+              "drop": 0.08,
+              "shift": 0.7
+            }
+          ],
+          "strikes": [
+            0.21
+          ]
+        }
+      ],
+      "gaps": [
+        0.04
+      ]
+    },
+    {
+      "id": "kasumi-men",
+      "kind": "flow",
+      "cuts": [
+        {
+          "hand": [
+            {
+              "time": 0.09,
+              "fist": {
+                "x": -0.1743,
+                "y": 0.43022,
+                "z": 0.1743
+              },
+              "axis": {
+                "x": -0.51662,
+                "y": 0.64422,
+                "z": -0.56399
+              },
+              "side": {
+                "x": -0.31078,
+                "y": 0.47269,
+                "z": 0.82461
+              }
+            },
+            {
+              "time": 0.17,
+              "fist": {
+                "x": -0.12782,
+                "y": 0.38955,
+                "z": 0.41832
+              },
+              "axis": {
+                "x": -0.29221,
+                "y": 0.89121,
+                "z": 0.34693
+              },
+              "side": {
+                "x": 0.37939,
+                "y": -0.22497,
+                "z": 0.89747
+              }
+            },
+            {
+              "time": 0.24,
+              "fist": {
+                "x": -0.06972,
+                "y": 0.11648,
+                "z": 0.59843
+              },
+              "axis": {
+                "x": -0.04641,
+                "y": 0.37092,
+                "z": 0.9275
+              },
+              "side": {
+                "x": 0.31481,
+                "y": -0.87576,
+                "z": 0.36598
+              }
+            },
+            {
+              "time": 0.35,
+              "fist": {
+                "x": 0.02905,
+                "y": -0.11592,
+                "z": 0.5229
+              },
+              "axis": {
+                "x": 0.14276,
+                "y": -0.29552,
+                "z": 0.94461
+              },
+              "side": {
+                "x": -0.09512,
+                "y": -0.95406,
+                "z": -0.2841
+              }
+            }
+          ],
+          "torso": [
+            {
+              "time": 0.09,
+              "lean": -0.04,
+              "twist": -0.4
+            },
+            {
+              "time": 0.24,
+              "lean": 0.4,
+              "twist": 0.22
+            },
+            {
+              "time": 0.35,
+              "lean": 0.34,
+              "twist": 0.18
+            }
+          ],
+          "hip": [
+            {
+              "time": 0.24,
+              "hip": 0.08
+            }
+          ],
+          "legs": [
+            {
+              "time": 0.09,
+              "drop": 0.0,
+              "shift": -0.2
+            },
+            {
+              "time": 0.24,
+              "drop": 0.05,
+              "shift": 0.75
+            },
+            {
+              "time": 0.35,
+              "drop": 0.06,
+              "shift": 0.5
+            }
+          ],
+          "strikes": [
+            0.24
+          ]
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "record": [
+    {
+      "kind": "made",
+      "league": "vkf",
+      "age": 27,
+      "note": "構えの違う撲刀の選手として、体・構え・技を docs/arena/bokuto_styles_2026-12-29/make.py で作った"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-29",
+      "physicsVersion": 180,
+      "logicVersion": 141,
+      "note": "二段突きを突き面に替えて中心にした。使っていない 12 人 × 8 試合で一本差 +0.92（+0.57〜+1.26）、勝率 4 → 33 %"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+ "kuruma-do": {
+  "Reach": -0.076,
+  "Lift": -0.296,
+  "Tilt": 0.5,
+  "Yaw": 0.027,
+  "Follow": 1,
+  "Tempo": 1.061,
+  "Twist": 1.107
+ },
+ "waki-men": {
+  "Reach": -0.196,
+  "Lift": 0.172,
+  "Tilt": 0.135,
+  "Yaw": -0.076,
+  "Follow": 1,
+  "Tempo": 0.949,
+  "Twist": 1.11
+ },
+ "gyaku-kesa": {
+  "Reach": -0.088,
+  "Lift": 0.214,
+  "Tilt": 0.45,
+  "Yaw": 0.105,
+  "Follow": 1,
+  "Tempo": 1.055,
+  "Twist": 1.281
+ },
+ "suriage-men": {
+  "Reach": 0.062,
+  "Lift": 0.012,
+  "Tilt": 0.109,
+  "Yaw": 0.223,
+  "Follow": 1,
+  "Tempo": 1.009,
+  "Twist": 1.153
+ },
+ "kasumi-men": {
+  "Reach": -0.025,
+  "Lift": 0.033,
+  "Tilt": 0.14,
+  "Yaw": -0.224,
+  "Follow": 1,
+  "Tempo": 0.859,
+  "Twist": 1.209
+ },
+ "harai-men": {
+  "Reach": -0.158,
+  "Lift": 0.293,
+  "Tilt": -0.315,
+  "Yaw": 0.24,
+  "Follow": 1,
+  "Tempo": 1.136,
+  "Twist": 0.909
+ },
+ "juji-men": {
+  "Reach": -0.125,
+  "Lift": 0.129,
+  "Tilt": -0.213,
+  "Yaw": 0.238,
+  "Follow": 1,
+  "Tempo": 0.96,
+  "Twist": 1.325
+ },
+ "nito-renda": {
+  "Reach": 0.272,
+  "Lift": 0.02,
+  "Tilt": -0.26,
+  "Yaw": 0.108,
+  "Follow": 1,
+  "Tempo": 0.748,
+  "Twist": 1.72
+ },
+ "tsuki-men": {
+  "Reach": -0.267,
+  "Lift": 0.226,
+  "Tilt": 0.092,
+  "Yaw": -0.084,
+  "Follow": 1,
+  "Tempo": 1.011,
+  "Twist": 0.817
+ },
+ "moguri-do": {
+  "Reach": 0.047,
+  "Lift": -0.264,
+  "Tilt": 0.33,
+  "Yaw": 0.055,
+  "Follow": 1,
+  "Tempo": 0.668,
+  "Twist": 0.813
+ }
+}

@@ -20,10 +20,20 @@ internal static class OrgDuel
     /// <summary>相手の技が終わってからこの時間のうちに始めた技は、その技の振り終わりを打ったとみなせる上限として残す [s]（分けるのは読む側）。</summary>
     private const float Forget = 9f;
 
+    /// <summary><c>--still yes</c> の 1 試合の長さ [s]。</summary>
+    private const float StillSeconds = 40f;
+
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "out");
+        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "still", "out");
+        var still = o.Get("still") == "yes";
+
         var org = Organizations.Get(o.Get("org") ?? "vkf");
+        if (still && org.Match is { Points: { } points } match)
+        {
+            // 技の当たり方だけを見る: 本数で終わらせず、短い 1 本戦にして、案どうしで試技の時間をそろえる。
+            org = org with { Match = match with { RoundSeconds = StillSeconds, Rounds = 1, Points = points with { Points = 99 }, Official = null } };
+        }
         var output = o.Get("out") ?? throw new ArgumentException("--out を渡してください。");
         var workers = o.Int("workers", 1, min: 1);
         if (workers > 1)
@@ -45,7 +55,7 @@ internal static class OrgDuel
         }
 
         var who = Find(o.Get("who") ?? throw new ArgumentException("--who を渡してください。"));
-        var opponents = o.List("opponents", []).Select(Find).ToList();
+        var opponents = o.List("opponents", []).Select(Find).Select(c => still ? Still(c) : c).ToList();
         var cands = Directory.GetFiles(o.Get("cands") ?? throw new ArgumentException("--cands を渡してください。"), "*.json").Order(StringComparer.Ordinal).ToList();
         var shard = (o.Get("shard") ?? "0/1").Split('/').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
         var seed = o.Int("seed", 1, min: 0);
@@ -55,7 +65,7 @@ internal static class OrgDuel
         {
             var (bout, i, cand) = jobs[n];
             // 赤白は 1 試合ごとに入れ替え、2 試合で 1 つの種を使う。案が違っても種は同じ（対の比べ）。
-            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand)));
+            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand), still));
             writer.Flush();
         }
 
@@ -67,9 +77,14 @@ internal static class OrgDuel
 
     private static FighterCharacter Find(string id) => RankedPool.Find(id) ?? throw new ArgumentException($"選手 '{id}' がいません。");
 
-    private static FighterCharacter Taught(FighterCharacter c, string path)
+    /// <summary><c>--still yes</c>: 打たず受けず、構えて立つだけの相手（技の経路と間合いが的を通るかを測る）。</summary>
+    private static FighterCharacter Still(FighterCharacter c) => Overlay(c, """{"weaponBot":{"Defense":{"Enabled":false}}}""");
+
+    private static FighterCharacter Taught(FighterCharacter c, string path) => Overlay(c, File.ReadAllText(path));
+
+    private static FighterCharacter Overlay(FighterCharacter c, string json)
     {
-        var all = new System.Text.Json.Nodes.JsonObject { [c.Id] = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) };
+        var all = new System.Text.Json.Nodes.JsonObject { [c.Id] = System.Text.Json.Nodes.JsonNode.Parse(json) };
         var temporary = Path.GetTempFileName();
         try
         {
@@ -82,7 +97,7 @@ internal static class OrgDuel
         }
     }
 
-    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand)
+    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand, bool still)
     {
         var (red, blue, entered) = OrgBouts.Enter(org, whoRed ? who : opponent, whoRed ? opponent : who, division);
         var techs = new List<Tech>();
@@ -92,7 +107,7 @@ internal static class OrgDuel
             MatchRules.Tv.Rounds, [seed], CircuitLeague.Speed, CircuitLeague.Fps, red, blue, referee: true, MatchRules.Tv.BreakSeconds, org.In(entered),
             (_, game) =>
             {
-                var watch = Watch(game, whoRed ? 0 : 1, techs);
+                var watch = Watch(game, whoRed ? 0 : 1, techs, still);
                 return now =>
                 {
                     watch(now);
@@ -130,12 +145,17 @@ internal static class OrgDuel
     private static readonly JsonSerializerOptions Json = new(CircuitLeague.Json) { WriteIndented = false };
 
     /// <summary>歩ごとに両者の技の始まり・終わりと一本を見る。</summary>
-    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs)
+    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs, bool still)
     {
         var sides = new[] { new Side(), new Side() };
         var calls = 0;
         return now =>
         {
+            if (still && TechLedger.BotOf(whoIndex == 0 ? game.CpuControl : game.PlayerControl) is { } standing)
+            {
+                standing.Passive = true;
+            }
+
             for (var i = 0; i < 2; i++)
             {
                 var side = sides[i];
@@ -176,6 +196,20 @@ internal static class OrgDuel
                 sides[i].Start = sides[i].Started ? now : sides[i].Start;
             }
 
+            foreach (var hit in game.WeaponHits)
+            {
+                // 技ごとに、いちばん速い当たりの部位・速さ・刃筋（どこが足りずに一本にならないかを見る）。
+                var i = hit.Attacker == game.Player ? 0 : 1;
+                if (sides[i].Now is not { } hitting || hit.Weapon is not { } weapon || (hitting.Hit is { } best && best.Speed >= hit.Speed))
+                {
+                    continue;
+                }
+
+                var read = BoxingGame.ReadStrike(hit, weapon);
+                hitting.Hit = new Touch(read.Zone.ToString(), MathF.Round(read.Speed, 1), MathF.Round(read.FromTip, 2), MathF.Round(read.EdgeDegrees), MathF.Round(read.AxisDegrees),
+                    MathF.Round(now - hitting.T, 2), weapon == game.OffWeaponOf(hit.Attacker));
+            }
+
             for (; calls < game.PointCalls.Count; calls++)
             {
                 var call = game.PointCalls[calls];
@@ -198,6 +232,9 @@ internal static class OrgDuel
         public Tech? Now { get; set; }
     }
 
+    /// <summary>打ちの当たり方: 部位・速さ [m/s]・切っ先からの長さ [m]・刃筋 [度]・剣の軸と動きの角度 [度]・技の始めからの時刻 [s]・左手の武器か。</summary>
+    private sealed record Touch(string Zone, float Speed, float FromTip, float Edge, float Axis, float At, bool Off);
+
     private sealed class Tech
     {
         public bool Me { get; init; }
@@ -210,5 +247,6 @@ internal static class OrgDuel
         public bool Counter { get; init; }
         public string? Point { get; set; }
         public float PointAt { get; set; }
+        public Touch? Hit { get; set; }
     }
 }

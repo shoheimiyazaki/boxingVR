@@ -87,6 +87,8 @@
     "weapons": true,
     "weighIn": false,
     "issue": "catalog:bokken",
+    // 二刀の選手の左手に渡す小太刀の木刀（剣道の二刀と同じく、右の太刀と左の小刀）。
+    "offIssue": "catalog:bokken-kodachi",
     // 木刀（1.01 m）の型の重みと補正。刀の型のままでは振り下ろしで剣先が横へ流れ、面が頭の横を通る。中段に構えて動かない 3 体格への総当たり
     // （weapons --tune yes --org vkf、docs/arena/kendo/tune-bokken.md）で選んだ目標の経路の値で、威力・体には触れない。採否は docs/KENDO.md「型を木刀に合わせる」。
     "weaponBot": {
@@ -120,7 +122,7 @@
     "shinken": {
       // 刀（日本刀）を渡す。型の補正（Forms）は木刀の振りに合わせた値なので外し、刀の教科書のままにする。
       // 全日本の大会なので、出られるのは日本の選手だけ（2026-12-27 ユーザーの決め。世界撲刀選手権大会 = 木刀之部は国を問わない）。
-      "entry": { "issue": "katana", "weaponBot": { "Forms": null }, "countries": ["japan"] },
+      "entry": { "issue": "katana", "offIssue": "catalog:kodachi", "weaponBot": { "Forms": null }, "countries": ["japan"] },
       "titles": { "belt": "全日本撲刀選手権 {division}", "titleBout": "全日本撲刀選手権大会 {division}", "bout": "全日本撲刀選手権大会 {division}" },
       "text": {
         "openingRule": "一刀一礼　・　防具なし・真剣の三本勝負　・　規則は木刀之部に同じ",

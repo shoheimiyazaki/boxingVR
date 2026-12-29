@@ -83,6 +83,12 @@ public sealed record WeaponStyle
     /// </summary>
     public BladeCutStyle? BladeCut { get; init; }
 
+    /// <summary>
+    /// 自分の技（<c>moves</c>）を、武器の教科書の構えでなく自分の構え（<see cref="Stance"/> を重み 1 で寄せた形）から始めて自分の構えへ戻すか。
+    /// false（既定）なら今までどおり教科書の構えから。上段・脇構えのように教科書の構えから遠い構えの選手が、打つたびに中段を通らないため。
+    /// </summary>
+    public bool MovesFromStance { get; init; }
+
     /// <summary>これより間合いが短い型は技に入れない [m]（打ち込まずその場で振る型は、剣士同士の間合いの技ではない）。</summary>
     public float MinReach { get; init; } = FormSwordsman.MinReach;
 

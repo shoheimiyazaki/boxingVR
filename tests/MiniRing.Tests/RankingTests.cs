@@ -159,7 +159,7 @@ public class RankingTests
 
         Assert.IsTrue(fighters.Count >= 500);
         Assert.IsFalse(RankedPool.Ids.Intersect(CharacterRoster.All.Select(c => c.Id)).Any(), "名簿と id が重なっています");
-        var used = fighters.Select(f => f.Weapon).ToHashSet();
+        var used = fighters.SelectMany(f => new[] { f.Weapon, f.OffWeapon }).ToHashSet(); // 二刀の選手の左手も
         var unused = MiniRing.Weapons.WeaponLibrary.Ids.Where(id => !used.Contains(MiniRing.Weapons.WeaponLibrary.Get(id).Kind)).ToList();
         Assert.AreEqual(0, unused.Count, $"使い手のいない武器: {string.Join(", ", unused)}");
     }

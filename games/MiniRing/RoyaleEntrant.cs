@@ -23,12 +23,15 @@ public sealed record RoyaleEntrant(string Name, string Label, BotStyle Style,
     WeaponKind? Weapon = null, bool TwoHanded = false, HandWear Wear = HandWear.Glove,
     WeaponStyle? WeaponStyle = null, BodyBuild? Body = null, FaceLook? Look = null, FaceSpec? Face = null)
 {
+    /// <summary>左手に持つ 2 本目の武器（二刀流。無ければ null）。</summary>
+    public WeaponKind? OffWeapon { get; init; }
+
     /// <summary>名簿のキャラクターから（相手を決めない教育まで: 相手が何人もいるので <see cref="FighterCharacter.Style"/>）。</summary>
     public static RoyaleEntrant From(FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(character);
         return new RoyaleEntrant(character.StyleName, character.HudName, character.Style, character.Weapon, WeaponCatalog.TwoHanded(character.Weapon) && !character.OneHanded,
-            character.Wear, character.WeaponStyle, character.Build, character.Look, character.Face);
+            character.Wear, character.WeaponStyle, character.Build, character.Look, character.Face) { OffWeapon = character.OffWeapon };
     }
 }
 
@@ -74,6 +77,7 @@ public static class RoyaleCorners
             PlayerFaceSpec = red.Face,
             PlayerWeapon = red.Weapon,
             PlayerTwoHanded = red.TwoHanded,
+            PlayerOffWeapon = red.OffWeapon,
             PlayerWear = red.Wear,
             PlayerWeaponStyle = red.WeaponStyle,
             CpuLabel = blue.Label,
@@ -83,6 +87,7 @@ public static class RoyaleCorners
             CpuFaceSpec = blue.Face,
             CpuWeapon = blue.Weapon,
             CpuTwoHanded = blue.TwoHanded,
+            CpuOffWeapon = blue.OffWeapon,
             CpuWear = blue.Wear,
             CpuWeaponStyle = blue.WeaponStyle,
             UseWeaponBots = true,

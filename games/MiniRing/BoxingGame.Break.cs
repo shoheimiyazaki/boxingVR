@@ -147,8 +147,26 @@ public sealed partial class BoxingGame
     /// </summary>
     private FighterCommand WithWeaponGuard(Fighter self, Fighter opponent, FighterCommand rest) =>
         WeaponOf(self) is { } weapon && FormSwordsman.HasForms(weapon.Kind)
-            ? FormSwordsman.GuardCommand(weapon.Kind, ArmedSense(self, opponent), rest.FaceDirection, _tuning.WalkSpeed, _tuning.MaxTorsoTwistRadians) with { MoveWorld = rest.MoveWorld }
+            ? ReadyCommand(self, weapon.Kind, ArmedSense(self, opponent), rest.FaceDirection) with { MoveWorld = KeepSpot(self, opponent, rest.MoveWorld) }
             : rest;
+
+    /// <summary>始め・終わりに自分の構えで立つ選手（<see cref="SwordsmanBot.ReadyGuard"/>）の立ち位置。</summary>
+    private readonly Dictionary<Fighter, Vector3> _standSpots = [];
+
+    /// <summary>
+    /// 自分の構えで立つ選手は、立ち始めた所から流れたら足で戻る。教科書の中段から遠い構えは、腕の力のうち体に返らない分（DEBT「拳を引く筋肉」）で
+    /// 体が 0.4 m/s ほど流れ、開始線から場外まで出ていた。ほかの選手の歩き方は変えない。
+    /// </summary>
+    private Vector3 KeepSpot(Fighter self, Fighter opponent, Vector3 move)
+    {
+        if (move != Vector3.Zero || FormSwordsman.ReadyGuardOf(ControlOf(self)) is null)
+        {
+            return move;
+        }
+
+        _standSpots.TryAdd(self, self.PelvisPosition);
+        return KeepFooting(self, WalkTo(self, opponent, _standSpots[self], Vector3.Zero, walk: 1f)).MoveWorld;
+    }
 
     /// <summary>動作が終わった（または世界を作り直す）: 入力元と小物を捨てる。</summary>
     private void EndBreakActions()
@@ -160,5 +178,6 @@ public sealed partial class BoxingGame
         }
 
         _armClearances.Clear();
+        _standSpots.Clear();
     }
 }

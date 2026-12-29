@@ -71,6 +71,7 @@ public sealed class VisionPerception(int seed)
                 Observe(raw.OpponentBody.RightShoulder, before.OpponentBody.RightShoulder),
                 Observe(raw.OpponentBody.Pelvis, before.OpponentBody.Pelvis)),
             OpponentBlade = Blade(raw.OpponentBlade, before.OpponentBlade),
+            OpponentOffBlade = raw.OpponentOffBlade.Present ? Blade(raw.OpponentOffBlade, before.OpponentOffBlade) : default,
             // TargetMap は実体への参照。傷んだ視覚から正確な現在位置を逆引きさせない。
             OpponentTargets = raw.OpponentTargets?.Perceived(raw.OpponentHead, seenHead, raw.SelfHead, eyes.Binocular),
             OpponentVision = new VisionState(

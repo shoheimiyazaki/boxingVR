@@ -285,19 +285,63 @@ public sealed partial class BoxingGame
     /// <summary><paramref name="weapon"/> を持っている（はめている）選手（誰も持っていなければ null）。描画が手の肌の色を持ち主から引くのに使う。</summary>
     public Fighter? WielderOf(Weapon weapon) => _wielders.TryGetValue(weapon, out var holder) ? holder : null;
 
-    /// <summary><paramref name="fighter"/> が握っている武器（無ければ null）。</summary>
+    /// <summary><paramref name="fighter"/> が握っている武器（無ければ null）。二刀流なら右手（<see cref="WeaponHand"/>）の武器（左手の武器は <see cref="OffWeaponOf"/>）。</summary>
     public Weapon? WeaponOf(Fighter fighter)
     {
         // 毎歩何度も呼ばれるので、LINQ（クロージャと列挙子の割り当て）を使わず、辞書の順に最初の 1 つを返す（FirstOrDefault と同じ答え）。
+        var second = OffWeaponOf(fighter);
         foreach (var (weapon, holder) in _wielders)
         {
-            if (holder == fighter && !Weapon.IsWorn(weapon.Kind))
+            if (holder == fighter && !Weapon.IsWorn(weapon.Kind) && weapon != second)
             {
                 return weapon;
             }
         }
 
         return null;
+    }
+
+    /// <summary>左手に支給された 2 本目の武器（二刀流: <see cref="BoxingCorners.CpuOffWeapon"/>。選手 → 武器）。落としても、次の支給までこの選手の物。</summary>
+    private readonly Dictionary<Fighter, Weapon> _offWeapons = [];
+
+    /// <summary><paramref name="fighter"/> の左手の 2 本目の武器（二刀流でなければ null）。</summary>
+    public Weapon? OffWeaponOf(Fighter fighter) => _offWeapons.Count > 0 && _offWeapons.TryGetValue(fighter, out var weapon) ? weapon : null;
+
+    /// <summary>選手の席に決めた、左手の 2 本目の武器の種類（無ければ null）。</summary>
+    private WeaponKind? OffKindOf(Fighter fighter) =>
+        fighter == Player ? _corners.PlayerOffWeapon
+        : fighter == Cpu ? _corners.CpuOffWeapon
+        : Array.IndexOf(_others, fighter) is >= 0 and var k ? _corners.Others![k].OffWeapon : null;
+
+    /// <summary>二刀流の席の選手の左手へ 2 本目を持たせる（試合の始め・支給）。手が使えない・空いていなければ何もしない。</summary>
+    private void ArmOffHand(Fighter fighter)
+    {
+        // 主の武器に添えている左手（Wields だが、はめても自分の物を握ってもいない）には渡さない。
+        if (OffKindOf(fighter) is not { } kind || _leftHanded.Contains(fighter) || fighter.IsDead || fighter.ArmSevered(SupportHand)
+            || fighter.Wields(SupportHand) && !fighter.WearsGlove(SupportHand) || !BareHandFree(fighter, SupportHand))
+        {
+            return;
+        }
+
+        if (!_weaponMass.TryGetValue(kind, out var mass))
+        {
+            mass = Weapon.MassOf(kind);
+            _weaponMass[kind] = mass;
+        }
+
+        if (!fighter.CanHoldWeapon(SupportHand, mass))
+        {
+            return;
+        }
+
+        TakeOffBareFist(fighter, SupportHand);
+        if (OffWeaponOf(fighter) is { } old && _wielders.GetValueOrDefault(old) == fighter)
+        {
+            _wielders.Remove(old); // 床に落ちた古い 2 本目は、もうこの選手の物ではない
+            _wieldHand.Remove(old);
+        }
+
+        _offWeapons[fighter] = ArmHand(fighter, kind, SupportHand);
     }
 
     /// <summary>
@@ -596,7 +640,25 @@ public sealed partial class BoxingGame
         {
             Resupply(_others[k], _corners.Others![k].Weapon, _corners.Others[k].TwoHanded);
         }
+
+        foreach (var fighter in _fighters)
+        {
+            // 二刀流の左手: 主の武器と同じく、握っていなければ新しい物を 1 回の休みに 1 本まで。
+            if (OffKindOf(fighter) is not null && !HoldsOffWeapon(fighter) && _offSuppliedAfterRound.GetValueOrDefault(fighter, -1) != MatchRound)
+            {
+                ArmOffHand(fighter);
+                if (HoldsOffWeapon(fighter))
+                {
+                    _offSuppliedAfterRound[fighter] = MatchRound;
+                }
+            }
+        }
     }
+
+    private readonly Dictionary<Fighter, int> _offSuppliedAfterRound = [];
+
+    /// <summary>左手に 2 本目の武器を今握っているか。</summary>
+    private bool HoldsOffWeapon(Fighter fighter) => OffWeaponOf(fighter) is { } weapon && HolderOf(weapon) == fighter;
 
     private void Resupply(Fighter fighter, WeaponKind? kind, bool twoHanded)
     {
@@ -618,7 +680,7 @@ public sealed partial class BoxingGame
         }
 
         // 添える手だけに残った古い武器（主の手の握る所が削れて無くなった）は放す: 1 人が 2 本を持たない。
-        if (fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand))
+        if (fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand) && !HoldsOffWeapon(fighter))
         {
             LetGo(fighter, SupportHand, otherLetsGoToo: true);
             SyncGripHands(fighter);
@@ -633,7 +695,7 @@ public sealed partial class BoxingGame
         }
 
         // 床に落ちた古い武器は、もうこの選手の物ではない（WeaponOf が古い武器を返さない）。
-        foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind)).Select(w => w.Key).ToList())
+        foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind) && w.Key != OffWeaponOf(fighter)).Select(w => w.Key).ToList())
         {
             _wielders.Remove(old);
             _wieldHand.Remove(old);
@@ -987,6 +1049,12 @@ public sealed partial class BoxingGame
             return;
         }
 
+        GraspLoose(self, hand, best, bestGrip);
+    }
+
+    /// <summary>誰も握っていない武器 <paramref name="best"/> を、空いた手 <paramref name="hand"/> が <paramref name="bestGrip"/> で今の向きのまま握る（床から拾う・投げられた物を受ける）。</summary>
+    private void GraspLoose(Fighter self, Hand hand, Weapon best, Vector3 bestGrip)
+    {
         RetireWorn(self, hand);
         Unfloat(best);
         var kind = best.Kind;
@@ -1217,9 +1285,48 @@ public sealed partial class BoxingGame
             return sense;
         }
 
-        var blade = default(BladeSense);
-        if (WeaponOf(opponent) is { } weapon && HolderOf(weapon) == opponent)
+        var blade = WeaponOf(opponent) is { } first ? BladeSenseOf(first, opponent) : default;
+        var held = WeaponOf(self) is { } mine && HolderOf(mine) == self ? mine : null;
+        var own = held is null ? default : OwnWeaponSense(held, self);
+        if (_offWeapons.Count > 0)
         {
+            sense = sense with
+            {
+                OpponentOffBlade = OffWeaponOf(opponent) is { } second ? BladeSenseOf(second, opponent) : default,
+                SelfOffWeapon = OffWeaponOf(self) is { } left && HolderOf(left) == self ? OwnWeaponSense(left, self) with { OffHand = true } : default,
+            };
+        }
+
+        if (HasFirearms)
+        {
+            sense = sense with { SelfFirearm = FirearmSenseOf(self) };
+        }
+
+        sense = sense with { OpponentBlade = blade, SelfArmed = held is not null, SelfWeapon = own, SelfSupplies = _supplies.GetValueOrDefault(self), SelfLeftHanded = held is not null && _leftHanded.Contains(self) };
+        if (held is not null && Motion.BladeCutGeometry.Supports(held.Kind))
+        {
+            return WithBladeGrip(sense, self, held, own);
+        }
+
+        if (self.Build.FourLegged)
+        {
+            foreach (var hand in Hands)
+            {
+                if (GloveOf(self, hand) is { Kind: WeaponKind.SickleClaw } claw && self.WieldedBody(hand) == claw.Body.BodyId)
+                {
+                    sense = WithBladeGrip(sense, self, claw, OwnWeaponSense(claw, self));
+                }
+            }
+        }
+        return sense;
+
+        BladeSense BladeSenseOf(Weapon weapon, Fighter opponent)
+        {
+            if (HolderOf(weapon) != opponent)
+            {
+                return default;
+            }
+
             var s = _world.GetState(weapon.Body.BodyId);
             // 打つ端が 2 つある武器（棒の両端、刀・ロングソード・バットの切っ先と柄頭）は、いま速く動いている端を相手の「切っ先」と読む（相手の見える動きから。種類での分岐ではない）。
             var tip = Vector3.Zero;
@@ -1238,33 +1345,8 @@ public sealed partial class BoxingGame
                 }
             }
 
-            blade = new BladeSense(true, hilt, tip, tipVelocity, point, pointVelocity, weapon.Kind);
+            return new BladeSense(true, hilt, tip, tipVelocity, point, pointVelocity, weapon.Kind);
         }
-
-        var held = WeaponOf(self) is { } mine && HolderOf(mine) == self ? mine : null;
-        var own = held is null ? default : OwnWeaponSense(held, self);
-        if (HasFirearms)
-        {
-            sense = sense with { SelfFirearm = FirearmSenseOf(self) };
-        }
-
-        sense = sense with { OpponentBlade = blade, SelfArmed = held is not null, SelfWeapon = own, SelfSupplies = _supplies.GetValueOrDefault(self) };
-        if (held is not null && Motion.BladeCutGeometry.Supports(held.Kind))
-        {
-            return WithBladeGrip(sense, self, held, own);
-        }
-
-        if (self.Build.FourLegged)
-        {
-            foreach (var hand in Hands)
-            {
-                if (GloveOf(self, hand) is { Kind: WeaponKind.SickleClaw } claw && self.WieldedBody(hand) == claw.Body.BodyId)
-                {
-                    sense = WithBladeGrip(sense, self, claw, OwnWeaponSense(claw, self));
-                }
-            }
-        }
-        return sense;
     }
 
     private FighterSense WithBladeGrip(FighterSense sense, Fighter holder, Weapon weapon, WeaponSense own)
@@ -2454,6 +2536,7 @@ public sealed partial class BoxingGame
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
                     ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit))
                 {
+                    Weapon = weapon,
                     WeaponPosition = weaponBefore.Position,
                     WeaponOrientation = weaponBefore.Orientation,
                 });
@@ -3385,6 +3468,9 @@ public sealed partial class BoxingGame
 public readonly record struct WeaponHitEvent(Fighter Attacker, Fighter Victim, BodyPartKind Part, HitZone Zone, Vector3 Point, int Cells, float Speed, float Momentum, float HeadTwist, float Damage,
     byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default, int CutCells = 0)
 {
+    /// <summary>当たった武器（二刀流では右手と左手のどちらか）。弾の当たりは null。</summary>
+    public Weapon? Weapon { get; init; }
+
     /// <summary>当たる直前の武器の重心と向き（有効打突の刃筋・打突部を読む: <see cref="BoxingGame.ReadStrike"/>）。</summary>
     public Vector3 WeaponPosition { get; init; }
 

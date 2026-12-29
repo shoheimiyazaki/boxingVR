@@ -24,6 +24,11 @@ namespace MiniRing.Bots;
 /// <param name="Far">この距離 [m] より遠くでは基の構え。<see cref="Near"/> から <see cref="Far"/> の間は滑らかに（smoothstep）。<see cref="Far"/> が 0 なら距離によらず全開。</param>
 public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inward = 0f, float Tilt = 0f, float Sink = 0f, float Turn = 0f, float Near = 0f, float Far = 0f, float HeightFrom = 0f, float HeightTo = 0f, float Yaw = 0f, GuardPose? Pose = null)
 {
+    /// <summary>
+    /// 二刀流の左手の武器の構え（<see cref="Pose"/> と同じ 6 自由度を、左手の握り・刃について）。左手に武器を持つ構えの上でだけ効く。null なら基の構えの左手のまま。
+    /// </summary>
+    public GuardPose? Left { get; init; }
+
     /// <summary>距離 <paramref name="distance"/> [m] での重み（0〜1）。</summary>
     public float Weight(float distance)
     {
@@ -67,6 +72,16 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
             ? right - (blade * spacing)
             : g.Left + (right - g.Right);
         var edge = SwordMotion.Perpendicular(g.Edge, blade);
+        if (g.LeftEdge != default)
+        {
+            // 2 本目の武器は握りの手の動きに付いて行かず、自分の目標を持つ。
+            var second = Left is { } own
+                ? own.Blend(new MotionFrame(guard.Left, guard.Left, guard.LeftFacing, guard.LeftEdge, default, 0f, default), weight, 0f)
+                : new MotionFrame(guard.Left, guard.Left, guard.LeftFacing, guard.LeftEdge, default, 0f, default);
+            left = second.Right;
+            g = g with { LeftFacing = second.Blade, LeftEdge = second.Edge };
+        }
+
         return g with
         {
             Right = right,
@@ -90,6 +105,7 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
         Check(Sink, 0f, 0.6f, nameof(Sink));
         Check(Turn, -1.0f, 1.0f, nameof(Turn));
         Pose?.Validated();
+        Left?.Validated();
         Check(Near, 0f, 5f, nameof(Near));
         Check(Far, 0f, 8f, nameof(Far));
         Check(HeightFrom, -2f, 3f, nameof(HeightFrom));
