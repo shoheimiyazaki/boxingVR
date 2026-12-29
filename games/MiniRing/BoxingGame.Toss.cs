@@ -1,0 +1,238 @@
+using System.Numerics;
+using MiniRing.Weapons;
+
+namespace MiniRing;
+
+/// <summary>
+/// 「やめ」の間の武器の投げ渡し（2026-12-29、ユーザーの指定）: 開始線に戻って立った選手の、まだ武器を保持できる手（右、だめなら左）へ、同じ種類の新しい武器を場外から投げる。
+/// 武器は重力だけで飛び（初速は届くまでの時間 <see cref="FighterTuning.SupplyTossSeconds"/> から）、選手の手の目標が、いまの位置と速度から見込んだ握りの所へ迎えに行く。
+/// 拳が握りに届けば（<see cref="FighterTuning.WeaponGraspReach"/>: 空いた手が武器を握る距離と同じ）握る。取り損ねた物は床に残り、もう一度投げる。
+/// 左手で受けた選手は左利きとして戦う（<see cref="Bots.LeftHanded"/>）。
+/// </summary>
+public sealed partial class BoxingGame
+{
+    /// <summary>投げられて飛んでいる武器。</summary>
+    private sealed record WeaponToss(Weapon Weapon, Hand Hand, bool Second, float At);
+
+    private readonly Dictionary<Fighter, WeaponToss> _tosses = [];
+
+    /// <summary>主の武器を左手で受けた（右手が使えない）選手。</summary>
+    private readonly HashSet<Fighter> _leftHanded = [];
+
+    /// <summary>投げた武器の数（取り損ねて投げ直した分も数える。読むだけ）。</summary>
+    public int WeaponTosses { get; private set; }
+
+    /// <summary><paramref name="fighter"/> が主の武器を左手で持って戦っているか（右手が使えない）。</summary>
+    public bool FightsLeftHanded(Fighter fighter) => _leftHanded.Contains(fighter) && HoldsMain(fighter);
+
+    /// <summary><paramref name="fighter"/> へ向けて飛んでいる武器（無ければ null）。</summary>
+    public Weapon? TossedTo(Fighter fighter) => _tosses.GetValueOrDefault(fighter)?.Weapon;
+
+    /// <summary>主の武器を今握っているか（左手で受けた選手は左手で）。</summary>
+    private bool HoldsMain(Fighter fighter) =>
+        WeaponOf(fighter) is { } weapon && HolderOf(weapon) == fighter && (_leftHanded.Contains(fighter) || fighter.Wields(WeaponHand));
+
+    private bool CanCatch(Fighter fighter, Hand hand, WeaponKind kind)
+    {
+        if (!_weaponMass.TryGetValue(kind, out var mass))
+        {
+            mass = Weapon.MassOf(kind);
+            _weaponMass[kind] = mass;
+        }
+
+        return !fighter.IsDead && !fighter.ArmSevered(hand) && fighter.CanHoldWeapon(hand, mass) && BareHandFree(fighter, hand);
+    }
+
+    private (WeaponKind? Kind, bool TwoHanded) HomeWeaponOf(Fighter fighter) =>
+        fighter == Player ? (_corners.PlayerWeapon, _corners.PlayerTwoHanded) : (_corners.CpuWeapon, _corners.CpuTwoHanded);
+
+    /// <summary>まだ受け取る物があるか、両手持ちの武器に、使える左手を添え終えていない。</summary>
+    private bool AwaitsWeapon(Fighter fighter)
+    {
+        if (_tosses.ContainsKey(fighter) || NeedOf(fighter) is not null)
+        {
+            return true;
+        }
+
+        return HomeWeaponOf(fighter).TwoHanded && !_leftHanded.Contains(fighter) && WeaponOf(fighter) is { } weapon
+            && !fighter.Wields(SupportHand) && CanCatch(fighter, SupportHand, weapon.Kind);
+    }
+
+    /// <summary>次に渡す物（種類・受ける手・左手の 2 本目か）。足りている・受けられる手が無いなら null。</summary>
+    private (WeaponKind Kind, Hand Hand, bool Second)? NeedOf(Fighter fighter)
+    {
+        if (HomeWeaponOf(fighter).Kind is not { } kind)
+        {
+            return null;
+        }
+
+        if (!HoldsMain(fighter))
+        {
+            // 添える手にだけ残った古い武器は、その手で受けるときに放す（BeginToss）。
+            var supporting = fighter.Wields(SupportHand) && !fighter.WearsGlove(SupportHand);
+            return CanCatch(fighter, WeaponHand, kind) ? (kind, WeaponHand, false)
+                : supporting && fighter.CanHoldWeapon(SupportHand, Weapon.MassOf(kind)) || CanCatch(fighter, SupportHand, kind) ? (kind, SupportHand, false) : null;
+        }
+
+        return OffKindOf(fighter) is { } second && !_leftHanded.Contains(fighter) && !HoldsOffWeapon(fighter) && CanCatch(fighter, SupportHand, second)
+            ? (second, SupportHand, true) : null;
+    }
+
+    /// <summary>投げ渡しを 1 歩進める: 投げる・手が届いたら握る・落ちたら投げ直す・両手持ちなら左手を添える。</summary>
+    private void UpdateTosses(PointRules points, float dt)
+    {
+        foreach (var fighter in _fighters)
+        {
+            if (fighter.State != FighterState.Standing)
+            {
+                _tosses.Remove(fighter); // 倒れた: 立ってからもう一度
+                continue;
+            }
+
+            if (_tosses.TryGetValue(fighter, out var toss))
+            {
+                var fist = fighter.GloveCenter(toss.Hand);
+                var (grip, distance) = GraspPoint(toss.Weapon, fist);
+                if (distance <= _tuning.WeaponGraspReach && CanCatch(fighter, toss.Hand, toss.Weapon.Kind))
+                {
+                    _tosses.Remove(fighter);
+                    GraspLoose(fighter, toss.Hand, toss.Weapon, grip);
+                    Received(fighter, toss.Weapon, toss.Hand, toss.Second);
+                }
+                else if (_resetElapsed - toss.At > _tuning.SupplyTossSeconds * 1.5f)
+                {
+                    _tosses.Remove(fighter); // 取り損ねた
+                }
+            }
+            else if (NeedOf(fighter) is { } need)
+            {
+                var off = _startLines[fighter] - fighter.PelvisPosition;
+                off.Y = 0f;
+                if (_resetElapsed >= points.ResetSeconds)
+                {
+                    // 上限の時間まで取れなかった: 手はあるのに負けにはしない。今までどおり手に持たせる（DEBT「武器の投げ渡し」）。
+                    DropOldWeapon(fighter, need.Hand, need.Second);
+                    TakeOffBareFist(fighter, need.Hand);
+                    Received(fighter, ArmHand(fighter, need.Kind, need.Hand), need.Hand, need.Second);
+                }
+                else if (off.Length() <= Rules!.CornerArrive * 2f)
+                {
+                    BeginToss(fighter, need.Kind, need.Hand, need.Second);
+                }
+            }
+            else if (AwaitsWeapon(fighter) && WeaponOf(fighter) is { } weapon)
+            {
+                TryAddSupport(fighter, SupportHand, weapon, fighter.GloveCenter(SupportHand), _tuning.WeaponGraspReach);
+                SyncGripHands(fighter);
+            }
+        }
+    }
+
+    /// <summary>手から離れた古い武器を、この選手の物でなくする（床には残る）。添える手だけに残った物は放す。</summary>
+    private void DropOldWeapon(Fighter fighter, Hand hand, bool second)
+    {
+        if (second)
+        {
+            if (OffWeaponOf(fighter) is { } old)
+            {
+                _wielders.Remove(old);
+                _wieldHand.Remove(old);
+                _offWeapons.Remove(fighter);
+            }
+
+            return;
+        }
+
+        if (hand == SupportHand && HoldsOffWeapon(fighter))
+        {
+            return;
+        }
+
+        if (fighter.WieldedBody(SupportHand) is not null && !fighter.WearsGlove(SupportHand) && !HoldsOffWeapon(fighter))
+        {
+            LetGo(fighter, SupportHand, otherLetsGoToo: true);
+            SyncGripHands(fighter);
+        }
+
+        foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind) && w.Key != OffWeaponOf(fighter)).Select(w => w.Key).ToList())
+        {
+            _wielders.Remove(old);
+            _wieldHand.Remove(old);
+        }
+    }
+
+    private void BeginToss(Fighter fighter, WeaponKind kind, Hand hand, bool second)
+    {
+        if (!second && hand == SupportHand && HoldsOffWeapon(fighter) && OffWeaponOf(fighter) is { } left)
+        {
+            // 二刀流で右手が使えない: 生きている左手はもう小太刀を握っている。それを主の武器にして戦う。
+            DropOldWeapon(fighter, hand, second);
+            foreach (var old in _wielders.Where(w => w.Value == fighter && !Weapon.IsWorn(w.Key.Kind) && w.Key != left).Select(w => w.Key).ToList())
+            {
+                _wielders.Remove(old);
+                _wieldHand.Remove(old);
+            }
+
+            _offWeapons.Remove(fighter);
+            Received(fighter, left, hand, second: false);
+            return;
+        }
+
+        DropOldWeapon(fighter, hand, second);
+        var target = CatchPoint(fighter, hand);
+        var side = _official is { } official ? MathF.Sign(official.PelvisPosition.X - Layout.Center.X) : 1;
+        var from = new Vector3(Layout.Center.X + ((side == 0 ? 1 : side) * Layout.Half), target.Y, target.Z);
+        // 切っ先を上、刃を相手の側へ向けて、回さずに投げる（受けた手の中で、そのまま構えへ下ろせる向き）。
+        var forward = fighter.Frame.Forward;
+        var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+            0f, 1f, 0f, 0f,
+            -forward.X, 0f, -forward.Z, 0f,
+            -forward.Z, 0f, forward.X, 0f,
+            0f, 0f, 0f, 1f));
+        var weapon = AddWeapon(kind, from - Vector3.Transform(Weapon.GripOf(kind), turn), turn);
+        var seconds = _tuning.SupplyTossSeconds;
+        _world.SetLinearVelocity(weapon.Body.BodyId, ((target - from) / seconds) - (_world.Gravity * (seconds * 0.5f)));
+        _tosses[fighter] = new WeaponToss(weapon, hand, second, _resetElapsed);
+        WeaponTosses++;
+    }
+
+    /// <summary>受ける所: 受ける手の肩の前、腕を軽く曲げて届く所。</summary>
+    private static Vector3 CatchPoint(Fighter fighter, Hand hand) =>
+        fighter.ShoulderPosition(hand) + (fighter.Frame.Forward * (0.65f * fighter.ArmReach)) - (Vector3.UnitY * (0.15f * fighter.ArmReach));
+
+    private void Received(Fighter fighter, Weapon weapon, Hand hand, bool second)
+    {
+        if (second)
+        {
+            _offWeapons[fighter] = weapon;
+        }
+        else
+        {
+            _ = hand == WeaponHand ? _leftHanded.Remove(fighter) : _leftHanded.Add(fighter);
+            _supplies[fighter] = _supplies.GetValueOrDefault(fighter) + 1;
+            RecentSupplies.Add(new WeaponSupplyEvent(fighter, weapon.Kind));
+        }
+
+        SyncGripHands(fighter);
+    }
+
+    /// <summary>飛んでくる武器へ手を迎えに出す: 手に届く時刻（過ぎていれば今）の握りの所を、いまの位置と速度から見込む。ほかの指令は <paramref name="command"/> のまま。</summary>
+    private FighterCommand ReachForToss(Fighter fighter, FighterCommand command)
+    {
+        if (!_tosses.TryGetValue(fighter, out var toss))
+        {
+            return command;
+        }
+
+        var left = MathF.Max(0f, _tuning.SupplyTossSeconds - (_resetElapsed - toss.At));
+        var state = _world.GetState(toss.Weapon.Body.BodyId);
+        var grip = state.Position + Vector3.Transform(Weapon.GripOf(toss.Weapon.Kind), state.Orientation)
+            + (state.LinearVelocity * left) + (_world.Gravity * (0.5f * left * left));
+        var shoulder = fighter.ShoulderPosition(toss.Hand);
+        var reach = grip - shoulder;
+        var length = reach.Length();
+        var most = 0.95f * fighter.ArmReach;
+        var goal = new HandCommand(fighter.Frame.WorldToLocal(length > most ? shoulder + (reach * (most / length)) : grip), false);
+        return toss.Hand == Hand.Left ? command with { Left = goal } : command with { Right = goal };
+    }
+}

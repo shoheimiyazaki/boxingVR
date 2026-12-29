@@ -73,6 +73,8 @@ public sealed partial class BoxingGame
         _offReady.Clear();
         _pendingPoint = null;
         InReset = false;
+        _tosses.Clear();
+        _leftHanded.Clear();
     }
 
     /// <summary>この歩の <paramref name="attacker"/> の当たりのうち、一本になる的（無ければ null）。倒れている相手・自分が倒れているときは取らない。</summary>
@@ -193,8 +195,8 @@ public sealed partial class BoxingGame
     /// <summary>反則（武器を落とす・場外）。倒れている間に放した武器は、立ったときに反則なしで持ち直させる。</summary>
     private string? FoulOf(Fighter fighter)
     {
-        var armed = fighter.Wields(WeaponHand) && WeaponOf(fighter) is not null;
-        var offMissing = OffKindOf(fighter) is not null && !HoldsOffWeapon(fighter) && !fighter.ArmSevered(SupportHand);
+        var armed = _leftHanded.Contains(fighter) ? HoldsMain(fighter) : fighter.Wields(WeaponHand) && WeaponOf(fighter) is not null;
+        var offMissing = OffKindOf(fighter) is not null && !_leftHanded.Contains(fighter) && !HoldsOffWeapon(fighter) && !fighter.ArmSevered(SupportHand);
         if (HoldsOffWeapon(fighter))
         {
             _offReady.Add(fighter);
@@ -318,6 +320,7 @@ public sealed partial class BoxingGame
     {
         InReset = true;
         _resetElapsed = 0f;
+        _tosses.Clear();
         _resumeCall = resume;
         _pendingPoint = null;
         var center = Layout.Center;
@@ -358,19 +361,19 @@ public sealed partial class BoxingGame
                 _freshOffWeapon.Remove(fighter);
             }
 
-            if (!fighter.Wields(WeaponHand))
+            if (!HoldsMain(fighter))
             {
                 _suppliedAfterRound.Remove(fighter); // 休みに 1 本の決まりは、休みの支給のもの
                 _freshWeapon.Remove(fighter);
             }
         }
 
-        ResupplyWeapons();
+        UpdateTosses(points, dt);
         bool Ready(Fighter f)
         {
             var off = _startLines[f] - f.PelvisPosition;
             off.Y = 0f;
-            return f.State == FighterState.Standing && f.Wields(WeaponHand) && off.Length() <= rules.CornerArrive * 2f;
+            return f.State == FighterState.Standing && HoldsMain(f) && !AwaitsWeapon(f) && off.Length() <= rules.CornerArrive * 2f;
         }
 
         if (_resetElapsed < points.ReadySeconds || (_resetElapsed < points.ResetSeconds && !(Ready(Player) && Ready(Cpu))))
@@ -379,7 +382,8 @@ public sealed partial class BoxingGame
         }
 
         InReset = false;
-        var cannot = _fighters.Where(f => f.State == FighterState.Standing && !f.Wields(WeaponHand)).ToList();
+        _tosses.Clear();
+        var cannot = _fighters.Where(f => f.State == FighterState.Standing && !HoldsMain(f)).ToList();
         if (cannot.Count > 1)
         {
             Decision = "DRAW"; // どちらも武器を持てない
@@ -425,9 +429,16 @@ public sealed partial class BoxingGame
     private FighterCommand ResetCommand(Fighter self, Fighter opponent)
     {
         var walk = KeepFooting(self, WalkTo(self, opponent, _startLines[self], Vector3.Zero, walk: 1f));
-        return WeaponOf(self) is { } weapon && FormSwordsman.HasForms(weapon.Kind)
-            ? ReadyCommand(self, weapon.Kind, ArmedSense(self, opponent), walk.FaceDirection) with { MoveWorld = walk.MoveWorld }
-            : walk;
+        var ready = walk;
+        if (HoldsMain(self) && WeaponOf(self) is { } weapon && FormSwordsman.HasForms(weapon.Kind))
+        {
+            var sense = ArmedSense(self, opponent);
+            ready = (_leftHanded.Contains(self)
+                ? LeftHanded.Command(ReadyCommand(self, weapon.Kind, LeftHanded.Sense(sense), LeftHanded.Flip(walk.FaceDirection)))
+                : ReadyCommand(self, weapon.Kind, sense, walk.FaceDirection)) with { MoveWorld = walk.MoveWorld };
+        }
+
+        return ReachForToss(self, ready);
     }
 
     /// <summary>構えて立つ指令: 自分の構えから技を出す選手・二刀流の選手は自分の構え（<see cref="SwordsmanBot.ReadyGuard"/>）、ほかは武器の教科書の構え。</summary>

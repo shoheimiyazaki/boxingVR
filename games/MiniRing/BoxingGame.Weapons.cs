@@ -317,7 +317,7 @@ public sealed partial class BoxingGame
     private void ArmOffHand(Fighter fighter)
     {
         // 主の武器に添えている左手（Wields だが、はめても自分の物を握ってもいない）には渡さない。
-        if (OffKindOf(fighter) is not { } kind || fighter.IsDead || fighter.ArmSevered(SupportHand)
+        if (OffKindOf(fighter) is not { } kind || _leftHanded.Contains(fighter) || fighter.IsDead || fighter.ArmSevered(SupportHand)
             || fighter.Wields(SupportHand) && !fighter.WearsGlove(SupportHand) || !BareHandFree(fighter, SupportHand))
         {
             return;
@@ -1049,6 +1049,12 @@ public sealed partial class BoxingGame
             return;
         }
 
+        GraspLoose(self, hand, best, bestGrip);
+    }
+
+    /// <summary>誰も握っていない武器 <paramref name="best"/> を、空いた手 <paramref name="hand"/> が <paramref name="bestGrip"/> で今の向きのまま握る（床から拾う・投げられた物を受ける）。</summary>
+    private void GraspLoose(Fighter self, Hand hand, Weapon best, Vector3 bestGrip)
+    {
         RetireWorn(self, hand);
         Unfloat(best);
         var kind = best.Kind;
@@ -1296,7 +1302,7 @@ public sealed partial class BoxingGame
             sense = sense with { SelfFirearm = FirearmSenseOf(self) };
         }
 
-        sense = sense with { OpponentBlade = blade, SelfArmed = held is not null, SelfWeapon = own, SelfSupplies = _supplies.GetValueOrDefault(self) };
+        sense = sense with { OpponentBlade = blade, SelfArmed = held is not null, SelfWeapon = own, SelfSupplies = _supplies.GetValueOrDefault(self), SelfLeftHanded = held is not null && _leftHanded.Contains(self) };
         if (held is not null && Motion.BladeCutGeometry.Supports(held.Kind))
         {
             return WithBladeGrip(sense, self, held, own);

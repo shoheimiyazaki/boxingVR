@@ -172,6 +172,9 @@ public readonly record struct FighterSense(
     /// <summary>自分が左手に持つ 2 本目の武器の見え方（二刀流。無ければ <see cref="WeaponSense.Held"/> が false）。</summary>
     public WeaponSense SelfOffWeapon { get; init; }
 
+    /// <summary>主の武器を左手で受け取った（右手が使えない）: 武器の操作元は左右を鏡に写して戦う（<see cref="Bots.LeftHanded"/>）。</summary>
+    public bool SelfLeftHanded { get; init; }
+
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 
     public Motion.BladeGripSense? BladeGrip(Hand hand) => hand == Hand.Left ? SelfBladeGripLeft : SelfBladeGripRight;
