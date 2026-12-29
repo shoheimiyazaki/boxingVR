@@ -14,10 +14,12 @@ public sealed class WeaponTossTests
     private const float Dt = 1f / 240f;
     private static readonly Organization Vkf = Organizations.Get("vkf");
 
-    private static BoxingGame Bout(string red = "ren-kazama", float seconds = 60f, int seed = 1)
+    private static BoxingGame Bout(string red = "ren-kazama", float seconds = 60f, int seed = 1, bool shinken = false)
     {
         var (r, b, division) = OrgBouts.Enter(Vkf, RankedPool.Find(red)!, RankedPool.Find("dongwook-park")!);
-        return new BoxingGame(seed: seed, corners: TvShowRules.Stage(CharacterBout.For(r, b, seed), Vkf.In(division)), rules: TvShowRules.Rules(1, seconds, Vkf));
+        var corners = TvShowRules.Stage(CharacterBout.For(r, b, seed), Vkf.In(division));
+        corners = shinken ? corners with { PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana } : corners;
+        return new BoxingGame(seed: seed, corners: corners, rules: TvShowRules.Rules(1, seconds, Vkf));
     }
 
     private static void Until(BoxingGame game, Func<bool> done, float seconds, string what)
@@ -35,13 +37,15 @@ public sealed class WeaponTossTests
     /// <summary>落とした木刀の代わりが場外から飛び、床に着かずに手へ入る。飛ぶ間は重力だけで、受けた選手は傷つかない。両手持ちなら左手も添える。</summary>
     [TestMethod]
     [TestCategory("slow")]
-    [DataRow("ren-kazama")]
-    [DataRow("tsuyoshi-iwaki")]
-    [DataRow("haruki-miyagi")]
-    [DataRow("shun-nikaido")]
-    public void ADroppedSwordIsReplacedByOneCaughtInTheAir(string id)
+    [DataRow("ren-kazama", false)]
+    [DataRow("tsuyoshi-iwaki", false)]
+    [DataRow("haruki-miyagi", false)]
+    [DataRow("shun-nikaido", false)]
+    [DataRow("ren-kazama", true)]
+    [DataRow("haruki-miyagi", true)]
+    public void ADroppedSwordIsReplacedByOneCaughtInTheAir(string id, bool shinken)
     {
-        using var game = Bout(id);
+        using var game = Bout(id, shinken: shinken);
         Until(game, () => !game.InIntro && Holds(game), 60f, "始まる");
         game.Step(default, Dt);
         var lost = game.WeaponOf(game.Player)!;
@@ -106,7 +110,7 @@ public sealed class WeaponTossTests
         var rules = TvShowRules.Rules(1, 60f, Vkf);
         rules = rules with { CornerArrive = neverOnTheLine ? 1e-5f : rules.CornerArrive };
         var corners = TvShowRules.Stage(CharacterBout.For(r, b, 1), Vkf.In(division));
-        using var game = new BoxingGame(seed: 1, tuning: FighterTuning.Default with { SupplyTossSeconds = 8f }, corners: corners, rules: rules);
+        using var game = new BoxingGame(seed: 1, tuning: FighterTuning.Default with { SupplyTossSeconds = 14f }, corners: corners, rules: rules);
         Until(game, () => !game.InIntro && Holds(game), 60f, "始まる");
         game.Step(default, Dt);
         if (severed)
