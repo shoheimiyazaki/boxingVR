@@ -98,6 +98,8 @@ namespace MiniRing.Bots;
 /// <param name="Preempt">出ばな: 相手の武器が体から離れていく（振りかぶる）間、そこから返って着くまでの時間（<see cref="SwingForecast.Arrival"/>）より、自分の技の最初の打ちが
 /// この秒数以上早く着く（<see cref="SwordsmanBot.ArrivalFrom"/>）なら、守りも休みも待たずに打つ。比べるのは 2 つの着く時間だけで、技の種類は見ない
 /// （振りかぶりの要らない突きが、いちばん早く着く技になりやすい）。負なら相打ち気味でも出る。null（既定）は旧: 出ばなを打たない。</param>
+/// <param name="Sweep">迎え撃つ受け（<paramref name="Meet"/>）で、刀の向きの目標を、受ける所を過ぎて押す向きへこれだけ先まで回す角 [rad]: 刀が受ける所で止まらず、
+/// 振り抜く途中で来る刃に当たり、刀が持っている回る勢いで相手の刃をはじく（払い）。押す向き（<paramref name="Deflect"/>: 止める〜横へ流す）は同じ。0 は旧: 受ける所に置いて止まる。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
@@ -107,7 +109,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
     float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f,
-    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false, float? Preempt = null)
+    bool CounterEvaded = false, bool CounterRelease = false, bool CounterByArrival = false, float? Preempt = null, float Sweep = 0f)
 {
     /// <summary>左手に 2 本目の武器があるとき、まずそれで受けるか（二刀流。右手の武器は構えに残し、すぐ返せる）。2 本目が無ければ何も変わらない。</summary>
     public bool OffParry { get; init; } = true;
@@ -161,6 +163,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Closing, 0f, 6f, "Defense.Closing");
         WeaponStyle.InRange(Lift, 0f, 1f, "Defense.Lift");
         WeaponStyle.InRange(Meet, 0f, 1f, "Defense.Meet");
+        WeaponStyle.InRange(Sweep, 0f, 2f, "Defense.Sweep");
         WeaponStyle.InRange(Out, 0f, 10f, "Defense.Out");
         WeaponStyle.InRange(Contact, 0f, 0.9f, "Defense.Contact");
         WeaponStyle.InRange(Strikes, 0, 10, "Defense.Strikes");

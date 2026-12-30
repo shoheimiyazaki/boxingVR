@@ -21,6 +21,9 @@ public sealed record MotionTechnique(string Name, WeaponKind Weapon, SwordMotion
     /// <summary>型を出す瞬間に相手の頭の高さを追う割合（<see cref="FormTune.Follow"/>。0 なら追わない）。</summary>
     public float HeadFollow { get; init; }
 
+    /// <summary>最初の打ちで相手の刀を狙う割合（<see cref="FormTune.Seek"/>。0 なら狙わない）。</summary>
+    public float BladeSeek { get; init; }
+
     /// <summary>
     /// 型の目標の経路で物打ちが届く間合い [m]（<see cref="StrikeDrill.ReachOf"/>。教科書・教育の型の差分 <see cref="FormTune.Reach"/> を足す前）。
     /// 剣の間合いの内側の技か（<c>FormSwordsman.MinReach</c>・<c>SwordsmanBot.PlanMinReach</c>）は型の形で決まるので、これで分ける。

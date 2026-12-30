@@ -632,6 +632,72 @@ public sealed partial class SwordsmanBot : IFighterControl, Brains.ITechniqueCon
     /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate(SwordMotion, float, Vector3, Vector3)"/>）。</summary>
     private float _gate = 1f;
 
+    /// <summary>相手の刀へ寄せるずれ（<see cref="BladeSeek"/>。体フレーム、腕の長さ）: 狙うずれ・今の歩で効かせたずれ・前の歩の自分の位置。</summary>
+    private Vector3 _seekAim;
+    private Vector3 _seekShift;
+    private Vector3? _seekFrom;
+
+    /// <summary>払う打ちが相手の刀に出会うまでに要るずれ（体フレーム、腕の長さ。最後に読んだ物。調べもの用）。</summary>
+    public Vector3 SeekGap { get; private set; }
+
+    /// <summary>
+    /// 技の最初の打ちを相手の刀へ合わせる（<see cref="MotionTechnique.BladeSeek"/>）: その打ちが着く時に相手の刀がある所を今の見え方から読み、そこへ出会うまでのいちばん短いずれだけ
+    /// 両手の目標を寄せる。打つまで毎歩読み直し、打った後は元の通り道へ滑らかに戻す。
+    /// </summary>
+    private MotionFrame Seeking(MotionTechnique technique, MotionFrame frame, float t, in FighterSense sense, float dt)
+    {
+        if (technique.BladeSeek <= 0f || technique.Motion.Strikes is not { Count: > 1 } strikes || sense.ArmReach <= 0f)
+        {
+            return frame;
+        }
+
+        var (first, next) = (strikes[0], strikes[1]);
+        var here = sense.Self.Origin;
+        var moving = _seekFrom is { } before && dt > 0f ? (here - before) / dt : Vector3.Zero;
+        _seekFrom = here;
+        if (t < first && GapToBlade(technique, t, first, moving, sense) is { } gap)
+        {
+            SeekGap = gap;
+            var step = BladeSeek.Toward(gap) - _seekAim;
+            var most = BladeSeek.ShiftSpeed * dt;
+            _seekAim += step.Length() > most ? Vector3.Normalize(step) * most : step;
+        }
+
+        _seekShift = _seekAim * (technique.BladeSeek * BladeSeek.Weight(t, first, next));
+        // 左手が 2 本目の武器・盾を持つなら、寄せるのは払う右手の刀だけ。
+        return frame with { Right = frame.Right + _seekShift, Left = frame.LeftFacing == default ? frame.Left + _seekShift : frame.Left };
+    }
+
+    /// <summary>払う打ちが着く時の読みで、体を待つ時計の遅れを見込む下限（これより遅い時計の歩は、すぐ戻るとみなす）。</summary>
+    private const float SlowestClock = 0.4f;
+
+    /// <summary>
+    /// 型の時刻 <paramref name="time"/> から見て、払いの間（最初の打ち <paramref name="first"/> の前後、<see cref="BladeSeek.Sweep"/>）に自分の刀が相手の刀に出会うのに要る、
+    /// いちばん短いずれ。相手の刀が見えなければ null。体は目標から遅れて動くので、刀が実際に着くのは <see cref="FormForecast.Lag"/> だけ後。その間に自分の体も今の速さ
+    /// <paramref name="moving"/> で進む。
+    /// </summary>
+    private Vector3? GapToBlade(MotionTechnique technique, float time, float first, Vector3 moving, in FighterSense sense)
+    {
+        if (_lines.FirstOrDefault(l => l.Length > 1e-4f) is not { Length: > 1e-4f } line)
+        {
+            return null;
+        }
+
+        Vector3? best = null;
+        foreach (var offset in BladeSeek.Sweep)
+        {
+            var at = MathF.Max(time, first + offset);
+            var ahead = MathF.Min(BladeSeek.Horizon, ((at - time) / MathF.Max(1e-3f, _rate * MathF.Max(SlowestClock, _gate))) + FormForecast.Lag);
+            var hilt = sense.Self.WorldToLocal(line.Predict(0f, ahead, true) - (moving * ahead)) / sense.ArmReach;
+            var tip = sense.Self.WorldToLocal(line.Predict(1f, ahead, true) - (moving * ahead)) / sense.ArmReach;
+            var own = technique.Motion.Sample(at);
+            var gap = BladeSeek.Gap(own.Right, Vector3.Normalize(own.Blade), _bladeLength, hilt, tip);
+            best = best is { } b && b.LengthSquared() <= gap.LengthSquared() ? b : gap;
+        }
+
+        return best;
+    }
+
     /// <summary>体が今の目標と、ここまでの経路にどれだけ付いてきているか（<see cref="SwingPacing"/>）から、時計の進む割合を出す。</summary>
     private float GateOf(in FighterSense sense, SwordMotion motion, float time)
     {
@@ -640,7 +706,8 @@ public sealed partial class SwordsmanBot : IFighterControl, Brains.ITechniqueCon
             return 1f;
         }
 
-        var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
+        // 相手の刀へ寄せた分（BladeSeek）は、遅れでなく目標のずれなので引いてから比べる。
+        var grip = (sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach) - _seekShift;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
         var target = motion.Sample(time);
         GateGrip = Vector3.Distance(grip, target.Right);
@@ -1319,7 +1386,7 @@ public sealed partial class SwordsmanBot : IFighterControl, Brains.ITechniqueCon
 
             if (t < technique.Motion.Duration)
             {
-                var frame = technique.Motion.Sample(t);
+                var frame = Seeking(technique, technique.Motion.Sample(t), t, sense, dt);
                 _gate = technique.Motion.Kick is null ? GateOf(sense, technique.Motion, t) : 1f;
                 return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face, distance);
             }
@@ -1549,6 +1616,8 @@ public sealed partial class SwordsmanBot : IFighterControl, Brains.ITechniqueCon
         _phase = 0f;
         _gate = 1f;
         _lastBlade = _lastGrip = null;
+        (_seekAim, _seekShift, _seekFrom) = (default, default, null);
+        SeekGap = default;
         Progress = 0f;
         _unproductive = 0f;
         Used.Add(technique.Name);

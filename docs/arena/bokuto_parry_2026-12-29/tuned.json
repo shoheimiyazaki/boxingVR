@@ -1,0 +1,74 @@
+{
+ "harai-migi-ren": {
+  "Reach": 0.06,
+  "Lift": -0.335,
+  "Tilt": 0.369,
+  "Yaw": 0.13,
+  "Follow": 1,
+  "Tempo": 0.927,
+  "Twist": 1.026
+ },
+ "harai-hidari-ren": {
+  "Reach": -0.111,
+  "Lift": -0.085,
+  "Tilt": -0.04,
+  "Yaw": -0.12,
+  "Follow": 1,
+  "Tempo": 1.011,
+  "Twist": 1.064
+ },
+ "harai-migi-daichi": {
+  "Reach": 0.139,
+  "Lift": -0.243,
+  "Tilt": 0.255,
+  "Yaw": -0.105,
+  "Follow": 1,
+  "Tempo": 1.153,
+  "Twist": 0.769
+ },
+ "harai-hidari-daichi": {
+  "Reach": 0.01,
+  "Lift": 0.002,
+  "Tilt": 0.318,
+  "Yaw": -0.269,
+  "Follow": 1,
+  "Tempo": 0.6,
+  "Twist": 1.481
+ },
+ "harai-migi-toru": {
+  "Reach": -0.253,
+  "Lift": -0.104,
+  "Tilt": 0.096,
+  "Yaw": 0.187,
+  "Follow": 1,
+  "Tempo": 0.752,
+  "Twist": 0.718
+ },
+ "harai-hidari-toru": {
+  "Reach": -0.007,
+  "Lift": -0.038,
+  "Tilt": 0.062,
+  "Yaw": 0.006,
+  "Follow": 1,
+  "Tempo": 0.943,
+  "Twist": 1.094
+ },
+ "harai-migi-shun": {
+  "Reach": -0.046,
+  "Lift": 0.091,
+  "Tilt": -0.036,
+  "Yaw": 0.033,
+  "Follow": 1,
+  "Tempo": 0.797,
+  "Twist": 1.148
+ },
+ "harai-hidari-shun": {
+  "Reach": 0.219,
+  "Lift": 0.294,
+  "Tilt": 0.001,
+  "Yaw": 0.094,
+  "Follow": 1,
+  "Tempo": 0.723,
+  "Twist": 1.121
+ }
+}

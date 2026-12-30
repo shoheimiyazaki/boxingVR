@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using MiniRing.Arena.Circuit;
 using MiniRing.Arena.Ranking;
 using MiniRing.Bots;
 using MiniRing.Characters;
 using MiniRing.Highlights;
+using MiniRing.Motion.Stick;
+using MiniRing.Weapons;
 
 namespace MiniRing.Arena;
 
@@ -25,11 +28,13 @@ internal static class OrgDuel
 
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "still", "out");
+        var o = Options.Parse(argv, "org", "division", "who", "opponents", "cands", "bouts", "seed", "workers", "shard", "still", "passive", "out");
         var still = o.Get("still") == "yes";
+        // --passive yes: 調べる選手は打たず守るだけ。相手はふだん通り攻めるので、守りの質だけを同じ長さの試技で比べられる。
+        var passive = o.Get("passive") == "yes";
 
         var org = Organizations.Get(o.Get("org") ?? "vkf");
-        if (still && org.Match is { Points: { } points } match)
+        if ((still || passive) && org.Match is { Points: { } points } match)
         {
             // 技の当たり方だけを見る: 本数で終わらせず、短い 1 本戦にして、案どうしで試技の時間をそろえる。
             org = org with { Match = match with { RoundSeconds = StillSeconds, Rounds = 1, Points = points with { Points = 99 }, Official = null } };
@@ -65,7 +70,7 @@ internal static class OrgDuel
         {
             var (bout, i, cand) = jobs[n];
             // 赤白は 1 試合ごとに入れ替え、2 試合で 1 つの種を使う。案が違っても種は同じ（対の比べ）。
-            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand), still));
+            writer.WriteLine(Fight(org, o.Get("division"), Taught(who, cand), opponents[i], seed + (1000 * i) + (bout / 2), bout % 2 == 0, Path.GetFileNameWithoutExtension(cand), still, passive));
             writer.Flush();
         }
 
@@ -97,17 +102,18 @@ internal static class OrgDuel
         }
     }
 
-    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand, bool still)
+    private static string Fight(Organization org, string? division, FighterCharacter who, FighterCharacter opponent, int seed, bool whoRed, string cand, bool still, bool passive)
     {
         var (red, blue, entered) = OrgBouts.Enter(org, whoRed ? who : opponent, whoRed ? opponent : who, division);
         var techs = new List<Tech>();
+        var guard = new GuardCount();
         // 面白さ（docs/EXCITEMENT.md §7）: 武器戦と同じ観測と採点。読むだけで試合は変わらない。
         var (highlights, weapons, seconds) = (new MatchHighlights(null, org.In(entered).Match?.RoundSeconds ?? MatchRules.Tv.RoundSeconds), new WeaponHighlights(), 0f);
         var result = TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             MatchRules.Tv.Rounds, [seed], CircuitLeague.Speed, CircuitLeague.Fps, red, blue, referee: true, MatchRules.Tv.BreakSeconds, org.In(entered),
             (_, game) =>
             {
-                var watch = Watch(game, whoRed ? 0 : 1, techs, still);
+                var watch = Watch(game, whoRed ? 0 : 1, techs, still, passive, guard);
                 return now =>
                 {
                     watch(now);
@@ -138,6 +144,9 @@ internal static class OrgDuel
             calls = result.Calls,
             total = MathF.Round(seconds, 1),
             fun = new { fun.Score, fun.Technique, fun.Defense, fun.Rhythm, fun.Pacing, fun.Drama, fun.Length, fun.Reckless },
+            blocks = guard.Blocks,
+            foeDrops = guard.FoeDrops,
+            ownDrops = guard.OwnDrops,
             techs,
         }, Json);
     }
@@ -145,7 +154,7 @@ internal static class OrgDuel
     private static readonly JsonSerializerOptions Json = new(CircuitLeague.Json) { WriteIndented = false };
 
     /// <summary>歩ごとに両者の技の始まり・終わりと一本を見る。</summary>
-    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs, bool still)
+    private static Action<float> Watch(BoxingGame game, int whoIndex, List<Tech> techs, bool still, bool passive, GuardCount guard)
     {
         var sides = new[] { new Side(), new Side() };
         var calls = 0;
@@ -155,6 +164,14 @@ internal static class OrgDuel
             {
                 standing.Passive = true;
             }
+
+            var own = TechLedger.BotOf(whoIndex == 0 ? game.PlayerControl : game.CpuControl);
+            if (passive && own is not null)
+            {
+                own.Passive = true;
+            }
+
+            guard.See(own, game.WeaponOf(whoIndex == 0 ? game.Player : game.Cpu) is not null, game.WeaponOf(whoIndex == 0 ? game.Cpu : game.Player) is not null);
 
             for (var i = 0; i < 2; i++)
             {
@@ -196,6 +213,8 @@ internal static class OrgDuel
                 sides[i].Start = sides[i].Started ? now : sides[i].Start;
             }
 
+            SeeBlades(game, sides, now);
+
             foreach (var hit in game.WeaponHits)
             {
                 // 技ごとに、いちばん速い当たりの部位・速さ・刃筋（どこが足りずに一本にならないかを見る）。
@@ -220,6 +239,91 @@ internal static class OrgDuel
                 }
             }
         };
+    }
+
+    /// <summary>木刀どうしが触れたとみなす、軸と軸の距離 [m]（2 本の太さの半分の和 ＋ 1 歩の動き）。</summary>
+    private const float BladeTouch = 0.045f;
+
+    /// <summary>触れてから相手の刀の向きの変わりを測るまでの時間 [s]。</summary>
+    private const float KnockTime = 0.1f;
+
+    /// <summary>技の間に、相手の刀に初めて触れた時刻と、その 0.1 秒後までに相手の刀の向きが変わった角を書く（払えたかを数える。読むだけ）。</summary>
+    private static void SeeBlades(BoxingGame game, Side[] sides, float now)
+    {
+        if (game.WeaponOf(game.Player) is not { } red || game.WeaponOf(game.Cpu) is not { } blue)
+        {
+            return;
+        }
+
+        var lines = new[] { Line(game, red), Line(game, blue) };
+        var apart = StickMath.SegmentDistance(lines[0].Grip, lines[0].Tip, lines[1].Grip, lines[1].Tip);
+        var touching = apart < BladeTouch;
+        for (var i = 0; i < 2; i++)
+        {
+            var foe = Vector3.Normalize(lines[1 - i].Tip - lines[1 - i].Grip);
+            if (sides[i].Now is { } swinging && sides[i].Bot is { SeekGap: var gap, CueNow: { } at } && gap != default)
+            {
+                if (at.Time < 0.13f)
+                {
+                    swinging.Gap = [MathF.Round(gap.X, 2), MathF.Round(gap.Y, 2), MathF.Round(gap.Z, 2)];
+                }
+
+                if (at.Time is > 0.05f and < 0.22f && apart < (swinging.Near ?? float.MaxValue))
+                {
+                    swinging.Near = MathF.Round(apart, 2);
+                }
+            }
+
+            if (sides[i].Now is not { } tech || (tech.Clash is null && !touching))
+            {
+                continue;
+            }
+
+            if (tech.Clash is null)
+            {
+                (tech.Clash, tech.FoeBlade) = (MathF.Round(now - tech.T, 2), foe);
+                tech.ClashPhase = sides[i].Bot?.CueNow is { } cue ? MathF.Round(cue.Time, 3) : null;
+            }
+            else if (tech.Turned is null && now - tech.T - tech.Clash >= KnockTime)
+            {
+                tech.Turned = MathF.Round(MathF.Acos(Math.Clamp(Vector3.Dot(tech.FoeBlade, foe), -1f, 1f)) * 180f / MathF.PI);
+            }
+        }
+    }
+
+    private static (Vector3 Grip, Vector3 Tip) Line(BoxingGame game, Weapon weapon)
+    {
+        var state = game.World.GetState(weapon.Body.BodyId);
+        var axis = Vector3.Transform(Vector3.UnitX, state.Orientation);
+        var grip = state.Position + Vector3.Transform(Weapon.GripOf(weapon.Kind), state.Orientation);
+        return (grip, grip + (axis * BokkenReach));
+    }
+
+    /// <summary>握りから切っ先までのおよその長さ [m]（木刀）。</summary>
+    private const float BokkenReach = 0.78f;
+
+    /// <summary>調べる選手が刀で受けに入った回数と、両者が武器を手放した回数。</summary>
+    private sealed class GuardCount
+    {
+        private SwordsmanBot? _bot;
+        private int _seen;
+        private bool _own;
+        private bool _foe;
+
+        public int Blocks { get; private set; }
+        public int FoeDrops { get; private set; }
+        public int OwnDrops { get; private set; }
+
+        public void See(SwordsmanBot? bot, bool ownHeld, bool foeHeld)
+        {
+            // ラウンドごとにボットは作り直されるので、数え始めを取り直す。
+            _seen = ReferenceEquals(bot, _bot) ? _seen : 0;
+            Blocks += (bot?.Blocks ?? _seen) - _seen;
+            (_bot, _seen) = (bot, bot?.Blocks ?? 0);
+            OwnDrops += _own && !ownHeld ? 1 : 0;
+            FoeDrops += _foe && !foeHeld ? 1 : 0;
+            (_own, _foe) = (ownHeld, foeHeld);
+        }
     }
 
     private sealed class Side
@@ -248,5 +352,19 @@ internal static class OrgDuel
         public string? Point { get; set; }
         public float PointAt { get; set; }
         public Touch? Hit { get; set; }
+
+        /// <summary>相手の刀に初めて触れた時刻（技の始めから [s]。触れなければ null）と、その 0.1 秒後までに相手の刀の向きが変わった角 [度]。</summary>
+        public float? Clash { get; set; }
+        public float? Turned { get; set; }
+
+        /// <summary>触れた時の型の時刻 [型の秒]（払いの打ちか、その後かを分ける）。</summary>
+        public float? ClashPhase { get; set; }
+
+        /// <summary>払いの打ちの前に読んだ、相手の刀へ出会うまでに要るずれ [腕の長さ]（左・上・前）と、払いの間に両者の刀がいちばん近づいた距離 [m]。</summary>
+        public float[]? Gap { get; set; }
+        public float? Near { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Vector3 FoeBlade { get; set; }
     }
 }

@@ -255,6 +255,30 @@ public sealed class WeaponDefenseTests
     }
 
     [TestMethod]
+    [DataRow(0f)]
+    [DataRow(1.2f)]
+    public void ASweepingParry_IsAskedToGoPastTheMeetingPoint(float deflect)
+    {
+        // はじく（Sweep）: 刀の先の目標だけが、来る刃を押す向きへ、受ける所よりその角だけ先まで進む。
+        var sense = Overhead(2.5f);
+        var still = new SwordDefense(Mode: DefenseMode.Parry, Meet: 0.01f, Deflect: deflect, Out: 3f);
+        var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), still)!.Value;
+        MotionFrame Parry(float sweep) => WeaponDefense.InterceptParry(sense, threat, still with { Sweep = sweep }, KatanaGuardFrame, KatanaGuardFrame.Right, KatanaGuardFrame.Blade, 1.5f, SwordForms.KatanaSpacing)!.Value;
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Parry(0f).Blade, Parry(0.4f).Blade), -1f, 1f));
+        Assert.AreEqual(0.4f, angle, 0.01f, "the blade is asked to go that far past the meeting point");
+    }
+
+    [TestMethod]
+    public void TheSweep_TurnsThePointTowardsThePush_AndNotAtAllAtZero()
+    {
+        var turned = WeaponDefense.SweepToward(Vector3.UnitZ, Vector3.UnitY, 0.4f);
+        Assert.AreEqual(MathF.Sin(0.4f), turned.Y, 1e-4f, "the point moves the way the blade pushes");
+        Assert.AreEqual(MathF.Cos(0.4f), turned.Z, 1e-4f);
+        Assert.AreEqual(Vector3.UnitZ, WeaponDefense.SweepToward(Vector3.UnitZ, Vector3.UnitY, 0f), "0 is the old parry");
+        Assert.AreEqual(Vector3.UnitZ, WeaponDefense.SweepToward(Vector3.UnitZ, Vector3.UnitZ, 0.4f), "a push along the blade turns nothing");
+    }
+
+    [TestMethod]
     public void ABlowComing_ReleasesTheLegs_AwayFromIt_OnlyWhenHopIsOn()
     {
         // 下がって抜く（Hop）: 着く直前の打ちに、歩かず脚のバネを放つ。切（0）なら脚のバネの指令は出ない。
