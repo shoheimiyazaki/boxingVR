@@ -91,6 +91,8 @@ FIGHTERS = [
       left=[K(.06, (.18, .50, .48), .10, 1.45, (0, -.1, 1)), K(.14, (.04, .08, 1.03), -.08, .30, DOWN), K(.22, (.14, -.20, .70), -.25, .20, DOWN), K(.36, (.20, -.18, .66), -.22, .30, DOWN)]))),
   ]),
 ]
+import junte
+FIGHTERS.append(junte.fighter(K, cut, move, pose, DOWN, LEFT, RIGHT, FWDUP))
 TUNED = json.load(open(pathlib.Path(__file__).with_name('tuned.json'), encoding='utf8')) if pathlib.Path(__file__).with_name('tuned.json').exists() else {}
 def tune(name, reach): return {'Reach': reach, 'Lift': 0, 'Tilt': 0, 'Yaw': 0, 'Follow': 1, **TUNED.get(name, {})}   # 掃引で決めた差分（tuned.json）
 TRAINED = {
@@ -98,6 +100,7 @@ TRAINED = {
  "ren-kazama": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で、作ったままに対して一本差 +0.71（95 % 区間 +0.40〜+1.02）、勝率 9 → 31 %",
  "daichi-domon": "切り上げ小手を潜り胴に替え、擦り上げ面を中心にした。使っていない 12 人 × 24 試合で一本差 +0.23（97.5 % 区間 +0.03〜+0.44）、勝率は 44 → 42 % で変わらず。その後、相手の刀を払って打つ払い面を足した。使っていない 12 人 × 24 試合で一本差 +0.61（95 % 区間 +0.39〜+0.83）、勝率 36 → 55 %。さらに、払い面を近い間合いから相手の刀を狙って払う形（Seek）に替えた。別の 12 人 × 24 試合で、相手の刀をはじけた割合 3 → 7 %、一本差 +0.16（95 % 区間 −0.07〜+0.40）、勝率 50 → 57 %",
  "toru-nagase": "二段突きを突き面に替えて中心にした。使っていない 12 人 × 8 試合で一本差 +0.92（+0.57〜+1.26）、勝率 4 → 33 %",
+ "wataru-ninomiya": "作ったまま",
  "shun-nikaido": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で一本差 +0.76（+0.38〜+1.16）、勝率 26 → 46 %"
 }
 def fighter(f, order):
