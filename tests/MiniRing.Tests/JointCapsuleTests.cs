@@ -19,11 +19,11 @@ public sealed class JointCapsuleTests
     private const float Cell = 0.0142f;
 
     /// <summary>骨の上に <paramref name="skin"/> が 1 層だけ乗った塊（肘の面と同じ重なり）を、棒で同じ所へ何度も打つ。失った上の層のセルの数。</summary>
-    private static int Lost(byte skin, byte striker, EdgeSection? edge, float speed, int blows)
+    private static int Lost(byte skin, byte striker, EdgeSection? edge, float speed, int blows, float band = 1f)
     {
         using var world = new PhysicsWorld(gravity: Vector3.Zero);
         var half = new Vector3(4f * Cell, 2f * Cell, 4f * Cell);
-        var grid = new VoxelGrid(BoxerAnatomy.Palette, half, Cell, (p, _) => p.Y > half.Y - Cell ? skin : BoxerAnatomy.Bone);
+        var grid = new VoxelGrid(BoxerAnatomy.Palette, half, Cell, (p, _) => p.Y <= half.Y - Cell ? BoxerAnatomy.Bone : MathF.Abs(p.X) <= band * half.X ? skin : BoxerAnatomy.Skin);
         var target = new VoxelBody(world, world.AddDynamicBox(Vector3.Zero, Quaternion.Identity, half, 20f), grid);
         var before = grid.Remaining(skin);
         var rod = edge is null ? new Vector3(0.10f, 0.014f, 0.014f) : new Vector3(0.10f, 0.014f, 0.0035f); // 木刀の太さの棒か、薄い刃
@@ -58,6 +58,13 @@ public sealed class JointCapsuleTests
         Console.WriteLine($"木の棒 20 m/s × 6: 皮膚 {skin} セル、関節の皮膚 {joint} セル");
         Assert.IsGreaterThan(0, skin, "the same blows do carry plain skin away");
         Assert.AreEqual(0, joint, "the sheet of fibres that ties the bones is still there");
+    }
+
+    [TestMethod]
+    public void WhereHalfTheFaceIsPlainSkin_TheSameBlowsStillLeaveTheCapsule()
+    {
+        // 面が負けると、接触は重なったセルを材質を見ずに擦り減らす。だから帯が細く（1/4）て打ちが速い（20 m/s 以上）と膜も削れる: docs/DEBT.md「関節の保持力」。
+        Assert.AreEqual(0, Lost(BoxerAnatomy.JointSkin, BoxerAnatomy.Wood, null, speed: 20f, blows: 6, band: 0.5f));
     }
 
     [TestMethod]

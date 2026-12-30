@@ -278,16 +278,16 @@ internal sealed class TvDirector(int width, int height, int fps, float stepDt, s
             .Where(w => w.Score >= WoundMinScore)
             .OrderByDescending(w => w.Score)];
 
-    /// <summary>格子が始めから失ったセルの数（すべての材質の、始めの数 − 残りの数）。</summary>
+    /// <summary>格子が始めから失ったセルの数（全部の材質を合わせた、始めの数 − 残りの数。作った後に材質だけ替わったセル（関節の皮膚）は失った物に数えない）。</summary>
     private static int LostCells(Aigis.Foundation.Voxels.VoxelGrid grid)
     {
         var lost = 0;
         for (var m = 1; m < grid.Palette.Count; m++)
         {
-            lost += Math.Max(0, grid.Initial((byte)m) - grid.Remaining((byte)m));
+            lost += grid.Initial((byte)m) - grid.Remaining((byte)m);
         }
 
-        return lost;
+        return Math.Max(0, lost);
     }
 
     /// <summary>
