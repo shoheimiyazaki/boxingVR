@@ -197,7 +197,7 @@ internal sealed class FeatureRecord : IDisposable
     /// <summary>傷の表の列: 皮膚 0・筋肉 1・骨 2・臓器 3（髪・服・グローブなどは数えない）。</summary>
     private static int KindIndex(byte material, VoxelTissue tissue) => material switch
     {
-        BoxerAnatomy.Skin or BoxerAnatomy.HandSkin => 0,
+        BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.HandSkin => 0,
         BoxerAnatomy.Muscle or BoxerAnatomy.HandMuscle => 1,
         _ => tissue switch { VoxelTissue.Bone => 2, VoxelTissue.Organ => 3, _ => -1 },
     };

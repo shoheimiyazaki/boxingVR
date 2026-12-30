@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 9; // 9: 髪は刃にだけ弱い（<see cref="HairPacking"/>）・刃は、面の傾きでなく刃が向く側への動きの分で切り進む（EdgeSection.Lead）。履歴は docs/VERSIONS.md
+    public const int Version = 10; // 10: 肩・肘・膝・足首の面の皮膚に、関節包・靭帯の強さを足した（<see cref="HumanJointSkin"/>）。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -167,6 +167,33 @@ public static class MaterialTable
     public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie, Friction: SkinFriction, Rupture: SkinRupture);
 
     /// <summary>
+    /// 関節包・靭帯が 1 セルの断面あたりに足す、引っぱられてちぎれる応力 [Pa]（人の値、2026-12-31）: 人の肩の関節包は全周で 585〜713 N で切れる。
+    /// 真ん中の 650 N を、肩の面で上腕の側に並ぶ 12 セル × 1 セルの断面（14.2 × 15 mm = 213 mm²）で割って 0.25 MPa。
+    /// 筋・腱が引きを持つ分は入れていない（小さい側の見積もり）。
+    /// </summary>
+    public const float CapsuleRupture = 650f / (12f * 213e-6f);
+
+    /// <summary>
+    /// 関節包・靭帯の膜が、鈍い物に押されて破れる応力 [Pa]（人の値、2026-12-31）: 繊維の膜は、押し広げられて繊維が引っぱりの限界に達したときに破れる。
+    /// 引張の破断は、肩の関節包・下関節上腕靭帯が 5.5〜8 MPa、膝の関節包が 13.4 ± 7.7 MPa、靭帯が 38.7 ± 16.3 MPa。その間の 15 MPa。
+    /// 樫（8 MPa）より強く骨（25 MPa）より弱いので、木刀は関節の上の皮膚を裂けても、関節をつなぐ膜は取り除けない。
+    /// </summary>
+    public const float CapsuleStrength = 15e6f;
+
+    /// <summary>
+    /// 関節の皮膚（人の値、2026-12-31）: 皮膚に、その下の関節包・靭帯（厚み 1〜3 mm）を足した 1 セル。鈍い圧力では膜（<see cref="CapsuleStrength"/>）が破れるまで
+    /// セルは無くならない。刃には皮膚と同じ（<see cref="VoxelMechanics.Cut"/>: 膜の引張 5.5〜13 MPa は皮膚の 21.6 MPa より弱く、切れにくくはない）。
+    /// 小さく速い弾（<see cref="VoxelMechanics.Crush"/>）にも皮膚と同じ。引きには皮膚と膜の和で耐える。
+    /// </summary>
+    public static VoxelMechanics HumanJointSkin { get; } = HumanSkin with
+    {
+        Strength = CapsuleStrength,
+        Cut = HumanSkin.Strength,
+        Crush = HumanSkin.Strength,
+        Rupture = SkinRupture + CapsuleRupture,
+    };
+
+    /// <summary>
     /// 髪が刃に切られる強さの、皮膚に対する割合 = 髪の層の中で毛そのものが占める体積（2026-12-24、MaterialVersion 9）。頭皮の毛はおよそ 150 本/cm²・太さ 0.07 mm で、
     /// 長さ 5〜6 cm の毛が厚さ 7 mm の層に寝ていると 150 × π(0.0035 cm)² × 5.5 ÷ 0.7 ≈ 5%。残りは空気で、刃は毛を分けて通る。鈍い物（拳・棒）には、毛は
     /// 押し固まって下の頭皮へ力を渡すので、<see cref="VoxelMechanics.Strength"/> は皮膚の値のまま（拳で髪が削れ落ちない）。それまでは刃にも皮膚と同じ強さで、
@@ -270,6 +297,9 @@ public static class MaterialTable
 
     /// <summary>皮膚（唇も同じ値）。</summary>
     public static VoxelMechanics Skin { get; } = Doll(HumanSkin);
+
+    /// <summary>関節の皮膚（皮膚 ＋ 関節包・靭帯。<see cref="HumanJointSkin"/>）。</summary>
+    public static VoxelMechanics JointSkin { get; } = Doll(HumanJointSkin);
 
     /// <summary>髪（刃にだけ弱い。<see cref="HumanHair"/>）。</summary>
     public static VoxelMechanics Hair { get; } = Doll(HumanHair);

@@ -347,7 +347,7 @@ internal static class HuntLab
             {
                 switch (r.Material)
                 {
-                    case Voxels.BoxerAnatomy.Skin: c.Skin++; break;
+                    case Voxels.BoxerAnatomy.Skin or Voxels.BoxerAnatomy.JointSkin: c.Skin++; break;
                     case Voxels.BoxerAnatomy.Muscle: c.Muscle++; break;
                     case Voxels.BoxerAnatomy.Bone: c.Bone++; break;
                     default: c.Other++; break;

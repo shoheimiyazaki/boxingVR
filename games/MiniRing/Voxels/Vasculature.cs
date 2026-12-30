@@ -232,7 +232,7 @@ public sealed class Vasculature
         BoxerAnatomy.Gut => PerMinute(60f),
         BoxerAnatomy.Lung => PerMinute(5f),
         BoxerAnatomy.Muscle or BoxerAnatomy.HandMuscle or BoxerAnatomy.Artery => PerMinute(4f),
-        BoxerAnatomy.Skin or BoxerAnatomy.HandSkin or BoxerAnatomy.Lip => PerMinute(10f),
+        BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.HandSkin or BoxerAnatomy.Lip => PerMinute(10f),
         BoxerAnatomy.Bone or BoxerAnatomy.HandBone => PerMinute(3f),
         BoxerAnatomy.Cord => PerMinute(20f),
         BoxerAnatomy.Eye or BoxerAnatomy.Pupil => PerMinute(50f),

@@ -203,7 +203,7 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                 for (var x = 0; x < dx; x++)
                 {
                     var i = grid.Index(x, y, z);
-                    if (grid.AtIndex(i) != BoxerAnatomy.Skin)
+                    if (!BoxerAnatomy.IsBodySkin(grid.AtIndex(i)))
                     {
                         continue;
                     }
@@ -346,9 +346,9 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                     return cloth;
                 }
 
-                if (cellColors?.At(grid.Index(x, y, z), m) is { } own)
+                if (cellColors?.At(grid.Index(x, y, z), m == BoxerAnatomy.JointSkin ? BoxerAnatomy.Skin : m) is { } own) // 色の表は、関節の皮膚を分ける前の材質で引く
                 {
-                    color = cellColors.OwnBrightness ? own : own with { W = m == BoxerAnatomy.Skin ? FaceSkinBright : color.W };
+                    color = cellColors.OwnBrightness ? own : own with { W = BoxerAnatomy.IsBodySkin(m) ? FaceSkinBright : color.W };
                 }
 
                 if (eyeOn && m is BoxerAnatomy.Eye or BoxerAnatomy.Pupil)
@@ -374,7 +374,7 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
                     return ((surface ? material.SurfaceColor : material.Color) * shade) with { W = isPupil ? 1f : BrightWhite };
                 }
 
-                if (m != BoxerAnatomy.Skin)
+                if (!BoxerAnatomy.IsBodySkin(m))
                 {
                     return color;
                 }

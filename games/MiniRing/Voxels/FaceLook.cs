@@ -97,7 +97,7 @@ public sealed record FaceLook(Vector3 Skin, Vector3 Hair, Vector3 Pupil, Hairsty
             var material = basePalette[(byte)m];
             Vector3? color = m switch
             {
-                BoxerAnatomy.Skin => Skin,
+                BoxerAnatomy.Skin or BoxerAnatomy.JointSkin => Skin,
                 BoxerAnatomy.Hair => Hair,
                 BoxerAnatomy.Pupil => Pupil,
                 BoxerAnatomy.Lip => Vector3.Lerp(Skin, new Vector3(0.72f, 0.22f, 0.24f), 0.55f),

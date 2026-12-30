@@ -99,12 +99,46 @@ public sealed partial class BoxerBody
 
         var key = (parent.Body.BodyId, child.Body.BodyId);
         _jointContacts[key] = [.. pairs];
+        if (HoldsByFlesh(key.Item1, child))
+        {
+            foreach (var pair in pairs)
+            {
+                LayCapsule(pair.ParentLayer, pair.ParentCell);
+                LayCapsule(pair.ChildLayer, pair.ChildCell);
+            }
+        }
+
         // 作ったときの保持力（傷む前）。遠い側の関節を受ける部位の子（肘・膝・足首）と、肩。
         _holdCache.Remove(key);
-        if (_holdsFarEnd.Contains(key.Item1) || child.Kind == BodyPartKind.UpperArm)
+        if (HoldsByFlesh(key.Item1, child))
         {
             _holdFull[key] = JointHold(key.Item1, key.Item2);
             _holdParent[key.Item2] = key.Item1;
+        }
+    }
+
+    /// <summary>保持力を数える関節か（遠い側の関節 = 肘・膝・足首と、肩）。</summary>
+    private bool HoldsByFlesh(int parent, VoxelPart child) => _holdsFarEnd.Contains(parent) || child.Kind == BodyPartKind.UpperArm;
+
+    /// <summary>
+    /// 関節の面のセルが皮膚なら、皮膚と関節包・靭帯の材質（<see cref="BoxerAnatomy.JointSkin"/>）にする。骨と骨をつなぐ膜は、面では皮膚のすぐ下にあり、
+    /// 皮膚の 1 セルの厚みに入る（肘の面は皮膚のセルが骨に直に乗っていて、別のセルを置く隙間が無い）。傷み・染みはそのまま。生え直すときも同じ材質に戻る。
+    /// </summary>
+    private void LayCapsule(VoxelBody layer, int cell)
+    {
+        var state = layer.Grid.CellState(cell);
+        if (state.Material != BoxerAnatomy.Skin)
+        {
+            return;
+        }
+
+        layer.Grid.SetCellState(cell, state with { Material = BoxerAnatomy.JointSkin });
+        foreach (var (part, original) in _originals)
+        {
+            if (part.Body == layer && original.Materials[cell] == BoxerAnatomy.Skin)
+            {
+                original.Materials[cell] = BoxerAnatomy.JointSkin;
+            }
         }
     }
 
@@ -288,9 +322,9 @@ public sealed partial class BoxerBody
         return HoldingMaterial(grid, cell).Tissue == VoxelTissue.Flesh;
     }
 
-    /// <summary>関節をつなぐ力を出す材質: 防具・道着のセルは、その下に着ている皮膚（<see cref="Armor"/> は皮膚 1 層の材質を替えて着せるので、着ても関節は弱くならない）。</summary>
+    /// <summary>関節をつなぐ力を出す材質: 防具・道着のセルは、その下に着ている関節の皮膚（<see cref="Armor"/> は皮膚 1 層の材質を替えて着せるので、着ても関節は弱くならない）。</summary>
     private static VoxelMaterial HoldingMaterial(VoxelGrid grid, int cell)
-        => grid.Palette[grid.MaterialAt(cell) is var m && BoxerAnatomy.IsArmor(m) ? BoxerAnatomy.Skin : m];
+        => grid.Palette[grid.MaterialAt(cell) is var m && BoxerAnatomy.IsArmor(m) ? BoxerAnatomy.JointSkin : m];
 
     private static (float Hold, float Section) CellHold(VoxelBody layer, int cell)
     {
@@ -300,6 +334,39 @@ public sealed partial class BoxerBody
         var whole = Math.Clamp(grid.HealthAt(cell) / grid.Palette[grid.MaterialAt(cell)].Toughness, 0f, 1f);
         var section = (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);
         return (whole * section, section);
+    }
+
+    /// <summary>計測用: 関節の面の組のセルを、側・材質ごとに、数・骨に接する数・外の面の数・1 セルの保持力で並べる。</summary>
+    internal IEnumerable<string> DescribeJoint(int parent, int child)
+    {
+        var pairs = _jointContacts[(parent, child)];
+        foreach (var (side, cells) in new[] { ("parent", pairs.Select(p => (Layer: p.ParentLayer, Cell: p.ParentCell))), ("child ", pairs.Select(p => (Layer: p.ChildLayer, Cell: p.ChildCell))) })
+        {
+            foreach (var group in cells.Distinct().GroupBy(c => c.Layer.Grid.Palette[c.Layer.Grid.MaterialAt(c.Cell)].Name))
+            {
+                var (bone, surface) = (0, 0);
+                foreach (var (layer, cell) in group)
+                {
+                    var grid = layer.Grid;
+                    var (x, y, z) = grid.Coordinates(cell);
+                    var (nx, ny, nz) = grid.Dimensions;
+                    var near = false;
+                    for (var d = 0; d < 27; d++)
+                    {
+                        var (px, py, pz) = (x + (d % 3) - 1, y + (d / 3 % 3) - 1, z + (d / 9) - 1);
+                        near |= px >= 0 && py >= 0 && pz >= 0 && px < nx && py < ny && pz < nz && grid.Palette[grid.At(px, py, pz)].Tissue == VoxelTissue.Bone;
+                    }
+
+                    bone += near ? 1 : 0;
+                    surface += grid.IsOriginalSurfaceAt(cell) ? 1 : 0;
+                }
+
+                var first = group.First();
+                yield return $"{side} {group.Key,-12} cells {group.Count(),3}, touching bone {bone,3}, outer {surface,3}, {CellHold(first.Layer, first.Cell).Hold:0} N each, cell {first.Layer.Grid.CellSize * 1000f:0.0} mm";
+            }
+        }
+
+        yield return $"pairs {pairs.Length}, bone-bone {pairs.Count(p => p.ParentLayer.Grid.Palette[p.ParentLayer.Grid.MaterialAt(p.ParentCell)].Tissue == VoxelTissue.Bone && p.ChildLayer.Grid.Palette[p.ChildLayer.Grid.MaterialAt(p.ChildCell)].Tissue == VoxelTissue.Bone)}";
     }
 
     /// <summary>関節で作ったときに接していたセルの組の数と、そのうち両方が残っている数（調べもの・テスト用）。</summary>

@@ -155,8 +155,17 @@ public static class BoxerAnatomy
     /// </summary>
     public const byte Artery = 26;
 
+    /// <summary>
+    /// 関節の皮膚（2026-12-31）: 肩・肘・膝・足首の面をつなぐセル。1 セル（約 14 mm）の厚みに、皮膚と、その下で骨と骨をつなぐ関節包・靭帯が入っている。
+    /// 色は皮膚と同じ（見た目では皮膚の続き）。物性は <see cref="MaterialTable.JointSkin"/>、置く所は <c>BoxerBody.AddJointContact</c>。
+    /// </summary>
+    public const byte JointSkin = 49;
+
+    /// <summary>体の皮膚か（ふつうの皮膚と、関節の皮膚 <see cref="JointSkin"/>。色・あざ・汗・音・言葉の扱いは同じ）。</summary>
+    public static bool IsBodySkin(byte material) => material is Skin or JointSkin;
+
     /// <summary>皮膚か手の皮膚か（表の層: 擦り減り・染み・音の扱い）。</summary>
-    public static bool IsSkinLike(byte material) => material is Skin or HandSkin;
+    public static bool IsSkinLike(byte material) => material is Skin or HandSkin or JointSkin;
 
     /// <summary>骨か手の骨か。</summary>
     public static bool IsBoneLike(byte material) => material is Bone or HandBone;
@@ -221,6 +230,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("gun steel", VoxelTissue.Solid, 50f, false, Rgb(0.34f, 0.35f, 0.37f), Rgb(0.13f, 0.135f, 0.15f), Stainable: 0.5f, Mechanics: MaterialTable.Iron),
         new VoxelMaterial("polymer", VoxelTissue.Solid, MaterialTable.PolymerToughness, false, Rgb(0.2f, 0.2f, 0.19f), Rgb(0.075f, 0.078f, 0.072f), Stainable: 0.5f, Mechanics: MaterialTable.Polymer),
         new VoxelMaterial("brass", VoxelTissue.Solid, 30f, false, Rgb(0.83f, 0.63f, 0.25f), Rgb(0.88f, 0.68f, 0.28f), Stainable: 0.4f, Mechanics: MaterialTable.Brass),
+        new VoxelMaterial("joint skin", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.85f, 0.6f, 0.42f), Rgb(0.85f, 0.6f, 0.42f), Stainable: 1f, Mechanics: MaterialTable.JointSkin), // 色は皮膚とほぼ同じ（.vox は色で材質を引くので 1 段だけ違える）
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
@@ -763,6 +773,7 @@ public static class BoxerAnatomy
     [
         (Skin, c => c.Skin, MaterialTable.HumanSkin),
         (Lip, c => c.Skin, MaterialTable.HumanSkin),
+        (JointSkin, c => c.Skin, MaterialTable.HumanJointSkin),
         (Muscle, c => c.Muscle, MaterialTable.HumanMuscle),
         (Bone, c => c.Bone, MaterialTable.HumanBone),
         (Heart, c => c.Organ, MaterialTable.HumanOrgan),

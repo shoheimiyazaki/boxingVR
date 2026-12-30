@@ -26,7 +26,7 @@ public sealed class AnatomyView
 
     private readonly ConditionalWeakTable<VoxelBody, VoxelVolume> _volumes = [];
 
-    private static bool Skinlike(byte m) => m is BoxerAnatomy.Skin or BoxerAnatomy.HandSkin or BoxerAnatomy.Hair or BoxerAnatomy.Lip or BoxerAnatomy.RedTrunks or BoxerAnatomy.BlueTrunks or BoxerAnatomy.Waistband or BoxerAnatomy.Boot;
+    private static bool Skinlike(byte m) => m is BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.HandSkin or BoxerAnatomy.Hair or BoxerAnatomy.Lip or BoxerAnatomy.RedTrunks or BoxerAnatomy.BlueTrunks or BoxerAnatomy.Waistband or BoxerAnatomy.Boot;
 
     private static bool Muscular(byte m) => m is BoxerAnatomy.Muscle or BoxerAnatomy.HandMuscle;
 

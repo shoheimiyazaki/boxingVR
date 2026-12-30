@@ -104,7 +104,7 @@ public static class VoxelBreakSound
     /// <summary>材質（<see cref="BoxerAnatomy"/> の番号）の音の種類。</summary>
     public static GrainKind KindOf(byte material) => material switch
     {
-        BoxerAnatomy.Skin or BoxerAnatomy.HandSkin => GrainKind.Skin,
+        BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.HandSkin => GrainKind.Skin,
         _ when BoxerAnatomy.IsClothing(material) || material is BoxerAnatomy.Hair or BoxerAnatomy.Lip => GrainKind.Skin, // 布と革・髪は皮膚の代わりの層
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding => GrainKind.Skin, // グローブの革と詰め物
         BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or BoxerAnatomy.GunSteel or BoxerAnatomy.Polymer or BoxerAnatomy.Brass => GrainKind.Bone,

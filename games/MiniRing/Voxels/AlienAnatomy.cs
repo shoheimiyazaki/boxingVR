@@ -31,6 +31,7 @@ internal static class AlienAnatomy
         cells[BoxerAnatomy.Bone] = cells[BoxerAnatomy.Bone] with { SurfaceColor = Opaque(form.Shell), Color = Opaque(Vector3.Lerp(form.Rim, Vector3.One, 0.3f)) };
         cells[BoxerAnatomy.HandBone] = cells[BoxerAnatomy.HandBone] with { SurfaceColor = Opaque(form.Band) };
         cells[BoxerAnatomy.Skin] = cells[BoxerAnatomy.Skin] with { SurfaceColor = Opaque(form.Membrane), Color = Opaque(form.Membrane) };
+        cells[BoxerAnatomy.JointSkin] = cells[BoxerAnatomy.JointSkin] with { SurfaceColor = Opaque(form.Membrane), Color = Opaque(form.Membrane) };
         cells[BoxerAnatomy.Pupil] = cells[BoxerAnatomy.Pupil] with { SurfaceColor = Opaque(form.Pupil), Color = Opaque(form.Pupil) };
         // 筋肉・心臓・肺はエイリアンの材質（削れ方は人と同じ、働きの値は TissuePhysiology）。
         cells[BoxerAnatomy.Muscle] = cells[BoxerAnatomy.Muscle] with { Name = TissuePhysiology.AlienNames.Muscle, SurfaceColor = Opaque(form.Flesh), Color = Opaque(form.Flesh) };
