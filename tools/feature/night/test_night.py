@@ -15,7 +15,7 @@ import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
-from fight import LOOSE, Fight, Table, awake, broken, share_head, share_wounds  # noqa: E402
+from fight import LOOSE, Fight, Table, awake, broken, share_head, share_severed, share_wounds  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import words as WD  # noqa: E402
@@ -201,6 +201,14 @@ def test_a_wound_belongs_to_the_blow_that_took_the_flesh():
     pin = {"to": "blue", "t": 10.2, "last": 10.5, "wounds": {waist: 47.0}, "bleed": 47.0, "cut": {waist: {"腸": 90.0}}}
     share_wounds([push, pin])
     assert push["wounds"] == {} and push["bleed"] == 0 and pin["wounds"] == {waist: 47.0}
+
+
+def test_a_limb_comes_off_only_once():
+    arm = ("UpperArm", "right")
+    first, second = ({"to": "blue", "t": t, "severed": [arm]} for t in (22.98, 23.81))
+    gone = lambda at: {("blue", *arm): Table([{"t": t, "attached": on} for t, on in ((0, 1), (at, 0), (30, 0))], ["attached"])}
+    share_severed([first, second], gone(23.85))
+    assert first["severed"] == [] and second["severed"] == [arm], "離れた時刻のすぐ前に当たった方だけ"
 
 
 def test_two_punches_at_once_do_not_swap_their_effects():
@@ -391,12 +399,13 @@ def test_punches_are_in_joules_only_for_ivf_and_wvc():
 
 
 def test_weapon_blows_without_an_energy_are_still_counted():
-    blow = {"by": "red", "t": 1.0, "speed": 10.0, "ml": 0}
-    table = {"swings": 1, "parried": 0}
-    f = SimpleNamespace(blows=[blow], end=2.0, points=lambda: [], b=SimpleNamespace(downs=[], ledger=lambda t: {"red": table, "blue": table}), vitals=dict.fromkeys(("red", "blue"), SimpleNamespace(at=lambda t: {"blood_lost_ml": 0})))
-    was, F.spot = F.spot, lambda x: "頭"
+    blow = {"by": "red", "t": 1.0, "speed": 10.0, "ml": 0, "order": [("Chest", ""), ("Head", "")]}
+    table = {"swings": 1, "parried": 3}
+    f = SimpleNamespace(blows=[blow], end=2.0, points=lambda: [], rounds=[(.5, 2.0)], b=SimpleNamespace(downs=[], parries=[(.2, "red", 1.0), (.9, "red", 1.0)], ledger=lambda t: {"red": table, "blue": table}), vitals=dict.fromkeys(("red", "blue"), SimpleNamespace(at=lambda t: {"blood_lost_ml": 0})))
+    was, F.spot = F.spot, lambda x: "胸"
     try:
         assert (F.totals(f)["red"]["fastest"], F.totals(f)["red"]["hardest"]) == (36, 0)
+        assert (F.totals(f)["red"]["head"], F.totals(f)["red"]["parried"]) == (1, 2), "振り抜いて頭にも届いた打ちは数え、始まる前の受けは数えない"
     finally:
         F.spot = was
 
@@ -480,6 +489,24 @@ def test_an_arm_stretched_at_the_camera_is_in_the_way():
     head, eye, chest = np.array([0, 1.7, 0.]), np.array([0, 1.7, .62]), np.array([0, 1.3, 0.])
     jab, low = np.array([0, 1.7, .6]), np.array([.3, 1.0, .1])
     assert V.in_the_way(head, eye, chest, [low, jab]) < .05 < .3 < V.in_the_way(head, eye, chest, [low, low * [-1, 1, 1]])
+
+
+def test_the_foe_in_front_of_the_lens_is_counted():
+    at = {"head": (0, 1.7, 0), "chest": (0, 1.3, 0), "pelvis": (0, 1, 0), "left": (.2, 1.2, .3), "right": (-.2, 1.2, .3), "tip": (0, 1.5, 1.2)}
+    f = SimpleNamespace(place=lambda side, k, t: np.array(at[k], float))
+    look = np.array([0, 1.3, 3.])
+    behind = SH.intruding(f, "red", np.array([0, 1.4, -.6]), look, 0, .1)
+    aside = SH.intruding(f, "red", np.array([2.5, 1.4, 4.]), np.array([0, 1.3, 4.]), 0, .1)
+    assert behind > 1 and aside == 0, "相手の背中越しなら手前に大きく入り、横からなら入らない"
+
+
+def test_the_portrait_is_taken_while_both_eyes_are_seen():
+    g = np.full((12, 720, 360, 3), 90, np.uint8)
+    for k in (2, 7, 8, 9):  # 赤: 2 コマ目は一瞬だけ
+        g[k, 180:190, 110:150] = g[k, 180:190, 210:250] = 255
+    g[:, 540:550, 110:150] = 255  # 白: 片目はいつも見え、もう片目は 4〜6 コマ目だけ
+    g[4:7, 540:550, 210:250] = 255
+    assert N.faces_clear(g) == (.8, .5)
 
 
 if __name__ == "__main__":

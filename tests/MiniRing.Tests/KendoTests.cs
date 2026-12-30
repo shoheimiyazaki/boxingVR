@@ -257,6 +257,26 @@ public sealed class KendoTests
         Assert.AreEqual(textbook, takumi.WeaponStyle!.Forms?.GetValueOrDefault("flow-men"), "刀の教科書のまま");
     }
 
+    /// <summary>木刀で育った選手も、真剣之部で刀を握って戦える: 木刀だけの技（だまし技など）は置いて来て、自分で作った技とその重みは付いて来る。</summary>
+    [TestMethod]
+    [DataRow("daichi-domon")]
+    [DataRow("shun-nikaido")]
+    [DataRow("haruki-miyagi")]
+    public void AWoodenSwordFighterCanTakeUpTheLiveBlade(string id)
+    {
+        var fighter = MiniRing.Arena.Ranking.RankedPool.Find(id)!;
+        var wooden = OrgBouts.Equip(Vkf.In(Vkf.Division("open")), fighter).WeaponStyle!;
+        var live = OrgBouts.Equip(Vkf.In(Vkf.Division("shinken")), fighter);
+        Assert.AreEqual(WeaponKind.Katana, live.Weapon);
+        var steel = live.WeaponStyle!;
+        var known = MiniRing.Bots.FormSwordsman.FormNames(WeaponKind.Katana, fighter.Moves.Flows);
+        Assert.IsEmpty(steel.TechniqueWeights!.Keys.Where(k => !known.Contains(k)).ToList());
+        foreach (var own in fighter.Moves.Flows.Keys)
+        {
+            Assert.AreEqual(wooden.TechniqueWeights!.GetValueOrDefault(own, 1f), steel.TechniqueWeights!.GetValueOrDefault(own, 1f), own);
+        }
+    }
+
     /// <summary>全日本の大会（真剣之部）に出られるのは日本の選手だけ。世界の大会（木刀之部）は国を問わない（docs/BOKUTO.md §5）。</summary>
     [TestMethod]
     public void OnlyJapaneseFightersEnterTheAllJapanDivision()

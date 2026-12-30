@@ -48,7 +48,19 @@ MANNER = {
 - 連盟の標語「打受相成」（打つ者と受ける者が、互いに成長する）や、「倒れることもまた修錬なり」「強打必ずしも良打ならず」「刀は折れても心は折れず」のような教えは、1 試合に 1 回までなら引けます。
 """,
 }
-BARRED = {"vkf": r"剣道|VKF|ゴング|木刀|竹刀|うわ|やば|ひどい|むごい"}  # 団体ごとの、使わない言葉
+BARRED = {"vkf": r"剣道|VKF|ゴング|木刀|竹刀|うわ|やば|ひどい|むごい", "vkf/shinken": r"剣道|VKF|ゴング|木刀|木の刀|竹刀|うわ|やば|ひどい|むごい"}  # 団体（/ 部門）ごとの、使わない言葉
+SUPPLY = "武器を落とすか折ると「やめ」で止まり、立っていた選手には反則が付く。両者が開始線に戻ると、場外から新しい物が、まだ握れる手へ投げ渡され、選手は空中で受け取る。右手が使えなくなった選手は、左手で握って続ける。"  # 撲刀の武器の補給（docs/KENDO.md「落とした木刀の投げ渡し」）
+
+
+def law(org, card):
+    """団体の決まりの言葉の鍵。真剣之部は、木刀之部と武器の呼び名だけが違う。"""
+    return f"{org}/shinken" if card.get("division") == "shinken" else org
+
+
+def steel(org, say):
+    """真剣之部の言い方に替える（渡す文の中の「木の刀」は刀）。"""
+    return say.replace("（どちらも同じ音なので、道具をほかの言葉で呼びません）", "").replace("木の刀", "刀") if org.endswith("/shinken") else say
+
 BAN = r"VGV|ボット|プログラム|シミュレ|セル(?!フ)|JSON|物語|運命|宿命|伝説|ドラマ|まるで|命運|悲劇|死闘|激闘|魂|散っ|彼女|彼(?![方岸])|語り継|幕を|幕が|舞台|戦士|血祭|地獄|悪夢|切り札|まさに|フィクション|ゲーム|キャラ"
 
 SYSTEM = """格闘技の生中継で、放送席の 2 人が実際にしゃべった言葉を書きます。読み上げ原稿でも、説明文でもありません。試合を見ながら口から出た言葉です。
@@ -179,8 +191,8 @@ class Desk:
 
     def __init__(self, f, org, show, root, url, note=""):
         self.f, self.org, self.url, self.root = f, org, url, root
-        c = CAST[org]
-        self.mind = Mind(root, SYSTEM.format(announcer=c["announcer"][0], commentator=c["commentator"][0], announcer_who=persona(c["announcer"][1]), commentator_who=persona(c["commentator"][1]), show=show, rules=RULES[org] + note, manner=MANNER.get(org, ""), names="と".join(f.names.values())), MODEL)
+        c, self.law = CAST[org], law(org, f.card)
+        self.mind = Mind(root, SYSTEM.format(announcer=c["announcer"][0], commentator=c["commentator"][0], announcer_who=persona(c["announcer"][1]), commentator_who=persona(c["commentator"][1]), show=show, rules=steel(self.law, RULES[org] + (SUPPLY if org == "vkf" else "")) + note, manner=steel(self.law, MANNER.get(org, "")), names="と".join(f.names.values())), MODEL)
         self.said, self.dropped = [], []
 
     # ---- 声 ----
@@ -195,7 +207,7 @@ class Desk:
         for attempt in range(3):
             try:
                 lines = [{"who": SEATS[x["who"]], "say": str(x["say"]).strip(), "heat": x.get("heat", 0)} | {k: x.get(k) for k in extra} for x in json.loads(re.search(r"\{.*\}", reply, re.S)[0])["lines"]]
-                bad = [(i, why) for i, x in enumerate(lines) for why in faults(x["say"], ground, self.f.names, live, self.org)]
+                bad = [(i, why) for i, x in enumerate(lines) for why in faults(x["say"], ground, self.f.names, live, self.law)]
                 for x in lines:
                     x["voice"] = self.voice(x)
                 late = fit(lines) if fit else None
@@ -355,7 +367,7 @@ class Desk:
             y = x | {"say": say}
             if say:
                 y["voice"] = self.voice(y)
-            if not say or faults(say, x["ground"], self.f.names, True, self.org) or y["voice"]["seconds"] > most + 1:
+            if not say or faults(say, x["ground"], self.f.names, True, self.law) or y["voice"]["seconds"] > most + 1:
                 self.dropped.append((x["say"], why))
                 fixed[i] = None
             else:

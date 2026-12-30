@@ -14,7 +14,8 @@ from record import MOVES, ZONES, gap
 ORGANS = {"heart": "心臓", "lung": "肺", "liver": "肝臓", "gut": "腸"}
 FOE = {"red": "blue", "blue": "red"}
 ROOT_NAME = {"UpperArm": "肩", "Thigh": "腰", "Forearm": "ひじ", "Shin": "ひざ", "Hand": "手首", "Foot": "足首", "Head": "首"}   # 離れた部位の、つなぎ目の名
-GAUGE = {"MEN": "面", "KOTE": "小手", "DO": "胴", "TSUKI": "突き"}
+GAUGE = {"MEN": "面", "KOTE": "小手", "DO": "胴", "TSUKI": "突き", "HANSOKU": "反則"}  # HANSOKU は、相手の反則 2 回で入った一本
+FOUL = {"DROP": "手の武器を落とした", "OUT": "白線の外に出た"}
 BIG = 12.0       # weight がこの値から「大きな当たり」
 SMALL = 3.0      # これより軽い当たりは、出来事の一覧に入れない
 
@@ -158,7 +159,8 @@ def events(f):
         if d["up"]:
             out.append((d["up"], 3, f"{n[d['who']]}が立ち上がった" + (f"（カウント {d['count']}）" if d["count"] else ""), d["who"]))
     for t, who, name, good in f.points():
-        out.append((t, 3, f"{n[who]}の{GAUGE.get(name, name)}に一本" if good else f"{n[who]}に反則", who))
+        if who and name != "AIUCHI":
+            out.append((t, 3, f"{n[FOE[who]]}の反則が 2 回になり、{n[who]}に一本" if good and name == "HANSOKU" else f"{n[who]}の{GAUGE.get(name, name)}に一本" if good else f"{n[who]}に反則。{FOUL.get(name, name)}", who))
     for i, (a, _) in enumerate(f.rounds):
         out.append((a, 2, "試合開始" if f.org == "vkf" else f"第 {i + 1} ラウンド開始", None))
     return sorted(out, key=lambda e: e[0])
@@ -547,7 +549,7 @@ def ippon(f, t, name):
     s = next((s for s in x["touch"] if s["target"] == call), None) or max(x["touch"], key=lambda s: s["speed"])
     thrust = call == "TSUKI"
     a = [F.add(f"{n[who]}の{GAUGE.get(call, call)}に一本。試合開始から {f.clock(x['t'])[1]:.0f} 秒"),
-         F.add(f"当たった時の木の刀の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
+         F.add(f"当たった時の{f.people[who]['gear']}の速さは時速 {kmh(s['speed'])} キロ。一本に要るのは時速 {14 if thrust else 29} キロ以上", speed=s["speed"]),
          F.add(("当たった所は切っ先のいちばん先" if (s["from_tip"] or 0) < .02 else f"当たった所は切っ先から {s['from_tip'] * 100:.0f} センチ") + "。一本になるのは切っ先から 45 センチまでで打った時だけ")]
     if call == "DO":
         a.append(F.add("当たったのは胸か腹の脇で、横へ払った打ち。胴はこの打ち方だけが一本になる"))
@@ -559,7 +561,7 @@ def ippon(f, t, name):
     for y, q in fail[-1:]:
         why = [w for w in (f"速さが時速 {kmh(q['speed'])} キロで足りない" if q["speed"] < 8 else "", f"切っ先から {q['from_tip'] * 100:.0f} センチと、手元に近い" if (q["from_tip"] or 0) > .45 else "", f"刃筋が {q['edge']:.0f} 度ずれた" if (q["edge"] or 0) > 45 else "", *not_do(y, q)) if w]
         if why:
-            b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の木の刀も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
+            b.append(F.add(("その直前、" if x["t"] - y["t"] < 1 else f"その {x['t'] - y['t']:.0f} 秒前、") + f"{n[foe]}の{f.people[foe]['gear']}も{spot(y)}に当たっていたが、一本にならなかった。{'。'.join(why)}"))
     return {"name": name, "kind": "ippon", "t": s["t"], "last": s["t"], "to": foe, "by": who, "call": GAUGE.get(call, call), "gauge": {"speed": s["speed"], "need": 4 if thrust else 8, "tip": s["from_tip"] or 0, "edge": None if thrust else s["edge"]}, "facts": F.rows, "until": t, "chain": [],
             "beats": [{"name": "hit", "facts": a + b, "shows": "打った瞬間を、まず何も重ねずにスローで。もう 1 回、切っ先の通り道と、速さ・当たった所・刃筋の 3 つの計器を重ね、当たった所で止める"}]}
 
@@ -628,7 +630,7 @@ def pick(f, k, used, kinds=("weapon", "fist")):
 def review(f):
     """講評で振り返る場面（番組の定義の "review": true）: 試合中は時計を止めず、決着の後にまとめて見せる。時刻の順に、すべての一本と、一本にならなかったが
     試合を左右した場面を 1 つ（手足を失った瞬間。無ければ、いちばん体を変えた当たり）。一本でなく決着したら、最後はその決着のわけ。"""
-    goals = [p[0] for p in f.points() if p[3]]
+    goals = [p[0] for p in f.points() if p[3] and p[2] != "HANSOKU"]  # 反則の一本には、振り返る打ちが無い
     rows = [{"kind": "ippon", "t": t} for t in goals]
     apart = lambda t: all(abs(t - g) > 1.5 for g in goals)
     by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)
@@ -663,7 +665,7 @@ def topics(f, plan=None):
         return ippon(f, min((p[0] for p in f.points() if p[3]), key=lambda t: abs(t - c["t"])), name)
 
     out, used = {}, []
-    goals = [p[0] for p in f.points() if p[3]]
+    goals = [p[0] for p in f.points() if p[3] and p[2] != "HANSOKU"]
     by_point = bool(goals) and not re.search("COUNT|OUT|K.O", f.finish)  # 撲刀が一本で決まった
     end = ippon(f, goals[-1], "end") if by_point else why(f)
     stops = (plan or {}).get("stop", [{"kind": "ippon", "t": t} for t in (goals[:-1] if by_point else goals)])
@@ -698,7 +700,8 @@ def topics(f, plan=None):
         for i, c in enumerate(chosen):
             name = f"end{'abcdefgh'[i]}"
             made.append(end if c["kind"] == "auto" else make(c, name, f.end))
-        out["end"] = [m for m in made if m]
+        same = lambda m: end and m is not end and end in made and m["kind"] == end["kind"] == "blow" and m["t"] == end["t"]  # 決着の一撃を 2 度見せない
+        out["end"] = [m for m in made if m and not same(m)]
     if f.org == "ivf":  # 体の中の図でなく、選手の目線と外から見える傷で見せる団体
         import views
         out = {k: [views.retell(f, t) for t in rows] for k, rows in out.items()}
@@ -710,7 +713,7 @@ def tale(f):
     F = Facts()
     for s in SIDES:
         p, w = f.people[s], f.people[s]["weapon"]
-        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline'].replace('木刀', '木の刀')}", who=s)
+        F.add(f"{f.names[s]}（{p['name']}・{p['country']}）: 身長 {p['heightCm']} センチ、体重 {p['weightKg']} キロ" + (f"、{p['age']} 歳" if p["age"] else "") + (f"、{p['wins']} 勝 {p['losses']} 敗（K.O. {p['kos']}）" if p["wins"] is not None else "") + f"。{p['tagline'].replace('木刀', '木の刀' if f.card.get('division') != 'shinken' else '刀').replace('ロープ', '白線')}", who=s)
         if w:
             F.add(f"{f.names[s]}の武器は{p['gear']}。重さ {w['massKg']:.1f} キロ、長さ {w['lengthM'] * 100:.0f} センチ、重心は握りから {w['balanceM'] * 100:.0f} センチ先。" + ("刃は無く、当てて潰す武器" if w["blunt"] else "刃で斬る武器"), who=s)
         elif p["gear"]:
@@ -732,7 +735,7 @@ def totals(f, until=None):
         foe = {"red": "blue", "blue": "red"}[s]
         mine = [x for x in f.blows if x["by"] == s and x["t"] <= until]
         k = f.b.ledger(until)[s]
-        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x.get("energy", 0) for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
+        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") or any(k[0] in ("Head", "Face") for k in x.get("order", ())) for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x.get("energy", 0) for x in mine), default=0)), "parried": k["parried"] - sum(1 for q in f.b.parries if q[1] == s and q[0] < f.rounds[0][0]), "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
                   "bled": float(f.vitals[foe].at(until)["blood_lost_ml"]), "deepest": max((x["ml"] for x in mine), default=0), "points": sum(1 for t, w, _, good in f.points() if w == s and good)}
     return out
 

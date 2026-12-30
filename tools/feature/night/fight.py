@@ -58,6 +58,18 @@ def share_wounds(blows):
 HEADS = {"Chin", "Temple", "Head", "Nose", "Eye", "Neck"}
 
 
+def share_severed(blows, wounds):
+    """続けて当たった 2 回の振りの両方の窓に、同じ部位が離れた瞬間が入ることがある。離れた時刻のすぐ前に当たっていた方だけに数える。"""
+    for spot in {(x["to"], *k) for x in blows for k in x["severed"]}:
+        w = wounds[spot]
+        gone = float(w.t[int(np.flatnonzero(np.asarray(w.v["attached"]) == 0)[0])])
+        near = [x for x in blows if x["to"] == spot[0] and spot[1:] in x["severed"]]
+        own = max((x for x in near if x["t"] <= gone + .05), key=lambda x: x["t"], default=near[0])
+        for x in near:
+            if x is not own:
+                x["severed"].remove(spot[1:])
+
+
 def on_head(x):
     return x["main"]["part"] in ("Head", "Face") or x["kind"] == "fist" and x["main"]["zone"] in HEADS
 
@@ -151,8 +163,8 @@ class Fight:
         self.info = json.load(open(r + ".info.json", encoding="utf-8"))
         self.people = {s: f["person"] | {"weapon": f["weapon"], "massKg": f["massKg"], "bloodMl": f["bloodMl"], "headY": f["headY"]} for s, f in zip(SIDES, self.info["fighters"])}
         self.names = {s: p["hudName"] for s, p in self.people.items()}
-        for s, region in zip(SIDES, self.card.get("region") or ()):  # 国内の大会は、国でなく地方の代表
-            self.people[s]["country"] = f"{region}代表"
+        for s, region in zip(SIDES, self.card.get("region") or ()):  # 国内の大会は、国でなく地方の代表（regionWord が "" なら、構えなどをそのまま）
+            self.people[s]["country"] = region + self.card.get("regionWord", "代表")
         for s, gear in zip(SIDES, self.card.get("gear") or (None, None)):  # 手にはめる武器（カタール・ナックル…）の名は札に書く
             self.people[s]["gear"] = gear or self.weapon_name(s)
         self.counted = bool(self.info["countsDowns"])
@@ -192,6 +204,7 @@ class Fight:
             x["tool"] = {"足": "蹴り", "脚": "蹴り"}.get(x["tool"], x["tool"])
         for x in self.blows:
             self._effect(x)
+        share_severed(self.blows, self.wounds)
         share_wounds(self.blows)
         share_head(self.blows)
         for x in self.blows:

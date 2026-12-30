@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 HOST = os.environ.get("NIGHT_FILM", "")
-REMOTE = "D:/LegacyCFDWork/miyazaki/rt-arena-sword-snap-2-34dbd8"  # この PC の決められた作業場所の中（docs/WORKFLOW.md §5.1）
+REMOTE = os.environ.get("NIGHT_REMOTE", "D:/LegacyCFDWork/miyazaki/rt-arena-sword-snap-2-34dbd8")  # この PC の決められた作業場所の中（docs/WORKFLOW.md §5.1）
 ENGINE = os.environ.get("NIGHT_ENGINE", "v6")  # 撮る exe の置き場の名前。taken.json にも残し、exe が替われば撮り直す
 INTRO = os.environ.get("NIGHT_INTRO", ENGINE)  # 入場だけを撮る exe（試合を選んだ exe のまま、入場の動きの直しだけを入れるとき。入場と第 1 ラウンドは画が切り替わる）
 BUNDLE = 3600    # 1 束のコマ数の目安

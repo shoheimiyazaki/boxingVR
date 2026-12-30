@@ -347,6 +347,11 @@ internal static class OrgBouts
             EducationResolver.Merge(bot, mine);
         }
 
+        if (same && character.Weapon != issue)
+        {
+            KeepOnlyKnownMoves(bot, issue, character.Moves.Flows);
+        }
+
         if (IssuedWeights(org) is { } allowed)
         {
             // 選手の重みは、使ってよい型の分だけ取る（選手が持ち込んだ新しい技も、団体の一覧に名前が無ければ 0）。
@@ -370,6 +375,25 @@ internal static class OrgBouts
             Education = character.Education with { WeaponBot = bot.Count > 0 ? bot : null },
             Moves = same ? character.Moves : MiniRing.Characters.FighterMoves.None,
         };
+    }
+
+    /// <summary>
+    /// 技の名前で引く教育の欄から、渡された武器には無い技を外す: 木刀だけの技（武器カタログの種類ごとの技。だまし技・二段など）を教わった選手が、真剣之部で刀を渡されるとき。
+    /// 選手が自分で持つ技（<see cref="MiniRing.Characters.FighterMoves"/>）は、同じ扱いの武器なら付いて来るので残す。
+    /// </summary>
+    private static void KeepOnlyKnownMoves(System.Text.Json.Nodes.JsonObject bot, MiniRing.Weapons.WeaponKind issue, IReadOnlyDictionary<string, MiniRing.Motion.MoveFile> own)
+    {
+        var known = MiniRing.Bots.FormSwordsman.FormNames(issue, own).Concat(MiniRing.Bots.WeaponCatalog.Textbook(issue).FlowMoves?.Keys ?? []).ToHashSet(StringComparer.Ordinal);
+        foreach (var field in new[] { TechniqueWeights, nameof(MiniRing.Bots.WeaponStyle.Forms), nameof(MiniRing.Bots.WeaponStyle.VrForms) })
+        {
+            if (bot[field] is System.Text.Json.Nodes.JsonObject byMove)
+            {
+                foreach (var name in byMove.Select(p => p.Key).Where(name => !known.Contains(name)).ToList())
+                {
+                    byMove.Remove(name);
+                }
+            }
+        }
     }
 
     /// <summary>

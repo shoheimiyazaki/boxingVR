@@ -62,8 +62,8 @@ def do_record(show, spec, one):
     root = root_of(show, one)
     os.makedirs(f"{root}/record", exist_ok=True)
     old = cup.wounds(show, spec, one)
-    card = one["card"] | ({"wounds": old} if old else {}) | ({"region": [spec["regions"][x] for x in one["card"]["fighters"]]} if "regions" in spec else {}) | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
-    same = lambda c: {k: v for k, v in c.items() if k not in ("light", "corners")}  # 照明と服の色は見た目だけなので、変えても記録し直さない
+    card = one["card"] | ({"wounds": old} if old else {}) | ({"region": [spec["regions"][x] for x in one["card"]["fighters"]]} if "regions" in spec else {}) | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners", "regionWord") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
+    same = lambda c: {k: v for k, v in c.items() if k not in ("light", "corners", "region", "regionWord")}  # 照明と服の色は見た目だけなので、変えても記録し直さない
     if os.path.exists(f"{root}/card.json") and same(read(f"{root}/card.json")) == same(card) and os.path.exists(f"{root}/record/bout.jsonl") and os.path.getsize(f"{root}/record/bout.jsonl"):  # 1 行の結果は、終わりに書かれる
         save(f"{root}/card.json", card)
         return
@@ -200,6 +200,24 @@ def ring_call(desk, f, side, org):
 def lasts(lines, least, pad=.7, lead=.35):
     """画面 1 つの長さ: 台詞の声の合計から。"""
     return max(least, lead + sum(x["voice"]["seconds"] + .22 for x in lines) + pad)
+
+
+def faces_at(path):
+    """対戦の画面の顔を取る秒 (赤, 白): 顔の撮り（赤が上、白が下の 360x720。目はいつも同じ所に写る）で、両目が 0.3 秒続けて見え、額と頬に白い物がかぶらない所。"""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", "fps=10", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    return faces_clear(np.frombuffer(raw, np.uint8).reshape(-1, 720, 360, 3))
+
+
+def faces_clear(g):
+    out = []
+    for top in (0, 360):
+        white = g[:, top:top + 360].min(-1) > 200
+        eyes = np.minimum(white[:, 172:200, 100:155].sum((1, 2)), white[:, 172:200, 205:260].sum((1, 2)))
+        around = white[:, 130:165, 110:250].mean((1, 2)) + white[:, 205:240, 110:250].mean((1, 2))
+        score = np.pad(eyes * (around < .05), 1, mode="edge")
+        steady = np.minimum(np.minimum(score[:-2], score[1:-1]), score[2:])
+        out.append(int(steady[:max(1, len(steady) - 2)].argmax()) / 10)  # 撮りの終わりぎわは、コマが無いことがある
+    return tuple(out)
 
 
 def plan(root):
@@ -369,7 +387,7 @@ def compose(root, spec, one):
     begin = s.t
     first = spans[0]["cuts"][0]["take"]
     d = lasts([w["call"]], 5.0, .6)
-    s.card(d, TV.screen(org, TV.versus(org, f, one["label"].replace(" ", ""), face(first), look)))
+    s.card(d, TV.screen(org, TV.versus(org, f, one["label"].replace(" ", ""), (face(first), faces_at(face(first))), look)))
     s.talk([w["call"]], begin + .7)
     s.cheer(begin + .2, "cheer", cheer - 2)
     s.wipe()
