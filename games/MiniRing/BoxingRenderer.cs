@@ -105,10 +105,15 @@ public static class BoxingRenderer
 
         foreach (var npc in game.Bystanders)
         {
+            if (ReferenceEquals(npc, game.Unseen))
+            {
+                continue; // 回り込みの撮りで外した主審（影も落とさない）
+            }
+
             AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）と主審
         }
 
-        foreach (var weapon in game.Weapons)
+        foreach (var weapon in game.Weapons.Where(w => !game.IsUnseenFlag(w)))
         {
             // 武器もボクセルなので影の計算に入らない: 残っているボクセルを囲む見えない箱で影だけ落とす。
             for (var i = 0; i < weapon.Grids.Count; i++)
@@ -375,7 +380,7 @@ public static class BoxingRenderer
             }
         }
 
-        foreach (var weapon in game.Weapons)
+        foreach (var weapon in game.Weapons.Where(w => !game.IsUnseenFlag(w)))
         {
             var first = voxels.Count;
             weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.HandColor, game.WielderOf(weapon)?.Build.Form); // 素手の拳は持ち主の肌の色（小手の色）で

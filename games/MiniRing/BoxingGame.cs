@@ -1743,5 +1743,6 @@ public readonly record struct BoneBreakEvent(Fighter Victim, BodyPartKind Part, 
 /// <summary>
 /// ボクセルの物どうしが、何も壊さずにぶつかった瞬間（2026-11-12）。<paramref name="Pair"/> はぶつかった面の材質の組
 /// （金属どうし・グローブと皮膚など）、<paramref name="Strength"/> は近づく速さから決めた強さ（0..1）。
+/// <paramref name="RingOnly"/> は、音のためだけに足した当たり（硬い物どうしが欠けながらぶつかった・鳴ったばかりの所へもっと強くぶつかった）。受けの数え方（<see cref="Highlights.WeaponHighlights"/>）には入れない。
 /// </summary>
-public readonly record struct ContactSoundEvent(Vector3 Position, Audio.ContactPair Pair, float Strength, Audio.ContactResonance? Resonance = null, float Energy = -1f);
+public readonly record struct ContactSoundEvent(Vector3 Position, Audio.ContactPair Pair, float Strength, Audio.ContactResonance? Resonance = null, float Energy = -1f, bool RingOnly = false);

@@ -376,7 +376,7 @@ public sealed class WeaponHighlights
     {
         foreach (var c in game.RecentContacts)
         {
-            if (c.Pair is not (ContactPair.MetalMetal or ContactPair.MetalWood or ContactPair.WoodWood or ContactPair.WoodStone) || time < _nextParry)
+            if (c.RingOnly || c.Pair is not (ContactPair.MetalMetal or ContactPair.MetalWood or ContactPair.WoodWood or ContactPair.WoodStone) || time < _nextParry)
             {
                 continue;
             }

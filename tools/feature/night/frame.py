@@ -19,6 +19,7 @@ import shots as SH
 import tv as TV
 import views as V
 from bout import voices
+from edit import FPS
 from fight import SIDES, Fight
 from night import CROWD, URL, Part, finish_words, lasts, read, root_of, save
 
@@ -155,7 +156,7 @@ def compose(show, spec, part):
         each = d / len(shots)
         for one, t in shots:
             take = f"../../{one['id']}/clips/{t['name']}h1"
-            hit = .5 / SH.HIT_SLOW
+            hit = L.Camera(f"{s.root}/clips/{take}.cam.csv").frame(t["t"]) / FPS
             a = max(0, min(s.length(take) - each - .05, hit - each * .62))
             s.clip(take, a, a + each, look=th["look"], gain=1)
             s.cheer(s.items[-1].start + each * .6, "roar", cheer - 3)

@@ -1637,39 +1637,43 @@ public sealed partial class BoxingGame
     public IReadOnlyList<ContactSoundEvent> RecentContacts => _recentContacts;
 
     /// <summary>
-    /// 何も壊さなかった接触を、当たった音として残す（物の組の材質から音の種類、近づく速さから強さ）。同じ 2 つの物の音は 1 回の
-    /// <see cref="Step"/> に 1 つ（細かい歩ごとに触れ直しても重ねない）。壊れた接触は砕ける音・斬る音が鳴るので、ここでは鳴らさない。
+    /// 接触を、当たった音として残す（物の組の材質から音の種類、近づく速さから強さ）。同じ 2 つの物の音は 1 回の
+    /// <see cref="Step"/> に 1 つ（細かい歩ごとに触れ直しても重ねない）。体を壊した接触は砕ける音・斬る音が鳴るので、ここでは鳴らさない。
+    /// 硬い物どうし（<see cref="ContactPairs.Rings"/>）は、刃が欠けても物そのものが鳴り、鳴ったばかりでも前よりずっと強ければもう一度鳴る。
     /// </summary>
     private void NoteContact(VoxelContactResult hit)
     {
-        if (!hit.Touched || !hit.BrokeNothing || hit.ApproachSpeed < ContactSoundMinSpeed || ContactPairs.Of(hit.FaceA, hit.FaceB) is not { } pair)
+        if (!hit.Touched || hit.ApproachSpeed < ContactSoundMinSpeed || ContactPairs.Of(hit.FaceA, hit.FaceB) is not { } pair)
         {
             return;
         }
 
         var bodies = (hit.A.BodyId, hit.B.BodyId);
-        if (_contactQuiet.GetValueOrDefault(bodies) > 0f)
-        {
-            return; // 同じ 2 つの物が、鳴ったばかり（押し当てたまま・跳ね返って当たり直す）
-        }
-
         var strength = Math.Clamp(hit.ApproachSpeed / ContactFullSpeed, 0f, 1f);
-        for (var i = 0; i < _recentContacts.Count; i++)
+        var ringOnly = !hit.BrokeNothing || _contactQuiet.ContainsKey(bodies); // 同じ 2 つの物が、鳴ったばかり（押し当てたまま・跳ね返って当たり直す）
+        if (ringOnly && !(ContactPairs.Rings(pair) && strength > RingAgain * _contactRang.GetValueOrDefault(bodies).Strength))
         {
-            if (_recentContactBodies[i] == (hit.A.BodyId, hit.B.BodyId))
-            {
-                if (strength > _recentContacts[i].Strength)
-                {
-                    _recentContacts[i] = ContactAudioOf(hit, pair, strength);
-                }
-
-                return;
-            }
+            return;
         }
 
-        _recentContacts.Add(ContactAudioOf(hit, pair, strength));
-        _recentContactBodies.Add(bodies);
-        _contactQuiet[bodies] = ContactQuietSeconds;
+        if (!ringOnly)
+        {
+            _contactQuiet[bodies] = ContactQuietSeconds;
+        }
+
+        var at = _recentContactBodies.IndexOf(bodies);
+        if (at < 0)
+        {
+            _recentContacts.Add(ContactAudioOf(hit, pair, strength) with { RingOnly = ringOnly });
+            _recentContactBodies.Add(bodies);
+        }
+        else
+        {
+            var old = _recentContacts[at];
+            _recentContacts[at] = (strength > old.Strength ? ContactAudioOf(hit, pair, strength) : old) with { RingOnly = ringOnly && old.RingOnly };
+        }
+
+        _contactRang[bodies] = (MathF.Max(strength, _recentContacts[_recentContactBodies.IndexOf(bodies)].Strength), ContactQuietSeconds);
     }
 
     private ContactSoundEvent ContactAudioOf(VoxelContactResult hit, ContactPair pair, float strength) =>
@@ -1691,6 +1695,12 @@ public sealed partial class BoxingGame
     /// <summary>同じ 2 つの物の当たった音を、続けては鳴らさない間 [s]（1 回の当たりの中で跳ね返って触れ直す時間より長く、続けて打つ間より短く）。</summary>
     private const float ContactQuietSeconds = 0.2518f;
 
+    /// <summary>鳴ったばかりの硬い物どうしは、前の当たりの強さのこの倍より強くぶつかったときだけ、もう一度鳴る（軽い触れ合いの直後の本気の一振りを、無音にしない）。</summary>
+    private const float RingAgain = 1.5f;
+
+    /// <summary>物の組ごとの、鳴ったばかりの音の強さと、その音が続いているとみなす残りの時間 [s]（音のためだけに読む）。</summary>
+    private readonly Dictionary<(int, int), (float Strength, float Left)> _contactRang = [];
+
     /// <summary>物の組（剛体 id の組）ごとの、当たった音を鳴らさない残りの時間 [s]。</summary>
     private readonly Dictionary<(int, int), float> _contactQuiet = [];
 
@@ -1707,6 +1717,18 @@ public sealed partial class BoxingGame
             else
             {
                 _contactQuiet.Remove(key);
+            }
+        }
+
+        foreach (var (key, (strength, left)) in _contactRang.ToList())
+        {
+            if (left > dt)
+            {
+                _contactRang[key] = (strength, left - dt);
+            }
+            else
+            {
+                _contactRang.Remove(key);
             }
         }
     }

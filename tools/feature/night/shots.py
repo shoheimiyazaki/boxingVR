@@ -11,7 +11,7 @@ from fight import SIDES
 
 FOE = {"red": "blue", "blue": "red"}
 FROZEN = .012   # 時間を止めて回る撮りの速さ（完全な 0 は撮れない）
-HIT_SLOW, SHOW_SLOW, OPEN_SLOW = .13, .1, .16
+SHOW_SLOW, OPEN_SLOW = .1, .16
 QUIET = 3.4     # 何も起きない間がこれより長ければ、その間を抜く [s]
 LEAD, TAIL = 2.0, 1.7
 PRE, POST = 1.8, 2.8   # ラウンドの始まりの前と、終わりの後に見せる秒（ゴングとテロップの間）
@@ -149,6 +149,20 @@ def room(f, a, z):
     return round(max(need), 3)
 
 
+def open_side(f, az, el, a, z):
+    """a〜z の当たりが、体に隠れない向き [度]。元の向きから左右 24 度まで、正面から 38 度まで。"""
+    import orbit
+    hits = [x for x in f.blows if a <= x["t"] <= z]
+    if not hits:
+        return az
+    seen = [(x, np.array(x["main"]["at"], float), orbit.flesh(f, x["t"])) for x in hits]
+    total = sum(x["weight"] for x in hits) or 1
+
+    def bad(k):
+        return sum(orbit.cost(f, x["t"], p, x, k, el, 3.4, body) * x["weight"] for x, p, body in seen) / total + .008 * abs(k - az)
+    return min((k for k in range(-38, 39, 4) if abs(k - az) <= 24), key=bad)
+
+
 def live(f, events, rows, fallen=66):
     """生の区間の撮り。rows（spans の返り値）の各区間に "cuts": [{"take", "a", "z"}] を足して返す。fallen は、倒れた選手を見下ろすカメラの向き [度]。"""
     takes = []
@@ -164,6 +178,7 @@ def live(f, events, rows, fallen=66):
             else:
                 k = pair(f, **{"A": {"el": 9, "zoom": .84}, "L": {"el": 4, "az": -16, "zoom": .7}, "C": {"el": 20, "az": 20, "zoom": .82}, "R": {"el": 7, "az": 24, "zoom": .74}}[c])
                 k["zoom"] = max(k["zoom"], room(f, max(0, a), z))
+                k["az"] = open_side(f, k.get("az", 0), k["el"], a, z)
             takes.append({"name": name, "from": round(max(0, a), 3), "to": round(z + .05, 3), "faces": True} | k)
             s["cuts"].append({"take": name, "a": max(0, a), "z": z})
     return takes
@@ -284,16 +299,14 @@ def rest(f, x, name):
          "dist": 1.7 if face else 2.5, "distTo": 1.35 if face else 1.9, "fov": 38, "shake": 0}
 
 
-def hit_takes(f, topic, name):
-    """当たる瞬間: 素のスロー（1 回目）と、寄って重ね描きをする 2 回目。"""
+def hit_takes(f, topic, name, way="orbit"):
+    """当たる瞬間: 時間を止めて立体的に見せる 1 回目（way は orbit.WAYS の見せ方）と、寄って重ね描きをする 2 回目。"""
+    import orbit
     t, to = topic["t"], topic["to"]
     p = contact(f, topic)
-    base = near_side(f, t, p, to)
-    mid = p * .5 + f.place(to, "chest", t) * .3 + f.place(topic["by"], "chest", t) * .2
-    one = {"name": name + "1", "from": round(t - .5, 4), "to": round(t + .32, 4), "speed": HIT_SLOW, "on": "pair", "az": base + 14, "azTo": base - 8, "el": 9, "elTo": 6, "dist": 2.9, "distTo": 2.5, "fov": 38, "spot": spot(mid), "shake": 0}
-    az = base - 24
-    two = {"name": name + "2", "from": round(t - .4, 4), "to": round(t + .03, 4), "speed": SHOW_SLOW, "on": "pair", "az": az, "azTo": az + 6, "el": 13, "elTo": 11, "dist": 2.2, "distTo": 1.85, "fov": 38, "spot": spot(shifted(f, t, az, p * .75 + f.place(to, "chest", t) * .25, .24)), "shake": 0}
-    return [one, two]
+    az = orbit.best(f, t, p, topic, el=13)  # 当たった所が体に隠れず、武器が横に長く見える向き
+    two = {"name": name + "2", "from": round(t - .4, 4), "to": round(t + .03, 4), "speed": SHOW_SLOW, "on": "pair", "az": az - 3, "azTo": az + 3, "el": 13, "elTo": 11, "dist": 2.2, "distTo": 1.85, "fov": 38, "spot": spot(shifted(f, t, az, p * .75 + f.place(to, "chest", t) * .25, .24)), "shake": 0} | ({"hide": "referee"} if f.card.get("referee") else {})
+    return [orbit.take(f, topic, name + "1", way), two]
 
 
 def contact(f, topic):
@@ -329,13 +342,13 @@ def opening(f, x, name):
     return {"name": name, "from": round(t - .38, 4), "to": round(t + .24, 4), "speed": OPEN_SLOW, "on": "pair", "az": base - 12, "azTo": base + 8, "el": 8, "dist": 2.5, "distTo": 2.1, "fov": 38, "spot": spot(p * .7 + f.place(x["to"], "chest", t) * .3), "shake": 0}
 
 
-def films(f, topic, durs):
-    """題材の撮り。durs は区間（beats）ごとの長さ [s]。返り値は {区間: [撮り…]}。"""
+def films(f, topic, durs, way="orbit"):
+    """題材の撮り。way は当たる瞬間の見せ方。durs は区間（beats）ごとの長さ [s]。返り値は {区間: [撮り…]}。"""
     out, n = {}, topic["name"]
     for beat in topic["beats"]:
         b, d = beat["name"], durs[beat["name"]]
         if b == "hit":
-            out[b] = hit_takes(f, topic, n + "h")
+            out[b] = hit_takes(f, topic, n + "h", way)
         elif b == "inside" and topic["kind"] == "blood":  # 倒れた体（倒れていなければ、その時の体）を、上から回る
             t = topic["down"] + 1.3 if topic["down"] else topic["t"] - .3
             t = min(t, f.end + 1.0)

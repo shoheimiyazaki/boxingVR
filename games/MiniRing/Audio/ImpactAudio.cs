@@ -7,8 +7,11 @@ namespace MiniRing.Audio;
 /// <remarks><c>Wound</c> は打撃の確定しない砕け（<see cref="ImpactAudio.Gather"/>）の傷。空でなければ背景でなく主音として鳴る。</remarks>
 public sealed record ImpactCue(Vector3 Position, int Source, HitTone? Hit = null, ContactSoundEvent? Contact = null, ShatterEvent? Shatter = null, Injury Wound = default)
 {
-    /// <summary>主音として鳴らす（背景の予算を使わない）: 確定した打撃か、傷のある砕け。</summary>
-    public bool IsPrimary => Hit is not null || !Wound.IsNone;
+    /// <summary>主音として鳴らす（背景の予算を使わない）: 確定した打撃か、傷のある砕けか、背景の 1 声より大きく鳴る硬い物どうし（剣と剣の打ち合い）。</summary>
+    public bool IsPrimary => Hit is not null || !Wound.IsNone || IsRing;
+
+    /// <summary>硬い物どうしが、背景の 1 声より大きく鳴ったか（木刀・刀の打ち合い。旗の柄の触れ合いのような小さい音は背景のまま）。</summary>
+    private bool IsRing => Hit is null && Contact is { } c && ContactPairs.Rings(c.Pair) && ImpactAudio.ContactGain(c) * ContactSound.Loudness(c.Pair, c.Strength) > ImpactAudio.BackgroundVoicePeak;
 
     public static ImpactCue Touch(ContactSoundEvent contact) => new(contact.Position, 0, Contact: contact);
     public int Priority => Hit is not null ? 2 : Shatter is not null ? 1 : 0;
@@ -48,7 +51,19 @@ public sealed class ImpactAudio
         return gain + ((1f - gain) * MathF.Max(InjurySound.Severity(tone.Injury), InjurySound.CutAmount(tone.Injury))); // 速さの遅い当たりでも、断った量の分は鳴らす
     }
 
-    public static float ContactGain(ContactSoundEvent contact) => contact.Energy >= 0
+    /// <summary>硬い物どうしの音が、これより小さいエネルギー [J] の触れ合いでは弱まる（測った値: 主審が束ねて持つ旗の柄の触れ合いが 0.013 J、試合の打ち合いは 0.1〜13 J）。</summary>
+    public const float RingEnergyScale = 0.05f;
+
+    /// <summary>これより小さいピークの背景の声は聞こえないので、鳴らさず枠も使わない（−42 dB。旗の柄が 0.25 秒ごとに枠をふさいでいた）。</summary>
+    private const float InaudiblePeak = 0.008f;
+
+    /// <summary>
+    /// 接触の音の倍率。柔らかい物は運んだエネルギーから。硬い物どうし（<see cref="ContactPairs.Rings"/>）は、鳴る物の表面の速さが音の大きさになるので、近づく速さ（強さ）に比例する
+    /// （1 歩の間に渡したエネルギーは、刃が滑る・跳ねる当たりでは小さく出て、試合の打ち合いが聞こえなかった。2026-12-30）。
+    /// </summary>
+    public static float ContactGain(ContactSoundEvent contact) => ContactPairs.Rings(contact.Pair)
+        ? Math.Clamp(contact.Strength, 0f, 1f) * (contact.Energy >= 0f ? contact.Energy / (RingEnergyScale + contact.Energy) : 1f)
+        : contact.Energy >= 0
         ? contact.Energy / (ContactEnergyScale + contact.Energy)
         : MathF.Pow(Math.Clamp(contact.Strength, 0, 1), 2);
 
@@ -264,6 +279,10 @@ public sealed class ImpactAudio
                 continue;
             }
             if (Render(cue, ++_seed, style) is not { } voice)
+            {
+                continue;
+            }
+            if (Peak(voice.Pcm) < InaudiblePeak)
             {
                 continue;
             }

@@ -17,6 +17,11 @@ public static class ContactPairs
         Flesh,
     }
 
+    /// <summary>
+    /// 硬い物どうしの組か（鉄・木）。欠けても折れても、ぶつかった物そのものが鳴る（柔らかい体は、壊れれば壊れる音の方が鳴る）。
+    /// </summary>
+    public static bool Rings(ContactPair pair) => pair is ContactPair.MetalMetal or ContactPair.MetalWood or ContactPair.WoodWood;
+
     /// <summary>面の材質 <paramref name="a"/> と <paramref name="b"/> がぶつかった音の種類。</summary>
     public static ContactPair? Of(byte a, byte b)
     {

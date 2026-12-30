@@ -476,6 +476,40 @@ def test_replays_are_seen_from_the_side_without_the_referee():
     assert SH.near_side(f, 0, behind, "blue") == 0, "主審の立つ側からは撮らない"
 
 
+def standing():
+    """向き合って立つ 2 人。赤が振り下ろした剣が、白の頭に当たっている。"""
+    at = {"red": {"head": (0, 1.7, 0), "chest": (0, 1.35, 0), "pelvis": (0, 1, 0), "left": (.5, 1.35, 0), "right": (.55, 1.4, 0), "left_foot": (-.1, .08, -.15), "right_foot": (.2, .08, .15), "butt": (.45, 1.35, 0), "tip": (1.35, 1.8, .05)},
+          "blue": {"head": (1.3, 1.65, 0), "chest": (1.35, 1.3, 0), "pelvis": (1.35, 1, 0), "left": (.95, 1.1, .1), "right": (1, 1.1, -.1), "left_foot": (1.3, .08, .15), "right_foot": (1.5, .08, -.15), "butt": (1, 1.1, 0), "tip": (.6, 1.3, .3)}}
+    topic = {"name": "x", "kind": "blow", "t": 3.0, "last": 3.1, "by": "red", "to": "blue"}
+    blow = {"by": "red", "to": "blue", "t": 3.0, "weight": 1.0, "main": {"at": (1.28, 1.8, .03)}, "touch": [{"t": 3.0, "momentum": 1, "at": (1.28, 1.8, .03)}]}
+    return SimpleNamespace(card={"referee": True}, people={s: {"weapon": "Bokuto"} for s in at}, blows=[blow], place=lambda side, k, t: np.array(at[side][k], float)), topic
+
+
+def test_every_way_stops_at_the_blow_and_moves_the_camera_around_it():
+    import orbit
+    f, topic = standing()
+    for way in orbit.WAYS:
+        rows = np.array(orbit.path(f, topic, way))
+        assert (np.diff(rows[:, 0]) >= 0).all() and rows.shape[1] == 8 and np.isfinite(rows).all(), way
+        still = rows[np.abs(rows[:, 0] - 3) < 1e-6]
+        assert len(still) >= 3 * 60, f"{way}: 当たった瞬間で、3 秒より長く止まる"
+        a, z = still[0, 1:4] - still[0, 4:7], still[len(still) * 5 // 6, 1:4] - still[0, 4:7]
+        assert a @ z / np.linalg.norm(a) / np.linalg.norm(z) < .8, f"{way}: 止まっている間に、違う向きから見る"
+        assert rows[:, 2].min() > .1, f"{way}: 床の下へ入らない"
+        steps = np.linalg.norm(np.diff(rows[:, 1:4], axis=0), axis=1)
+        assert (steps > .3).sum() <= (4 if way == "three" else 0), f"{way}: カメラが飛ばない {steps.max():.2f}"
+
+
+def test_the_best_side_is_not_behind_a_body():
+    import orbit
+    f, topic = standing()
+    p, body = np.array((1.28, 1.8, .03)), orbit.flesh(f, 3)
+    az = orbit.best(f, 3, p, topic)
+    assert orbit.blocked(body, p + orbit.aim(f, 3, az, 12) * 2.4, p) < .1
+    assert orbit.blocked(body, np.array((-1.5, 1.72, 0)), p) > .5, "打った人の真後ろからは、頭が隠す"
+    assert abs(SH.open_side(f, 20, 7, 0, 9)) <= 38
+
+
 def test_the_first_frame_is_replaced_by_the_next_one():
     import edit
     frames = lambda n: iter([np.array([i]) for i in range(n)])
