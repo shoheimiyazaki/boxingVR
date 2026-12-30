@@ -100,7 +100,7 @@ TRAINED = {
  "ren-kazama": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で、作ったままに対して一本差 +0.71（95 % 区間 +0.40〜+1.02）、勝率 9 → 31 %",
  "daichi-domon": "切り上げ小手を潜り胴に替え、擦り上げ面を中心にした。使っていない 12 人 × 24 試合で一本差 +0.23（97.5 % 区間 +0.03〜+0.44）、勝率は 44 → 42 % で変わらず。その後、相手の刀を払って打つ払い面を足した。使っていない 12 人 × 24 試合で一本差 +0.61（95 % 区間 +0.39〜+0.83）、勝率 36 → 55 %。さらに、払い面を近い間合いから相手の刀を狙って払う形（Seek）に替えた。別の 12 人 × 24 試合で、相手の刀をはじけた割合 3 → 7 %、一本差 +0.16（95 % 区間 −0.07〜+0.40）、勝率 50 → 57 %",
  "toru-nagase": "二段突きを突き面に替えて中心にした。使っていない 12 人 × 8 試合で一本差 +0.92（+0.57〜+1.26）、勝率 4 → 33 %",
- "wataru-ninomiya": "作ったまま",
+ "wataru-ninomiya": "技の間合い・時計・ひねりと間の広さを選んだ。使っていない 12 人 × 8 試合で一本差 +1.90（95 % 区間 +1.51〜+2.26）、勝率 22 → 76 %",
  "shun-nikaido": "技の間合い・間の広さ・守りを選んだ。使っていない 12 人 × 8 試合で一本差 +0.76（+0.38〜+1.16）、勝率 26 → 46 %"
 }
 def fighter(f, order):
@@ -117,7 +117,7 @@ def fighter(f, order):
         'Forms': {m['id']: tune(m['id'], r) for _, r, m in f['moves']},
         'Stance': f['stance'], 'Defense': {'CounterEvaded': True, 'CounterRelease': True, 'CounterByArrival': True, 'HoldTime': .2, 'Preempt': 0, **({} if f['id'] == 'tsuyoshi-iwaki' else {'KnowForms': True, 'SeePoint': True, 'Track': True, 'Opening': .3}), **({'BlockShare': 1} if two else {})}}
     d['moves'] = [m for _, _, m in f['moves']]
-    d['record'] = [{'kind': 'made', 'league': 'vkf', 'age': f['age'], 'note': '構えの違う撲刀の選手として、体・構え・技を docs/arena/bokuto_styles_2026-12-29/make.py で作った'}, {'kind': 'education', 'date': '2026-12-29', 'physicsVersion': 180, 'logicVersion': 141, 'note': TRAINED[f['id']]}]
+    d['record'] = [{'kind': 'made', 'league': 'vkf', 'age': f['age'], 'note': '構えの違う撲刀の選手として、体・構え・技を docs/arena/bokuto_styles_2026-12-29/make.py で作った'}, {'kind': 'education', 'date': f.get('trained', '2026-12-29'), 'physicsVersion': f.get('versions', (180, 141))[0], 'logicVersion': f.get('versions', (180, 141))[1], 'note': TRAINED[f['id']]}]
     return d
 def cand(d): return {'weaponBot': d['education']['weaponBot'], 'flows': d['moves']}
 if __name__ == '__main__':

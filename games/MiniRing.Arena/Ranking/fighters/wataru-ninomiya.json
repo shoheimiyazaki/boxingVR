@@ -121,7 +121,7 @@
       "Rest": 0.4,
       "HitAndAway": {
         "Patience": 0.6,
-        "Margin": 0.25
+        "Margin": 0
       },
       "MovesFromStance": true,
       "TechniqueWeights": {
@@ -159,25 +159,31 @@
       },
       "Forms": {
         "osae-men": {
-          "Reach": 0.0,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.371,
+          "Lift": -0.012,
+          "Tilt": 0.191,
+          "Yaw": 0.202,
+          "Follow": 1,
+          "Tempo": 0.6,
+          "Twist": 0.633
         },
         "sayu-men": {
-          "Reach": 0.0,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.178,
+          "Lift": 0.043,
+          "Tilt": -0.044,
+          "Yaw": 0.428,
+          "Follow": 1,
+          "Tempo": 0.725,
+          "Twist": 1.706
         },
         "sen-kote": {
-          "Reach": 0.0,
-          "Lift": 0,
-          "Tilt": 0,
-          "Yaw": 0,
-          "Follow": 1
+          "Reach": -0.179,
+          "Lift": -0.132,
+          "Tilt": -0.082,
+          "Yaw": 0.476,
+          "Follow": 1,
+          "Tempo": 0.674,
+          "Twist": 0.951
         }
       },
       "Stance": {
@@ -819,10 +825,10 @@
     },
     {
       "kind": "education",
-      "date": "2026-12-29",
-      "physicsVersion": 180,
-      "logicVersion": 141,
-      "note": "作ったまま"
+      "date": "2026-12-30",
+      "physicsVersion": 181,
+      "logicVersion": 142,
+      "note": "技の間合い・時計・ひねりと間の広さを選んだ。使っていない 12 人 × 8 試合で一本差 +1.90（95 % 区間 +1.51〜+2.26）、勝率 22 → 76 %"
     }
   ]
 }

@@ -261,6 +261,7 @@ public sealed class KendoTests
     [TestMethod]
     [DataRow("daichi-domon")]
     [DataRow("shun-nikaido")]
+    [DataRow("wataru-ninomiya")]
     [DataRow("haruki-miyagi")]
     public void AWoodenSwordFighterCanTakeUpTheLiveBlade(string id)
     {
