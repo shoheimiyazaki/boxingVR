@@ -90,7 +90,7 @@ def words(show, spec):
     rows, dots = data(show, spec)
     everyone = {f"{i}{s}": Fight(root_of(show, one)).names[s] for i, one in enumerate(spec["fights"]) for s in SIDES}
     os.makedirs(f"{show}/close", exist_ok=True)
-    desk = WD.Desk(SimpleNamespace(names=everyone), org, spec["about"], f"{show}/close", URL)
+    desk = WD.Desk(SimpleNamespace(names=everyone, card=spec["fights"][0]["card"]), org, spec["about"], f"{show}/close", URL)
     opening = []
     for x in seated(spec["open"]):
         opening.append(x | {"voice": desk.voice(x)})
