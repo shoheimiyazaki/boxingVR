@@ -227,7 +227,7 @@ public sealed partial class BoxingGame
 
     internal void AddFlags(List<PrimitiveInstance> instances)
     {
-        foreach (var (_, cloth) in _flags)
+        foreach (var (_, cloth) in _flags.Where(f => !IsUnseenFlag(f.Pole)))
         {
             cloth.Draw(instances);
         }

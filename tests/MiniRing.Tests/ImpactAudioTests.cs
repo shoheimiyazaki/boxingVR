@@ -125,6 +125,29 @@ public sealed class ImpactAudioTests
     }
 
     [TestMethod]
+    [DataRow(ContactPair.MetalMetal)]
+    [DataRow(ContactPair.WoodWood)]
+    public void ABladeClashRingsAboveTheBackground_AndLouderTheFasterItMeets(ContactPair pair)
+    {
+        float PeakAt(float strength, float energy) =>
+            SoundAnalysis.PeakOf(new ImpactAudio().Push(0, [ImpactCue.Touch(new ContactSoundEvent(Vector3.Zero, pair, strength, Energy: energy))]).Single().Pcm);
+        var (light, firm, hard) = (PeakAt(0.3f, 0.3f), PeakAt(0.6f, 1.5f), PeakAt(0.9f, 2.6f)); // 試合で測った打ち合いの強さとエネルギー
+        Assert.IsGreaterThan(ImpactAudio.BackgroundVoicePeak, light);
+        Assert.IsGreaterThan(light, firm);
+        Assert.IsGreaterThan(firm, hard);
+        Assert.IsGreaterThan(5f * ImpactAudio.BackgroundVoicePeak, hard, "剣と剣の打ち合いは、試合の中で聞こえる主な音");
+    }
+
+    [TestMethod]
+    public void InaudibleTouchesDoNotTakeTheBackgroundFromAnAudibleOne()
+    {
+        var audio = new ImpactAudio();
+        ImpactCue At(float x, float strength, float energy, ContactPair pair) => ImpactCue.Touch(new ContactSoundEvent(new Vector3(x, 0, 0), pair, strength, Energy: energy));
+        Assert.AreEqual(0, audio.Push(0, [At(0, 0.14f, 0.013f, ContactPair.WoodWood), At(1, 0.14f, 0.013f, ContactPair.WoodWood)]).Count, "主審が束ねて持つ旗の柄の触れ合い");
+        Assert.AreEqual(1, audio.Push(0.01, [At(2, 0.6f, 5f, ContactPair.WoodFlesh)]).Count);
+    }
+
+    [TestMethod]
     public void NamedSweetSpotDoesNotAddSoundDamage()
     {
         var head = new HitEvent(null!, Hand.Left, null!, HitZone.Head, Vector3.Zero, 3.357f, 1f, 0.5f, 10f);

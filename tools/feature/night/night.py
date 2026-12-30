@@ -26,6 +26,7 @@ import edit  # noqa: E402
 import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import look as L  # noqa: E402
+import orbit  # noqa: E402
 import shots as SH  # noqa: E402
 import sounds  # noqa: E402
 import tv as TV  # noqa: E402
@@ -220,6 +221,17 @@ def faces_clear(g):
     return tuple(out)
 
 
+def ways_before(root):
+    """この試合より前の試合で使った、当たる瞬間の見せ方の数（番組を通して順に回し、続けて同じ見せ方にしない）。"""
+    show, n = os.path.dirname(root), 0
+    for one in read(f"{show}/show.json")["fights"]:
+        if one["id"] == os.path.basename(root):
+            return n
+        path = f"{show}/{one['id']}/words.json"
+        n += sum(len(rows) for rows in read(path)["tops"].values()) if os.path.exists(path) else 2
+    return n
+
+
 def plan(root):
     """撮りの一覧（語りの長さから）。返り値は (plan, takes)。"""
     f, w = Fight(root), read(f"{root}/words.json")
@@ -235,10 +247,15 @@ def plan(root):
         made = [SH.floor(f, f.rounds[int(k) - 1][1] + SH.POST, f"iv{k}")] + [SH.rest(f, x, f"aid{k}{'ab'[i]}") for i, x in enumerate(r["aids"])]
         p["rest"][k] = [x["name"] for x in made]
         takes += made
+    ways, turn = list(orbit.WAYS), ways_before(root)
     for name, t in ((t["name"], t) for rows in w["tops"].values() for t in rows):
         least = V.LEAST if t.get("view") else MIN
         durs = {b["name"]: lasts(w["topics"][name][b["name"]], max(least[b["name"]], 3.9 * len(t.get("opened", [])) if b["name"] == "open" else 0)) for b in t["beats"]}
-        made = (V if t.get("view") else SH).films(f, t, durs)
+        if t.get("view"):
+            made = V.films(f, t, durs)
+        else:
+            made = SH.films(f, t, durs, ways[turn % len(ways)])
+            turn += 1
         p["beats"][name] = {b: {"dur": durs[b], "takes": [x["name"] for x in made[b]]} for b in durs}
         takes += [x for rows in made.values() for x in rows]
     return p, takes
@@ -565,9 +582,10 @@ def replay(s, f, w, p, t, org, left):
         frame = [TV.frame(org), *clocks(item)]
         if beat == "hit":
             one, two = takes
+            turned = L.Camera(f"{s.root}/clips/{one}.cam.csv")
             n1 = s.length(one) - .02
-            s.clip(one, 0, n1, look=look, over=[*frame, TV.slow(SH.HIT_SLOW, org), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
-            s.cheer(item + .5 / SH.HIT_SLOW, "ooh", CROWD[org][1] - 9)  # 会場も大画面で同じ物を見ている
+            s.clip(one, 0, n1, look=look, over=[*frame, pace(org, turned), TV.third(org, *title_of(f, t), start=.7)], gain=-2)
+            s.cheer(item + turned.frame(t["t"]) / FPS, "ooh", CROWD[org][1] - 9)  # 会場も大画面で同じ物を見ている
             cam = L.Camera(f"{s.root}/clips/{two}.cam.csv")
             hit = cam.frame(t["t"])
             skip = max(0, hit - int(2.2 * FPS))  # 2 回目は、当たる少し前から
@@ -673,6 +691,16 @@ def held(take, last, look, stretch=1.0, skip=0):
         while True:
             yield frame.copy()
     return make
+
+
+def pace(org, cam):
+    """速さの札: 時間が止まっている間は「静止画」、動いている間は「スロー」。"""
+    still, slow = TV.slow(.01, org), TV.slow(.1, org)
+
+    def over(f, q, dur):
+        i, n = int(q * FPS), len(cam.t) - 1
+        (still if cam.t[min(n, i + 5)] == cam.t[max(0, min(n, i) - 5)] else slow)(f, q, dur)
+    return over
 
 
 def take_speed(root, take):

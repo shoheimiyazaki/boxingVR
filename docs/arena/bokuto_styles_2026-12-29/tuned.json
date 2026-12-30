@@ -98,5 +98,32 @@
   "Tempo": 1.143,
   "Twist": 0.769,
   "Seek": 0.9932
+ },
+ "osae-men": {
+  "Reach": -0.371,
+  "Lift": -0.012,
+  "Tilt": 0.191,
+  "Yaw": 0.202,
+  "Follow": 1,
+  "Tempo": 0.6,
+  "Twist": 0.633
+ },
+ "sayu-men": {
+  "Reach": -0.178,
+  "Lift": 0.043,
+  "Tilt": -0.044,
+  "Yaw": 0.428,
+  "Follow": 1,
+  "Tempo": 0.725,
+  "Twist": 1.706
+ },
+ "sen-kote": {
+  "Reach": -0.179,
+  "Lift": -0.132,
+  "Tilt": -0.082,
+  "Yaw": 0.476,
+  "Follow": 1,
+  "Tempo": 0.674,
+  "Twist": 0.951
  }
 }

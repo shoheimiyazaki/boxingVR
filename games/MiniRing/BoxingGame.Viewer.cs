@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Numerics;
 using Aigis.Render.Cinematic;
 using MiniRing.Voxels;
+using MiniRing.Weapons;
 
 namespace MiniRing;
 
@@ -13,6 +14,9 @@ public sealed partial class BoxingGame
 
     /// <summary>体を描かない人（解析の映像で、傷を隠す相手の体を外す。武器は残る。描画だけ）。</summary>
     public Fighter? Unseen { get; set; }
+
+    /// <summary>描かない主審（<see cref="Unseen"/>）の旗か。選手の体を外すときは武器を残すが、主審は旗ごと外す。</summary>
+    internal bool IsUnseenFlag(Weapon weapon) => Unseen is not null && ReferenceEquals(Unseen, Official) && _flags.Any(f => ReferenceEquals(f.Pole, weapon));
 
     /// <summary>会場の空・灯りの明るさの倍率（1 = 会場のまま）。</summary>
     public float StageDim { get; set; } = 1f;

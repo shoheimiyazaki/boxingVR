@@ -34,6 +34,7 @@ public sealed class StanceStyleTests
     [DataRow("daichi-domon")]
     [DataRow("toru-nagase")]
     [DataRow(TwoSwords)]
+    [DataRow("wataru-ninomiya")]
     public void AMoveStartsFromAndReturnsToTheFightersOwnStance(string id)
     {
         var c = Ranked(id);
@@ -62,6 +63,7 @@ public sealed class StanceStyleTests
     [DataRow("tsuyoshi-iwaki")]
     [DataRow("daichi-domon")]
     [DataRow(TwoSwords)]
+    [DataRow("wataru-ninomiya")]
     public void AFighterStaysAtTheLineWhileWaiting(string id)
     {
         using var game = new BoxingGame(seed: 1, corners: Corners(id, "dongwook-park", 1), rules: TvShowRules.Rules(1, 10f, Vkf));

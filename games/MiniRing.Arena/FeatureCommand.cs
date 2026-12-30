@@ -49,12 +49,14 @@ internal static class FeatureCommand
     /// redCam / blueCam / seat2Cam は頭に付けたカメラ（頭の向きのまま。Gaze だけ相手へ目を向ける。倒れれば一緒に倒れる。Steady は揺れの収まりの速さ。Lift は頭の上へ持ち上げる高さ [m]。Tilt・Pan は下・左へ目を向ける角 [度]、To があればそこまで動かす）。Dim は会場の明るさの倍率、Lamp は手持ちの灯りの明るさ。
     /// Peel 1 は皮膚と服、2 は筋肉も外して描く（PeelSeat の席だけ、Ghost は外した物の薄さ）。Cut（redHead・blueLegs…）はその所を通る縦の面で切った断面（CutAz は面の向き、CutOff は面のずれ [m]）。
     /// Faces なら、両選手の顔に付けたカメラ（左が赤、右が青。<see cref="FaceCam"/>）を <c>&lt;名前&gt;.face.mp4</c> にも撮る。
-    /// Hide（red・blue）はその選手の体を描かない（武器は残る。傷を隠す相手を外す）。
+    /// Hide（red・blue）はその選手の体を描かない（武器は残る。傷を隠す相手を外す）。referee は主審を旗ごと外す（回り込むカメラが主審の側へ行く撮り）。
     /// Spot（物理の座標 [m]。--clinic の記録の当たった点）があれば、向きは On のまま、その点を中心に写す。
+    /// Path は 1 コマごとの行（試合の秒・カメラの場所 xyz・見る点 xyz・画角 [度]。物理の座標 [m]）。秒が同じ行が続く間は時間が止まり、カメラだけが動く。
+    /// 速さもカメラもこの行のとおりで、From・To は行の始めと終わりの秒、Speed は音の消え方の目安にだけ使う。
     /// </summary>
     internal sealed record Take(string Name, float From, float To, float Speed = 1f, string On = "pair", float Az = 0f, float? AzTo = null, float El = 18f, float? ElTo = null,
         float? Dist = null, float? DistTo = null, float Zoom = 1f, float? ZoomTo = null, float Fov = 40f, float Rise = 0f, float Follow = 3f, float Shake = 1f, bool Fixed = false, float[]? Eye = null, float[]? Look = null, float[]? EyeTo = null, float[]? LookTo = null,
-        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f, float[]? Spot = null, string? Hide = null, bool Faces = false);
+        float Dim = 1f, float Lamp = 0f, float LampAngle = 26f, float Gaze = 0.55f, float Steady = 9f, float Tilt = 0f, float? TiltTo = null, float Pan = 0f, float? PanTo = null, float Lift = 0f, int Peel = 0, int PeelSeat = -1, float Ghost = 0f, string? Cut = null, float CutAz = 0f, float CutOff = 0f, float[]? Spot = null, string? Hide = null, bool Faces = false, float[][]? Path = null);
 
     public static int Run(Options o)
     {
@@ -561,7 +563,12 @@ internal static class FeatureCommand
             _track = new StreamWriter(Path.Combine(directory, take.Name + ".track.csv"));
             _camera = new StreamWriter(Path.Combine(directory, take.Name + ".cam.csv"));
             _camera.WriteLine(FeatureRecord.CameraHeader);
-            _audio = new float[(int)((((take.To - take.From) / take.Speed) + 3f) * HitSound.SampleRate)];
+            if (take.Path is { } path && (path.Length == 0 || path.Any(row => row.Length != 8 || !row.All(float.IsFinite)) || path.Zip(path.Skip(1)).Any(p => p.Second[0] < p.First[0])))
+            {
+                throw new ArgumentException($"撮り {take.Name} の path は、秒の順の [秒, 場所 xyz, 見る点 xyz, 画角] の行です。");
+            }
+
+            _audio = new float[(int)(((take.Path is { } rows ? rows.Length / (float)fps : (take.To - take.From) / take.Speed) + 3f) * HitSound.SampleRate)];
             _site = new SiteStem(_audio, live: false);
         }
 
@@ -569,7 +576,28 @@ internal static class FeatureCommand
 
         public Vector3 EarRight { get; private set; }
 
-        private float At(float t) => (t - Take.From) / Take.Speed;
+        /// <summary>試合の秒 <paramref name="t"/> が、撮りの何秒目か（<see cref="Take.Path"/> なら、その秒に届いた最初のコマ）。</summary>
+        private float At(float t)
+        {
+            if (Take.Path is not { } path)
+            {
+                return (t - Take.From) / Take.Speed;
+            }
+
+            if (t < path[0][0])
+            {
+                return -1f;
+            }
+
+            var (lo, hi) = (0, path.Length);
+            while (lo < hi)
+            {
+                var mid = (lo + hi) / 2;
+                (lo, hi) = path[mid][0] < t ? (mid + 1, hi) : (lo, mid);
+            }
+
+            return lo / (float)_fps;
+        }
 
         /// <summary>時刻 <paramref name="t"/>（試合の秒）の音。撮りの始めより前の音は入れない。</summary>
         public void Sound(float t, byte[] pcm)
@@ -594,7 +622,7 @@ internal static class FeatureCommand
 
         public void Advance(float t) => _site.Advance(MathF.Max(0f, At(t)), Dt / Take.Speed);
 
-        public bool Wants(float t) => _frames / (float)_fps <= At(t) + 1e-4f && t < Take.To;
+        public bool Wants(float t) => Take.Path is { } path ? _frames < path.Length && path[_frames][0] <= t + 1e-4f : _frames / (float)_fps <= At(t) + 1e-4f && t < Take.To;
 
         /// <summary>顔のカメラの 1 枚の一辺 [px]（赤が上、青が下の 2 枚を縦に並べて 1 本にする）。</summary>
         internal const int FacePixels = 360;
@@ -641,7 +669,7 @@ internal static class FeatureCommand
         {
             var cam = Take.On.EndsWith("Cam", StringComparison.Ordinal);
             game.EyesOf = cam ? Subject(game, Take.On).Self : null;
-            game.Unseen = Take.Hide is { } hidden ? Subject(game, hidden).Self : null;
+            game.Unseen = Take.Hide switch { null => null, "referee" => game.Official, var hidden => Subject(game, hidden).Self };
             game.StageDim = Take.Dim;
             game.ViewLamp = Take.Lamp > 0f ? (cam ? _head + (_forward * 0.4f) + new Vector3(0f, 0.12f, 0f) : DisplaySpace.Standard.ToPhysics(eye), cam ? _forward : Vector3.Normalize(_mid - DisplaySpace.Standard.ToPhysics(eye)), Take.Lamp, Take.LampAngle) : null;
             (Vector3, Vector3)? cut = null;
@@ -716,6 +744,13 @@ internal static class FeatureCommand
             float Lerp(float from, float? to) => from + (((to ?? from) - from) * ease);
             var dt = 1f / _fps;
             var first = _frames == 0;
+            if (Take.Path is { } path)
+            {
+                var row = path[Math.Min(_frames, path.Length - 1)];
+                _mid = new Vector3(row[4], row[5], row[6]);
+                return DisplaySpace.Standard.Camera(TvDirector.InsideCage(game.Layout, new Vector3(row[1], row[2], row[3])), _mid, Vector3.UnitY, row[7] * MathF.PI / 180f, aspect, 0.02f, 30f, TvDirector.CameraMargin);
+            }
+
             if (Take.On.EndsWith("Cam", StringComparison.Ordinal))
             {
                 return HeadCamera(game, aspect, dt, first);

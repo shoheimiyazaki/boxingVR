@@ -46,7 +46,7 @@ public sealed class ImmediateImpactTests
     public void BackgroundHasAnActiveVoiceLimitAndASummedAmplitudeBudget()
     {
         var audio = new ImpactAudio();
-        var cues = Enumerable.Range(0, 100).Select(i => ImpactCue.Touch(new ContactSoundEvent(Vector3.UnitX * i, ContactPair.MetalMetal, 1f))).ToArray();
+        var cues = Enumerable.Range(0, 100).Select(i => ImpactCue.Touch(new ContactSoundEvent(Vector3.UnitX * i, ContactPair.WoodFlesh, 1f))).ToArray();
         var voices = audio.Push(0, cues);
         Assert.IsTrue(voices.Count <= ImpactAudio.MaxBackgroundVoices);
         Assert.IsTrue(voices.Sum(v => SoundAnalysis.PeakOf(v.Pcm)) <= ImpactAudio.BackgroundPeakBudget + 0.001f);
@@ -76,7 +76,7 @@ public sealed class ImmediateImpactTests
         var pcm = HitSound.Synthesize(new HitTone(1f, 1f, HitTarget.Body), 7);
         var landing = audio.LimitBackground(0, pcm);
         Assert.IsNotNull(landing);
-        var contact = ImpactCue.Touch(new ContactSoundEvent(Vector3.UnitX, ContactPair.MetalMetal, 1f));
+        var contact = ImpactCue.Touch(new ContactSoundEvent(Vector3.UnitX, ContactPair.WoodFlesh, 1f));
         var background = audio.Push(0, [contact]).Single();
         Assert.IsTrue(SoundAnalysis.PeakOf(landing) + SoundAnalysis.PeakOf(background.Pcm) <= ImpactAudio.BackgroundPeakBudget + 0.001f);
         Assert.IsNull(audio.LimitBackground(0, pcm));
