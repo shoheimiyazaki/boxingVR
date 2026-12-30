@@ -51,7 +51,7 @@ def treated(org, fight, rows):
                 for a in ((x0, 184, x1, 187), (x0, 265, x1, 268), (x0, 184, x0 + 3, 268), (x1 - 3, 184, x1, 268)):
                     box(f, *a, NAVY, k)
             ink(f, fight.people[s]["name"], 48, (x0 + x1) / 2, 226, "mm", WHITE if s == "red" else INK, k, weight=700, most=700)
-            for i, (a, b) in enumerate((("止血・輸血", "済み"), ("木刀", "新しい物に交換"))):
+            for i, (a, b) in enumerate((("止血・輸血", "済み"), ("刀" if fight.card.get("division") == "shinken" else "木刀", "新しい物に交換"))):
                 y, q = 322 + i * 76, ease((t - .6 - i * .2) / .4)
                 ink(f, a, 36, x0 + 16, y, "lm", NAVY, q, SANS, 600)
                 ink(f, b, 40, x1 - 16, y, "rm", INK, q, weight=700)

@@ -15,7 +15,7 @@ import english as EN  # noqa: E402
 import facts as F  # noqa: E402
 import farm  # noqa: E402
 import night as N  # noqa: E402
-from fight import LOOSE, Fight, Table, awake, broken, share_head, share_wounds  # noqa: E402
+from fight import LOOSE, Fight, Table, awake, broken, share_head, share_severed, share_wounds  # noqa: E402
 import look as L  # noqa: E402
 import shots as SH  # noqa: E402
 import words as WD  # noqa: E402
@@ -201,6 +201,14 @@ def test_a_wound_belongs_to_the_blow_that_took_the_flesh():
     pin = {"to": "blue", "t": 10.2, "last": 10.5, "wounds": {waist: 47.0}, "bleed": 47.0, "cut": {waist: {"腸": 90.0}}}
     share_wounds([push, pin])
     assert push["wounds"] == {} and push["bleed"] == 0 and pin["wounds"] == {waist: 47.0}
+
+
+def test_a_limb_comes_off_only_once():
+    arm = ("UpperArm", "right")
+    first, second = ({"to": "blue", "t": t, "severed": [arm]} for t in (22.98, 23.81))
+    gone = lambda at: {("blue", *arm): Table([{"t": t, "attached": on} for t, on in ((0, 1), (at, 0), (30, 0))], ["attached"])}
+    share_severed([first, second], gone(23.85))
+    assert first["severed"] == [] and second["severed"] == [arm], "離れた時刻のすぐ前に当たった方だけ"
 
 
 def test_two_punches_at_once_do_not_swap_their_effects():

@@ -62,8 +62,8 @@ def do_record(show, spec, one):
     root = root_of(show, one)
     os.makedirs(f"{root}/record", exist_ok=True)
     old = cup.wounds(show, spec, one)
-    card = one["card"] | ({"wounds": old} if old else {}) | ({"region": [spec["regions"][x] for x in one["card"]["fighters"]]} if "regions" in spec else {}) | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
-    same = lambda c: {k: v for k, v in c.items() if k not in ("light", "corners")}  # 照明と服の色は見た目だけなので、変えても記録し直さない
+    card = one["card"] | ({"wounds": old} if old else {}) | ({"region": [spec["regions"][x] for x in one["card"]["fighters"]]} if "regions" in spec else {}) | {"seed": one["seed"]} | {k: spec[k] for k in ("hall", "light", "cloth", "corners", "regionWord") if k in spec} | ({"gear": one["gear"]} if "gear" in one else {})
+    same = lambda c: {k: v for k, v in c.items() if k not in ("light", "corners", "region", "regionWord")}  # 照明と服の色は見た目だけなので、変えても記録し直さない
     if os.path.exists(f"{root}/card.json") and same(read(f"{root}/card.json")) == same(card) and os.path.exists(f"{root}/record/bout.jsonl") and os.path.getsize(f"{root}/record/bout.jsonl"):  # 1 行の結果は、終わりに書かれる
         save(f"{root}/card.json", card)
         return
