@@ -6,7 +6,7 @@ def fighter(K, cut, move, pose, DOWN, LEFT, RIGHT, FWDUP):
     MEN = (0, -.2, 1)
     guard = dict(Pose=pose(-.24, -.16, .74, .14, .52, 0), Left=pose(.26, -.10, .70, -.20, .55, 0), Turn=.05)
     return dict(id='wataru-ninomiya', name='二宮 航', reading='ニノミヤ ワタル', hud='ワタル', age=27, two=True, trained='2026-12-30', versions=(181, 142),
-        tagline='二刀中段。癖「正面から詰める」真っすぐ前に来る。横へ外せ・得意技「押さえ面」',
+        tagline='二刀中段。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「押さえ面」',
         skin=(.82, .66, .52), hair=(.08, .07, .07), style='Full', hairPart='hair.7', beard=None, jaw=1.05, faceWidth=1.03, noseWidth=.97, height=1.01, arms=1.05, legs=1.02, muscle=1.08, textbook='swarmer',
         stance=guard, base={'Rest': 0.4, 'HitAndAway': {'Patience': 0.6, 'Margin': 0}},
         moves=[
