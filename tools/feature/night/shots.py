@@ -224,18 +224,47 @@ def joint(f, side, part, lr, t):
 
 
 # ---- 紹介・休み・解析の撮り ----
+def intruding(f, side, eye, look, a, z):
+    """a〜z の間に、相手の体と武器が、撮る選手より手前でどれだけ大きく画面に入るか（1 / カメラからの距離 [m]、入らなければ 0）。"""
+    most, foe = 0.0, FOE[side]
+    for t in np.arange(a, z + .01, .1):
+        P = lambda k: np.array(f.place(foe, k, t), float)
+        chest, hands, tip = P("chest"), (P("left"), P("right")), P("tip")
+        body = [P("head"), P("pelvis")] + [chest + (h - chest) * u for h in hands for u in (0, .35, .7, 1)] + [hands[1] + (tip - hands[1]) * u for u in (.25, .5, .75, 1)]
+        front = look - eye
+        far = float(np.linalg.norm(front))
+        front = front / far
+        right = np.cross(front, [0, 1, 0])
+        right /= np.linalg.norm(right)
+        up = np.cross(right, front)
+        for q in body:
+            d = q - eye
+            deep = float(d @ front)
+            if .05 < deep < far and abs(d @ right) < deep * .72 + .1 and abs(d @ up) < deep * .42 + .1:  # 画角 38 度の外へ、腕の太さの分だけ広く見る
+                most = max(most, 1 / deep)
+    return most
+
+
 def tale(f, side, dur, name):
     """名乗りの間の選手: 体を画面の片側に置き、空いた側に札を出す。"""
     a, z = (.6, 3.8) if side == "red" else (4.2, 7.4)
     top = f.rounds[0][0]
     a, z = a * top / 8, z * top / 8
-    az = 62 if side == "red" else -62
     t = (a + z) / 2
     h = f.place(side, "head", t)
     p = f.place(side, "chest", t) * .6 + f.place(side, "pelvis", t) * .4
-    size = max(1.0, (h[1] - 2.2) / 1.75)  # 背の高い選手は引く
+    reach = max(float(f.place(side, k, x)[1]) for x in np.arange(a, z, .1) for k in ("left", "right"))
+    size = max(1.0, (h[1] - 2.2) / 1.75, (reach - 2.2) / 1.9)  # 背の高い選手と、腕を頭の上へ上げる選手は引く
     off = .62 * size * (1 if side == "red" else -1)
-    return {"name": name, "from": round(a, 3), "to": round(z, 3), "speed": round((z - a) / dur, 4), "on": "pair", "az": az, "azTo": az * .8, "el": 4, "elTo": 7, "dist": round(2.65 * size, 3), "distTo": round(2.4 * size, 3), "fov": 38, "spot": spot(shifted(f, t, az, p, off)), "fixed": True, "shake": 0}
+
+    turn = lambda az: .8 if abs(az) > 45 else 1.25  # 横から撮る時は、顔の見える正面の側へ回る
+
+    def seen(az):  # 始めと終わりの向きの両方で見る
+        look = shifted(f, t, az, p, off)
+        return max(intruding(f, side, look + (heading(f, a, az * k) * math.cos(math.radians(el)) + np.array([0, math.sin(math.radians(el)), 0])) * far * size, look, a, z) for k, el, far in ((1, 4, 2.65), (turn(az), 7, 2.4)))
+    # 顔が見える正面寄り（62 度）から始めて、相手の体が手前に入らなくなる所まで横へ回る
+    az = min((x * (1 if side == "red" else -1) for x in range(62, 26, -5)), key=lambda x: (round(seen(x), 1), -abs(x)))
+    return {"name": name, "from": round(a, 3), "to": round(z, 3), "speed": round((z - a) / dur, 4), "on": "pair", "az": az, "azTo": round(az * turn(az), 1), "el": 4, "elTo": 7, "dist": round(2.65 * size, 3), "distTo": round(2.4 * size, 3), "fov": 38, "spot": spot(shifted(f, t, az, p, off)), "fixed": True, "shake": 0}
 
 
 def floor(f, a, name, seconds=9.0):

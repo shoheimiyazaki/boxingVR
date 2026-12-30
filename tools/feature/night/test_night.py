@@ -399,12 +399,13 @@ def test_punches_are_in_joules_only_for_ivf_and_wvc():
 
 
 def test_weapon_blows_without_an_energy_are_still_counted():
-    blow = {"by": "red", "t": 1.0, "speed": 10.0, "ml": 0}
-    table = {"swings": 1, "parried": 0}
-    f = SimpleNamespace(blows=[blow], end=2.0, points=lambda: [], b=SimpleNamespace(downs=[], ledger=lambda t: {"red": table, "blue": table}), vitals=dict.fromkeys(("red", "blue"), SimpleNamespace(at=lambda t: {"blood_lost_ml": 0})))
-    was, F.spot = F.spot, lambda x: "頭"
+    blow = {"by": "red", "t": 1.0, "speed": 10.0, "ml": 0, "order": [("Chest", ""), ("Head", "")]}
+    table = {"swings": 1, "parried": 3}
+    f = SimpleNamespace(blows=[blow], end=2.0, points=lambda: [], rounds=[(.5, 2.0)], b=SimpleNamespace(downs=[], parries=[(.2, "red", 1.0), (.9, "red", 1.0)], ledger=lambda t: {"red": table, "blue": table}), vitals=dict.fromkeys(("red", "blue"), SimpleNamespace(at=lambda t: {"blood_lost_ml": 0})))
+    was, F.spot = F.spot, lambda x: "胸"
     try:
         assert (F.totals(f)["red"]["fastest"], F.totals(f)["red"]["hardest"]) == (36, 0)
+        assert (F.totals(f)["red"]["head"], F.totals(f)["red"]["parried"]) == (1, 2), "振り抜いて頭にも届いた打ちは数え、始まる前の受けは数えない"
     finally:
         F.spot = was
 
@@ -488,6 +489,15 @@ def test_an_arm_stretched_at_the_camera_is_in_the_way():
     head, eye, chest = np.array([0, 1.7, 0.]), np.array([0, 1.7, .62]), np.array([0, 1.3, 0.])
     jab, low = np.array([0, 1.7, .6]), np.array([.3, 1.0, .1])
     assert V.in_the_way(head, eye, chest, [low, jab]) < .05 < .3 < V.in_the_way(head, eye, chest, [low, low * [-1, 1, 1]])
+
+
+def test_the_foe_in_front_of_the_lens_is_counted():
+    at = {"head": (0, 1.7, 0), "chest": (0, 1.3, 0), "pelvis": (0, 1, 0), "left": (.2, 1.2, .3), "right": (-.2, 1.2, .3), "tip": (0, 1.5, 1.2)}
+    f = SimpleNamespace(place=lambda side, k, t: np.array(at[k], float))
+    look = np.array([0, 1.3, 3.])
+    behind = SH.intruding(f, "red", np.array([0, 1.4, -.6]), look, 0, .1)
+    aside = SH.intruding(f, "red", np.array([2.5, 1.4, 4.]), np.array([0, 1.3, 4.]), 0, .1)
+    assert behind > 1 and aside == 0, "相手の背中越しなら手前に大きく入り、横からなら入らない"
 
 
 if __name__ == "__main__":

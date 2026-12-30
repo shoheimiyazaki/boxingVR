@@ -202,6 +202,12 @@ def lasts(lines, least, pad=.7, lead=.35):
     return max(least, lead + sum(x["voice"]["seconds"] + .22 for x in lines) + pad)
 
 
+def faces_at(f, cut):
+    """対戦の画面の顔を取る、撮りの始めからの秒 (赤, 白)。試合の始まる前で、自分の腕が顔をいちばん隠していない時刻。"""
+    a, z = cut["a"] + .1, min(cut["z"], f.rounds[0][0])
+    return tuple((V.clear(f, s, True, a, z) or a + .9) - cut["a"] for s in SIDES)
+
+
 def plan(root):
     """撮りの一覧（語りの長さから）。返り値は (plan, takes)。"""
     f, w = Fight(root), read(f"{root}/words.json")
@@ -369,7 +375,7 @@ def compose(root, spec, one):
     begin = s.t
     first = spans[0]["cuts"][0]["take"]
     d = lasts([w["call"]], 5.0, .6)
-    s.card(d, TV.screen(org, TV.versus(org, f, one["label"].replace(" ", ""), face(first), look)))
+    s.card(d, TV.screen(org, TV.versus(org, f, one["label"].replace(" ", ""), (face(first), faces_at(f, spans[0]["cuts"][0])), look)))
     s.talk([w["call"]], begin + .7)
     s.cheer(begin + .2, "cheer", cheer - 2)
     s.wipe()

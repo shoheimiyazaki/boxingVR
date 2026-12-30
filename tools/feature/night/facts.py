@@ -700,7 +700,8 @@ def topics(f, plan=None):
         for i, c in enumerate(chosen):
             name = f"end{'abcdefgh'[i]}"
             made.append(end if c["kind"] == "auto" else make(c, name, f.end))
-        out["end"] = [m for m in made if m]
+        same = lambda m: end and m is not end and end in made and m["kind"] == end["kind"] == "blow" and m["t"] == end["t"]  # 決着の一撃を 2 度見せない
+        out["end"] = [m for m in made if m and not same(m)]
     if f.org == "ivf":  # 体の中の図でなく、選手の目線と外から見える傷で見せる団体
         import views
         out = {k: [views.retell(f, t) for t in rows] for k, rows in out.items()}
@@ -734,7 +735,7 @@ def totals(f, until=None):
         foe = {"red": "blue", "blue": "red"}[s]
         mine = [x for x in f.blows if x["by"] == s and x["t"] <= until]
         k = f.b.ledger(until)[s]
-        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x.get("energy", 0) for x in mine), default=0)), "parried": k["parried"], "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
+        out[s] = {"swings": k["swings"], "landed": len(mine), "head": sum(spot(x) in ("頭", "こめかみ", "あご", "鼻", "目", "首") or any(k[0] in ("Head", "Face") for k in x.get("order", ())) for x in mine), "fastest": kmh(max((x["speed"] for x in mine), default=0)), "hardest": round(max((x.get("energy", 0) for x in mine), default=0)), "parried": k["parried"] - sum(1 for q in f.b.parries if q[1] == s and q[0] < f.rounds[0][0]), "downs": sum(1 for d in f.b.downs if d["who"] == foe and d["t"] <= until),
                   "bled": float(f.vitals[foe].at(until)["blood_lost_ml"]), "deepest": max((x["ml"] for x in mine), default=0), "points": sum(1 for t, w, _, good in f.points() if w == s and good)}
     return out
 

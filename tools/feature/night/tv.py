@@ -531,7 +531,13 @@ def versus(org, fight, label, faces, look=""):
 
 
 def decode_raw(path, at, look):
+    """2 人の顔を縦に並べた 1 コマ。path を (道, (赤の秒, 白の秒)) にすれば、顔ごとに別の時刻から取る。"""
     import subprocess
+    if isinstance(path, tuple):
+        two = [next(decode_raw(path[0], t, look), None) for t in path[1]]
+        if all(g is not None for g in two):
+            yield np.concatenate([two[0][:360], two[1][360:]])
+        return
     vf = ["-vf", look] if look else []
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{at:.3f}", "-i", path, *vf, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     if len(raw) >= 360 * 720 * 3:
