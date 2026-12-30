@@ -162,12 +162,12 @@ def shoulder(s):
 
 
 def rise(s):
-    """床の近くから見上げ、止めたまま真上まで上がる（間合いと剣の線が、上から見える）。"""
+    """腰の高さから見て、止めたまま真上まで上がる（間合いと剣の線が、上から見える）。会場に天井は無いので、見上げはしない。"""
     def pose(t, k, u):
         if k == 0:
-            return s.az - 10 * s.way * (1 - u), -14, mix(2.7, 2.3, u), s.mid
+            return s.az - 10 * s.way * (1 - u), 4, mix(2.5, 2.1, u), s.mid
         if k == 1:
-            return s.az + 50 * s.way * ease(u), mix(-14, 78, u), mix(2.3, 2.7, u), s.mid
+            return s.az + 50 * s.way * ease(u), mix(4, 78, u), mix(2.1, 2.7, u), s.mid
         return s.az + (50 + 12 * u) * s.way, mix(78, 40, u), 2.7, s.mid
     return pose
 
@@ -188,12 +188,25 @@ def chase(s):
 
 
 def victim(s):
-    """打たれた側の目の前から、来る剣を見て、止めたまま外へ抜けて全体を見る。"""
-    def eye(t):
+    """打たれた側の目の高さ（近すぎれば頭のすぐ上）から、打ってくる相手を見て、止めたまま外へ抜けて全体を見る。"""
+    def eye(t, way=None):
         head, go = s.at(s.to, "head", t), s.at(s.by, "chest", t) - s.at(s.to, "head", t)
         go[1] = 0
-        return head + go / max(1e-6, float(np.linalg.norm(go))) * .24 + [0, .05, 0]
-    face = lambda t: s.at(s.by, "head", t) * .45 + s.at(s.by, "tip", t) * .3 + s.at(s.by, "chest", t) * .25
+        go /= max(1e-6, float(np.linalg.norm(go)))
+        ahead, aside, up = way or spot
+        return head + go * ahead + np.array([go[2], 0, -go[0]]) * aside + [0, up, 0]
+
+    def face(t):
+        return s.at(s.by, "head", t) * .5 + s.at(s.by, "chest", t) * .5
+
+    def crowd(way):  # 自分の武器・腕がレンズのすぐ前に来ない所、相手の顔まで離れた所。顔の真ん前にいちばん近い所を選ぶ
+        bad = .5 * sum(abs(v) for v in way)
+        for t in np.linspace(s.t - BEFORE, s.t, 7):
+            e = eye(t, way)
+            own = [s.at(s.to, "butt", t) + (s.at(s.to, "tip", t) - s.at(s.to, "butt", t)) * u for u in np.linspace(0, 1, 9)] + [s.at(s.to, k, t) for k in ("left", "right")]
+            bad += max(0, .4 - min(float(np.linalg.norm(q - e)) for q in own)) * 3 + max(0, 1.1 - float(np.linalg.norm(face(t) - e))) * 1.5
+        return bad
+    spot = min(((a, x, u) for a, u in ((.24, .05), (.1, .3), (-.1, .34), (-.35, .36), (-.6, .4)) for x in (-.3, 0, .3)), key=crowd)
     far = face(s.t)
 
     def pose(t, k, u):
