@@ -500,6 +500,15 @@ def test_the_foe_in_front_of_the_lens_is_counted():
     assert behind > 1 and aside == 0, "相手の背中越しなら手前に大きく入り、横からなら入らない"
 
 
+def test_the_portrait_is_taken_while_both_eyes_are_seen():
+    g = np.full((12, 720, 360, 3), 90, np.uint8)
+    for k in (2, 7, 8, 9):  # 赤: 2 コマ目は一瞬だけ
+        g[k, 180:190, 110:150] = g[k, 180:190, 210:250] = 255
+    g[:, 540:550, 110:150] = 255  # 白: 片目はいつも見え、もう片目は 4〜6 コマ目だけ
+    g[4:7, 540:550, 210:250] = 255
+    assert N.faces_clear(g) == (.8, .5)
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):
