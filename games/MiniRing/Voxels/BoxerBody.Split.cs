@@ -336,39 +336,6 @@ public sealed partial class BoxerBody
         return (whole * section, section);
     }
 
-    /// <summary>計測用: 関節の面の組のセルを、側・材質ごとに、数・骨に接する数・外の面の数・1 セルの保持力で並べる。</summary>
-    internal IEnumerable<string> DescribeJoint(int parent, int child)
-    {
-        var pairs = _jointContacts[(parent, child)];
-        foreach (var (side, cells) in new[] { ("parent", pairs.Select(p => (Layer: p.ParentLayer, Cell: p.ParentCell))), ("child ", pairs.Select(p => (Layer: p.ChildLayer, Cell: p.ChildCell))) })
-        {
-            foreach (var group in cells.Distinct().GroupBy(c => c.Layer.Grid.Palette[c.Layer.Grid.MaterialAt(c.Cell)].Name))
-            {
-                var (bone, surface) = (0, 0);
-                foreach (var (layer, cell) in group)
-                {
-                    var grid = layer.Grid;
-                    var (x, y, z) = grid.Coordinates(cell);
-                    var (nx, ny, nz) = grid.Dimensions;
-                    var near = false;
-                    for (var d = 0; d < 27; d++)
-                    {
-                        var (px, py, pz) = (x + (d % 3) - 1, y + (d / 3 % 3) - 1, z + (d / 9) - 1);
-                        near |= px >= 0 && py >= 0 && pz >= 0 && px < nx && py < ny && pz < nz && grid.Palette[grid.At(px, py, pz)].Tissue == VoxelTissue.Bone;
-                    }
-
-                    bone += near ? 1 : 0;
-                    surface += grid.IsOriginalSurfaceAt(cell) ? 1 : 0;
-                }
-
-                var first = group.First();
-                yield return $"{side} {group.Key,-12} cells {group.Count(),3}, touching bone {bone,3}, outer {surface,3}, {CellHold(first.Layer, first.Cell).Hold:0} N each, cell {first.Layer.Grid.CellSize * 1000f:0.0} mm";
-            }
-        }
-
-        yield return $"pairs {pairs.Length}, bone-bone {pairs.Count(p => p.ParentLayer.Grid.Palette[p.ParentLayer.Grid.MaterialAt(p.ParentCell)].Tissue == VoxelTissue.Bone && p.ChildLayer.Grid.Palette[p.ChildLayer.Grid.MaterialAt(p.ChildCell)].Tissue == VoxelTissue.Bone)}";
-    }
-
     /// <summary>関節で作ったときに接していたセルの組の数と、そのうち両方が残っている数（調べもの・テスト用）。</summary>
     public (int Total, int Held) JointContactCount(int parent, int child)
         => _jointContacts.TryGetValue((parent, child), out var pairs) ? (pairs.Length, pairs.Count(p => p.Held)) : (0, 0);
