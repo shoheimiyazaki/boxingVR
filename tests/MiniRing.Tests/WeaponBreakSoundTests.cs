@@ -20,11 +20,11 @@ public sealed class WeaponBreakSoundTests
 
     private static float[] Sound(WeaponBreak broken, int seed = 5) => SoundAnalysis.ToFloats(WeaponBreakSound.Synthesize(broken, seed));
 
-    /// <summary>頭の 50 ms に対する、100〜200 ms に残る音の大きさ。</summary>
+    /// <summary>頭の 50 ms に対する、200〜300 ms に残る音の大きさ（木の裂ける音は 0.14 秒まで続くので、その後を見る）。</summary>
     private static double Tail(float[] s)
     {
         double Energy(double from, double to) => s.Skip((int)(from * WeaponBreakSound.SampleRate)).Take((int)((to - from) * WeaponBreakSound.SampleRate)).Sum(x => (double)x * x);
-        return Math.Sqrt(Energy(0.1, 0.2) / Energy(0, 0.05));
+        return Math.Sqrt(Energy(0.2, 0.3) / Energy(0, 0.05));
     }
 
     [TestMethod]

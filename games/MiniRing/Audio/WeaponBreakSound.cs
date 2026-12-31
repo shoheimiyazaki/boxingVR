@@ -26,7 +26,7 @@ public static class WeaponBreakSound
     /// <summary>曲げで折れる棒に貯まるエネルギーは、全体が一様に引かれたときの 1/9（四角い断面の両端支え・中央の力）。</summary>
     private const float BendingShare = 1f / 9f;
 
-    /// <summary>鳴りの高さの上限 [Hz] と、細い物が空気を押せる下限 [Hz]（3 乗で落ちる。<see cref="WoodClack"/> と同じ見方）。</summary>
+    /// <summary>鳴りの高さの上限 [Hz] と、細い物が空気を押せる下限 [Hz]（3 乗で落ちる。<see cref="WoodClack"/> と同じ見方）。低い 1 本の鳴りが勝つと「木琴」に聞こえるので、割れる音の下に置く。</summary>
     private const float HighestHz = 15000f;
 
     private const float RadiationHz = 1300f;
@@ -53,20 +53,20 @@ public static class WeaponBreakSound
     private readonly record struct Fracture(VoxelMechanics Material, float SnapDecay, float SnapLowHz, float SnapGain, int Tears, float TearSeconds, float TearLowHz, float TearHighHz, float TearGain,
         float ThumpHz, float ThumpDecay, float ThumpGain, float Loss, float RingGain);
 
-    private static readonly Fracture Wood = new(MaterialTable.HumanWood, SnapDecay: 0.0035f, SnapLowHz: 500f, SnapGain: 1f, Tears: 26, TearSeconds: 0.13f, TearLowHz: 700f, TearHighHz: 4200f, TearGain: 0.85f,
-        ThumpHz: 190f, ThumpDecay: 0.03f, ThumpGain: 0.6f, Loss: 0.02f, RingGain: 0.5f);
+    private static readonly Fracture Wood = new(MaterialTable.HumanWood, SnapDecay: 0.0035f, SnapLowHz: 500f, SnapGain: 1f, Tears: 30, TearSeconds: 0.14f, TearLowHz: 800f, TearHighHz: 4500f, TearGain: 1.1f,
+        ThumpHz: 170f, ThumpDecay: 0.011f, ThumpGain: 0.5f, Loss: 0.06f, RingGain: 0.22f);
 
     private static readonly Fracture Steel = new(MaterialTable.HumanIron, SnapDecay: 0.0012f, SnapLowHz: 2200f, SnapGain: 1f, Tears: 2, TearSeconds: 0.008f, TearLowHz: 2500f, TearHighHz: 9000f, TearGain: 0.6f,
         ThumpHz: 320f, ThumpDecay: 0.018f, ThumpGain: 0.4f, Loss: 0.0004f, RingGain: 0.9f);
 
     /// <summary>銃の鋼: 削り出しの塊に部品が付いていて、刃のようには鳴り続けない。</summary>
-    private static readonly Fracture GunSteel = Steel with { SnapLowHz = 1400f, Tears = 5, TearSeconds = 0.03f, ThumpHz = 240f, ThumpGain = 0.7f, Loss = 0.006f, RingGain = 0.6f };
+    private static readonly Fracture GunSteel = Steel with { SnapLowHz = 1400f, Tears = 5, TearSeconds = 0.03f, ThumpHz = 240f, ThumpDecay = 0.012f, ThumpGain = 0.6f, Loss = 0.008f, RingGain = 0.45f };
 
     private static readonly Fracture Brass = new(MaterialTable.HumanBrass, SnapDecay: 0.002f, SnapLowHz: 1200f, SnapGain: 0.8f, Tears: 3, TearSeconds: 0.015f, TearLowHz: 1500f, TearHighHz: 5000f, TearGain: 0.5f,
-        ThumpHz: 260f, ThumpDecay: 0.02f, ThumpGain: 0.5f, Loss: 0.003f, RingGain: 0.8f);
+        ThumpHz: 260f, ThumpDecay: 0.012f, ThumpGain: 0.45f, Loss: 0.004f, RingGain: 0.6f);
 
     private static readonly Fracture Polymer = new(MaterialTable.HumanPolymer, SnapDecay: 0.0018f, SnapLowHz: 900f, SnapGain: 1f, Tears: 5, TearSeconds: 0.022f, TearLowHz: 1200f, TearHighHz: 3600f, TearGain: 0.7f,
-        ThumpHz: 300f, ThumpDecay: 0.012f, ThumpGain: 0.4f, Loss: 0.05f, RingGain: 0.35f);
+        ThumpHz: 300f, ThumpDecay: 0.007f, ThumpGain: 0.35f, Loss: 0.09f, RingGain: 0.18f);
 
     private static Fracture? FractureOf(byte material) => material switch
     {
