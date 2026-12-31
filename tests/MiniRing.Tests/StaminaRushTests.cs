@@ -20,6 +20,8 @@ public sealed class StaminaRushTests
     // 主張（供給と釣り合って速さが落ち続けない）は変えず、揺れを平均で打ち消す種を 6 つに増やした（6 つで 3.93 対 3.25、差は上限の 7 割）。
     // 2026-12-24（体の版 168）: 種 27〜98 で測ると、10〜15 秒 4.2・15〜20 秒 3.6 m/s で版 164 と 168 に差は無いが、1 種ごとの揺れが大きく（標準偏差 約 1 m/s）、
     // 6 つの平均では体を変えなくても 13〜22 % の種の組で上限を超える。36 の平均なら 0.5 % 以下。主張と上限は変えない。
+    // 2026-12-31（体の版 182）: 種 3〜98 の 96 試合が全部同じ値だった（意図操作の 2 人は乱数を使わないので、種では試合が変わらない）。36 の平均のつもりが 1 試合の値で、
+    // 上限を越えた（4.96 対 3.72）。打ち始めを 1 コマずつずらして本当に違う試合にした。72 試合で、版 181 と 182 の差はどの窓も誤差の内（10〜15 秒 +0.11 ± 0.13 m/s）。
     private static readonly int[] RushSeeds = [.. Enumerable.Range(3, 36)];
 
     /// <summary>
@@ -35,7 +37,7 @@ public sealed class StaminaRushTests
         return fore.LinearVelocity + Vector3.Cross(fore.AngularVelocity, f.GloveCenter(hand) - fore.Position);
     }
 
-    internal static double[] RushWindows(float seconds, Action<BoxingGame>? setup = null, FighterTuning? tuning = null, int seed = 3)
+    internal static double[] RushWindows(float seconds, Action<BoxingGame>? setup = null, FighterTuning? tuning = null, int seed = 3, int wait = 0)
     {
         var corners = BoxingCorners.Default with { Player = _ => new IntentControl(), Cpu = _ => new IntentControl() };
         // 意識（ConcussionSpin を無限大に）に加え、腹の打撲による体の張りの低下（CoreToneFloor）も切る: 的の相手は胴を打たれ続けて倒れる。
@@ -44,6 +46,11 @@ public sealed class StaminaRushTests
         setup?.Invoke(game);
         var control = (IntentControl)game.PlayerControl!;
         ((IntentControl)game.CpuControl!).Input = new FighterIntent(Vector2.Zero, Evade: true);
+        for (var i = 0; i < wait; i++)
+        {
+            game.Step(new BoxingInput(default), Dt); // 打ち始めの前に待つコマ数。試合を互いに違うものにする
+        }
+
         var rushing = 0f;
         var clock = 0f;
         var tap = 0f;
@@ -91,7 +98,7 @@ public sealed class StaminaRushTests
         // 2026-11-26（PhysicsVersion 103、つま先の蝶番を固くした）: 種 3 だけでは 10〜15 秒と 15〜20 秒の差が上限すれすれ（0.61 対 0.59 m/s）。連打の拳の速さは、
         // 打たれた的が揺れる・下がる拍子で窓ごとに揺れる（種 3・4・5 で 10〜15 秒が 2.50〜2.77 m/s、ToeRegressionProbe.RushFade）。3 つの種の平均で見る。
         var runs = new double[RushSeeds.Length][]; // 試合ごとに別の世界なので並べて回せる
-        Parallel.For(0, runs.Length, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i => runs[i] = RushWindows(20f, seed: RushSeeds[i]));
+        Parallel.For(0, runs.Length, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i => runs[i] = RushWindows(20f, seed: RushSeeds[i], wait: i));
         var mean = Enumerable.Range(0, runs[0].Length).Select(i => runs.Average(r => r[i])).ToArray();
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"rush fist peak per 0.83 s: 0-5 s {mean[0]:F2}, 5-10 s {mean[1]:F2}, 10-15 s {mean[2]:F2}, 15-20 s {mean[3]:F2} m/s"));

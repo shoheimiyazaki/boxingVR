@@ -59,7 +59,7 @@ public static class BodyWords
 
     public static string Material(byte m) => m switch
     {
-        BoxerAnatomy.Skin => "皮膚",
+        BoxerAnatomy.Skin or BoxerAnatomy.JointSkin => "皮膚",
         BoxerAnatomy.Muscle => "筋肉",
         BoxerAnatomy.Bone => "骨",
         BoxerAnatomy.Brain => "脳",

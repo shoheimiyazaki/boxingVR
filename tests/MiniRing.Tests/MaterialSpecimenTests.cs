@@ -50,6 +50,7 @@ public sealed class MaterialSpecimenTests
     private static readonly (string Name, VoxelMechanics Human, VoxelMechanics Game)[] Materials =
     [
         ("skin", MaterialTable.HumanSkin, MaterialTable.Skin),
+        ("joint skin", MaterialTable.HumanJointSkin, MaterialTable.JointSkin),
         ("muscle", MaterialTable.HumanMuscle, MaterialTable.Muscle),
         ("bone", MaterialTable.HumanBone, MaterialTable.Bone),
         ("organ", MaterialTable.HumanOrgan, MaterialTable.Organ),
@@ -66,6 +67,7 @@ public sealed class MaterialSpecimenTests
         new("skin", "density", 1020f, 1150f, "Duck, Physical Properties of Tissue (1990) 表 4.1"),
         new("skin", "strength", 5e6f, 30e6f, "引張の破断 5〜30 MPa: Ní Annaidh ら 2012 J Mech Behav Biomed Mater 5:139・Edwards & Marks 1995"),
         new("skin", "rupture", 13.2e6f * 2.56f / 14f, 30e6f * 2.56f / 14f, "皮膚の引張 21.6 ± 8.4 MPa × 厚み 2.56 mm ÷ セル 14 mm: Ní Annaidh ら 2012"),
+        new("joint skin", "strength", 5.5e6f, 38.7e6f, "膜の引張の破断: 肩の関節包・下関節上腕靭帯 5.5〜8 MPa（1992・1996）、膝の関節包 13.4 ± 7.7・靭帯 38.7 ± 16.3 MPa（2017）"),
         new("muscle", "density", 1040f, 1090f, "Duck 1990"),
         new("muscle", "strength", 0.1e6f, 1.0e6f, "受動の破断 0.1〜1 MPa: Yamada, Strength of Biological Materials (1970)"),
         new("muscle", "activeTie", 0.2e6f, 0.4e6f, "比張力 0.2〜0.4 MPa: Fukunaga ら 2001・Powell ら 1984"),

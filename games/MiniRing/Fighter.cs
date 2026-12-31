@@ -317,7 +317,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 181; // 181（枝 claude/bokuto-gonosen）: 「やめ」の間の武器の支給を、場外からの投げ渡し（空中で受け取る）にした。180（枝 claude/peaceful-dijkstra-757064）: 握った所のセルが無くなった手は武器を放す・分かれた武器は握られた側が手に残る。179（枝 claude/tv-four-orgs）: 拳を握ってはめる物の手首を、柄を握る手と同じに固め、人の可動域で止める。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 182; // 182（枝 claude/joint-ligaments）: 肩・肘・膝・足首の面の皮膚を、関節包・靭帯の入った材質にした。181（枝 claude/bokuto-gonosen）: 「やめ」の間の武器の支給を、場外からの投げ渡し（空中で受け取る）にした。180（枝 claude/peaceful-dijkstra-757064）: 握った所のセルが無くなった手は武器を放す・分かれた武器は握られた側が手に残る。179（枝 claude/tv-four-orgs）: 拳を握ってはめる物の手首を、柄を握る手と同じに固め、人の可動域で止める。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

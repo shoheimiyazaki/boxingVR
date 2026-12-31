@@ -24,7 +24,14 @@ public sealed class WornWristTests
         for (var i = 0; i < 240 * 40; i++)
         {
             game.Step(default, 1f / 240f);
-            foreach (var hit in game.RecentHits.Where(h => !h.Kick && !h.Elbow && h.Speed > 3f))
+            if (fighters[0] != game.Player || fighters[1] != game.Cpu)
+            {
+                // 次のラウンドは体ごと作り直される: 前の体の角を新しい体の打ちに使わない。
+                fighters = [game.Player, game.Cpu];
+                last = new float[2, 2] { { float.NaN, float.NaN }, { float.NaN, float.NaN } };
+            }
+
+            foreach (var hit in game.RecentHits.Where(h => !h.Kick && !h.Elbow && h.Speed > 3f && fighters.Contains(h.Attacker)))
             {
                 var bend = last[Array.IndexOf(fighters, hit.Attacker), (int)hit.Hand]; // 当たる直前の歩の角
                 if (float.IsFinite(bend))

@@ -505,7 +505,7 @@ public sealed class MatchHighlights
                     {
                         if (old[i] != 0 && cells[i] == 0)
                         {
-                            if (old[i] is BoxerAnatomy.Skin or BoxerAnatomy.Hair)
+                            if (old[i] is BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.Hair)
                             {
                                 soft++;
                             }

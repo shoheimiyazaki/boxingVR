@@ -305,6 +305,7 @@ public sealed class HitLog
     {
         0 => "",
         BoxerAnatomy.Skin => "Skin",
+        BoxerAnatomy.JointSkin => "JointSkin",
         BoxerAnatomy.Muscle => "Muscle",
         BoxerAnatomy.Bone => "Bone",
         BoxerAnatomy.Brain => "Brain",

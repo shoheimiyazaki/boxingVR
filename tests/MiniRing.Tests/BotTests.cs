@@ -221,10 +221,15 @@ public sealed class BotTests
         // 2026-12-23（体の版 163・判断の版 133）: 脳しんとうで見えが落ちると、読みがぶれて頭を沈める守りが増える（狙った変化）。64 種で、意識がはっきりしている間のしゃがみは
         // 前と同じ（33.2 % → 32.9 %）で、効いている間だけ 32.3 % → 36.9 %。ここで見たいのは流儀としてのしゃがみなので、見えの落ち込みだけを切って測る（境は変えない）。
         var ownChoice = FighterTuning.Default with { BrainSightLoss = 0f };
+        // 2026-12-31（体の版 182・材料の版 10、関節の皮膚）: 種 1〜16 だけ 33.7 → 35.9 % と境を越えたが、使っていない種 17〜64 は 33.6 → 33.7 %（1 試合の差 +0.7 ± 0.6 %）で、
+        // 標本の揺れ。境は変えず、種を 32 にする。
         var stats = new BotStats();
-        foreach (var seed in Enumerable.Range(1, 16)) // 2026-11-29（体の版 109）: K.O. で早く終わる試合が減り、50 秒を戦いきる試合のしゃがみは 29〜35 %（早く終わる試合は 18〜29 %）。8 種で 30.8 %、16 種で 29.6 %。2026-11-12: K.O. で早く終わる試合が増えたので、種を足して 60 秒以上を見る。2026-11-14: 顔の寸法で頭の質量が変わり 5 種では 29 % に揺れたので、基準値（24.0 %）を測った 8 種で見る
+        var bouts = new BotStats[32]; // 試合ごとに別の世界なので並べて回せる
+        Parallel.For(0, bouts.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            bouts[i] = BotArena.Run(new BoutSpec(Contender.Named("swarmer"), Contender.Named("slugger"), Seed: i + 1, Seconds: 50.35f), ownChoice).Red.Stats);
+        foreach (var bout in bouts) // 2026-11-29（体の版 109）: K.O. で早く終わる試合が減り、50 秒を戦いきる試合のしゃがみは 29〜35 %（早く終わる試合は 18〜29 %）。8 種で 30.8 %、16 種で 29.6 %。2026-11-12: K.O. で早く終わる試合が増えたので、種を足して 60 秒以上を見る。2026-11-14: 顔の寸法で頭の質量が変わり 5 種では 29 % に揺れたので、基準値（24.0 %）を測った 8 種で見る
         {
-            stats.Merge(BotArena.Run(new BoutSpec(Contender.Named("swarmer"), Contender.Named("slugger"), Seed: seed, Seconds: 50.35f), ownChoice).Red.Stats);
+            stats.Merge(bout);
         }
 
         Assert.IsGreaterThan(201.4f, stats.Time);

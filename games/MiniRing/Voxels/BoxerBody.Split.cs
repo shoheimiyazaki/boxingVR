@@ -99,12 +99,46 @@ public sealed partial class BoxerBody
 
         var key = (parent.Body.BodyId, child.Body.BodyId);
         _jointContacts[key] = [.. pairs];
+        if (HoldsByFlesh(key.Item1, child))
+        {
+            foreach (var pair in pairs)
+            {
+                LayCapsule(pair.ParentLayer, pair.ParentCell);
+                LayCapsule(pair.ChildLayer, pair.ChildCell);
+            }
+        }
+
         // 作ったときの保持力（傷む前）。遠い側の関節を受ける部位の子（肘・膝・足首）と、肩。
         _holdCache.Remove(key);
-        if (_holdsFarEnd.Contains(key.Item1) || child.Kind == BodyPartKind.UpperArm)
+        if (HoldsByFlesh(key.Item1, child))
         {
             _holdFull[key] = JointHold(key.Item1, key.Item2);
             _holdParent[key.Item2] = key.Item1;
+        }
+    }
+
+    /// <summary>保持力を数える関節か（遠い側の関節 = 肘・膝・足首と、肩）。</summary>
+    private bool HoldsByFlesh(int parent, VoxelPart child) => _holdsFarEnd.Contains(parent) || child.Kind == BodyPartKind.UpperArm;
+
+    /// <summary>
+    /// 関節の面のセルが皮膚なら、皮膚と関節包・靭帯の材質（<see cref="BoxerAnatomy.JointSkin"/>）にする。骨と骨をつなぐ膜は、面では皮膚のすぐ下にあり、
+    /// 皮膚の 1 セルの厚みに入る（肘の面は皮膚のセルが骨に直に乗っていて、別のセルを置く隙間が無い）。傷み・染みはそのまま。生え直すときも同じ材質に戻る。
+    /// </summary>
+    private void LayCapsule(VoxelBody layer, int cell)
+    {
+        var state = layer.Grid.CellState(cell);
+        if (state.Material != BoxerAnatomy.Skin)
+        {
+            return;
+        }
+
+        layer.Grid.SetCellState(cell, state with { Material = BoxerAnatomy.JointSkin });
+        foreach (var (part, original) in _originals)
+        {
+            if (part.Body == layer && original.Materials[cell] == BoxerAnatomy.Skin)
+            {
+                original.Materials[cell] = BoxerAnatomy.JointSkin;
+            }
         }
     }
 
@@ -288,9 +322,9 @@ public sealed partial class BoxerBody
         return HoldingMaterial(grid, cell).Tissue == VoxelTissue.Flesh;
     }
 
-    /// <summary>関節をつなぐ力を出す材質: 防具・道着のセルは、その下に着ている皮膚（<see cref="Armor"/> は皮膚 1 層の材質を替えて着せるので、着ても関節は弱くならない）。</summary>
+    /// <summary>関節をつなぐ力を出す材質: 防具・道着のセルは、その下に着ている関節の皮膚（<see cref="Armor"/> は皮膚 1 層の材質を替えて着せるので、着ても関節は弱くならない）。</summary>
     private static VoxelMaterial HoldingMaterial(VoxelGrid grid, int cell)
-        => grid.Palette[grid.MaterialAt(cell) is var m && BoxerAnatomy.IsArmor(m) ? BoxerAnatomy.Skin : m];
+        => grid.Palette[grid.MaterialAt(cell) is var m && BoxerAnatomy.IsArmor(m) ? BoxerAnatomy.JointSkin : m];
 
     private static (float Hold, float Section) CellHold(VoxelBody layer, int cell)
     {
