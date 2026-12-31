@@ -48,7 +48,7 @@ public enum ContactPair
 /// ドスッは強さ 0→1 で <see cref="ThumpOctaves"/>（1.5 オクターブ）、鳴りと面の当たりの帯域は <see cref="BandOctaves"/>（1 オクターブ）、
 /// 刃の鳴りは <see cref="BladeOctaves"/>（0.6 オクターブ）下がる。</para>
 /// <para>PCM のピークはすでに <see cref="Loudness"/> にそろえてある（他の合成音と同じ。再生は音量 1 で）。
-/// 打撃音（0.35〜0.95）の範囲かその下に置き、鉄と鉄だけが最大 0.78 まで上がる。同じ組・強さ・種なら同じ音（決定的）。</para>
+/// 打撃音（0.35〜0.95）の範囲かその下に置き、鉄と鉄・木と木だけが最大 0.78 まで上がる。同じ組・強さ・種なら同じ音（決定的）。</para>
 /// </summary>
 public static class ContactSound
 {
@@ -259,7 +259,7 @@ public static class ContactSound
     /// <item>グローブとグローブ: グローブの打撃の作りを重さ 0.6 まで（傷を作らない当たり）。グローブと肌は 0.4 まで。</item>
     /// <item>肌と肌: 素手の打撃の作りを重さ 0.3 まで。いちばん小さい。</item>
     /// </list>
-    /// 音量: 打撃音 0.35〜0.95 の中かその下。鉄と鉄だけが 0.78 まで上がる（刃の打ち合いは試合の中でいちばん目立ってよい音）。
+    /// 音量: 打撃音 0.35〜0.95 の中かその下。鉄と鉄・木と木だけが 0.78 まで上がる（刃・木刀の打ち合いは試合の中でいちばん目立ってよい音）。
     /// </summary>
     private static readonly Voice[] Voices = BuildVoices();
 
@@ -520,7 +520,7 @@ public static class ContactSound
             ThumpHz: 0f, ThumpDecay: 0f, ThumpGain: 0f,
             NoiseHz: 0f, NoiseQ: 0f, NoiseDecay: 0f, NoiseGain: 0f,
             CrackHz: 0f, CrackGain: 0f,
-            Drive: 1.5f, Room: 0.12f, QuietLoudness: 0.22f, FullLoudness: 0.58f,
+            Drive: 1.5f, Room: 0.12f, QuietLoudness: 0.30f, FullLoudness: 0.78f, // 2026-12-31、ユーザー「もう少しだけ大きく」: 0.22 / 0.58 から +2.6 dB
             Strike: StrikeKind.Wood);
         voices[(int)ContactPair.WoodStone] = new Voice(
             new Clank(CenterHz: 700f, Octaves: 0.6f, Partials: 6, Decay: 0.045f, Gain: 1f, Grit: 0.1f),

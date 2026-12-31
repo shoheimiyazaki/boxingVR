@@ -141,6 +141,14 @@ internal static class BreakGrainSynth
     /// <summary>方式 × 材質の砕ける粒。</summary>
     public static GrainRecipe Break(BreakStyle style, GrainKind kind) => (style, kind) switch
     {
+        // 武器の欠けは、体の砕ける方式に関わらず物の材質の音（折れる音 WeaponBreakSound と同じ聞こえ方の小さい粒）: 木は乾いた繊維の「ピシッ」、鉄は短い「チャリッ」、樹脂は「パキ」。
+        (_, GrainKind.Wood) => new(0.07f, BodyGain: 0.5f, BodyCutoff: 2500f, BodyDecay: 0.004f,
+            Cracks: 7, CrackWindow: 0.014f, CrackLow: 700f, CrackHigh: 3200f, CrackDecay: 0.003f, CrackGain: 0.7f, CrackleRate: 5000f, CrackleDecay: 0.014f, CrackleGain: 0.3f),
+        (_, GrainKind.Metal) => new(0.1f, BodyGain: 0.2f, BodyCutoff: 8000f, BodyDecay: 0.002f,
+            Cracks: 12, CrackWindow: 0.004f, CrackLow: 3000f, CrackHigh: 11000f, CrackDecay: 0.012f, CrackGain: 0.6f),
+        (_, GrainKind.Resin) => new(0.05f, BodyGain: 0.45f, BodyCutoff: 1800f, BodyDecay: 0.005f,
+            Cracks: 4, CrackWindow: 0.006f, CrackLow: 900f, CrackHigh: 2600f, CrackDecay: 0.0025f, CrackGain: 0.6f),
+
         (BreakStyle.Glass, GrainKind.Skin) => new(0.06f, BodyGain: 0.15f, BodyCutoff: 3000f, BodyDecay: 0.004f,
             Cracks: 5, CrackWindow: 0.008f, CrackLow: 2500f, CrackHigh: 7000f, CrackDecay: 0.006f, CrackGain: 0.5f,
             Tinkles: 2, TinkleWindow: 0.04f, TinkleLow: 5000f, TinkleHigh: 9000f, TinkleDecay: 0.01f, TinkleGain: 0.12f),

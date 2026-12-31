@@ -12,6 +12,11 @@ public enum GrainKind
     Organ,
     Brain,
     Eye,
+
+    /// <summary>武器の木・鉄と真鍮・樹脂の欠け。</summary>
+    Wood,
+    Metal,
+    Resin,
 }
 
 /// <summary>
@@ -107,7 +112,10 @@ public static class VoxelBreakSound
         BoxerAnatomy.Skin or BoxerAnatomy.JointSkin or BoxerAnatomy.HandSkin => GrainKind.Skin,
         _ when BoxerAnatomy.IsClothing(material) || material is BoxerAnatomy.Hair or BoxerAnatomy.Lip => GrainKind.Skin, // 布と革・髪は皮膚の代わりの層
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding => GrainKind.Skin, // グローブの革と詰め物
-        BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or BoxerAnatomy.GunSteel or BoxerAnatomy.Polymer or BoxerAnatomy.Brass => GrainKind.Bone,
+        BoxerAnatomy.Bone or BoxerAnatomy.HandBone => GrainKind.Bone,
+        BoxerAnatomy.Wood => GrainKind.Wood,
+        BoxerAnatomy.Iron or BoxerAnatomy.GunSteel or BoxerAnatomy.Brass => GrainKind.Metal,
+        BoxerAnatomy.Polymer => GrainKind.Resin,
         BoxerAnatomy.Brain => GrainKind.Brain,
         BoxerAnatomy.Heart or BoxerAnatomy.Lung or BoxerAnatomy.Liver or BoxerAnatomy.Gut => GrainKind.Organ,
         BoxerAnatomy.Eye or BoxerAnatomy.Pupil => GrainKind.Eye,
@@ -150,7 +158,8 @@ public static class VoxelBreakSound
                 GrainKind.Skin => 0.35f,
                 GrainKind.Flesh => 0.5f,
                 GrainKind.Bone => 0.6f,
-                GrainKind.Eye => 0.6f,
+                GrainKind.Eye or GrainKind.Wood => 0.6f,
+                GrainKind.Metal or GrainKind.Resin => 0.5f,
                 _ => 0.9f, // 臓器・脳: ダメージが大きそうに重く
             }) * (0.75f + (0.25f * random.NextSingle()));
             AddPitched(mix, source, (int)(grain.Delay * SampleRate), pitch, gain);
@@ -285,7 +294,7 @@ public static class VoxelBreakSound
 
     /// <summary>金属の粒で鳴らすか。ガラスでも、臓器と脳は金属（重く壊れた手応えに）。</summary>
     private static bool UsesMetal(BreakStyle style, GrainKind kind)
-        => style == BreakStyle.Metal || (style == BreakStyle.Glass && kind is GrainKind.Organ or GrainKind.Brain);
+        => (style == BreakStyle.Metal && kind is not (GrainKind.Wood or GrainKind.Metal or GrainKind.Resin)) || (style == BreakStyle.Glass && kind is GrainKind.Organ or GrainKind.Brain);
 
     /// <summary>金属の 1 粒（最初の音: 倍音の響き。約 30〜320ms）。</summary>
     private static float[] MetalGrain(GrainKind kind, int seed)
