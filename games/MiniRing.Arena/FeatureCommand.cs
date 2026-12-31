@@ -258,6 +258,14 @@ internal static class FeatureCommand
                 Add("bone", broken.Victim, 1f, $"{broken.Part} {broken.Source}");
             }
 
+            foreach (var shatter in game.RecentShatters)
+            {
+                if (shatter.Break is { } snapped && WeaponBreakSound.Loudness(snapped) is > 0.1f and var loud)
+                {
+                    Add("broke", null, loud, $"material {snapped.Material}, {snapped.Piece.Length * 100f:0} cm off");
+                }
+            }
+
             foreach (var clash in game.PlasmaClashes.Where(c => c.Fresh))
             {
                 Add("plasma", null, clash.ApproachSpeed, "");

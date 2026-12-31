@@ -3295,8 +3295,53 @@ public sealed partial class BoxingGame
         Track(Weapon.PieceOf(from.Kind, piece), prime: false);
         if (!Weapon.IsFixture(from.Kind))
         {
+            NoteBreak(from.Body, piece);
             ShowMessage("SNAP!", 1f); // 壁の崩れは塊ごとに出さない（解体現場で表示があふれる）
         }
+    }
+
+    /// <summary>
+    /// 折れた音を残す（音だけ。試合の値・乱数には触らない）。折れた所の材質は、離れた片のうち残った側の重心にいちばん近いセル
+    /// （柄が木・頭が鉄の斧でも、割れた所の材質で鳴る）。
+    /// </summary>
+    private void NoteBreak(VoxelBody rest, VoxelBody piece)
+    {
+        var restCenter = _world.GetState(rest.BodyId).Position;
+        var grid = piece.Grid;
+        var toWorld = piece.GridToWorld();
+        var nearest = -1;
+        var best = float.MaxValue;
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            if (grid.MaterialAt(i) == 0)
+            {
+                continue;
+            }
+
+            var (x, y, z) = grid.Coordinates(i);
+            var distance = Vector3.DistanceSquared(Vector3.Transform(grid.CellCenter(x, y, z), toWorld), restCenter);
+            if (distance < best)
+            {
+                (nearest, best) = (i, distance);
+            }
+        }
+
+        if (nearest < 0 || !WeaponBreakSound.Breaks(grid.MaterialAt(nearest)))
+        {
+            return;
+        }
+
+        var at = grid.Coordinates(nearest);
+        var point = Vector3.Transform(grid.CellCenter(at.X, at.Y, at.Z), toWorld);
+        _recentShatters.Add(new ShatterEvent(point, [], Fatal: false, Break: new WeaponBreak(grid.MaterialAt(nearest), HalfOf(grid), HalfOf(rest.Grid))));
+    }
+
+    private static BrokenHalf HalfOf(VoxelGrid grid)
+    {
+        var size = (grid.OccupiedBounds()?.HalfExtents ?? Vector3.Zero) * 2f;
+        float[] sorted = [size.X, size.Y, size.Z];
+        Array.Sort(sorted);
+        return new BrokenHalf(sorted[2], sorted[1], sorted[0], grid.FilledCount * grid.CellVolume);
     }
 
     /// <summary>

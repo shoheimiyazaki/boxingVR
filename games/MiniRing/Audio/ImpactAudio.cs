@@ -8,14 +8,17 @@ namespace MiniRing.Audio;
 public sealed record ImpactCue(Vector3 Position, int Source, HitTone? Hit = null, ContactSoundEvent? Contact = null, ShatterEvent? Shatter = null, Injury Wound = default)
 {
     /// <summary>主音として鳴らす（背景の予算を使わない）: 確定した打撃か、傷のある砕けか、背景の 1 声より大きく鳴る硬い物どうし（剣と剣の打ち合い）。</summary>
-    public bool IsPrimary => Hit is not null || !Wound.IsNone || IsRing;
+    public bool IsPrimary => Hit is not null || !Wound.IsNone || IsRing || IsBreak;
+
+    /// <summary>武器が折れて、背景の 1 声より大きく鳴ったか（削れて落ちた小さな欠けは背景のまま）。</summary>
+    private bool IsBreak => Shatter?.Break is { } b && WeaponBreakSound.Loudness(b) > ImpactAudio.BackgroundVoicePeak;
 
     /// <summary>硬い物どうしが、背景の 1 声より大きく鳴ったか（木刀・刀の打ち合い。旗の柄の触れ合いのような小さい音は背景のまま）。</summary>
     private bool IsRing => Hit is null && Contact is { } c && ContactPairs.Rings(c.Pair) && ImpactAudio.ContactGain(c) * ContactSound.Loudness(c.Pair, c.Strength) > ImpactAudio.BackgroundVoicePeak;
 
     public static ImpactCue Touch(ContactSoundEvent contact) => new(contact.Position, 0, Contact: contact);
     public int Priority => Hit is not null ? 2 : Shatter is not null ? 1 : 0;
-    public float Weight => Hit?.Intensity ?? (Shatter is { } s ? s.Grains.Count / (s.Grains.Count + 20f) : Contact is { } c ? ImpactAudio.ContactGain(c) : 0);
+    public float Weight => Hit?.Intensity ?? (Shatter?.Break is { } b ? WeaponBreakSound.Loudness(b) : Shatter is { } s ? s.Grains.Count / (s.Grains.Count + 20f) : Contact is { } c ? ImpactAudio.ContactGain(c) : 0);
 }
 
 public sealed record ImpactVoice(ImpactCue Cue, byte[] Pcm, double OccurredAt = 0);
@@ -54,8 +57,8 @@ public sealed class ImpactAudio
     /// <summary>硬い物どうしの音が、これより小さいエネルギー [J] の触れ合いでは弱まる（測った値: 主審が束ねて持つ旗の柄の触れ合いが 0.013 J、試合の打ち合いは 0.1〜13 J）。</summary>
     public const float RingEnergyScale = 0.05f;
 
-    /// <summary>これより小さいピークの背景の声は聞こえないので、鳴らさず枠も使わない（−42 dB。旗の柄が 0.25 秒ごとに枠をふさいでいた）。</summary>
-    private const float InaudiblePeak = 0.008f;
+    /// <summary>これより小さいピークの背景の声は聞こえないので、鳴らさず枠も使わない（−39 dB。旗の柄が 0.25 秒ごとに枠をふさいでいた。木どうしの音を上げた 2026-12-31 に、旗の柄がまた鳴らないよう −42 dB から同じだけ上げた）。</summary>
+    private const float InaudiblePeak = 0.011f;
 
     /// <summary>
     /// 接触の音の倍率。柔らかい物は運んだエネルギーから。硬い物どうし（<see cref="ContactPairs.Rings"/>）は、鳴る物の表面の速さが音の大きさになるので、近づく速さ（強さ）に比例する
@@ -92,7 +95,7 @@ public sealed class ImpactAudio
         [
             .. WithInjuries(struck, victims, cells, owner),
             // 打撃の確定しない歩でも（刃が通り抜けた・接触だけで砕けた）、骨・臓器が砕ければ傷の層を主音として鳴らす（同じ量・同じ層）。
-            .. shatters.Select((s, i) => (s, i)).Where(x => x.s.Grains.Count > 0).Select(x => new ImpactCue(x.s.Point, 0, Shatter: x.s, Wound: wounds[x.i])),
+            .. shatters.Select((s, i) => (s, i)).Where(x => x.s.Grains.Count > 0 || x.s.Break is not null).Select(x => new ImpactCue(x.s.Point, 0, Shatter: x.s, Wound: wounds[x.i])),
             .. contacts.Select(ImpactCue.Touch),
         ];
     }
@@ -365,6 +368,11 @@ public sealed class ImpactAudio
         {
             pcm = HitSound.Synthesize(hit, seed, immediate: true);
             gain = HitGain(hit);
+        }
+        else if (cue.Shatter?.Break is { } broken)
+        {
+            pcm = WeaponBreakSound.Synthesize(broken, seed);
+            gain = 1f; // 音量は折れのエネルギーから、合成の中で入っている
         }
         else if (cue.Shatter is { } shatter)
         {
